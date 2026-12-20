@@ -48,8 +48,6 @@ struct SettingsDetailView: View {
                 controller: controller,
                 windowCornerPreferences: windowCornerPreferences
             )
-        case .appTheming:
-            AppThemingSettingsPage(settings: settings, controller: controller)
         case .bar:
             WorkspaceBarSettingsTab(settings: settings, controller: controller)
         case .menuBar:

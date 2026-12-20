@@ -40,9 +40,7 @@ def main():
                 continue
             source.seek(0)
             for number, line in enumerate(source, 1):
-                # The external Neovim theme exporter writes files for Neovim to load.
-                editor_output = path.name == "AppThemeNeovimTests.swift" or b"nvim/" in line or b"neovim" in line.lower()
-                if REMOVED.search(line) or (not editor_output and LUA.search(line)):
+                if REMOVED.search(line) or LUA.search(line):
                     violations += 1
                     if args.verbose:
                         print(f"{path}:{number}: {line[:170].decode(errors='replace').strip()}")

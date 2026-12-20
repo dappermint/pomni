@@ -28,6 +28,15 @@ final class WorkspaceSwipeBackdrop {
         )
     }
 
+    var onCapture: (() -> Void)? {
+        get { wallpaperCache.onCapture }
+        set { wallpaperCache.onCapture = newValue }
+    }
+
+    func clearUnlessPending(for monitor: Monitor) {
+        if !wallpaperCache.isPending(for: monitor.displayId) { clear() }
+    }
+
     func clear() {
         wallpaperCache.clear()
     }

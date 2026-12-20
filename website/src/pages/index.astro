@@ -3,7 +3,6 @@ import LandingLayout from '../components/landing/LandingLayout.astro';
 import Hero from '../components/landing/Hero.astro';
 import FeatureSection from '../components/landing/FeatureSection.astro';
 import CliPanel from '../components/landing/CliPanel.astro';
-import Testimonials from '../components/landing/Testimonials.astro';
 import MoreGrid from '../components/landing/MoreGrid.astro';
 import TrustSection from '../components/landing/TrustSection.astro';
 import InstallSection from '../components/landing/InstallSection.astro';
@@ -35,8 +34,8 @@ const structuredData = {
 ---
 
 <LandingLayout
-  title="Pomni — macOS tiling window manager, Niri & Hyprland style"
-  description="Free, open-source tiling window manager for macOS — Niri scrolling columns, Hyprland tiling, quake terminal, command palette, CLI. A yabai & AeroSpace alternative."
+  title="Pomni — lightweight tiling for macOS"
+  description="A lightweight OmniWM fork for Apple Silicon Macs. Choose scrolling columns or split tiles, build a native workspace bar and configure everything with YAML or Nix."
   {structuredData}
 >
   <Hero />
@@ -56,7 +55,6 @@ const structuredData = {
     <FeatureSection feature={byId.moveedge} flip><MoveEdgeDemo /></FeatureSection>
   </div>
   <CliPanel />
-  <Testimonials />
   <MoreGrid />
   <TrustSection />
   <InstallSection />

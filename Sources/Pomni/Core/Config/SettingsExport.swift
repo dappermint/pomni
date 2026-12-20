@@ -68,7 +68,6 @@ struct SettingsExport: Equatable {
     var clipboard: Clipboard
 
     var quakeTerminal: QuakeTerminal
-    var appTheming = AppTheming()
 
     var tabRailAppIcons = false
     var tabRailMode = TabRailMode.reserved

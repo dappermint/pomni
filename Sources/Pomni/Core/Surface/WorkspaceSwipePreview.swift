@@ -124,12 +124,11 @@ final class WorkspaceSwipePreview {
             self?.updatePreview(frame, for: handle)
             if frame != nil, let notify = self?.onFrameAvailable { Task { notify() } }
         }
+        backdrop.onCapture = { [weak self] in self?.onFrameAvailable?() }
         capture.onReadinessChange = { [weak self] in self?.finishWarmupIfReady() }
     }
 
-    isolated deinit {
-        stop()
-    }
+    isolated deinit { stop() }
 
     func remove(token: WindowToken) {
         capture.remove(token: token)
@@ -141,7 +140,7 @@ final class WorkspaceSwipePreview {
     ) -> Bool {
         guard panel == nil, hasCaptureAccess() else { return false }
         guard let wallpaper = backdrop.image(for: monitor) else {
-            backdrop.clear()
+            backdrop.clearUnlessPending(for: monitor)
             return false
         }
         let scene = scaled(Scene(

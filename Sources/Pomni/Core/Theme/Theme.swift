@@ -3,7 +3,7 @@
 
 import AppKit
 
-enum ThemeRole: Int, CaseIterable {
+enum ThemeRole: String {
     case background
     case surface
     case elevatedSurface
@@ -42,99 +42,6 @@ enum ThemeRole: Int, CaseIterable {
     case tertiaryAccent
     case tertiaryContainer
     case tertiaryContainerForeground
-
-    init?(name: some StringProtocol) {
-        guard let role = Self.allCases.first(where: { "\($0)" == name }) else { return nil }
-        self = role
-    }
-}
-
-struct Theme: Equatable {
-    var light: [NSColor]
-    var dark: [NSColor]
-    var derivedLight = Theme.derivedRoles
-    var derivedDark = Theme.derivedRoles
-
-    static var native: Theme {
-        let colors: [NSColor] = [
-            .windowBackgroundColor,
-            .controlBackgroundColor,
-            .underPageBackgroundColor,
-            .labelColor,
-            .secondaryLabelColor,
-            .tertiaryLabelColor,
-            .separatorColor,
-            .controlAccentColor,
-            .alternateSelectedControlTextColor,
-            .systemGreen,
-            .systemOrange,
-            .systemRed,
-            .keyboardFocusIndicatorColor,
-            .shadowColor,
-            NSColor.black.withAlphaComponent(0.4),
-            .systemRed,
-            .systemRed,
-            .systemOrange,
-            .systemYellow,
-            .systemGreen,
-            .systemMint,
-            .systemTeal,
-            .systemCyan,
-            .systemBlue,
-            .systemIndigo,
-            .systemPurple,
-            .systemPink,
-            .systemBrown,
-            .systemGray
-        ] + Array(repeating: NSColor.clear, count: derivedRoles.count)
-        return Theme(light: colors, dark: colors)
-    }
-
-    init(light: [NSColor], dark: [NSColor]) {
-        self.light = light
-        self.dark = dark
-    }
-
-    init(light: [String: String], dark: [String: String], name: String, problems: inout [String]) {
-        self = .native
-        for (appearance, entries, colors, derived) in [
-            ("light", light, \Theme.light, \Theme.derivedLight),
-            ("dark", dark, \Theme.dark, \Theme.derivedDark)
-        ] {
-            for (key, text) in entries.sorted(by: { $0.key < $1.key }) {
-                guard let role = ThemeRole(name: key), let color = NSColor(hex: text) else {
-                    problems
-                        .append(
-                            "Theme \(name): \(appearance).\(key) must be a role name set to \"#RRGGBB\" or \"#RRGGBBAA\""
-                        )
-                    continue
-                }
-                self[keyPath: colors][role.rawValue] = color
-                self[keyPath: derived].remove(role)
-            }
-        }
-    }
-}
-
-struct ThemeColor: Equatable {
-    let light: NSColor
-    let dark: NSColor
-
-    init?(_ text: String, theme: Theme) {
-        let parts = text.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false)
-        guard let role = ThemeRole(name: parts[0]),
-              let alpha = parts.count == 2 ? Double(parts[1]) : 1, (0 ... 1).contains(alpha)
-        else {
-            return nil
-        }
-        let faded = { (color: NSColor) in color.withAlphaComponent(color.alphaComponent * alpha) }
-        light = faded(theme.resolvedColor(role, dark: false))
-        dark = faded(theme.resolvedColor(role, dark: true))
-    }
-
-    func color(dark isDark: Bool) -> NSColor {
-        isDark ? dark : light
-    }
 }
 
 extension NSColor {

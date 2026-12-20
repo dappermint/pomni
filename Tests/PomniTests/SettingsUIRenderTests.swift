@@ -549,7 +549,6 @@ import XCTest
             switch section {
             case .general: "Start at Login"
             case .appearance: "Tab Rails"
-            case .appTheming: "Apply Now"
             case .bar: "Enable Workspace Bar"
             case .menuBar: "Show Workspace"
             case .workspaces: "Layout Algorithm"

@@ -15,6 +15,10 @@ final class OverviewWallpaperCache {
         let frame: CGRect
         var unavailable = false
         var thumbnails: [Int: CGImage] = [:]
+        var pending: Task<Void, Never>?
+        var requestedSize = 0
+
+        deinit { pending?.cancel() }
 
         init(frame: CGRect) {
             self.frame = frame
@@ -24,7 +28,13 @@ final class OverviewWallpaperCache {
     private var images: [Key: CGImage] = [:]
     private var urlsByDisplay: [CGDirectDisplayID: URL] = [:]
     private var capturesByDisplay: [CGDirectDisplayID: Capture] = [:]
-    var captureWallpaper: (CGRect) -> CGImage?
+    var captureWallpaper: ((CGRect) -> CGImage?)?
+    var loadWallpaper: @MainActor (CGRect) async -> CGImage? = { frame in
+        guard ScreenCapturePermissionMonitor.shared.isGranted else { return nil }
+        return await SkyLight.shared.captureWallpaper(in: frame)
+    }
+
+    var onCapture: (() -> Void)?
     var desktopImageURL: (CGDirectDisplayID) -> URL? = { displayId in
         NSScreen.screens.first { $0.displayId == displayId }
             .flatMap { NSWorkspace.shared.desktopImageURL(for: $0) }
@@ -35,10 +45,7 @@ final class OverviewWallpaperCache {
         return sizes.first { CGFloat($0) >= pixelSize } ?? 4096
     }
 
-    init(captureWallpaper: @escaping (CGRect) -> CGImage? = { frame in
-        guard ScreenCapturePermissionMonitor.shared.isGranted else { return nil }
-        return SkyLight.shared.captureWallpaper(in: frame)
-    }) {
+    init(captureWallpaper: ((CGRect) -> CGImage?)? = nil) {
         self.captureWallpaper = captureWallpaper
     }
 
@@ -47,7 +54,12 @@ final class OverviewWallpaperCache {
         if let image = capturedImage(for: displayId, frame: frame, maxPixelSize: maxPixelSize) {
             return image
         }
+        guard !isPending(for: displayId) else { return nil }
         return fileImage(for: displayId, maxPixelSize: maxPixelSize)
+    }
+
+    func isPending(for displayId: CGDirectDisplayID) -> Bool {
+        capturesByDisplay[displayId]?.pending != nil
     }
 
     func hasCapturedImage(for displayId: CGDirectDisplayID, maxPixelSize: Int, frame: CGRect) -> Bool {
@@ -69,7 +81,26 @@ final class OverviewWallpaperCache {
             return thumbnail
         }
         guard !capture.unavailable else { return nil }
-        guard let image = captureWallpaper(frame),
+        if let captureWallpaper {
+            return store(captureWallpaper(frame), in: capture, maxPixelSize: maxPixelSize)
+        }
+        capture.requestedSize = max(maxPixelSize, capture.requestedSize)
+        if capture.pending == nil {
+            capture.pending = Task { [weak self, weak capture, loadWallpaper] in
+                guard !Task.isCancelled else { return }
+                let image = await loadWallpaper(frame)
+                guard !Task.isCancelled, let self, let capture else { return }
+                capture.pending = nil
+                _ = store(image, in: capture, maxPixelSize: capture.requestedSize)
+                onCapture?()
+            }
+        }
+        return nil
+    }
+
+    private func store(_ image: CGImage?, in capture: Capture, maxPixelSize: Int) -> CGImage? {
+        let frame = capture.frame
+        guard let image,
               image.width >= Int(ceil(frame.width)), image.height >= Int(ceil(frame.height)),
               let thumbnail = Self.thumbnail(image, maxPixelSize: maxPixelSize)
         else {

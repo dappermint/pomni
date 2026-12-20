@@ -17,6 +17,52 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         XCTAssertEqual(OverviewWallpaperCache.bucketedPixelSize(9000), 4096)
     }
 
+    func testPendingCaptureDoesNotBlockAndCoalescesRequestedSizes() async throws {
+        let cache = OverviewWallpaperCache()
+        let frame = CGRect(x: 0, y: 0, width: 400, height: 200)
+        let image = try makeSolidImage(gray: 1)
+        let ready = expectation(description: "Largest requested thumbnail published")
+        var loads = 0
+        cache.desktopImageURL = { _ in XCTFail("No file lookup during capture")
+            return nil
+        }
+        cache.loadWallpaper = { _ in
+            loads += 1
+            return image
+        }
+        cache.onCapture = { ready.fulfill() }
+        XCTAssertNil(cache.image(for: 1, maxPixelSize: 64, frame: frame))
+        XCTAssertNil(cache.image(for: 1, maxPixelSize: 512, frame: frame))
+        XCTAssertTrue(cache.isPending(for: 1))
+        XCTAssertEqual(loads, 0)
+        await fulfillment(of: [ready], timeout: 2)
+        XCTAssertFalse(cache.isPending(for: 1))
+        XCTAssertEqual(cache.image(for: 1, maxPixelSize: 512, frame: frame)?.width, 400)
+        XCTAssertEqual(cache.image(for: 1, maxPixelSize: 64, frame: frame)?.width, 64)
+        XCTAssertEqual(loads, 1)
+    }
+
+    func testClearingAnInFlightCaptureDropsLateResults() async throws {
+        let cache = OverviewWallpaperCache()
+        let frame = CGRect(x: 0, y: 0, width: 400, height: 200)
+        let image = try makeSolidImage(gray: 1)
+        let started = expectation(description: "Capture started")
+        var resume: CheckedContinuation<CGImage?, Never>?
+        cache.loadWallpaper = { _ in
+            await withCheckedContinuation {
+                resume = $0
+                started.fulfill()
+            }
+        }
+        cache.onCapture = { XCTFail("A cleared cache must not update a later session") }
+        XCTAssertNil(cache.image(for: 1, maxPixelSize: 512, frame: frame))
+        await fulfillment(of: [started], timeout: 2)
+        cache.clear()
+        try XCTUnwrap(resume).resume(returning: image)
+        await Task.yield()
+        XCTAssertFalse(cache.hasCapturedImage(for: 1, maxPixelSize: 512, frame: frame))
+    }
+
     func testSmallerVariantIsDerivedFromLargerCaptureWithoutRecapturing() throws {
         let image = try makeSolidImage(gray: 1)
         let frame = CGRect(x: 0, y: 0, width: 400, height: 200)

@@ -130,12 +130,14 @@ final class HiddenBarController {
         }
         guard didSetup else { return }
 
-        if !itemService.isRunning {
-            itemService.start()
+        hider.refreshAvailability()
+        guard !normalizedBundleIDs.isEmpty else {
+            deactivate()
+            return
         }
+        itemService.start()
         observation.start()
         observation.install()
-        hider.refreshAvailability()
         capture.cancel()
         let configured = Set(normalizedBundleIDs)
         if let bundleID = menuSession.bundleID, !configured.contains(bundleID) {

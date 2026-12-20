@@ -136,7 +136,6 @@ extension WMController {
         case nil:
             quakeTerminalController.cleanup()
         case .ghostty:
-            quakeTerminalController.setup()
             if previous == .kitty || previous == .foot {
                 reloadQuakeTerminalAppearance()
             }
@@ -289,10 +288,6 @@ extension WMController {
 
     func syncClipboardHistoryService() {
         clipboardHistoryService.updateConfiguration(clipboardHistoryConfiguration())
-    }
-
-    func openSponsorsWindow() {
-        sponsorsWindowController.show()
     }
 
     func openMenuAnywhere() {

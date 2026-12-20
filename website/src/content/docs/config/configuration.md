@@ -119,3 +119,9 @@ The full schema is documented key by key in the [Settings Reference](/config/set
 | [`workspaces`](/config/settings-reference/#workspaces) | Workspace definitions |
 | [`appRules`](/config/settings-reference/#apprules) | Per-app window rules |
 | [`monitor*Overrides`](/config/settings-reference/#per-monitor-overrides) | Per-monitor bar, orientation, Niri, Dwindle, and gap overrides |
+
+## Upgrading an existing profile
+
+Pomni no longer writes themes to other applications. You can remove the old `appTheming` section. Pomni ignores it and preserves it when saving other settings. Existing theme files and backups stay where they are. Check for references in the other application's settings before deleting any generated files.
+
+The `sponsors` entry in `statusMenu.hiddenMenuItems` is also safe to remove. Upstream credits live on the website.

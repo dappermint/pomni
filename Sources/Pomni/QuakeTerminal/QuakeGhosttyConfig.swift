@@ -141,7 +141,7 @@ struct QuakeGhosttyConfigBuilder: Sendable {
                 opacity: opacity,
                 backgroundEffect: backgroundEffect,
                 ghosttyApplication: NSWorkspace.shared.urlForApplication(
-                    withBundleIdentifier: AppThemeGhosttyApp.bundleIdentifier
+                    withBundleIdentifier: "com.mitchellh.ghostty"
                 )
             ) + (explicitCommand ? "\ninitial-command =\n" : "")) { url in
                 operations.loadFile(config, url.path)

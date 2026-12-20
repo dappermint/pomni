@@ -24,8 +24,9 @@ class PackageUpdateChannelTests(unittest.TestCase):
         self.command(scripts / "ghostty-preflight.sh", 'printf "%s\\n" "$POMNI_TEST_ROOT/lib"\n')
         tools = self.root / "tools"
         tools.mkdir()
-        for name in ("make", "lipo", "spctl", "syspolicy_check", "xcrun"):
+        for name in ("make", "lipo", "spctl", "syspolicy_check"):
             self.command(tools / name, "exit 0\n")
+        self.command(tools / "xcrun", 'if [[ "$1" == strip ]]; then printf "%s\\n" "$@" >> "$POMNI_TEST_ROOT/strip-args"; fi\n')
         self.command(tools / "swift", 'for arg in "$@"; do\n'
                      '  if [[ "$arg" == --show-bin-path ]]; then printf "%s\\n" "$POMNI_TEST_ROOT/build"; fi\n'
                      'done\n')
@@ -53,12 +54,12 @@ class PackageUpdateChannelTests(unittest.TestCase):
         path.write_text("#!/bin/bash\nset -eu\n" + source)
         path.chmod(0o755)
 
-    def package(self, tag=None):
+    def package(self, tag=None, config="release"):
         environment = dict(self.environment)
         if tag is not None:
             environment["POMNI_CANARY_TAG"] = tag
         return subprocess.run(
-            ["bash", str(self.root / "Scripts/package-app.sh"), "release", "true"],
+            ["bash", str(self.root / "Scripts/package-app.sh"), config, "true"],
             cwd=self.root, env=environment, text=True, capture_output=True,
         )
 
@@ -72,6 +73,18 @@ class PackageUpdateChannelTests(unittest.TestCase):
         self.assertEqual(self.packaged_info()["POMNICanaryTag"], CANARY_TAG)
         self.assertEqual(self.packaged_info()["CFBundleShortVersionString"], "0.7.6")
         self.assertEqual(set((self.root / "signed-tags").read_text().splitlines()), {CANARY_TAG})
+
+    def test_only_release_copies_are_stripped(self):
+        result = self.package(config="debug")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        log = self.root / "strip-args"
+        self.assertFalse(log.exists())
+        result = self.package()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        binaries = self.root / "dist/Pomni.app/Contents/MacOS"
+        self.assertEqual(log.read_text().splitlines(), [
+            "strip", "-S", "-x", str(binaries / "Pomni"), str(binaries / "pomnictl"),
+        ])
 
     def test_stable_package_has_no_canary_identity(self):
         result = self.package()

@@ -134,16 +134,48 @@ final class PomniShellTests: XCTestCase {
         XCTAssertThrowsError(try SettingsDocument(Data(orphanTheme.utf8)))
     }
 
-    func testMetricsDemandFollowsTheSelectedProfileAndDrawerContents() throws {
+    func testMetricsDemandIgnoresClosedDrawersAndInactiveProfiles() throws {
         var configuration = try shell()
         let layout = try XCTUnwrap(configuration.activeLayout)
         let demand = PomniReadings.Demand(layouts: [layout, layout])
-        XCTAssertTrue(demand.battery)
+        XCTAssertFalse(demand.battery)
         XCTAssertEqual(demand.metrics, [.cpu, .network])
         configuration.select("simple")
         let quiet = try XCTUnwrap(configuration.activeLayout)
         XCTAssertFalse(PomniReadings.Demand(layouts: [quiet]).active)
         XCTAssertFalse(PomniReadings.Demand(layouts: []).active)
+    }
+
+    func testOnlyOpenPopupsSampleExtraMetricsAcrossDisplays() throws {
+        let yaml = """
+        workspaceBar:
+          layout:
+            leading: [tools]
+            widgets:
+              tools: {type: drawer, text: Tools, items: [battery]}
+            island: {items: [clock], expanded: [monitor]}
+        """
+        let layout = try XCTUnwrap(SettingsDocument(Data(yaml.utf8)).export.workspaceBar.layout)
+        let runtime = PomniShellRuntime()
+        let first = Monitor.ID(displayId: 1)
+        let second = Monitor.ID(displayId: 2)
+        let drawer = UUID()
+        let island = UUID()
+        runtime.configure(.init(layouts: [layout, layout]))
+        XCTAssertFalse(runtime.demand.active)
+        let items = try XCTUnwrap(layout.widget("tools")?.items)
+        runtime.setPopup(drawer, on: first, readings: .init(items: items, layout: layout))
+        XCTAssertTrue(runtime.demand.battery)
+        XCTAssertTrue(runtime.demand.metrics.isEmpty)
+        let expanded = try XCTUnwrap(layout.island?.expanded)
+        runtime.setPopup(island, on: second, readings: .init(items: expanded, layout: layout))
+        XCTAssertEqual(runtime.demand.metrics, Set(PomniWidget.Metric.allCases))
+        runtime.removePopups(on: second)
+        XCTAssertTrue(runtime.demand.battery)
+        XCTAssertTrue(runtime.demand.metrics.isEmpty)
+        runtime.setPopup(drawer, on: nil)
+        XCTAssertFalse(runtime.demand.active)
+        XCTAssertTrue(runtime.history.isEmpty)
     }
 
     func testPopupsPinOnlyTheirOwnDisplayUntilTheLastOneCloses() {
@@ -169,7 +201,7 @@ final class PomniShellTests: XCTestCase {
 
     func testNativeSamplerPublishesOnlyRequestedMetricsAndClearsWhenHidden() async throws {
         let layout = try XCTUnwrap(SettingsDocument(Data(
-            "pomniShell: {profiles: {default: {leading: [monitor, battery]}}}".utf8
+            "pomniShell: {profiles: {default: {leading: [monitor]}}}".utf8
         )).export.pomniShell?.activeLayout)
         let runtime = PomniShellRuntime()
         runtime.configure(.init(layouts: [layout]))
@@ -180,7 +212,13 @@ final class PomniShellTests: XCTestCase {
         let memory = try XCTUnwrap(sample.memory)
         XCTAssertTrue((0 ... 1).contains(memory))
         XCTAssertNil(sample.down)
-        if let battery = sample.battery { XCTAssertTrue((0 ... 100).contains(battery)) }
+        XCTAssertNil(sample.battery)
+        let drawer = UUID()
+        runtime.setPopup(drawer, on: Monitor.ID(displayId: 1), readings: .init(items: ["battery"], layout: layout))
+        XCTAssertTrue(runtime.demand.battery)
+        runtime.setPopup(drawer, on: nil)
+        XCTAssertFalse(runtime.demand.battery)
+        XCTAssertEqual(runtime.history.first, sample)
         runtime.configure(.init(layouts: []))
         XCTAssertTrue(runtime.history.isEmpty)
         var sampler = PomniReadings.Sampler()
@@ -198,6 +236,14 @@ final class PomniShellTests: XCTestCase {
         ))
         XCTAssertGreaterThan(view.fittingSize.width, 124)
         XCTAssertGreaterThanOrEqual(view.fittingSize.height, 30)
+    }
+
+    func testClocksOnlyTickEverySecondForVisibleSeconds() {
+        XCTAssertEqual(PomniClock.interval(for: nil), 60)
+        XCTAssertEqual(PomniClock.interval(for: "'Sam''s time' HH:mm"), 60)
+        XCTAssertEqual(PomniClock.interval(for: "HH:mm:ss"), 1)
+        XCTAssertEqual(PomniClock.interval(for: "HH:mm:ss.SSS"), 1)
+        XCTAssertEqual(PomniClock.interval(for: "A"), 1)
     }
 
     func testTrafficIgnoresNewDisappearingAndResetInterfaces() throws {

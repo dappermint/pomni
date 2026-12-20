@@ -26,7 +26,8 @@ struct SettingsFileModel: Codable, Equatable {
     var commandPalette: SettingsExport.CommandPalette
     var clipboard: SettingsExport.Clipboard
     var quakeTerminal: SettingsExport.QuakeTerminal
-    var appTheming: SettingsExport.AppTheming
+    // Accept this retired key without decoding it. SettingsDocument preserves the original mapping on save.
+    private var appTheming: SettingsValue?
     var scratchpads: SettingsExport.Scratchpads
     var appearance: Appearance
     var hotkeys: [HotkeyBinding]
@@ -150,7 +151,6 @@ extension SettingsFileModel {
         commandPalette = try Self.decodeOptionalTable(.commandPalette, from: container) ?? .init()
         clipboard = try container.decode(SettingsExport.Clipboard.self, forKey: .clipboard)
         quakeTerminal = try container.decode(SettingsExport.QuakeTerminal.self, forKey: .quakeTerminal)
-        appTheming = try Self.decodeOptionalTable(.appTheming, from: container) ?? .init()
         scratchpads = try container.decode(SettingsExport.Scratchpads.self, forKey: .scratchpads)
         appearance = try container.decode(Appearance.self, forKey: .appearance)
         hotkeys = try Self.decodeHotkeys(from: container)
@@ -213,7 +213,6 @@ extension SettingsFileModel {
         monitorDwindleOverrides = export.monitorDwindleSettings
         monitorGapOverrides = export.monitorGapSettings
         monitorBorderOverrides = export.monitorBorderSettings
-        appTheming = export.appTheming
     }
 
     func toSettingsExport() -> SettingsExport {
@@ -260,8 +259,7 @@ extension SettingsFileModel {
             launcher: launcher,
             commandPalette: commandPalette,
             clipboard: clipboard,
-            quakeTerminal: quakeTerminal,
-            appTheming: appTheming
+            quakeTerminal: quakeTerminal
         )
         general.applyWorkspaceBehavior(to: &export)
         appearance.apply(to: &export)

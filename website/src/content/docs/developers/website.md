@@ -53,7 +53,7 @@ Most sidebar groups are generated from directories. Use `sidebar.order` for thos
 
 The full contributor guide is published at `/developers/contributing/`, and this website-development guide at `/developers/website/`. Keep their Markdown pages in sync with the repository copies in `CONTRIBUTING.md` and `website/README.md`; adapt navigation links to stay within the website.
 
-The documentation follows `main`, which can include features newer than the latest release. Place an **Unreleased** note beside each unreleased feature or setting, stating that it is available when building from `main`. Check the feature against the latest release tag before removing the note. Keep download links and the displayed release version tied to the published release.
+The documentation follows the `pomni` branch. Mark features that only exist in source builds as **Unreleased**. Check the feature against the latest Pomni release before removing the note.
 
 ### Checking hand-written references
 
@@ -63,16 +63,18 @@ The documentation follows `main`, which can include features newer than the late
 
 ## Landing page
 
-`src/pages/index.astro` composes the sections in `src/components/landing/`: hero, the twelve feature sections (ordered most-important-first by the tag sequence in `index.astro`, layouts leading), CLI panel, testimonials, control-panel grid, trust, install, credits, sponsors, footer. The release version shown in the hero badge, the install section, and the JSON-LD structured data comes from the single constant in `src/data/site.ts`; the release helper updates that file together with `Info.plist` and refuses to prepare a release if they already differ. Credits wording stays honest: contributors *work at* the listed companies; the companies themselves don't endorse Pomni. The animated feature mockups live in `src/components/demos/` — each demo is scene markup plus a cue table driven by the shared runner in `src/scripts/demo-timeline.js`, with all motion done by CSS transitions on the tokens in `src/styles/demo-tokens.css`. Demos start when scrolled into view, loop with a rest, and honor `prefers-reduced-motion` by showing a static frame.
+`src/pages/index.astro` assembles the landing page from `src/components/landing/`. The hero points to the source build. Keep the version in `src/data/site.ts` in sync with `Info.plist`.
+
+The feature demos in `src/components/demos/` share a runner in `src/scripts/demo-timeline.js` and CSS transitions in `src/styles/demo-tokens.css`. They start when scrolled into view and show a static frame for visitors who prefer reduced motion.
 
 Check feature descriptions, demos and examples against the current build. The landing page links to the build instructions for this fork.
 
 ## Data files
 
-- `src/data/maintainers.ts`, `employers.ts`, `education.ts`, `contributors.ts` mirror the machine-generated credits block in the repository README (`<!-- contributors:start -->` … `<!-- contributors:end -->`). When crediting someone new, update both.
+- `src/data/maintainers.ts`, `employers.ts`, `education.ts` and `contributors.ts` credit the people listed in `docs/upstream-credits.md`. An affiliation does not imply that an employer endorses Pomni.
 - `src/data/reporters.ts` lists people whose bug reports led to fixes. The README has no copy, so this is the only file to update.
-- `src/data/sponsors.ts` mirrors the rank-ordered list in `Sources/Pomni/UI/SponsorsView.swift`; sponsor avatars in `public/credits/sponsors/` are copies of the app-bundled images in `Sources/Pomni/Resources/`.
-- Employer and education logos in `public/credits/` are self-hosted copies downloaded once from the README's logo URLs.
+- `src/data/sponsors.ts` lists upstream sponsors in rank order. Their avatars live in `public/credits/sponsors/` and ship only with the website.
+- Employer and education logos in `public/credits/` are self-hosted copies of the images linked in `docs/upstream-credits.md`.
 
 ## Brand assets
 

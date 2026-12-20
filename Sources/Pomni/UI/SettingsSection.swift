@@ -4,7 +4,7 @@
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, appearance, appTheming, bar, menuBar
+    case general, appearance, bar, menuBar
     case workspaces, layouts, monitors, appRules, overview, windowSwitcher
     case hotkeys, mouseTrackpad, commandPalette, launcher, quakeTerminal, diagnostics, advanced
 
@@ -49,12 +49,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 "Appearance",
                 "paintpalette",
                 "Choose how Pomni looks and moves."
-            )
-        case .appTheming:
-            Presentation(
-                "App Theming",
-                "paintbrush.pointed",
-                "Apps update the moment Pomni’s palette or macOS light and dark changes."
             )
         case .bar:
             Presentation(
@@ -168,7 +162,7 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
 
     var sections: [SettingsSection] {
         switch self {
-        case .app: [.general, .appearance, .appTheming]
+        case .app: [.general, .appearance]
         case .desktop: [.bar, .menuBar]
         case .windows: [.workspaces, .layouts, .monitors, .appRules, .overview, .windowSwitcher]
         case .input: [.hotkeys, .mouseTrackpad]

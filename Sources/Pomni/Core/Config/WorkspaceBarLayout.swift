@@ -31,12 +31,6 @@ struct WorkspaceBarLayout: Codable, Equatable {
         widgets?[name] ?? PomniWidget.builtins[name]
     }
 
-    var visibleWidgets: [PomniWidget] {
-        let names = items.map(\.rawValue) + (island?.items ?? []) + (island?.expanded ?? [])
-        let roots = names.compactMap(widget)
-        return roots + roots.flatMap { ($0.items ?? []).compactMap(widget) }
-    }
-
     var items: [Item] {
         leading + center + trailing
     }

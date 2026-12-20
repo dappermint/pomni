@@ -135,7 +135,7 @@ extension WMController {
     }
 
     func updateWorkspaceBarNotificationBadgeSettings() {
-        workspaceBarManager.syncNotificationBadges()
+        workspaceBarManager.updateNotificationBadgeTargets(surfaceReconciler.appliedScene.bars)
     }
 
     func refreshStatusBar() {
@@ -168,7 +168,6 @@ extension WMController {
     }
 
     func updateWorkspaceBarSettings(forceIconReload: Bool = false) {
-        if appThemeService != nil { appThemePaletteDidChange(appTheme) }
         updateWorkspaceBarNotificationBadgeSettings()
         workspaceBarManager.syncHoverPreview(controller: self, settings: settings)
         synchronizeWorkspaceBarIconOverrides(
@@ -211,7 +210,6 @@ extension WMController {
     }
 
     func updateWorkspaceBarAppearance() {
-        if appThemeService != nil { appThemePaletteDidChange(appTheme) }
         workspaceBarManager.updateAppearance()
     }
 

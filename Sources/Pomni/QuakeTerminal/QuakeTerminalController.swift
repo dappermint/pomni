@@ -209,6 +209,7 @@ final class QuakeTerminalController: NSObject {
     }
 
     func animateIn() {
+        if window == nil { setup() }
         guard let window else { return }
         guard !visible else { return }
 

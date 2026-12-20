@@ -355,6 +355,30 @@ final class WorkspaceSwipePreviewTests: XCTestCase {
         XCTAssertFalse(preview.isVisible)
     }
 
+    func testPendingWallpaperSurvivesFirstBeginAndNotifiesTheWaitingSwipe() async throws {
+        let image = try makeWallpaperImage()
+        let cache = OverviewWallpaperCache()
+        var loads = 0
+        cache.loadWallpaper = { _ in
+            loads += 1
+            return image
+        }
+        cache.desktopImageURL = { _ in nil }
+        let preview = WorkspaceSwipePreview(
+            ownedWindowRegistry: OwnedWindowRegistry(),
+            backdrop: WorkspaceSwipeBackdrop(wallpaperCache: cache),
+            hasCaptureAccess: { true }
+        )
+        defer { preview.release() }
+        let ready = expectation(description: "Wallpaper is ready for a retry")
+        preview.onFrameAvailable = { ready.fulfill() }
+        preview.prepare(source: [], destination: [], monitor: monitor)
+        XCTAssertFalse(preview.begin(source: [], destination: [], monitor: monitor))
+        await fulfillment(of: [ready], timeout: 2)
+        XCTAssertTrue(preview.begin(source: [], destination: [], monitor: monitor))
+        XCTAssertEqual(loads, 1)
+    }
+
     func testIdleStopsReuseWallpaperButVisiblePreviewStopRefreshesIt() throws {
         let image = try makeWallpaperImage()
         var captures = 0

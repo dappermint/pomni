@@ -82,7 +82,7 @@ Widget `color` accepts a palette role or a quoted hex colour. Clocks, labels and
 
 Set `island.items` to display a capsule near the top of each display with a visible bar. Set `island.expanded` to add a disclosure button. Both lists and drawer contents accept non-drawer widgets. A widget can appear in several lists, once per list. Omit `island` to hide the capsule.
 
-One sampler serves all displays. It reads the metrics used by the visible profiles, including their drawers and islands. CPU, memory and network refresh each second. Traffic counts active `en*` interfaces to avoid double-counting VPNs and bridges. Battery charge refreshes every 30 seconds. Sampling stops when no visible profile needs it.
+One sampler serves all displays. Only visible widgets request readings. A monitor inside a drawer or an island expansion starts sampling when you open it. Closing it stops any readings that no other widget needs. CPU, memory and network refresh each second. Traffic counts active `en*` interfaces to avoid double-counting VPNs and bridges. Battery charge refreshes every 30 seconds. CPU and network rates need two samples, so they may show a dash for the first second.
 
 ## Check your changes
 

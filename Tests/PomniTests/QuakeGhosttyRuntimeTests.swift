@@ -22,6 +22,16 @@ final class QuakeGhosttyRuntimeTests: XCTestCase {
         }
     }
 
+    func testSelectingGhosttyLeavesWindowUncreatedUntilFirstUse() {
+        let controller = WindowAdmissionTestSupport.controller(prefix: "QuakeLazyStart")
+        controller.settings.quakeTerminal.provider = .ghostty
+        controller.setQuakeTerminalEnabled(true)
+        controller.reloadQuakeTerminalAppearance()
+        XCTAssertEqual(controller.appliedQuakeTerminalSelection, .ghostty)
+        XCTAssertNil(controller.quakeTerminalController.window)
+        controller.setQuakeTerminalEnabled(false)
+    }
+
     func testConfigurationCreationFailureCanRetryWithoutCreatingSurfaceOrWindow() {
         let attempts = OSAllocatedUnfairLock(initialState: 0)
         var operations = QuakeGhosttyConfigOperations.live
@@ -32,7 +42,7 @@ final class QuakeGhosttyRuntimeTests: XCTestCase {
         let controller = makeController(configBuilder: QuakeGhosttyConfigBuilder(operations: operations))
 
         for expectedAttempts in 1 ... 2 {
-            XCTAssertFalse(controller.ghosttyRuntime.startIfNeeded(for: controller))
+            controller.toggle()
             XCTAssertEqual(attempts.withLock { $0 }, expectedAttempts)
             XCTAssertNil(controller.ghosttyRuntime.makeSurfaceView(for: controller))
             XCTAssertNil(controller.window)

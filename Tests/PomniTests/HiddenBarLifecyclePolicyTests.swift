@@ -107,8 +107,29 @@ final class HiddenBarLifecyclePolicyTests: XCTestCase {
     }
 
     @MainActor
+    func testEmptySelectionDoesNotObserveApplicationsAndRemovingLastItemStopsServices() {
+        let controller = WindowAdmissionTestSupport.controller(prefix: "HiddenBarEmptySelection")
+        let bar = controller.hiddenBarController
+        defer { bar.cleanup() }
+        bar.setup()
+        XCTAssertFalse(bar.isItemServiceRunningForTests)
+        XCTAssertFalse(bar.observation.hasRunningApplicationsObservationForTests)
+
+        controller.settings.hiddenBar.hiddenBundleIDs = ["test.example.MenuExtra"]
+        bar.applySettings()
+        XCTAssertTrue(bar.observation.hasRunningApplicationsObservationForTests)
+        XCTAssertTrue(bar.isItemServiceRunningForTests)
+
+        controller.settings.hiddenBar.hiddenBundleIDs = []
+        bar.applySettings()
+        XCTAssertFalse(bar.isItemServiceRunningForTests)
+        XCTAssertFalse(bar.observation.hasRunningApplicationsObservationForTests)
+    }
+
+    @MainActor
     func testDisableReleasesServicesAndReenableRestartsThem() {
         let controller = WindowAdmissionTestSupport.controller(prefix: "HiddenBarToggleServices")
+        controller.settings.hiddenBar.hiddenBundleIDs = ["test.example.MenuExtra"]
         let hiddenBar = controller.hiddenBarController
         hiddenBar.setup()
         XCTAssertTrue(hiddenBar.observation.hasRunningApplicationsObservationForTests)
@@ -127,6 +148,7 @@ final class HiddenBarLifecyclePolicyTests: XCTestCase {
     @MainActor
     func testWorkspaceBarOffReleasesServicesAndReenableRestartsThem() {
         let controller = WindowAdmissionTestSupport.controller(prefix: "HiddenBarWorkspaceBarToggle")
+        controller.settings.hiddenBar.hiddenBundleIDs = ["test.example.MenuExtra"]
         let hiddenBar = controller.hiddenBarController
         hiddenBar.setup()
         XCTAssertTrue(hiddenBar.isItemServiceRunningForTests)
@@ -148,6 +170,7 @@ final class HiddenBarLifecyclePolicyTests: XCTestCase {
     @MainActor
     func testCleanupRejectsQueuedObserverEventFromStoppedGeneration() async {
         let controller = WindowAdmissionTestSupport.controller(prefix: "HiddenBarObserverCleanup")
+        controller.settings.hiddenBar.hiddenBundleIDs = ["test.example.MenuExtra"]
         let hiddenBar = controller.hiddenBarController
         hiddenBar.setup()
         hiddenBar.performance.begin()
@@ -182,6 +205,7 @@ final class HiddenBarLifecyclePolicyTests: XCTestCase {
     @MainActor
     func testCleanupRejectsQueuedRunningApplicationsObserverEvent() async {
         let controller = WindowAdmissionTestSupport.controller(prefix: "HiddenBarRunningAppsObserverCleanup")
+        controller.settings.hiddenBar.hiddenBundleIDs = ["test.example.MenuExtra"]
         let hiddenBar = controller.hiddenBarController
         var refreshes = 0
         hiddenBar.observation.onRunningApplicationsRefreshForTests = { refreshes += 1 }
@@ -196,6 +220,7 @@ final class HiddenBarLifecyclePolicyTests: XCTestCase {
     @MainActor
     func testCleanupDropsQueuedRunningApplicationsRefreshWithoutBlockingLaterOnes() async throws {
         let controller = WindowAdmissionTestSupport.controller(prefix: "HiddenBarRunningAppsCleanup")
+        controller.settings.hiddenBar.hiddenBundleIDs = ["test.example.MenuExtra"]
         let hiddenBar = controller.hiddenBarController
         var refreshes = 0
         hiddenBar.observation.onRunningApplicationsRefreshForTests = { refreshes += 1 }

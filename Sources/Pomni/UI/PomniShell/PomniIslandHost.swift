@@ -107,7 +107,7 @@ struct PomniIslandView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Expand island")
-                .pomniPopover(isPresented: $expanded) {
+                .pomniPopover(isPresented: $expanded, readings: .init(items: items, layout: layout)) {
                     PomniDrawer(items: items, layout: layout, focus: focus)
                 }
             }

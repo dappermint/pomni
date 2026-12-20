@@ -5,18 +5,10 @@ import mark from '../../assets/brand/pomni.png';
 <section class="hero">
   <div class="container hero-inner">
     <img class="mark" src={mark.src} alt="" width="96" height="96" />
-    <h1>
-      Do what you love
-      <span class="tick" aria-label="easier, faster, better">
-        <span class="tw tw-1">easier.</span>
-        <span class="tw tw-2">faster.</span>
-        <span class="tw tw-3">better.</span>
-      </span>
-    </h1>
+    <h1>Pomni <span>Tiling for macOS</span></h1>
     <p class="sub">
-      Pomni brings the <b>Hyprland and Niri experience to macOS</b> — scrolling columns, BSP tiling, a built-in
-      Ghostty quake terminal, a unified command palette, and full IPC/CLI automation, with display-synced animations
-      and a native bar configured in YAML.
+      A lightweight fork of OmniWM. Scroll through columns or split your screen into tiles.
+      Arrange your workspace bar with <b>YAML or Nix</b>. No scripts required.
     </p>
     <div class="brew mono">
       <span>make setup && make build</span>
@@ -25,9 +17,9 @@ import mark from '../../assets/brand/pomni.png';
     </div>
     <div class="ctas">
       <a class="btn btn-primary" href="/guides/quick-start/">Get started</a>
-      <a class="btn btn-ghost" href="https://www.youtube.com/watch?v=SWzGMEKtdbI">Watch the demo ↗</a>
+      <a class="btn btn-ghost" href="/features/pomnishell/">Explore PomniShell</a>
     </div>
-    <p class="badges">Source build · macOS 26+ (Tahoe) · Apple Silicon · GPL-2.0-only · Free forever</p>
+    <p class="badges">Apple Silicon · macOS 26+ · Build from source on macOS 27 · GPL-2.0-only</p>
   </div>
 </section>
 
@@ -59,60 +51,9 @@ import mark from '../../assets/brand/pomni.png';
     animation: rise 700ms var(--ease-settle) 150ms both;
   }
 
-  .tick {
-    position: relative;
+  h1 span {
     display: block;
-    height: 1.15em;
-    overflow: hidden;
     color: var(--page-accent);
-  }
-
-  .tw {
-    position: absolute;
-    inset: 0;
-    font-weight: 650;
-    transform: translateY(1.1em);
-    opacity: 0;
-    animation: tickword 7.8s var(--ease-hand) infinite;
-  }
-
-  .tw-1 {
-    animation-delay: 400ms;
-  }
-
-  .tw-2 {
-    animation-delay: 3000ms;
-  }
-
-  .tw-3 {
-    animation-delay: 5600ms;
-  }
-
-  @keyframes tickword {
-    0% {
-      transform: translateY(1.1em);
-      opacity: 0;
-    }
-
-    3.2% {
-      transform: translateY(0);
-      opacity: 1;
-    }
-
-    33.3% {
-      transform: translateY(0);
-      opacity: 1;
-    }
-
-    36.5% {
-      transform: translateY(-1.1em);
-      opacity: 0;
-    }
-
-    100% {
-      transform: translateY(1.1em);
-      opacity: 0;
-    }
   }
 
   @keyframes rise {
@@ -187,15 +128,6 @@ import mark from '../../assets/brand/pomni.png';
     .ctas,
     .badges {
       animation: none;
-    }
-
-    .tw {
-      animation: none;
-    }
-
-    .tw-3 {
-      transform: none;
-      opacity: 1;
     }
   }
 </style>

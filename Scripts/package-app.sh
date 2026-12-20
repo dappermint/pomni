@@ -48,6 +48,10 @@ mkdir -p "$APP_DIR/Contents/Resources"
 
 cp "$EXECUTABLE" "$APP_DIR/Contents/MacOS/Pomni"
 cp "$CLI_EXECUTABLE" "$APP_DIR/Contents/MacOS/pomnictl"
+if [[ "$CONFIG" == "release" ]]; then
+  # Trim only the packaged copies before signing. Leave build products and dSYMs for debugging.
+  xcrun strip -S -x "$APP_DIR/Contents/MacOS/Pomni" "$APP_DIR/Contents/MacOS/pomnictl"
+fi
 cp "$ROOT_DIR/Info.plist" "$APP_DIR/Contents/Info.plist"
 if command -v plutil >/dev/null 2>&1; then
   plutil -replace POMNIGitHash -string "$(git -C "$ROOT_DIR" rev-parse --short HEAD 2>/dev/null || echo SNAPSHOT)" "$APP_DIR/Contents/Info.plist"

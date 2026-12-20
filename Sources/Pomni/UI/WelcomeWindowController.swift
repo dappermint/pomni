@@ -386,6 +386,10 @@ struct WelcomeView: View {
     private var setupForm: some View {
         @Bindable var setup = setup
         return VStack(alignment: .leading, spacing: 16) {
+            Text("Already using YAML or Nix? Choose Skip Setup to keep your current layout and shortcuts.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Picker("Starting setup", selection: Binding(get: { setup.preset.profile }, set: setup.select)) {
                 ForEach(WelcomeProfile.allCases) { profile in
                     VStack(alignment: .leading, spacing: 4) {

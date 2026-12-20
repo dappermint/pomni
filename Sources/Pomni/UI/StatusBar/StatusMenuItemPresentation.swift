@@ -13,7 +13,6 @@ extension StatusMenuItem {
         case .advanced: "Advanced"
         case .diagnostics: "Diagnostics"
         case .helpLinks: "Help & Links"
-        case .sponsors: "Omni Sponsors"
         }
     }
 
@@ -26,7 +25,6 @@ extension StatusMenuItem {
         case .advanced: "slider.horizontal.3"
         case .diagnostics: "stethoscope"
         case .helpLinks: "questionmark.circle"
-        case .sponsors: "sparkles"
         }
     }
 }

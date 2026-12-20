@@ -32,7 +32,6 @@ final class WorkspaceBarManager {
     var hoverPreview: WorkspaceBarHoverPreviewController?
     let shellRuntime = PomniShellRuntime()
     let notificationBadges: WorkspaceBarBadgeService
-    var notificationBadgeTargetsByMonitor: [Monitor.ID: Set<String>] = [:]
     private let motionPolicy: MotionPolicy
     private let surfaceCoordinator = SurfaceCoordinator.shared
     private var hiddenBarJoin: HiddenBarPanelPlacement.Join?
@@ -273,7 +272,6 @@ final class WorkspaceBarManager {
         controller?.mouseEventHandler.reconcileMouseMoveSubscription()
         shellRuntime.configure(.init(layouts: []))
         notificationBadges.stop()
-        notificationBadgeTargetsByMonitor.removeAll()
         hoverPreview?.dismiss()
         dragController.cancel()
         menuPresenter.cancel()

@@ -238,10 +238,6 @@ final class StatusMenuModel {
         controller?.commandHandler.openWelcome?()
     }
 
-    func openSponsors() {
-        controller?.openSponsorsWindow()
-    }
-
     func quit(terminate: @escaping @MainActor () -> Void = { NSApplication.shared.terminate(nil) }) {
         scheduleOnMainRunLoop(terminate)
     }

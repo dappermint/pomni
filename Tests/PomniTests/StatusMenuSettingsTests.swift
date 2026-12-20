@@ -48,14 +48,14 @@ final class StatusMenuSettingsTests: XCTestCase {
         let settings = StatusMenuSettings()
         settings.setMenuItem(.appRules, isVisible: false)
         settings.setMenuItem(.settings, isVisible: true)
-        settings.setMenuItem(.sponsors, isVisible: true)
+        settings.setMenuItem(.advanced, isVisible: true)
         settings.showMenuItems = false
         XCTAssertTrue(StatusMenuItem.allCases.allSatisfy { !settings.isMenuItemVisible($0) })
 
         settings.showMenuItems = true
         XCTAssertFalse(settings.isMenuItemVisible(.appRules))
         XCTAssertTrue(settings.isMenuItemVisible(.settings))
-        XCTAssertTrue(settings.isMenuItemVisible(.sponsors))
+        XCTAssertTrue(settings.isMenuItemVisible(.advanced))
     }
 
     func testHidingEveryMenuItemCollapsesTheSection() {
@@ -84,7 +84,7 @@ final class StatusMenuSettingsTests: XCTestCase {
     func testApplyKeepsOnlyNonEmptyHiddenControls() {
         let settings = StatusMenuSettings()
         let controls = [StatusMenuControl.bordersEnabled.rawValue, StatusMenuControl.hiddenBarEnabled.rawValue]
-        let items = [StatusMenuItem.sponsors.rawValue, StatusMenuItem.appRules.rawValue]
+        let items = ["sponsors", StatusMenuItem.appRules.rawValue]
         settings.apply(
             SettingsExport.StatusMenu(
                 showControls: false,
@@ -229,7 +229,7 @@ final class StatusMenuSettingsYAMLTests: XCTestCase {
         let defaults = SettingsExport.StatusMenu.defaults()
         let showControls = !(try XCTUnwrap(defaults.showControls))
         let controls = [StatusMenuControl.bordersEnabled.rawValue, StatusMenuControl.hiddenBarEnabled.rawValue]
-        let items = [StatusMenuItem.diagnostics.rawValue, StatusMenuItem.sponsors.rawValue]
+        let items = [StatusMenuItem.diagnostics.rawValue, "sponsors"]
         export.statusMenu.showControls = showControls
         export.statusMenu.hiddenControls = controls
         export.statusMenu.hiddenMenuItems = items

@@ -10,7 +10,7 @@ sidebar:
 Hidden Bar conceals selected menu-bar icons and lets you reach them from a panel:
 
 - Pick the apps to hide in **Settings → Menu Bar → Hidden Bar**.
-- Hidden Bar runs while the workspace bar is on; turning the bar off shows the hidden icons again.
+- Hidden Bar starts watching apps when you select the first icon to hide. Clear the list or turn off the workspace bar to restore the icons and stop the observers.
 - Right-click or Option-click the Pomni menu bar icon to open the Hidden Icons Bar.
 - **Pomni Menu** is the default for left clicks. The menu opens below the app’s icon and the strip stays open. If the app doesn’t expose its menu, you’ll see **Unavailable**.
 - To open an app’s own menu or popover every time, choose **Native Menu** under **Left Click** for that app in **Settings → Menu Bar → Hidden Bar**.

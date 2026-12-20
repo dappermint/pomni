@@ -69,7 +69,6 @@ extension WMController {
     }
 
     func configureSurfaceCallbacks() {
-        configureAppTheming()
         settings.focus.onParkingEdgeSettingsChange = { [weak self] in
             self?.surfaceReconciler.noteWorldChanged()
         }

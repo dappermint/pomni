@@ -128,6 +128,10 @@ final class OverviewController {
         windowSession.previewForHandle = { [weak thumbnailCapture] handle in
             thumbnailCapture?.preview(for: handle)
         }
+        wallpaperCache.onCapture = { [weak self] in
+            guard let self, state.isOpen else { return }
+            updateWindowDisplays()
+        }
         windowSession.wallpaperForDisplay = { [weak wallpaperCache] displayId, maxPixelSize in
             wallpaperCache?.image(for: displayId, maxPixelSize: maxPixelSize)
         }

@@ -1038,8 +1038,7 @@ private final class StatusMenuPanelFixture {
             .hiddenIcons,
             .settings,
             .appRules,
-            .checkForUpdates,
-            .sponsors
+            .checkForUpdates
         ] {
             model.settings.statusMenu.setMenuItem(item, isVisible: false)
         }

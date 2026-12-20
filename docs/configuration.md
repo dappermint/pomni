@@ -96,3 +96,9 @@ Use `dev = false` (the default) for the normal build. You can also put the setti
 The app reads built-in settings, then `defaults.yaml`, then `settings.yaml`. Mappings merge by key. A list replaces the whole earlier list. Remove a local key to follow the Nix value again. Set a field to `null` to use its built-in default even when Nix supplies a value.
 
 Settings edits rewrite the local document atomically and may change comments, formatting and key order. The app watches both files. If a change fails validation, the last valid settings stay active until you fix the problem and save again. Automatic checks for Pomni releases are off by default.
+
+## Upgrading an existing profile
+
+Pomni no longer writes themes to other applications. You can remove the old `appTheming` section. Pomni ignores it and preserves it when saving other settings. Existing theme files and backups stay where they are. Check for references in the other application's settings before deleting any generated files.
+
+The `sponsors` entry in `statusMenu.hiddenMenuItems` is also safe to remove. Upstream credits live on the website.

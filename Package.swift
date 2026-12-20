@@ -71,7 +71,9 @@ let package = Package(
             ],
             path: "Sources/Pomni",
             resources: [
-                .process("Resources")
+                .process("Resources/PomniLaunchLockup.pdf"),
+                .process("Resources/PomniStatusTemplate.pdf"),
+                .process("Resources/kitty-quake-control.py")
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

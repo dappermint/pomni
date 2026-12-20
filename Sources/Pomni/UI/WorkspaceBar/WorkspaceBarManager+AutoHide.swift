@@ -103,6 +103,7 @@ extension WorkspaceBarManager {
 
     func applyVisibility(_ visible: Bool, on monitorId: Monitor.ID) {
         guard let instance = barsByMonitor[monitorId] else { return }
+        if !visible { shellRuntime.removePopups(on: monitorId) }
         for panel in [instance.primary.panel, instance.secondary?.panel].compactMap(\.self)
             where panel.isVisible != visible
         {

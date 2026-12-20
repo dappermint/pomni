@@ -162,7 +162,6 @@ final class WMController {
     @ObservationIgnored
     lazy var footQuickAccessTerminal = makeFootQuickAccessTerminal()
 
-    @ObservationIgnored let appTheming = AppThemingHost()
     @ObservationIgnored
     lazy var commandPaletteController: CommandPaletteController = .init(motionPolicy: motionPolicy)
     @ObservationIgnored var windowSwitcherControllerStorage: WindowSwitcherController?
@@ -172,12 +171,6 @@ final class WMController {
         windowSwitcherControllerStorage = switcher
         return switcher
     }
-
-    @ObservationIgnored
-    private(set) lazy var sponsorsWindowController: SponsorsWindowController = .init(
-        motionPolicy: motionPolicy,
-        ownedWindowRegistry: ownedWindowRegistry
-    )
 
     @ObservationIgnored
     lazy var settingsWindowController = SettingsWindowController.shared

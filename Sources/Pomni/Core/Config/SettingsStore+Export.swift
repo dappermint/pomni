@@ -46,8 +46,7 @@ extension SettingsStore {
             launcher: launcher,
             commandPalette: commandPalette.export(),
             clipboard: clipboard.export(),
-            quakeTerminal: quakeTerminal.export(),
-            appTheming: appTheming.export()
+            quakeTerminal: quakeTerminal.export()
         )
         workspaces.exportBehavior(into: &export)
         exportWindowBehavior(into: &export)
@@ -84,6 +83,5 @@ extension SettingsStore {
 
         tabRailAppIcons = export.tabRailAppIcons
         tabRailMode = export.tabRailMode
-        appTheming.apply(export.appTheming)
     }
 }

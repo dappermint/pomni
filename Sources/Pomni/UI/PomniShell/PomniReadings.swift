@@ -40,13 +40,21 @@ struct PomniReadings: Equatable, Sendable {
         var metrics: Set<PomniWidget.Metric> = []
         var battery = false
 
-        init(layouts: [WorkspaceBarLayout]) {
+        init(layouts: [WorkspaceBarLayout] = []) {
             for layout in layouts {
-                for widget in layout.visibleWidgets {
-                    if widget.type == .monitor { metrics.formUnion(widget.metrics ?? PomniWidget.Metric.allCases) }
-                    if widget.type == .battery { battery = true }
-                }
+                for item in layout.items { include(layout.widget(item.rawValue)) }
+                for name in layout.island?.items ?? [] { include(layout.widget(name)) }
             }
+        }
+
+        init(items: [String], layout: WorkspaceBarLayout) {
+            for name in items { include(layout.widget(name)) }
+        }
+
+        private mutating func include(_ widget: PomniWidget?) {
+            guard let widget else { return }
+            if widget.type == .monitor { metrics.formUnion(widget.metrics ?? PomniWidget.Metric.allCases) }
+            if widget.type == .battery { battery = true }
         }
 
         var active: Bool {
@@ -54,7 +62,7 @@ struct PomniReadings: Equatable, Sendable {
         }
     }
 
-    struct Sampler {
+    struct Sampler: Sendable {
         private var ticks: CPUTicks?
         private var traffic: [String: Traffic] = [:]
         private var lastTime: TimeInterval = 0
@@ -68,6 +76,8 @@ struct PomniReadings: Equatable, Sendable {
                 let current = SystemStatsSampler.currentCPUTicks()
                 result.cpu = SystemStatsSampler.cpuUsage(previous: ticks, current: current)
                 ticks = current
+            } else {
+                ticks = nil
             }
             if demand.metrics.contains(.memory) {
                 let memory = SystemStatsSampler.memorySample()
@@ -79,6 +89,8 @@ struct PomniReadings: Equatable, Sendable {
                 result.down = rates?.down
                 result.up = rates?.up
                 traffic = current
+            } else {
+                traffic = [:]
             }
             if demand.battery {
                 if now >= nextBatteryRead {
@@ -130,25 +142,47 @@ struct PomniReadings: Equatable, Sendable {
 final class PomniShellRuntime {
     @ObservationIgnored weak var controller: WMController?
     @ObservationIgnored var onPopupChange: (() -> Void)?
-    @ObservationIgnored private var popups: [UUID: Monitor.ID] = [:]
+    private struct Popup: Equatable {
+        let monitor: Monitor.ID
+        let readings: PomniReadings.Demand
+    }
+
+    @ObservationIgnored private var popups: [UUID: Popup] = [:]
+    @ObservationIgnored private var barDemand = PomniReadings.Demand()
+    @ObservationIgnored private var sampler = PomniReadings.Sampler()
     private(set) var history: [PomniReadings] = []
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var demand = PomniReadings.Demand(layouts: [])
+    @ObservationIgnored private(set) var demand = PomniReadings.Demand()
 
     deinit { task?.cancel() }
 
     func configure(_ next: PomniReadings.Demand) {
+        guard barDemand != next else { return }
+        barDemand = next
+        updateSampling()
+    }
+
+    private func updateSampling() {
+        var next = barDemand
+        for popup in popups.values {
+            next.metrics.formUnion(popup.readings.metrics)
+            next.battery = next.battery || popup.readings.battery
+        }
         guard demand != next else { return }
         task?.cancel()
         task = nil
-        history = []
+        if demand.metrics.isDisjoint(with: next.metrics) {
+            history = []
+            sampler = PomniReadings.Sampler()
+        }
         demand = next
         guard next.active else { return }
-        task = Task.detached(priority: .utility) { [weak self] in
-            var sampler = PomniReadings.Sampler()
+        // Preserve the visible graphs and their baselines when a drawer requests another reading.
+        task = Task.detached(priority: .utility) { [weak self, sampler] in
+            var sampler = sampler
             while !Task.isCancelled {
                 let reading = sampler.sample(next)
-                await self?.receive(reading)
+                await self?.receive(reading, sampler: sampler)
                 do {
                     try await Task.sleep(for: .seconds(next.metrics.isEmpty ? 30 : 1), tolerance: .milliseconds(150))
                 } catch { return }
@@ -156,24 +190,29 @@ final class PomniShellRuntime {
         }
     }
 
-    private func receive(_ reading: PomniReadings) {
+    private func receive(_ reading: PomniReadings, sampler: PomniReadings.Sampler) {
         guard !Task.isCancelled else { return }
+        self.sampler = sampler
         if history.count == 32 { history.removeFirst() }
         history.append(reading)
     }
 
     func hasPopup(on monitor: Monitor.ID) -> Bool {
-        popups.values.contains(monitor)
+        popups.values.contains { $0.monitor == monitor }
     }
 
-    func setPopup(_ id: UUID, on monitor: Monitor.ID?) {
-        guard popups[id] != monitor else { return }
-        popups[id] = monitor
+    func setPopup(_ id: UUID, on monitor: Monitor.ID?, readings: PomniReadings.Demand = .init()) {
+        let popup = monitor.map { Popup(monitor: $0, readings: readings) }
+        guard popups[id] != popup else { return }
+        popups[id] = popup
+        updateSampling()
         onPopupChange?()
     }
 
     func removePopups(on monitor: Monitor.ID) {
-        popups = popups.filter { $0.value != monitor }
+        guard hasPopup(on: monitor) else { return }
+        popups = popups.filter { $0.value.monitor != monitor }
+        updateSampling()
     }
 
     func activate(_ widget: PomniWidget) {

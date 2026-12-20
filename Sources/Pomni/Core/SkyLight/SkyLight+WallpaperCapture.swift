@@ -5,15 +5,23 @@ import CoreGraphics
 import Foundation
 
 extension SkyLight {
-    func captureWallpaper(in frame: CGRect) -> CGImage? {
-        guard let capture = surfaces.captureWindowList,
-              let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]]
+    private nonisolated static let wallpaperQueue = DispatchQueue(label: "Pomni-Wallpaper", qos: .utility)
+
+    func captureWallpaper(in frame: CGRect) async -> CGImage? {
+        guard let capture = surfaces.captureWindowList, let connection = wallpaperCaptureConnection()
         else { return nil }
-        return Self.captureWallpaper(in: windows, frame: frame) { id in
-            var windowId = id
-            guard let images = capture(getMainConnectionID(), &windowId, 1, (1 << 11) | (1 << 9) | (1 << 19))?
-                .takeRetainedValue() else { return nil }
-            return Self.firstCapturedImage(in: images)
+        // Screen capture can block. Never queue it ahead of window metadata or input work.
+        return try? await Self.performWindowInfoQuery(on: Self.wallpaperQueue) {
+            guard let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]]
+            else { return nil }
+            return connection.performNow { cid in
+                Self.captureWallpaper(in: windows, frame: frame) { id in
+                    var windowId = id
+                    guard let images = capture(cid, &windowId, 1, (1 << 11) | (1 << 9) | (1 << 19))?
+                        .takeRetainedValue() else { return nil }
+                    return Self.firstCapturedImage(in: images)
+                }
+            }
         }
     }
 
@@ -21,7 +29,7 @@ extension SkyLight {
         wallpaperWindows(in: windows, frame: frame).first
     }
 
-    static func captureWallpaper(
+    nonisolated static func captureWallpaper(
         in windows: [[String: Any]],
         frame: CGRect,
         capture: (UInt32) -> CGImage?
@@ -34,7 +42,7 @@ extension SkyLight {
         return nil
     }
 
-    private static func wallpaperWindows(in windows: [[String: Any]], frame: CGRect) -> some Collection<(
+    private nonisolated static func wallpaperWindows(in windows: [[String: Any]], frame: CGRect) -> some Collection<(
         id: UInt32,
         frame: CGRect
     )> {
@@ -51,7 +59,7 @@ extension SkyLight {
         }
     }
 
-    private static func hasVisibleWallpaperContent(_ image: CGImage) -> Bool {
+    private nonisolated static func hasVisibleWallpaperContent(_ image: CGImage) -> Bool {
         switch image.alphaInfo {
         case .none,
              .noneSkipFirst,
@@ -72,7 +80,7 @@ extension SkyLight {
         }
     }
 
-    static func crop(_ image: CGImage, from windowFrame: CGRect, to frame: CGRect) -> CGImage? {
+    nonisolated static func crop(_ image: CGImage, from windowFrame: CGRect, to frame: CGRect) -> CGImage? {
         if windowFrame == frame { return image }
         guard covers(image, windowFrame) else {
             return covers(image, frame) ? image : nil
@@ -87,7 +95,7 @@ extension SkyLight {
         return image.cropping(to: rect)
     }
 
-    private static func covers(_ image: CGImage, _ rect: CGRect) -> Bool {
+    private nonisolated static func covers(_ image: CGImage, _ rect: CGRect) -> Bool {
         guard rect.width > 0 else { return false }
         let scale = CGFloat(image.width) / rect.width
         return scale >= 1 && abs(scale - scale.rounded()) < 0.01

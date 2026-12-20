@@ -97,6 +97,28 @@ final class WorkspaceBarNotificationBadgeIntegrationTests: XCTestCase {
         }
     }
 
+    func testTurningBadgesOffDropsTheTargetsAndReenablingUsesTheCurrentSnapshot() {
+        let service = WorkspaceBarBadgeService(
+            notificationCenter: NotificationCenter(),
+            read: { _, _ in DockBadgeReadResult() },
+            sleep: { _ in throw CancellationError() }
+        )
+        let (controller, manager) = makeManager(service: service)
+        defer {
+            controller.hasStartedServices = false
+            manager.cleanup()
+        }
+        let bars = [surface(tiled: [window("com.example.mail", id: 1)])]
+        manager.apply(bars)
+        XCTAssertEqual(service.bundleIDs, ["com.example.mail"])
+        controller.settings.workspaceBar.notificationBadges = .off
+        manager.updateNotificationBadgeTargets(bars)
+        XCTAssertTrue(service.bundleIDs.isEmpty)
+        controller.settings.workspaceBar.notificationBadges = .dot
+        manager.updateNotificationBadgeTargets([surface(tiled: [window("com.example.chat", id: 2)])])
+        XCTAssertEqual(service.bundleIDs, ["com.example.chat"])
+    }
+
     func testRemovingAllBarsClearsBadgeDemandAndLabels() async {
         let published = expectation(description: "Badge labels published")
         let service = WorkspaceBarBadgeService(

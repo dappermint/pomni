@@ -125,7 +125,8 @@ class NativeKitty:
         with patch.dict(sys.modules, self.modules()):
             spec = importlib.util.spec_from_file_location("pomni_kitty_control", HELPER_PATH)
             module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
+            with patch.object(sys, "dont_write_bytecode", True):
+                spec.loader.exec_module(module)
             return module
 
     def outer_rectangle(self, request):

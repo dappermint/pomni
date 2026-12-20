@@ -54,7 +54,7 @@ struct PomniShell: Codable, Equatable {
 
     static func validate(_ colors: [String: String], path: [any CodingKey]) throws {
         for (role, hex) in colors {
-            guard ThemeRole(name: role) != nil, NSColor(hex: hex) != nil else {
+            guard ThemeRole(rawValue: role) != nil, NSColor(hex: hex) != nil else {
                 throw DecodingError.dataCorrupted(.init(
                     codingPath: path + [DynamicCodingKey(role)],
                     debugDescription: "Expected a colour role and a quoted #RRGGBB or #RRGGBBAA value."
@@ -127,7 +127,7 @@ struct PomniWidget: Codable, Equatable {
         if let metrics, metrics.isEmpty || Set(metrics).count != metrics.count {
             throw reject("Choose each monitor metric at most once and include at least one.")
         }
-        if let color, ThemeRole(name: color) == nil, NSColor(hex: color) == nil {
+        if let color, ThemeRole(rawValue: color) == nil, NSColor(hex: color) == nil {
             throw reject("Expected a palette role or a quoted hex colour.")
         }
         if type == .label, text == nil { throw reject("A label needs text.") }

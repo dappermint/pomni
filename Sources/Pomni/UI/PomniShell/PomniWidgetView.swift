@@ -77,7 +77,7 @@ struct PomniWidgetView: View {
         case .drawer:
             Button { open.toggle() } label: { caption }
                 .buttonStyle(.plain)
-                .pomniPopover(isPresented: $open) {
+                .pomniPopover(isPresented: $open, readings: .init(items: widget.items ?? [], layout: layout)) {
                     PomniDrawer(items: widget.items ?? [], layout: layout, focus: focus)
                 }
         case .separator:
@@ -129,11 +129,12 @@ struct PomniDrawer: View {
     }
 }
 
-private struct PomniClock: View {
+struct PomniClock: View {
     let widget: PomniWidget
 
     var body: some View {
-        TimelineView(.periodic(from: Date(timeIntervalSince1970: 0), by: includesSeconds ? 1 : 60)) { time in
+        let formatter = formatter
+        TimelineView(.periodic(from: Date(timeIntervalSince1970: 0), by: Self.interval(for: widget.format))) { time in
             Text(time.date, formatter: formatter)
                 .monospacedDigit()
                 .minimumScaleFactor(0.8)
@@ -141,8 +142,14 @@ private struct PomniClock: View {
         .help(widget.timeZone ?? TimeZone.current.identifier)
     }
 
-    private var includesSeconds: Bool {
-        widget.format?.contains(where: { "sSA".contains($0) }) == true
+    static func interval(for format: String?) -> TimeInterval {
+        // DateFormatter quotes literal text. A caption like "San Francisco" needs no second ticks.
+        var quoted = false
+        for character in format ?? "HH:mm" {
+            if character == "'" { quoted.toggle() }
+            if !quoted, "sSA".contains(character) { return 1 }
+        }
+        return 60
     }
 
     private var formatter: DateFormatter {

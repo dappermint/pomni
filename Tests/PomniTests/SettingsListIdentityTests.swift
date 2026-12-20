@@ -27,14 +27,21 @@ final class SettingsListIdentityTests: XCTestCase {
     func testEntriesWithoutIDsCanBeLocatedByTheirNativeIDsAfterAnotherLoad() throws {
         let source = #"""
         launcher: {entries: [{name: Editor}]}
-        appTheming: {custom: [{name: Palette}]}
         """#
         let bytes = Data(source.utf8)
         let first = try SettingsDocument(bytes)
         let second = try SettingsDocument(bytes)
         let launcherID = try XCTUnwrap(first.export.launcher.entries.first?.id)
-        let themeID = try XCTUnwrap(first.export.appTheming.custom.first?.id)
         XCTAssertEqual(second.export.launcher.entries.first?.id, launcherID)
-        XCTAssertEqual(second.export.appTheming.custom.first?.id, themeID)
+    }
+
+    func testRetiredAppThemingDataIsPreservedWithoutReenablingExports() throws {
+        let source = Data("appTheming: {custom: [{name: Old, enabled: true}]}".utf8)
+        let first = try SettingsDocument(source)
+        XCTAssertNil(try SettingsValue.fields(of: first.export)["appTheming"])
+        var settings = first.export
+        settings.animationsEnabled.toggle()
+        let edited = try first.updating(from: first.export, to: settings)
+        XCTAssertEqual(try SettingsDocument(edited.data).value["appTheming"], first.value["appTheming"])
     }
 }

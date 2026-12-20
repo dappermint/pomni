@@ -242,16 +242,8 @@ struct StatusMenuFooterView: View {
     let model: StatusMenuModel
 
     var body: some View {
-        VStack(spacing: 0) {
-            if model.isMenuItemVisible(.sponsors) {
-                MenuActionRow(icon: "sparkles", label: "Omni Sponsors") {
-                    model.openSponsors()
-                }
-                MenuDivider()
-            }
-            MenuActionRow(icon: "power", label: "Quit Pomni", isDestructive: true) {
-                model.quit()
-            }
+        MenuActionRow(icon: "power", label: "Quit Pomni", isDestructive: true) {
+            model.quit()
         }
     }
 }

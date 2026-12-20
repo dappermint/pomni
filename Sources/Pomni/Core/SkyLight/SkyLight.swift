@@ -33,6 +33,12 @@ final class SkyLight {
 
     private var deferredWindowInfoConnection: WindowInfoConnection?
     private var immediateWindowInfoConnection: WindowInfoConnection?
+    private var wallpaperConnection: WindowInfoConnection?
+
+    func wallpaperCaptureConnection() -> WindowInfoConnection? {
+        if wallpaperConnection == nil { wallpaperConnection = makeWindowInfoConnection() }
+        return wallpaperConnection
+    }
 
     private let capabilitySymbols: [String]
     let screencaptureSelectionExclusionKey = "IgnoreForScreencaptureWindowSelection" as CFString
@@ -93,6 +99,7 @@ final class SkyLight {
     func stopWindowInfoQueries() {
         deferredWindowInfoConnection = nil
         immediateWindowInfoConnection = nil
+        wallpaperConnection = nil
     }
 
     final class WindowInfoConnection: Sendable {
@@ -145,13 +152,14 @@ final class SkyLight {
     )
 
     nonisolated static func performWindowInfoQuery<Result: Sendable>(
+        on queue: DispatchQueue = windowInfoQueue,
         _ read: @escaping @Sendable () -> Result?
     ) async throws -> Result? {
         try Task.checkCancellation()
         let job = RunLoopJob()
         let result = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                windowInfoQueue.async {
+                queue.async {
                     let result = job.isCancelled ? nil : autoreleasepool(invoking: read)
                     continuation.resume(returning: result)
                 }

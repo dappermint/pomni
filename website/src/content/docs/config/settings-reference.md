@@ -393,9 +393,9 @@ Contents of the Pomni status menu panel (the dropdown on Pomni's menu bar item).
 | --- | --- | --- | --- |
 | `showControls` | boolean | `true` | Master switch for the CONTROLS grid and its help card. |
 | `showControlHelp` | boolean | `true` | Shows the description card under the controls grid. Has no effect while `showControls` is off. |
-| `showMenuItems` | boolean | `true` | Master switch for Pomni's own rows: Show Hidden Icons, Settings, App Rules, Check for Updates…, Advanced, Diagnostics, Help & Links, Omni Sponsors. Quit Pomni always stays. |
+| `showMenuItems` | boolean | `true` | Master switch for Pomni's own rows: Show Hidden Icons, Settings, App Rules, Check for Updates…, Advanced, Diagnostics, Help & Links. Quit Pomni always stays. |
 | `hiddenControls` | string array | `[]` | Control tiles to hide individually: `bordersEnabled`, `workspaceBarEnabled`, `preventSleepEnabled`, `focusFollowsMouse`, `focusCrossesMonitorAtEdge`, `moveMouseToFocusedWindow`, `focusFollowsWindowToMonitor`, `moveCrossesMonitorAtEdge`, `mouseWarpEnabled`, `hiddenBarEnabled`, `inactiveDimmingEnabled`. |
-| `hiddenMenuItems` | string array | `[]` | Pomni rows to hide individually: `hiddenIcons`, `settings`, `appRules`, `checkForUpdates`, `advanced`, `diagnostics`, `helpLinks`, `sponsors`. |
+| `hiddenMenuItems` | string array | `[]` | Pomni rows to hide individually: `hiddenIcons`, `settings`, `appRules`, `checkForUpdates`, `advanced`, `diagnostics`, `helpLinks`. |
 
 The master switches and the per-item arrays are independent: turning a master off hides the group without changing the individual choices, so turning it back on restores exactly the previous selection. Unknown ids are ignored.
 
@@ -551,31 +551,6 @@ Optional. When present, Pomni sends the position and an explicit width and heigh
 | `position` | string | `"top"` | Panel position: `top`, `bottom`, `left`, `right`, `center`. |
 | `widthPercent` | float | `100.0` | Width as a percentage of the panel's area (`10`–`100`). |
 | `heightPercent` | float | `50.0` | Height as a percentage of the panel's area (`10`–`100`). |
-
-## appTheming
-
-[App theming](/features/app-theming/). Every table is optional; when absent, nothing is themed.
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `terminalColors` | string | `"palette"` | How terminal colors 1 to 6 and 9 to 14 are made: `palette` follows an accent-only palette such as the wallpaper's (a theme with its own hues keeps them), `standard` keeps standard hues tinted toward the accent. See [terminal colors](/features/app-theming/#terminal-colors). |
-| `ghostty.enabled` | boolean | `false` | Writes `pomni-light` and `pomni-dark` to `ghostty/themes/` in your config folder and reloads Ghostty when the palette changes. |
-| `kitty.enabled` | boolean | `false` | Writes kitty's `light-theme.auto.conf` and `dark-theme.auto.conf` and reloads kitty with `SIGUSR1`. |
-| `neovim.enabled` | boolean | `false` | Writes the `pomni.lua` base16 module, with light and dark palettes chosen by Neovim's `background`, to `nvim/lua/` in your config folder, plus `nvim/colors/pomni.lua`, and reloads running Neovim with `SIGUSR1`. See [Neovim](/features/app-theming/#neovim). |
-
-### appTheming.custom
-
-An array of tables, one per custom template.
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `id` | string | generated | Identifies the template's status and state. |
-| `name` | string | `""` | Shown in Settings. |
-| `enabled` | boolean | `false` | Renders the template. |
-| `template` | string | `""` | Path of the template file; `~/` is your home folder. |
-| `darkTemplate` *(optional)* | string | unset | Template used in dark mode instead of `template`. |
-| `output` | string | `""` | File to write, inside `~/.config` (or `$XDG_CONFIG_HOME`) or `~/Library/Application Support`. |
-| `reload` | string | `"none"` | After writing the template output, use `"ghostty"` or `"kitty"` to reload that app, or `"none"` to skip reloading. |
 
 ## scratchpads
 
