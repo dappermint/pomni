@@ -43,7 +43,8 @@ struct CommandPaletteResultsView: View {
                     onSelect: {
                         controller.selectedItemID = .window(item.id)
                         controller.selectCurrent()
-                    }
+                    },
+                    shortcuts: controller.shortcuts
                 )
                 .id(CommandPaletteSelectionID.window(item.id))
             }
@@ -51,13 +52,13 @@ struct CommandPaletteResultsView: View {
             ForEach(controller.filteredMenuItems) { item in
                 CommandPaletteMenuRow(
                     item: item,
-                    isSelected: controller.selectedItemID == .menu(item.id)
+                    isSelected: controller.selectedItemID == .menu(item.id),
+                    onSelect: {
+                        controller.selectedItemID = .menu(item.id)
+                        controller.selectCurrent()
+                    }
                 )
                 .id(CommandPaletteSelectionID.menu(item.id))
-                .onTapGesture {
-                    controller.selectedItemID = .menu(item.id)
-                    controller.selectCurrent()
-                }
             }
         case .clipboard:
             ForEach(controller.filteredClipboardItems) { item in

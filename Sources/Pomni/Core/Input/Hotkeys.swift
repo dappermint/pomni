@@ -10,6 +10,16 @@ import IOKit.hidsystem
 final class HotkeyCenter {
     var onCommand: ((HotkeyInvocation) -> Void)?
     var isMouseButtonCaptured: ((Int64) -> Bool)?
+    var onWindowGestureEscape: (() -> Void)? {
+        didSet {
+            guard isRunning else { return }
+            if onWindowGestureEscape != nil, hyperTriggerTap == nil {
+                _ = setupHyperTriggerTapIfNeeded()
+            }
+            updateEventTapEnablement()
+        }
+    }
+
     var onWindowSwitcherAction: ((WindowSwitcherAction, UInt64) -> Void)?
     var onKeyboardModeChange: ((KeyboardModeKind) -> Void)?
     var isKeyboardModeArmingBlocked: (() -> Bool)?

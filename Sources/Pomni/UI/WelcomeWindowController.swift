@@ -158,7 +158,7 @@ final class WelcomeWindowController {
         presenter.present(
             title: "Welcome to Pomni",
             styleMask: styleMask,
-            contentSize: WelcomeView.minimumSize,
+            contentSize: WelcomeView.initialSize,
             minSize: NSWindow.frameRect(
                 forContentRect: NSRect(origin: .zero, size: WelcomeView.minimumSize),
                 styleMask: styleMask
@@ -213,7 +213,8 @@ struct WelcomeView: View {
     @State private var displayCount = Monitor.current().count
     @AccessibilityFocusState private var headingFocused: Bool
 
-    static let minimumSize = NSSize(width: 620, height: 721)
+    static let initialSize = NSSize(width: 620, height: 721)
+    static let minimumSize = NSSize(width: 620, height: 520)
     private static let quickStartURL =
         URL(string: "https://github.com/dappermint/pomni/blob/HEAD/website/src/content/docs/guides/quick-start.md")
 

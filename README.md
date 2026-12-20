@@ -8,7 +8,9 @@ Pomni is a lightweight tiling window manager for Apple Silicon Macs, forked from
 
 ## Build Pomni
 
-Use an Apple Silicon Mac with macOS 27, Xcode 27, [swiftly](https://www.swift.org/install/macos/) and a Nix installation with flakes enabled. To build from source, run
+Pomni runs on Apple Silicon with macOS 26 or later. Hidden Bar concealment requires macOS 27 or later and Full Disk Access.
+
+Building from source requires macOS 27, Xcode 27, [swiftly](https://www.swift.org/install/macos/) and a Nix installation with flakes enabled. To build from source, run
 
 ```sh
 git clone https://github.com/dappermint/pomni.git

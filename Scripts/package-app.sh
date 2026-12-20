@@ -67,7 +67,12 @@ fi
 cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 mkdir -p "$APP_DIR/Contents/Resources/Licenses"
 cp "$ROOT_DIR/Resources/Licenses/"*.txt "$APP_DIR/Contents/Resources/Licenses/"
-cp -R "$BUILD_DIR/Pomni_Pomni.bundle" "$APP_DIR/Contents/Resources/"
+# Incremental SwiftPM builds can retain resources removed from the manifest.
+BUNDLE="Pomni_Pomni.bundle/Contents"
+DEST="$APP_DIR/Contents/Resources/$BUNDLE"
+mkdir -p "$DEST/Resources"
+cp "$BUILD_DIR/$BUNDLE/Info.plist" "$DEST/"
+cp "$BUILD_DIR/$BUNDLE/Resources/"{PomniStatusTemplate.pdf,kitty-quake-control.py} "$DEST/Resources/"
 
 if command -v plutil >/dev/null 2>&1; then
   plutil -lint "$APP_DIR/Contents/Info.plist" >/dev/null

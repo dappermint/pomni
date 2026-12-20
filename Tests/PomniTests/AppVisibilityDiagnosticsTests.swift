@@ -165,6 +165,11 @@ final class AppVisibilityDiagnosticsTests: XCTestCase {
         XCTAssertTrue(report.contains("token=881006:881107 cachedTitle=\"\(String(repeating: "x", count: 256))\""))
         XCTAssertFalse(report.contains(String(repeating: "x", count: 257)))
         XCTAssertTrue(report.contains("token=881007:881108 cachedTitle=unknown"))
+        let preview = try XCTUnwrap(DiagnosticsSummary.decodeHeader(Data(report.utf8))).text
+        XCTAssertTrue(preview.contains("Tracked windows: 3"))
+        for value in ["build", String(repeating: "x", count: 256), "com.apple.finder", "881006"] {
+            XCTAssertFalse(preview.contains(value))
+        }
     }
 
     func testReportSurfacesStaleProjectionExclusionsWithoutManagedWindows() throws {

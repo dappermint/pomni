@@ -77,6 +77,16 @@ struct ResizeEdge: OptionSet, Hashable, CustomStringConvertible {
 }
 
 struct InteractiveResize {
+    struct Origin {
+        let columnId: NodeId
+        let sizing: NiriContainerSizingState
+        let fittedWidth: CGFloat?
+        let fittedHeight: CGFloat?
+        let secondary: WeightedSize
+        let manualCount: Int?
+        let shrinkToFit: Bool
+    }
+
     enum WindowBaseline {
         case fixedPixels(CGFloat)
         case weight(CGFloat)
@@ -99,6 +109,8 @@ struct InteractiveResize {
     let orientation: Monitor.Orientation
 
     let originalViewOffset: CGFloat?
+
+    var origin: Origin?
 }
 
 struct ResizeConfiguration {

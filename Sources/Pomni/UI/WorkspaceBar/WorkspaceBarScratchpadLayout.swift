@@ -35,7 +35,7 @@ enum WorkspaceBarScratchpadLayout {
         barHeight: CGFloat
     ) -> CGFloat {
         guard !items.isEmpty else { return 0 }
-        let itemHeight = max(16, barHeight - 4)
+        let itemHeight = max(20, barHeight - 4)
         let iconSize = WorkspaceBarIconMetrics(itemHeight: itemHeight).window
         return items.reduce(0) { width, item in
             width + estimatedWidth(of: item, iconSize: iconSize)
@@ -46,7 +46,7 @@ enum WorkspaceBarScratchpadLayout {
         of item: WorkspaceBarScratchpadItem,
         iconSize: CGFloat
     ) -> CGFloat {
-        let fontSize = max(9, iconSize * 0.6)
+        let fontSize = max(10, iconSize * 0.6)
         let font = NSFont.systemFont(ofSize: fontSize, weight: .medium)
         let labelWidth = (item.name as NSString).size(withAttributes: [.font: font]).width
         switch item.presentation {

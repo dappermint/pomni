@@ -116,19 +116,19 @@ extension CommandPaletteController {
         case .movedToWorkspace:
             "Window moved to the empty workspace."
         case .moveFailed:
-            "Could not move this window into the empty workspace. Press Enter to focus it instead."
+            "Could not move this window into the empty workspace. Press Return to focus it instead."
         case .noAnchor:
-            "This workspace is not empty. Focus a managed window here before using Shift-Enter."
+            "Focus a managed window on this workspace before summoning another window."
         case .selfSummon:
             "A window cannot be summoned beside itself. Choose a different marked window."
         case .hiddenTarget:
-            "This app is hidden. Press Enter to unhide and focus it; Shift-Enter cannot summon it."
+            "This app is hidden. Press Return to unhide and focus it."
         case .staleTarget:
             "This marked window is no longer available. Search again for a current result."
         case .unsupportedLayout:
-            "Summon right is not supported by the current layout. Press Enter to focus this window instead."
+            "Summon right is not supported by the current layout. Press Return to focus this window instead."
         case .actionFailed:
-            "Could not summon this window right now. Press Enter to focus it instead."
+            "Could not summon this window right now. Press Return to focus it instead."
         }
     }
 
@@ -157,13 +157,13 @@ extension CommandPaletteController {
         }
 
         if wmController.workspaceManager.isAppHidden(pid: token.pid) {
-            return "This app is hidden. Press Enter to unhide and focus it; Shift-Enter cannot summon it."
+            return "This app is hidden. Press Return to unhide and focus it."
         }
         guard let anchor = focusSession.summonAnchor,
               wmController.workspaceManager.entry(for: anchor.token) != nil
         else {
             return "Summon right is unavailable. Focus a managed window in the active workspace first."
         }
-        return "This window cannot be summoned right now. Press Enter to focus it instead."
+        return "This window cannot be summoned right now. Press Return to focus it instead."
     }
 }

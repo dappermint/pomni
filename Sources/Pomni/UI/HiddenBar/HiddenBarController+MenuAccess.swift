@@ -17,6 +17,27 @@ extension HiddenBarController {
         )
     }
 
+    func temporarilyReveal(_ bundleID: String, ownerPID: pid_t, withMenuAccess: Bool = false) -> Bool {
+        guard settings.effectiveHiddenBarEnabled, hider.available else { return false }
+        let hidden = Set(settings.hiddenBar.hiddenBundleIDs)
+        let snapshot = HiddenBarRunningAppsSnapshot.current()
+        guard hidden.contains(bundleID),
+              snapshot.candidates.contains(where: { $0.bundleID == bundleID && $0.pid == ownerPID })
+        else { return false }
+
+        guard takeMenuAccessForReveal(required: withMenuAccess) else { return false }
+        temporarilyRevealed.insert(bundleID)
+        capture.reconcile(
+            snapshot: snapshot,
+            captureBundleIDs: []
+        )
+        guard hider.isRevealed(bundleID) else {
+            temporarilyRevealed.remove(bundleID)
+            return false
+        }
+        return true
+    }
+
     func resolveRevealedItems(
         for bundleID: String,
         owner: HiddenBarActivationOwner,

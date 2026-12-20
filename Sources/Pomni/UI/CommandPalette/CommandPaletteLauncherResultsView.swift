@@ -188,6 +188,7 @@ struct CommandPaletteLauncherResultsView: View {
             onSelect: { onSelect(selection) },
             onActivate: { onActivate(selection) }
         )
+        .accessibilityHint("Opens the application")
         .id(selection)
         .task(id: taskID) {
             icons.loadApplicationIcon(for: item, points: points, scale: scale)
@@ -223,6 +224,10 @@ struct CommandPaletteLauncherResultsView: View {
             nameLineLimit: 2,
             onSelect: { onSelect(selection) },
             onActivate: { onActivate(selection) }
+        )
+        .accessibilityHint(
+            item
+                .isDirectory ? String(localized: "Opens the folder") : String(localized: "Opens the file")
         )
         .id(selection)
         .task(id: taskID) {

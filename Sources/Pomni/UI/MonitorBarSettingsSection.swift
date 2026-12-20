@@ -30,10 +30,14 @@ struct MonitorBarSettingsSection: View {
                 onChange: { newValue in updateSetting { $0.enabled = newValue } },
                 onReset: { updateSetting { $0.enabled = nil } }
             )
+            .id("Enable Workspace Bar")
             .disabled(!settings.workspaceBar.enabled)
 
+            SettingsCaption("Choose All Displays to change notification badges.")
+                .id("Notification Badges")
+
             if !settings.workspaceBar.enabled {
-                Text("Enable the global Workspace Bar to use monitor settings.")
+                Text("Enable Workspace Bar for All Displays before customizing an individual display.")
                     .foregroundStyle(.secondary)
             }
 
@@ -77,6 +81,7 @@ struct MonitorBarSettingsSection: View {
                 onChange: { newValue in updateSetting { $0.autoHide = newValue } },
                 onReset: { updateSetting { $0.autoHide = nil } }
             )
+            .id("Auto-Hide")
 
             OverridableToggle(
                 label: String(localized: "Reserve Space for Workspace Bar"),
@@ -98,6 +103,7 @@ struct MonitorBarSettingsSection: View {
                 onChange: { newValue in updateSetting { $0.notchMode = newValue } },
                 onReset: { updateSetting { $0.notchMode = nil } }
             )
+            .id("Notch Mode")
             .help(
                 "Move below the menu bar, place it to the right of the notch (centered on displays without a notch), split around it, or fill the area to its left, covering application menus. Without a notch, Fill Left covers the left half of the menu bar. Notch modes are ignored at Bottom, Left, and Right."
             )
@@ -125,6 +131,7 @@ struct MonitorBarSettingsSection: View {
                 onChange: { newValue in updateSetting { $0.position = newValue } },
                 onReset: { updateSetting { $0.position = nil } }
             )
+            .id("Position")
 
             OverridablePicker(
                 label: String(localized: "Window Level"),
@@ -172,6 +179,7 @@ struct MonitorBarSettingsSection: View {
                 onChange: { newValue in updateSetting { $0.height = newValue } },
                 onReset: { updateSetting { $0.height = nil } }
             )
+            .id("Bar Thickness")
 
             OverridableSlider(
                 label: String(localized: "Background Opacity"),
@@ -183,6 +191,7 @@ struct MonitorBarSettingsSection: View {
                 onChange: { newValue in updateSetting { $0.backgroundOpacity = newValue } },
                 onReset: { updateSetting { $0.backgroundOpacity = nil } }
             )
+            .id("Background Opacity")
 
             OverridableSlider(
                 label: String(localized: "Inactive Icon Opacity"),

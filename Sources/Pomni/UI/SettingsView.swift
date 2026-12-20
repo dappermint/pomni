@@ -34,15 +34,14 @@ struct SettingsView: View {
         .environment(navigation)
         .environment(settings)
         .frame(minWidth: 760, minHeight: 560)
-        .confirmationDialog("Discard unsaved changes?", isPresented: Binding(
-            get: { navigation.pendingRoute != nil },
-            set: { if !$0 { navigation.cancelNavigation() } }
-        )) {
-            Button("Discard Changes", role: .destructive) { navigation.discardAndNavigate() }
-            Button("Cancel", role: .cancel) { navigation.cancelNavigation() }
-        } message: {
-            Text("You have unsaved changes to this app rule.")
-        }
+        .confirmRuleChanges(
+            isPresented: Binding(
+                get: { navigation.pendingRoute != nil },
+                set: { if !$0 { navigation.cancelNavigation() } }
+            ),
+            state: navigation.ruleEditorState, controller: controller,
+            onCancel: navigation.cancelNavigation, proceed: navigation.finishPendingNavigation
+        )
         .task { controller.refreshDiagnosticsIssues() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             controller.refreshDiagnosticsIssues()

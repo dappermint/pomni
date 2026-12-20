@@ -139,21 +139,31 @@ final class WMController {
         return controller
     }()
 
-    @ObservationIgnored
-    private(set) lazy var quakeTerminalController: QuakeTerminalController = .init(
-        settings: settings,
-        motionPolicy: motionPolicy,
-        captureRestoreTarget: { [weak self] in
-            guard let self else { return nil }
-            return self.captureQuakeTerminalRestoreTarget()
-        },
-        restoreFocusTarget: { [weak self] target in
-            self?.restoreQuakeTerminalFocus(to: target)
-        },
-        focusedWindowScreenProvider: { [weak self] in
-            self?.focusedManagedWindowScreenForQuakeTerminal()
-        }
-    )
+    @ObservationIgnored private(set) var quakeTerminalControllerStorage: QuakeTerminalController?
+    var needsTerminalQuitConfirmation: Bool {
+        quakeTerminalControllerStorage?.needsConfirmQuit ?? false
+    }
+
+    var quakeTerminalController: QuakeTerminalController {
+        if let quakeTerminalControllerStorage { return quakeTerminalControllerStorage }
+        let terminal = QuakeTerminalController(
+            settings: settings,
+            motionPolicy: motionPolicy,
+            captureRestoreTarget: { [weak self] in
+                guard let self else { return nil }
+                return self.captureQuakeTerminalRestoreTarget()
+            },
+            restoreFocusTarget: { [weak self] target in
+                self?.restoreQuakeTerminalFocus(to: target)
+            },
+            focusedWindowScreenProvider: { [weak self] in
+                self?.focusedManagedWindowScreenForQuakeTerminal()
+            }
+        )
+        quakeTerminalControllerStorage = terminal
+        return terminal
+    }
+
     @ObservationIgnored
     var appliedQuakeTerminalSelection: QuakeTerminalProvider?
     @ObservationIgnored

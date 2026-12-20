@@ -24,7 +24,7 @@ class CIWorkflowTests(unittest.TestCase):
         triggers = self.ci.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
         ignored = "paths-ignore: ['docs/**', 'website/**', '*.md']"
         self.assertIn(f"  pull_request:\n    {ignored}\n", triggers)
-        self.assertIn(f"  push:\n    branches: [main, '**-release']\n    {ignored}\n", triggers)
+        self.assertIn(f"  push:\n    branches: [pomni, main, '**-release']\n    {ignored}\n", triggers)
         self.assertIn("  workflow_dispatch:\n    inputs:\n      pr_number:\n", triggers)
         self.assertIn("        required: false\n        type: string\n", triggers)
         self.assertNotIn("head_sha:", triggers)
@@ -140,14 +140,14 @@ class CIWorkflowTests(unittest.TestCase):
         self.assertIn('if [[ "$EVENT" == pull_request ]]; then\n            git diff --name-only "$BASE...$HEAD"', changes)
         self.assertIn('python3 Scripts/ci_test_plan.py "$EVENT" >> "$GITHUB_OUTPUT"', changes)
 
-    def test_cache_writes_are_main_push_only(self):
+    def test_cache_writes_are_pomni_and_main_push_only(self):
         self.assertIn("\ncache-mode: read\n", self.ci)
         writers = {name for name, job in self.jobs.items()
                    if any(value in job for value in ("cache-mode: write", "actions/cache/save@", "save-release-downloads: true"))}
         self.assertEqual(writers, {"cache-dependencies"})
         cache = self.jobs["cache-dependencies"]
         condition = re.findall(r"^    if: (.+)$", cache, re.MULTILINE)[0]
-        self.assertEqual(condition, "github.event_name == 'push' && github.ref == 'refs/heads/main'")
+        self.assertEqual(condition, "github.event_name == 'push' && (github.ref == 'refs/heads/pomni' || github.ref == 'refs/heads/main')")
         self.assertIn("    cache-mode: write\n", cache)
         self.assertIn("save-release-downloads: true", cache)
         self.assertNotIn("inputs.pr_number", cache)

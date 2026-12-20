@@ -46,18 +46,16 @@ final class WorkspaceBarMenuPresenter: NSObject {
 
     private func makeItem(_ item: WorkspaceBarMenuItem) -> NSMenuItem {
         switch item {
-        case let .action(title, action, isEnabled, isChecked):
+        case let .action(title, action, isChecked):
             let menuItem = NSMenuItem(title: title, action: #selector(select(_:)), keyEquivalent: "")
             menuItem.target = self
             menuItem.tag = actions.count
-            menuItem.isEnabled = isEnabled
             menuItem.state = isChecked ? .on : .off
             actions.append(action)
             return menuItem
-        case let .submenu(title, children, isEnabled):
+        case let .submenu(title, children):
             let menuItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
             menuItem.submenu = makeMenu(children)
-            menuItem.isEnabled = isEnabled && !children.isEmpty
             return menuItem
         case let .header(title):
             return NSMenuItem.sectionHeader(title: title)

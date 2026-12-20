@@ -187,6 +187,122 @@ final class QuakeTerminalKeyMappingTests: XCTestCase {
         }
     }
 
+    func testTabControlsSelectSeparatelyAndNeverCloseAReplacement() throws {
+        let (tabs, window) = makeTabs()
+        defer {
+            tabs.removeAll()
+            window.close()
+        }
+        let first = try XCTUnwrap(tabs.createTab()?.focusedSurfaceView)
+        let second = try XCTUnwrap(tabs.createTab()?.focusedSurfaceView)
+        let bar = try XCTUnwrap(window.contentView?.subviews.compactMap { $0 as? QuakeTerminalTabBar }.first)
+        bar.layoutSubtreeIfNeeded()
+        let controls = bar.subviews.compactMap { $0 as? NSButton }
+        let select = try XCTUnwrap(controls.first { $0.accessibilityLabel() == "Tab 1, Terminal" })
+        let close = try XCTUnwrap(controls.first { $0.accessibilityLabel() == "Close Tab 1, Terminal" })
+        XCTAssertFalse(close.isHidden)
+        XCTAssertLessThanOrEqual(select.frame.maxX, close.frame.minX)
+        XCTAssertGreaterThanOrEqual(close.frame.width, 20)
+        for button in [close, select] {
+            let centre = NSPoint(x: button.frame.midX, y: button.frame.midY)
+            XCTAssertTrue(bar.hitTest(bar.convert(centre, to: bar.superview)) === button)
+        }
+        let events = NSEvent.EventTypeMask(rawValue: UInt64(close.sendAction(on: .leftMouseUp)))
+        XCTAssertTrue(events.contains(.leftMouseUp))
+        XCTAssertFalse(events.contains(.leftMouseDown))
+
+        select.performClick(nil)
+        XCTAssertTrue(tabs.surfaceView === first)
+        close.performClick(nil)
+        XCTAssertTrue(tabs.surfaceView === second)
+        let replacement = try XCTUnwrap(tabs.createTab()?.focusedSurfaceView)
+        _ = close.sendAction(close.action, to: close.target)
+        XCTAssertTrue(tabs.handleGhosttyAction(goToTab(1), from: replacement))
+        XCTAssertTrue(tabs.surfaceView === second)
+    }
+
+    func testNarrowBarRevealsSelectionAndKeepsAddAndOverflowReachable() throws {
+        let (tabs, window) = makeTabs()
+        defer {
+            tabs.removeAll()
+            window.close()
+        }
+        let bar = try XCTUnwrap(window.contentView?.subviews.compactMap { $0 as? QuakeTerminalTabBar }.first)
+        for _ in 0 ..< 8 { tabs.createTab() }
+        for index in [7, 0, 4] {
+            tabs.switchToTab(at: index)
+            bar.setFrameSize(CGSize(width: 200, height: QuakeTerminalTabBar.barHeight))
+            bar.layoutSubtreeIfNeeded()
+            let visible = bar.subviews.compactMap { $0 as? NSButton }.filter { !$0.isHidden }
+            let name = "Tab \(index + 1), Terminal"
+            XCTAssertEqual(Set(visible.compactMap { $0.accessibilityLabel() }), [
+                name, "Close \(name)", "New Tab", "Show All Tabs"
+            ])
+            XCTAssertTrue(visible.allSatisfy { bar.bounds.contains($0.frame) })
+        }
+    }
+
+    func testBusySplitCanBlockClosingAnInactiveTabAndStaleApprovalsAreIgnored() throws {
+        let (tabs, window) = makeTabs()
+        defer {
+            tabs.removeAll()
+            window.close()
+        }
+        let tab = try XCTUnwrap(tabs.createTab())
+        let first = try XCTUnwrap(tab.focusedSurfaceView)
+        let busy = makeView()
+        tab.splitContainer.split(view: first, direction: .horizontal, newView: busy, before: false)
+        tab.splitContainer.focus(view: first)
+        let other = try XCTUnwrap(tabs.createTab()?.focusedSurfaceView)
+        tabs.closePrompt.requiresConfirmation = { $0 === busy }
+        var reply: (@MainActor (NSApplication.ModalResponse) -> Void)?
+        tabs.closePrompt.present = { alert, _, answer in
+            XCTAssertEqual(alert.buttons.first?.title, "Cancel")
+            XCTAssertEqual(alert.buttons.last?.hasDestructiveAction, true)
+            XCTAssertEqual(alert.buttons.last?.keyEquivalent, "")
+            reply = answer
+        }
+
+        XCTAssertTrue(tabs.needsConfirmQuit)
+        tabs.tabBarDidRequestCloseTab(at: 0)
+        try XCTUnwrap(reply)(.cancel)
+        XCTAssertTrue(tabs.surfaceView === other)
+        XCTAssertEqual(tab.splitContainer.root.leafCount(), 2)
+        tabs.closeTab(at: 0)
+        tabs.surfaceClosed(busy)
+        try XCTUnwrap(reply)(.alertSecondButtonReturn)
+        XCTAssertFalse(tabs.needsConfirmQuit)
+        XCTAssertTrue(tabs.handleGhosttyAction(goToTab(1), from: other))
+        XCTAssertTrue(tabs.surfaceView === first)
+    }
+
+    func testClosePaneConfirmationAndHidingCancelWithoutReleasingSurfaces() throws {
+        let (tabs, window) = makeTabs()
+        defer {
+            tabs.removeAll()
+            window.close()
+        }
+        let tab = try XCTUnwrap(tabs.createTab())
+        let first = try XCTUnwrap(tab.focusedSurfaceView)
+        let second = makeView()
+        tab.splitContainer.split(view: first, direction: .horizontal, newView: second, before: false)
+        tabs.closePrompt.requiresConfirmation = { _ in true }
+        var reply: (@MainActor (NSApplication.ModalResponse) -> Void)?
+        tabs.closePrompt.present = { _, _, answer in reply = answer }
+
+        tabs.requestClosePane(second)
+        tabs.closePrompt.cancel()
+        try XCTUnwrap(reply)(.alertSecondButtonReturn)
+        XCTAssertEqual(tab.splitContainer.root.leafCount(), 2)
+        tabs.requestClosePane(second)
+        try XCTUnwrap(reply)(.alertSecondButtonReturn)
+        XCTAssertTrue(tabs.surfaceView === first)
+        XCTAssertEqual(tab.splitContainer.root.leafCount(), 1)
+        tabs.closeTab(at: 0)
+        try XCTUnwrap(reply)(.alertSecondButtonReturn)
+        XCTAssertTrue(tabs.isEmpty)
+    }
+
     private func makeTabs() -> (QuakeTerminalTabs, QuakeTerminalWindow) {
         let tabs = QuakeTerminalTabs()
         let window = QuakeTerminalWindow()

@@ -29,7 +29,7 @@ If you need more features for hiding status bar icons, we recommend [Thaw](https
 
 Clicking Pomni's status bar icon opens a menu of toggle tiles for the behaviors you flip most often. To hide the icon, turn off **Show Pomni in Menu Bar** in **Settings → Menu Bar**; the Pomni button on the workspace bar opens the same menu, and opening Pomni again brings up Settings.
 
-To see the active workspace beside the icon, turn on **Show Workspace** in **Settings → Menu Bar → macOS Status Item**. Choose **Use Workspace Number** to display its number in place of its name.
+To see the active workspace beside the icon, turn on **Show Workspace** in **Settings → Menu Bar → Menu Bar Item**. Choose **Use Workspace Number** to display its number in place of its name.
 
 **Unreleased** (available when building from `main`). **Workspace Pills** displays the active workspace in a colored pill and disables the separate **Show Workspace** switch. With pills on, you can turn on **Show All Displays** or turn off **Show Workspace State Badges**. See the [status bar settings](/config/settings-reference/#statusbar).
 
@@ -45,7 +45,7 @@ The menu opens with nothing selected. Down or Tab selects the first item, Up or 
 | **Focus Mouse** | Focus follows mouse — a managed window gains focus when the pointer enters it, no click needed. |
 | **Focus Edge** | At the last window in any direction, focus continues onto the adjacent display in Pomni's Routing Arrangement. |
 | **Mouse to Focused** | Moves the pointer into a window after Pomni navigation changes focus; it stays put if already inside or if the pointer caused the focus. |
-| **Follow Monitor** | After moving a window or column to another workspace, switches there and keeps it focused. |
+| **Follow Display** | After moving a window or column to another workspace, switches there and keeps it focused. |
 | **Move Edge** | At a workspace edge, Move Window sends the focused window to the adjacent routed display and follows it. |
 | **Mouse Warp** | Moves the pointer across matching display edges using Pomni's Routing Arrangement. On by default; available only with multiple displays. |
 | **Hide Menu Icons** | Hides the menu-bar items selected in Settings (shown only where Hidden Bar concealment is available). |

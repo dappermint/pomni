@@ -34,11 +34,11 @@ final class CLICompletionTemplateTests: XCTestCase {
             ),
             (["watch", "focus", "--exec", "nu", "--format", ""], [])
         ]
+        let inputs = cases.map { ["pomnictl"] + $0.words }
         for shell in [CLIShell.zsh, .bash, .fish] {
-            for fixture in cases {
-                let words = ["pomnictl"] + fixture.words
-                let output = try CLICompletionTestSupport.complete(shell: shell, words: words)
-                XCTAssertEqual(Set(output), Set(fixture.expected), "\(shell): \(words)")
+            let results = try CLICompletionTestSupport.completions(shell: shell, inputs: inputs)
+            for (fixture, output) in zip(cases, results) {
+                XCTAssertEqual(Set(output), Set(fixture.expected), "\(shell): \(fixture.words)")
             }
         }
     }

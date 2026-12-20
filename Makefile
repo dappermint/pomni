@@ -1,4 +1,4 @@
-.PHONY: setup setup-tools doctor format format-check lint lint-fix build run dev-install use-dev use-release test-dev-tools test-shards energy-profile test-skylight-live release-check verify check check-tool-versions check-swiftformat-version check-swiftlint-version check-pins hooks
+.PHONY: setup setup-tools doctor format format-check lint lint-fix build run dev-install use-dev use-release test-dev-tools test-shards test-bars test-ui energy-profile test-skylight-live release-check verify check check-tool-versions check-swiftformat-version check-swiftlint-version check-pins hooks
 
 include Scripts/dev-tools.env
 
@@ -71,6 +71,14 @@ use-release:
 test-dev-tools:
 	python3 -m unittest discover -s Tests/DevToolingTests
 	python3 -m unittest discover -s Tests/KittyControlTests
+
+test-bars:
+	PATH="$(DEV_TOOLS)/bin:$$PATH" $(SWIFT_WITH_GHOSTTY) "$(SWIFT)" test --arch arm64 \
+		--filter 'PomniTests\.[^/]*(PomniShell|WorkspaceBar|StatusMenu|HiddenBar|PomniWidget|PomniReadings|SystemStats)[^/]*/'
+
+test-ui:
+	PATH="$(DEV_TOOLS)/bin:$$PATH" $(SWIFT_WITH_GHOSTTY) POMNI_LIVE_CHECKS=1 "$(SWIFT)" test --arch arm64 \
+		--filter 'SettingsUIRenderTests|testFocusWorkspaceBarNavigatesActivatesAndReleasesThePanel|testNativeDisplayPickersReadAndClearDisconnectedYAMLOverrides|testKeyStatusMenuPanelsHaveTransparentGlassCorners|AppRulesInteractionTests|LauncherEntryEditorInteractionTests'
 
 test-shards:
 	PATH="$(DEV_TOOLS)/bin:$$PATH" $(SWIFT_WITH_GHOSTTY) python3 Scripts/test_shards.py --swift "$(SWIFT)"$(if $(SHARDS), --shards $(SHARDS))

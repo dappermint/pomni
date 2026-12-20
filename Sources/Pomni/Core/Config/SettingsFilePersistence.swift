@@ -2,6 +2,7 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import Foundation
+import Observation
 
 @MainActor
 final class SettingsFilePersistence {
@@ -17,7 +18,19 @@ final class SettingsFilePersistence {
 
     private let deferSaves: Bool
     private let monitorProvider: () -> [Monitor]
-    private var document: SettingsDocument?
+    @Observable fileprivate final class AcceptedFile {
+        var document: SettingsDocument?
+    }
+
+    private let accepted = AcceptedFile()
+    private var document: SettingsDocument? {
+        accepted.document
+    }
+
+    var keySources: SettingsDocument.KeySources? {
+        document?.keySources
+    }
+
     private var fingerprint: SettingsFileAccess.Fingerprint?
     private var appliedExport: SettingsExport?
     private var pendingSave: SettingsExport?
@@ -125,7 +138,7 @@ final class SettingsFilePersistence {
     private func accept(
         _ candidate: SettingsDocument, at target: URL, readFingerprint: SettingsFileAccess.Fingerprint? = nil
     ) {
-        document = candidate
+        accepted.document = candidate
         appliedExport = candidate.export
         writeBlockNotice = nil
         fingerprint = readFingerprint ?? SettingsFileAccess.currentFingerprint(at: fileURL)

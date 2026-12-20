@@ -29,7 +29,7 @@ enum OverviewRenderStyle {
         static let columnDivider = CGColor(red: 0.2, green: 0.2, blue: 0.25, alpha: 0.8)
         static let ribbonFallback = CGColor(red: 0.12, green: 0.12, blue: 0.16, alpha: 1.0)
         static let ribbonShadeActive = CGColor(gray: 0, alpha: 0.12)
-        static let ribbonShadeInactive = CGColor(gray: 0, alpha: 0.12)
+        static let ribbonShadeInactive = CGColor(gray: 0, alpha: 0.24)
         static let overflowPillBackground = CGColor(gray: 0.05, alpha: 0.82)
     }
 

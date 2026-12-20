@@ -78,7 +78,7 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
         case .moveMouseToFocusedWindow:
             "Mouse to Focused"
         case .focusFollowsWindowToMonitor:
-            "Follow Monitor"
+            "Follow Display"
         case .moveCrossesMonitorAtEdge:
             "Move Edge"
         case .mouseWarpEnabled:
@@ -101,13 +101,13 @@ enum StatusMenuControl: String, CaseIterable, Identifiable {
         case .focusFollowsMouse:
             "Focus Follows Mouse"
         case .focusCrossesMonitorAtEdge:
-            "Focus Across Monitor at Edge"
+            "Focus Across Displays at Edge"
         case .moveMouseToFocusedWindow:
             "Mouse to Focused"
         case .focusFollowsWindowToMonitor:
-            "Follow Window to Monitor"
+            "Follow Window to Display"
         case .moveCrossesMonitorAtEdge:
-            "Move Window Across Monitor at Edge"
+            "Move Window Across Displays at Edge"
         case .mouseWarpEnabled:
             "Mouse Warp"
         case .hiddenBarEnabled:

@@ -9,7 +9,7 @@ struct SavedDiagnosticsSection: View {
     let files: [DiagnosticsFile]
     let onRevealFolder: () -> Void
     let onRefresh: () -> Void
-    let copyFile: (URL) -> Void
+    let reviewSummary: (URL) -> Void
 
     @ViewBuilder
     var body: some View {
@@ -18,6 +18,9 @@ struct SavedDiagnosticsSection: View {
                 Text("No diagnostics files yet.")
                     .foregroundStyle(.secondary)
             } else {
+                SettingsCaption(
+                    "Original logs may contain private information. Review Summary shows only versions, counts and health or performance data. For problem recordings, it describes the start of the recording."
+                )
                 ForEach(files.prefix(10)) { file in
                     savedDiagnosticRow(file)
                 }
@@ -37,11 +40,11 @@ struct SavedDiagnosticsSection: View {
     private func savedDiagnosticRow(_ file: DiagnosticsFile) -> some View {
         LabeledContent {
             HStack(spacing: 8) {
-                Button("Copy Path") {
-                    copyToPasteboard(file.url.path)
+                Button("Review Summary…") {
+                    reviewSummary(file.url)
                 }
-                .accessibilityLabel("Copy path for \(file.name)")
-                Button("Reveal") {
+                .accessibilityLabel("Review summary for \(file.name)")
+                Button("Reveal Original") {
                     NSWorkspace.shared.activateFileViewerSelecting([file.url])
                 }
                 .accessibilityLabel("Reveal \(file.name) in Finder")
@@ -59,21 +62,13 @@ struct SavedDiagnosticsSection: View {
                 .foregroundStyle(.secondary)
         }
         .contextMenu {
-            Button("Copy Path") {
-                copyToPasteboard(file.url.path)
+            Button("Review Summary…") {
+                reviewSummary(file.url)
             }
-            Button("Copy File") {
-                copyFile(file.url)
-            }
-            Button("Reveal in Finder") {
+            Button("Reveal Original in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([file.url])
             }
         }
-    }
-
-    private func copyToPasteboard(_ string: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(string, forType: .string)
     }
 
     private func artifactType(_ file: DiagnosticsFile) -> String {

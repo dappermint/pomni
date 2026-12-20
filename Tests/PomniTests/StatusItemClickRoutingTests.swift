@@ -33,7 +33,7 @@ final class StatusItemClickRoutingTests: XCTestCase {
             StatusBarController.statusButtonAccessibilityValue(
                 workspaceLabel: "Code",
                 focusedAppName: "Xcode",
-                isRecording: true,
+                recording: .problem,
                 isSecureInputActive: false
             ),
             "Recording diagnostics, Workspace Code, Focused app Xcode"
@@ -42,10 +42,20 @@ final class StatusItemClickRoutingTests: XCTestCase {
             StatusBarController.statusButtonAccessibilityValue(
                 workspaceLabel: "Code",
                 focusedAppName: nil,
-                isRecording: false,
+                recording: nil,
                 isSecureInputActive: true
             ),
             "Secure Input is on, Workspace Code"
+        )
+    }
+
+    func testAccessibilityValueIncludesCaptureAndInputStateAlongsideKeyboardMode() {
+        XCTAssertEqual(
+            StatusBarController.statusButtonAccessibilityValue(
+                workspaceLabel: nil, focusedAppName: nil, recording: .performance,
+                isSecureInputActive: false, inputUnavailable: true, modeTitle: "Window Mode"
+            ),
+            "Measuring performance, Some input features are unavailable, Window Mode"
         )
     }
 
@@ -54,7 +64,7 @@ final class StatusItemClickRoutingTests: XCTestCase {
             StatusBarController.statusButtonAccessibilityValue(
                 workspaceLabel: nil,
                 focusedAppName: nil,
-                isRecording: false,
+                recording: nil,
                 isSecureInputActive: false
             ),
             "Window manager controls"

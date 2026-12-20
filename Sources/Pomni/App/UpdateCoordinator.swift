@@ -15,9 +15,8 @@ protocol GitHubReleaseFetching: Sendable {
 
 @MainActor
 protocol UpdateWindowControlling: AnyObject {
-    var onWindowClosedWithoutAction: (() -> Void)? { get set }
     func show(configuration: UpdatePopupConfiguration)
-    func close(markingActionHandled: Bool)
+    func close()
 }
 
 struct UpdatePopupConfiguration {
@@ -32,6 +31,9 @@ struct UpdatePopupConfiguration {
     let skipThisVersion: () -> Void
     let notNow: () -> Void
     var installUpdate: (() -> Void)?
+    let progress: UpdateProgress
+    let cancelDownload: () -> Void
+    let restartNow: () -> Void
 }
 
 struct ReleaseVersion: Comparable, Equatable {
@@ -167,7 +169,7 @@ final class UpdateCoordinator: AppUpdateCoordinating {
     private let installer: any AppUpdateInstalling
 
     private var automaticChecksStarted = false
-    private var installTask: Task<Void, Never>?
+    private(set) var installTask: Task<Void, Never>?
     private var knownAvailableRelease: GitHubRelease?
 
     init(
@@ -222,6 +224,7 @@ final class UpdateCoordinator: AppUpdateCoordinating {
     }
 
     func checkForUpdatesManually() {
+        guard installTask == nil else { return }
         if let knownRelease = currentKnownAvailableRelease() {
             showUpdatePopup(for: knownRelease)
             return
@@ -276,6 +279,7 @@ final class UpdateCoordinator: AppUpdateCoordinating {
         currentVersion: String,
         source: AutomaticCheckSource
     ) {
+        guard installTask == nil else { return }
         guard let release, release.isNewer(than: currentVersion) else {
             knownAvailableRelease = nil
             if source == .manual {
@@ -305,16 +309,15 @@ final class UpdateCoordinator: AppUpdateCoordinating {
             ? "No release notes were provided for this release."
             : release.body
 
+        let progress = UpdateProgress()
         var installUpdate: (() -> Void)?
         if release.archive != nil, installer.canInstall {
+            if installer.isInstalled(release) { progress.phase = .installed }
             installUpdate = { [weak self] in
-                self?.handleInstall(release)
+                self?.handleInstall(release, progress: progress)
             }
         }
 
-        windowController.onWindowClosedWithoutAction = { [weak self] in
-            self?.cancelInstall()
-        }
         windowController.show(
             configuration: UpdatePopupConfiguration(
                 releaseTitle: release.releaseTitle,
@@ -323,62 +326,71 @@ final class UpdateCoordinator: AppUpdateCoordinating {
                 publishedDateText: publishedDateText,
                 releaseNotes: releaseNotes,
                 openReleasePage: { [weak self] in
-                    self?.handleOpenReleasePage(for: release)
+                    guard let self, progress.phase == .available else { return }
+                    openURL(validatedReleasePageURL(for: release))
+                    windowController.close()
                 },
                 homebrewUpdateCommand: release.homebrewUpdateCommand,
                 copyCommand: { [weak self] in
                     self?.copyCommandToPasteboard(release.homebrewUpdateCommand)
                 },
                 skipThisVersion: { [weak self] in
-                    self?.handleSkipThisVersion(for: release)
+                    guard let self, progress.phase == .available else { return }
+                    runtimeState.updaterSkippedReleaseTag = release.skipKey
+                    windowController.close()
                 },
                 notNow: { [weak self] in
-                    self?.cancelInstall()
-                    self?.windowController.close(markingActionHandled: true)
+                    guard !progress.isBusy else { return }
+                    self?.windowController.close()
                 },
-                installUpdate: installUpdate
+                installUpdate: installUpdate,
+                progress: progress,
+                cancelDownload: { [weak self] in
+                    guard progress.phase == .downloading else { return }
+                    progress.phase = .cancelling
+                    self?.installTask?.cancel()
+                },
+                restartNow: { [weak self] in
+                    self?.restartAfterUpdate(progress: progress)
+                }
             )
         )
     }
 
-    private func handleInstall(_ release: GitHubRelease) {
-        if installTask != nil { return }
-        installTask = Task { @MainActor [weak self] in
-            guard let self else { return }
-            defer { if !Task.isCancelled { installTask = nil } }
-            do {
-                if !installer.isInstalled(release) {
-                    try await installer.install(release)
-                }
-                guard !Task.isCancelled else { return }
-                windowController.close(markingActionHandled: true)
-                try installer.relaunch()
-            } catch {
-                guard !Task.isCancelled else { return }
-                windowController.close(markingActionHandled: true)
-                let title = installer.isInstalled(release)
-                    ? "Could Not Relaunch Pomni"
-                    : "Could Not Install Update"
-                infoAlertPresenter(title, error.localizedDescription)
-            }
+    private func restartAfterUpdate(progress: UpdateProgress) {
+        guard progress.phase == .installed else { return }
+        do {
+            try installer.relaunch()
+            windowController.close()
+        } catch {
+            infoAlertPresenter("Could Not Relaunch Pomni", error.localizedDescription)
         }
     }
 
-    private func cancelInstall() {
-        installTask?.cancel()
-        installTask = nil
-    }
+    private func handleInstall(_ release: GitHubRelease, progress: UpdateProgress) {
+        guard installTask == nil, progress.phase == .available else { return }
+        if installer.isInstalled(release) {
+            progress.phase = .installed
+            return
+        }
 
-    private func handleOpenReleasePage(for release: GitHubRelease) {
-        cancelInstall()
-        openURL(validatedReleasePageURL(for: release))
-        windowController.close(markingActionHandled: true)
-    }
-
-    private func handleSkipThisVersion(for release: GitHubRelease) {
-        cancelInstall()
-        runtimeState.updaterSkippedReleaseTag = release.skipKey
-        windowController.close(markingActionHandled: true)
+        progress.phase = .downloading
+        installTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                progress.download = nil
+                installTask = nil
+            }
+            do {
+                try Task.checkCancellation()
+                try await installer.install(release, progress: progress)
+                progress.phase = .installed
+            } catch {
+                progress.phase = installer.isInstalled(release) ? .installed : .available
+                guard !Task.isCancelled else { return }
+                infoAlertPresenter("Could Not Install Update", error.localizedDescription)
+            }
+        }
     }
 
     private func shouldPerformAutomaticCheck() -> Bool {

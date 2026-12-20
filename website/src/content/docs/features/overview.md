@@ -13,11 +13,12 @@ Turn Overview off in Settings. Its shortcut, mouse button, gesture, and commands
 
 Change the display, selection and close-window shortcuts in **Settings > Keyboard Shortcuts > Overview**. The keys below are the defaults. If a local shortcut shares the Overview toggle’s chord, the toggle takes precedence. Settings shows which binding wins.
 
-- Type to filter by window title or app name, including inactive members of Niri tabbed columns and Dwindle groups; `Backspace` deletes search text.
+- Type or paste to filter by window title or app name, including inactive members of Niri tabbed columns and Dwindle groups. While editing the search field, Left and Right move the insertion point.
 - Grouped windows share one preview card. Use its arrows or click the position indicator to choose a window by title. Small Dwindle cards use a compact count picker. Browsing changes the preview; the chosen window becomes active when you dismiss Overview to it.
 - `Arrow Keys` navigate spatially; `Left` / `Right` stay within the current workspace. `Tab` / `Shift + Tab` cycle forward or backward through matching windows, and keyboard navigation automatically scrolls the selected thumbnail into view.
 - `Control + Tab` / `Control + Shift + Tab` move keyboard navigation to the next or previous display in Overview. The current search stays in place and the destination display selects its first match.
-- `Enter` focuses the selected window; pressing and releasing a thumbnail without dragging it focuses that window. `Escape`, the configured Overview shortcut, and clicking the backdrop also dismiss Overview and focus the current selection; `Escape` does not clear search first.
+- `Return` or the Overview shortcut accepts the selection. Click a thumbnail to focus that window.
+- `Escape` cancels an active drag first. Otherwise, it returns to your previous app, as does clicking the backdrop. An input method handles Escape while you compose text.
 - With the pointer over a thumbnail, spread two fingers on the trackpad to zoom in. Lift at 1.5× or more with the pointer still over the same thumbnail to focus it. Lift below 1.5× to stay in Overview.
 - Mouse and trackpad scrolling follow the system Natural Scrolling setting. **Invert Scrolling Direction** under **Settings → Overview → Input** reverses it for both; **Mouse Wheel Speed** changes wheel scrolling without changing trackpad speed.
 - `Alt (Option) + Shift + Mouse Scroll` changes the zoom. Closing Overview saves that zoom for the next opening.
@@ -26,6 +27,7 @@ Change the display, selection and close-window shortcuts in **Settings > Keyboar
 
 ## Managing windows from Overview
 
+- To close a window with the pointer, press and release its visible close button. Drag away to cancel.
 - `Command + W` closes the selected window once per press and keeps Overview open; selection advances only after the window has closed.
 - Drag a thumbnail onto a workspace, an exact window position, or a Niri column gap; no modifier is needed, and layouts without an exact placement equivalent fall back to moving the window to the destination workspace.
 - Your assigned structural move, reorder, consume/expel, and workspace-transfer [shortcuts](/guides/keyboard-shortcuts/) operate on the selected thumbnail while Overview is open. In Niri workspaces you can reorder windows and columns, consume or expel windows, move windows into or out of columns, move windows across workspaces and monitors, and move whole columns between Niri workspaces. In Dwindle workspaces, Overview supports moving windows across workspaces and closing them.

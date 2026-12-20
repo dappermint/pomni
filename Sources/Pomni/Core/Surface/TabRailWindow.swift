@@ -73,7 +73,7 @@ class TabRailWindow: NSPanel {
         }
         contentView = railView
 
-        accessibilityDisplayObserver = NotificationCenter.default.addObserver(
+        accessibilityDisplayObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
             object: nil,
             queue: .main
@@ -88,7 +88,7 @@ class TabRailWindow: NSPanel {
     override func close() {
         dismissHover()
         if let accessibilityDisplayObserver {
-            NotificationCenter.default.removeObserver(accessibilityDisplayObserver)
+            NSWorkspace.shared.notificationCenter.removeObserver(accessibilityDisplayObserver)
             self.accessibilityDisplayObserver = nil
         }
         surfaceCoordinator.unregister(id: surfaceID)

@@ -126,7 +126,11 @@ extension MouseEventHandler {
         if state.modifierMouseResize != nil {
             cancelModifierMouseResize()
         } else if state.isResizing {
-            finishActiveResize()
+            if state.gestureOwnsWindowInteraction {
+                rollBackGestureResize()
+            } else {
+                finishActiveResize()
+            }
             clearResizeInteractionState()
         }
 
@@ -240,12 +244,14 @@ extension MouseEventHandler {
     }
 
     func clearMoveInteractionState() {
+        if state.gestureOwnsWindowInteraction { controller?.hotkeys.onWindowGestureEscape = nil }
         state.isMoving = false
         state.moveLayout = nil
         state.activeInteractionSource = nil
     }
 
     func clearResizeInteractionState() {
+        if state.gestureOwnsWindowInteraction { controller?.hotkeys.onWindowGestureEscape = nil }
         state.isResizing = false
         state.activeInteractionSource = nil
         state.resizeLayout = nil

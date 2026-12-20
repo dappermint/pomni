@@ -175,6 +175,18 @@ final class WorkspaceBarDragControllerTests: XCTestCase {
         let restingFrames = try relativeFrames(interaction, workspaceId: workspaceId)
         let restingWidth = hostingView.fittingSize.width
         XCTAssertEqual(restingFrames.count, 4)
+        var previous = try XCTUnwrap(interaction.labelFrames[workspaceId])
+        XCTAssertGreaterThanOrEqual(min(previous.width, previous.height), 20)
+        for icon in windows {
+            let target = WorkspaceBarHitTarget.window(workspaceId, icon.id)
+            let frame = try XCTUnwrap(interaction.frames[target])
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 20)
+            XCTAssertLessThan(previous.maxX, frame.minX)
+            let gap = CGPoint(x: (previous.maxX + frame.minX) / 2, y: frame.midY)
+            XCTAssertEqual(interaction.target(at: gap), .workspace(workspaceId))
+            XCTAssertEqual(interaction.target(at: frame.center), target)
+            previous = frame
+        }
 
         presentation.sourceTokens = [windows[0].id]
         presentation.highlights = [.workspace(workspaceId), .gap(workspaceId, beforeIcon: 1)]

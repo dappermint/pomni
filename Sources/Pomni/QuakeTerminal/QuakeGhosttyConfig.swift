@@ -126,7 +126,7 @@ struct QuakeGhosttyConfigBuilder: Sendable {
 
         do {
             try withConfigFile(content: """
-            confirm-close-surface = false
+            confirm-close-surface = true
             keybind = cmd+w=close_tab
             keybind = cmd+shift+w=close_surface
             keybind = cmd+shift+equal=equalize_splits

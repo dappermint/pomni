@@ -76,13 +76,10 @@ enum BenchSeed {
         """
     }
 
-    static let unbundledVersion = "unknown"
-
     static func runtimeState() -> [String: Any] {
         [
             "welcomePresented": true,
             "monitorSetupStatus": "dismissed",
-            "launchOverlayPlayedVersion": unbundledVersion,
             "screenRecordingPromptDeclined": true,
             "updaterLastCheckedAt": Date().timeIntervalSinceReferenceDate
         ]

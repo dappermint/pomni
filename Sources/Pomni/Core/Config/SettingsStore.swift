@@ -262,6 +262,10 @@ final class SettingsStore {
         persistence.fileURL
     }
 
+    var settingKeySources: SettingsDocument.KeySources? {
+        persistence.keySources
+    }
+
     var settingsWritesBlocked: Bool {
         persistence.settingsWritesBlocked
     }

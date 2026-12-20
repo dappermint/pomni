@@ -15,7 +15,7 @@ struct SystemStatsButtonView: View {
     @State private var isHovered = false
 
     private var buttonSize: CGFloat {
-        max(18, itemHeight)
+        max(20, itemHeight)
     }
 
     private var symbolSize: CGFloat {
@@ -40,7 +40,7 @@ struct SystemStatsButtonView: View {
                 .contentShape(buttonShape)
                 .background(WorkspaceBarAnchorReporter(onChange: onAnchorChange))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WorkspaceBarButtonStyle())
         .onHover { isHovered = $0 }
         .accessibilityLabel("System stats")
         .help("Show system stats")

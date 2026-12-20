@@ -129,10 +129,11 @@ struct MonitorSettingsTab: View {
         MonitorSetupLaunchSection(isComplete: settings.monitorSetupStatus == .completed) {
             isMonitorSetupPresented = true
         }
+        .id("Display Setup")
 
         Section("macOS Arrangement") {
             if sortedMonitors.isEmpty {
-                Text("No monitors detected.")
+                Text("No displays detected.")
                     .foregroundStyle(.secondary)
             } else {
                 MonitorArrangementCanvas(
@@ -162,8 +163,8 @@ struct MonitorSettingsTab: View {
                 if tiles.isEmpty {
                     Text(
                         connectedMonitors.isEmpty ?
-                            "No monitors detected." :
-                            "Custom routing does not match the connected monitors."
+                            "No displays detected." :
+                            "Custom routing does not match the connected displays."
                     )
                     .foregroundStyle(.secondary)
                 } else {
@@ -199,7 +200,7 @@ struct MonitorSettingsTab: View {
                         )
                     case .macOS:
                         SettingsCaption(
-                            "No valid saved arrangement covers the connected displays. The macOS arrangement is shown without changing your saved arrangements. Dragging a monitor or using the arrow controls saves an arrangement for these displays."
+                            "No valid saved arrangement covers the connected displays. The macOS arrangement is shown without changing your saved arrangements. Dragging a display or using the arrow controls saves an arrangement for these displays."
                         )
                     }
                 }
@@ -224,17 +225,18 @@ struct MonitorSettingsTab: View {
             displayLabels: labels,
             onRankingChanged: controller.updateWorkspaceConfig
         )
+        .id("Display Roles")
     }
 
     @ViewBuilder
     private var behaviorSections: some View {
-        Section("Cross-Monitor Behavior") {
-            Toggle("Focus Across Monitor at Edge", isOn: Bindable(settings.focus).crossesMonitorAtEdge)
-                .id("Focus Across Monitor at Edge")
-            Toggle("Move Window Across Monitor at Edge", isOn: Bindable(settings.focus).moveCrossesMonitorAtEdge)
-                .id("Move Window Across Monitor at Edge")
-            Toggle("Follow Window to Monitor", isOn: Bindable(settings.focus).followsWindowToMonitor)
-                .id("Follow Window to Monitor")
+        Section("Cross-Display Behavior") {
+            Toggle("Focus Across Displays at Edge", isOn: Bindable(settings.focus).crossesMonitorAtEdge)
+                .id("Focus Across Displays at Edge")
+            Toggle("Move Window Across Displays at Edge", isOn: Bindable(settings.focus).moveCrossesMonitorAtEdge)
+                .id("Move Window Across Displays at Edge")
+            Toggle("Follow Window to Display", isOn: Bindable(settings.focus).followsWindowToMonitor)
+                .id("Follow Window to Display")
             Toggle(isOn: Bindable(settings.pointer).enabled) {
                 HStack(spacing: 8) {
                     Text("Mouse Warp")
@@ -263,9 +265,9 @@ struct MonitorSettingsTab: View {
                 "Mouse Warp moves the pointer across matching display edges using the Pomni routing arrangement. It is recommended when the macOS displays touch only at their corners."
             )
         }
-        .id("Cross-Monitor Behavior")
+        .id("Cross-Display Behavior")
 
-        Section("Monitor Orientation") {
+        Section("Display Orientation") {
             if let monitor = selectedConnectedMonitor,
                let displayLabel = displayLabels[monitor.id]
             {
@@ -277,11 +279,11 @@ struct MonitorSettingsTab: View {
                 )
                 .id(OutputId(from: monitor))
             } else {
-                Text("No monitors detected.")
+                Text("No displays detected.")
                     .foregroundStyle(.secondary)
             }
         }
-        .id("Monitor Orientation")
+        .id("Display Orientation")
     }
 
     private func presentRequestedMonitorSetupIfNeeded() {
@@ -399,7 +401,7 @@ private struct SelectedMonitorDetails: View {
 
     var body: some View {
         let stored = settings.monitors.orientationSettings(for: monitor)
-        LabeledContent("Monitor") {
+        LabeledContent("Display") {
             HStack(spacing: 8) {
                 Text(displayLabel.name)
                     .fontWeight(.medium)
@@ -440,7 +442,7 @@ private struct SelectedMonitorDetails: View {
             .id("Reset to Auto")
         }
 
-        SettingsCaption("Vertical monitors scroll windows top-to-bottom instead of left-to-right.")
+        SettingsCaption("Vertical displays scroll windows top-to-bottom instead of left-to-right.")
 
         if let conflict = gestureConflict {
             Label(conflict.localizedDescription, systemImage: "exclamationmark.triangle.fill")

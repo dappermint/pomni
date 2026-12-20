@@ -104,16 +104,22 @@ struct MonitorScopeSection<Row: MonitorSettingsType>: View where Row.ID == UUID 
             )
             if let target = choices.first(where: { $0.id == selection }) {
                 let row = target.settings(in: rows)?.id.uuidString
-                if let identifier = target
-                    .savedIdentifier { Text(verbatim: identifier).font(.caption).textSelection(.enabled) }
+                if target.monitor == nil {
+                    SettingsCaption("This display is disconnected. Changes apply when it reconnects.")
+                }
+                if let identifier = target.savedIdentifier {
+                    Text(verbatim: identifier).font(.caption).textSelection(.enabled)
+                }
                 LabeledContent("Overrides") {
                     HStack {
-                        Text(row != nil ? "Custom" : "Using global defaults")
+                        Text(row != nil ? "Custom" : "Using defaults")
                             .foregroundStyle(.secondary)
                         Button("Reset Display Overrides") { reset(target) }
                             .disabled(row == nil)
                     }
                 }
+            } else {
+                SettingsCaption("Changes apply to all displays unless a display has its own override.")
             }
         }
     }

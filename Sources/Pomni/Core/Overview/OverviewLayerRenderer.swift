@@ -37,7 +37,6 @@ final class OverviewLayerRenderer {
     )
     let searchStatus = OverviewRenderer.textLayer(size: 12, color: Colors.searchCount, alignment: .right)
     let searchClear = CAShapeLayer()
-    let caret = CALayer()
     private(set) var windowLayers: [WindowHandle: OverviewWindowLayer] = [:]
     var previewForHandle: ((WindowHandle) -> OverviewPreviewFrame?)?
     var wallpaperForDisplay: ((CGDirectDisplayID, Int) -> CGImage?)?
@@ -65,7 +64,6 @@ final class OverviewLayerRenderer {
         content.addSublayer(selectionOutline)
         root.addSublayer(search)
         search.addSublayer(searchText)
-        search.addSublayer(caret)
         search.addSublayer(searchStatus)
         search.addSublayer(searchClear)
         searchText.truncationMode = .start
@@ -87,7 +85,6 @@ final class OverviewLayerRenderer {
         search.borderWidth = Metrics.searchBarBorderWidth
         search.cornerRadius = Metrics.searchBarCornerRadius
         search.masksToBounds = true
-        caret.cornerRadius = 1
         dropTarget.fillColor = Colors.dropTarget
         dropTarget.strokeColor = Colors.dropTarget
         dropTarget.lineWidth = Metrics.dropOutlineWidth
@@ -96,7 +93,6 @@ final class OverviewLayerRenderer {
     func updateLayout(
         _ layout: OverviewLayout,
         state: OverviewRenderState,
-        caretAnimated: Bool,
         update: OverviewLayoutUpdate = .preserve,
         animationsEnabled: Bool = true
     ) {
@@ -119,7 +115,7 @@ final class OverviewLayerRenderer {
         OverviewRenderer.withoutAnimation {
             reconcileWindows(layout)
             chromeMotion.append(contentsOf: rebuildWorkspaceChrome(layout))
-            updateSearch(layout, state: state, caretAnimated: caretAnimated)
+            updateSearch(layout, state: state)
             updateDropTarget(layout)
             updateSelectionOutline(layout, state: state)
         }
@@ -223,7 +219,6 @@ final class OverviewLayerRenderer {
             selectionOutline.opacity = Float(state.progress)
             search.opacity = Float(state.progress)
             for control in tabControlLayers.values { control.opacity = Float(state.progress) }
-            if state.progress < 1 { caret.removeAnimation(forKey: "blink") }
             for section in layout.workspaceSections {
                 chromeSections[section.workspaceId]?.isHidden = activeTransition == nil && !OverviewRenderGeometry
                     .shouldRender(
@@ -269,7 +264,6 @@ final class OverviewLayerRenderer {
     }
 
     func clearPreviews() {
-        caret.removeAnimation(forKey: "blink")
         for layers in windowLayers.values { layers.updatePreview(nil) }
     }
 

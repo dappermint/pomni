@@ -60,11 +60,11 @@ final class TabRailIconView: NSVisualEffectView {
     }
 
     override func setFrameSize(_ newSize: NSSize) {
-        let wasEmpty = bounds.height == 0
+        let heightChanged = bounds.height != newSize.height
         super.setFrameSize(newSize)
         scrollView.frame = bounds
         layoutRows()
-        if wasEmpty, newSize.height > 0 { reveal(activeVisualIndex) }
+        if heightChanged, newSize.height > 0 { reveal(activeVisualIndex) }
     }
 
     override func viewDidChangeEffectiveAppearance() {

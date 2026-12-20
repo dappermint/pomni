@@ -11,6 +11,18 @@ enum SettingsFileAction {
 
 @MainActor
 enum SettingsFileWorkflow {
+    static func openIssueFile(
+        _ issue: DiagnosticsIssue,
+        settings: SettingsStore,
+        openFile: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+    ) -> SettingsFileStatus {
+        if issue.opensConfigFileDirectly, let url = issue.configFileURL {
+            return openFile(url) ? .opened : .error(CocoaError(.fileNoSuchFile).localizedDescription)
+        }
+        do { return try perform(.open, settings: settings, openFile: openFile) }
+        catch { return .error(error.localizedDescription) }
+    }
+
     static func perform(
         _ action: SettingsFileAction,
         settings: SettingsStore,

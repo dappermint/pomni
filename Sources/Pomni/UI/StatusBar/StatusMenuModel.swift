@@ -88,7 +88,12 @@ final class StatusMenuModel {
         settings.statusMenu.isMenuItemVisible(item)
     }
 
+    var showsFocusWorkspaceBar: Bool {
+        settings.workspaceBar.enabled && isMenuItemVisible(.focusWorkspaceBar)
+    }
+
     var hasVisiblePrimaryRows: Bool {
+        if showsFocusWorkspaceBar { return true }
         if canShowHiddenIcons, isMenuItemVisible(.hiddenIcons) { return true }
         if checkForUpdatesAction != nil, isMenuItemVisible(.checkForUpdates) { return true }
         return [StatusMenuItem.settings, .appRules]
@@ -225,6 +230,10 @@ final class StatusMenuModel {
         controller?.toggleHiddenBarPanel()
     }
 
+    func focusWorkspaceBar() {
+        if controller?.workspaceBarManager.focusBar() != true { NSSound.beep() }
+    }
+
     func openAppRules() {
         guard let controller else { return }
         AppRulesWindowController.shared.show(settings: settings, controller: controller)
@@ -251,7 +260,11 @@ final class StatusMenuModel {
                  .started:
                 break
             case let .stopped(artifact):
-                NSWorkspace.shared.activateFileViewerSelecting([artifact.url])
+                if artifact.profile == .problem {
+                    openSettings(section: .diagnostics)
+                } else {
+                    NSWorkspace.shared.activateFileViewerSelecting([artifact.url])
+                }
             case let .writeFailed(reason):
                 infoAlertPresenter(
                     wasRecording

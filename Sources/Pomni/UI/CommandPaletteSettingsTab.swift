@@ -11,6 +11,7 @@ struct CommandPaletteSettingsTab: View {
         Form {
             Section("Opening") {
                 Toggle("Show Results on Open", isOn: Bindable(settings.commandPalette).openExpanded)
+                    .id("Show Results on Open")
                 SettingsCaption(
                     "The palette opens with its results showing, so you can pick one with the arrow keys without typing first."
                 )
@@ -33,6 +34,7 @@ struct CommandPaletteSettingsTab: View {
 
             Section("Unified Search") {
                 Toggle("Enable Unified Search", isOn: Bindable(settings.commandPalette).unifiedSearch)
+                    .id("Enable Unified Search")
                 SettingsCaption(
                     "Open Command Palette searches several palette modes at once and shows up to three top hits above the results. Each mode’s own Command Palette shortcut still opens just that mode."
                 )
@@ -47,11 +49,13 @@ struct CommandPaletteSettingsTab: View {
                     "Results are grouped in this order. Menu reads the frontmost app’s menus each time the palette opens. Clipboard needs clipboard history."
                 )
             }
+            .id("Searched Modes")
 
             Section("Top Hits") {
                 Button("Clear Pick History") {
                     settings.clearUnifiedSearchPickHistory()
                 }
+                .id("Clear Pick History")
                 SettingsCaption(
                     "Top hits learn from the results you pick in unified search, and from apps and files you open with the Launcher. Clear Pick History forgets windows, commands, and menu items; the Launcher keeps its launch history. Clipboard picks are never remembered."
                 )

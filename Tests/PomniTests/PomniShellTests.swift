@@ -302,7 +302,7 @@ final class PomniShellTests: XCTestCase {
             XCTAssertLessThanOrEqual(icons.window * 1.1, icons.windowTarget)
             XCTAssertLessThanOrEqual(icons.menu, CGFloat(height))
             XCTAssertLessThanOrEqual(icons.symbol, icons.menu)
-            XCTAssertGreaterThanOrEqual(icons.windowTarget, CGFloat(height - 2))
+            XCTAssertGreaterThanOrEqual(icons.windowTarget, max(20, CGFloat(height - 2)))
         }
     }
 
@@ -316,6 +316,16 @@ final class PomniShellTests: XCTestCase {
                 let view = NSHostingView(rootView: button)
                 XCTAssertEqual(view.fittingSize, CGSize(width: height, height: height), item.rawValue)
             }
+        }
+    }
+
+    func testMonitorControlUsesAvailableHeightEvenWithCompactGraphs() throws {
+        _ = NSApplication.shared
+        let layout = try XCTUnwrap(shell().activeLayout)
+        let widget = try XCTUnwrap(layout.widget("load"))
+        for height: CGFloat in [16, 20, 36] {
+            let view = NSHostingView(rootView: PomniMonitorView(widget: widget, layout: layout, height: height))
+            XCTAssertGreaterThanOrEqual(view.fittingSize.height, max(height, 20))
         }
     }
 

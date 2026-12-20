@@ -32,7 +32,7 @@ extension WorkspaceAction {
         case .moveUp: "Move Focused Window to Workspace Up"
         case .moveDown: "Move Focused Window to Workspace Down"
         case let .switchTo(idx): "Switch to Workspace \(idx + 1)"
-        case let .switchAnywhere(index): "Focus Workspace \(index + 1) Across Monitors"
+        case let .switchAnywhere(index): "Focus Workspace \(index + 1) Across Displays"
         case let .switchSlot(slot): "Switch to Workspace Slot \(slot)"
         case let .moveToSlot(slot): "Move Focused Window to Workspace Slot \(slot)"
         case .next: "Switch to Next Workspace"
@@ -59,35 +59,35 @@ extension WorkspaceAction {
     ) -> String {
         if let workspaceIndex {
             return switch direction {
-            case .left: "Move Focused Window to Workspace \(workspaceIndex + 1) on the Monitor to the Left"
-            case .right: "Move Focused Window to Workspace \(workspaceIndex + 1) on the Monitor to the Right"
-            case .up: "Move Focused Window to Workspace \(workspaceIndex + 1) on the Monitor Above"
-            case .down: "Move Focused Window to Workspace \(workspaceIndex + 1) on the Monitor Below"
+            case .left: "Move Focused Window to Workspace \(workspaceIndex + 1) on the Display to the Left"
+            case .right: "Move Focused Window to Workspace \(workspaceIndex + 1) on the Display to the Right"
+            case .up: "Move Focused Window to Workspace \(workspaceIndex + 1) on the Display Above"
+            case .down: "Move Focused Window to Workspace \(workspaceIndex + 1) on the Display Below"
             }
         }
         return switch direction {
-        case .left: "Move Focused Window to Monitor on Left"
-        case .right: "Move Focused Window to Monitor on Right"
-        case .up: "Move Focused Window to Monitor Above"
-        case .down: "Move Focused Window to Monitor Below"
+        case .left: "Move Focused Window to Display on Left"
+        case .right: "Move Focused Window to Display on Right"
+        case .up: "Move Focused Window to Display Above"
+        case .down: "Move Focused Window to Display Below"
         }
     }
 
     private static func moveWorkspaceToMonitorTitle(_ direction: Direction) -> String {
         switch direction {
-        case .left: "Move Workspace to Monitor on Left"
-        case .right: "Move Workspace to Monitor on Right"
-        case .up: "Move Workspace to Monitor Above"
-        case .down: "Move Workspace to Monitor Below"
+        case .left: "Move Workspace to Display on Left"
+        case .right: "Move Workspace to Display on Right"
+        case .up: "Move Workspace to Display Above"
+        case .down: "Move Workspace to Display Below"
         }
     }
 
     private static func swapWithMonitorTitle(_ direction: Direction) -> String {
         switch direction {
-        case .left: "Swap Workspace with Monitor on Left"
-        case .right: "Swap Workspace with Monitor on Right"
-        case .up: "Swap Workspace with Monitor Above"
-        case .down: "Swap Workspace with Monitor Below"
+        case .left: "Swap Workspace with Display on Left"
+        case .right: "Swap Workspace with Display on Right"
+        case .up: "Swap Workspace with Display Above"
+        case .down: "Swap Workspace with Display Below"
         }
     }
 

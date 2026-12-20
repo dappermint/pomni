@@ -206,7 +206,7 @@ final class OverviewLayoutCalculatorTests: XCTestCase {
         XCTAssertEqual(section.hiddenColumnsAfter, 2)
         XCTAssertEqual(layout.overflowPills(for: section).map(\.edge), [.leading, .trailing])
         XCTAssertEqual(layout.overflowPills(for: section).map(\.count), [1, 2])
-        XCTAssertNil(layout.windowHit(at: CGPoint(x: section.ribbonFrame.minX - 200, y: section.ribbonFrame.midY)))
+        XCTAssertNil(layout.windowAt(point: CGPoint(x: section.ribbonFrame.minX - 200, y: section.ribbonFrame.midY)))
 
         let range = layout.stripPanRange(for: workspaceId)
         XCTAssertEqual(range, -697 ... 433.5)

@@ -95,6 +95,8 @@ Use `dev = false` (the default) for the normal build. You can also put the setti
 
 The app reads built-in settings, then `defaults.yaml`, then `settings.yaml`. Mappings merge by key. A list replaces the whole earlier list. Remove a local key to follow the Nix value again. Set a field to `null` to use its built-in default even when Nix supplies a value.
 
+Open **Settings → Advanced → Configuration Files → Setting Sources** to compare the keys in the last accepted files. If a change fails, open **Troubleshooting** for the file and the next step.
+
 Settings edits rewrite the local document atomically and may change comments, formatting and key order. The app watches both files. If a change fails validation, the last valid settings stay active until you fix the problem and save again. Automatic checks for Pomni releases are off by default.
 
 ## Upgrading an existing profile

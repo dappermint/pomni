@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import Accessibility
 import AppKit
 import SwiftUI
 
@@ -51,6 +52,9 @@ final class SettingsConfigNoticeController {
             ))
         }
         panel.orderFrontRegardless()
+        AccessibilityNotification.Announcement(
+            "\(issue.localizedTitle). Open Troubleshooting in Pomni Settings for details."
+        ).post()
     }
 
     func dismiss() {
@@ -66,15 +70,7 @@ final class SettingsConfigNoticeController {
 
     func openIssueFile() {
         guard let issue else { return }
-        if issue.opensConfigFileDirectly, let url = issue.configFileURL {
-            fileStatus = openFile(url) ? nil : .error(CocoaError(.fileNoSuchFile).localizedDescription)
-        } else {
-            do {
-                fileStatus = try SettingsFileWorkflow.perform(.open, settings: settings, openFile: openFile)
-            } catch {
-                fileStatus = .error(error.localizedDescription)
-            }
-        }
+        fileStatus = SettingsFileWorkflow.openIssueFile(issue, settings: settings, openFile: openFile)
         render(issue)
     }
 
@@ -89,6 +85,7 @@ final class SettingsConfigNoticeController {
 
     private func render(_ issue: DiagnosticsIssue) {
         guard let surface else { return }
+        surface.panel.identifier = NSUserInterfaceItemIdentifier(issue.id)
         surface.panel.title = issue.localizedTitle
         surface.hostingView.rootView = content(issue)
     }
@@ -120,9 +117,13 @@ private struct SettingsConfigNoticeView: View {
                 .font(.headline)
                 .foregroundStyle(.orange)
             ScrollView {
-                Text(issue.localizedMessage)
-                    .font(.callout)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(issue.localizedMessage)
+                    Text(issue.localizedRemediation).foregroundStyle(.secondary)
+                }
+                .font(.callout)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let fileStatus {
                 Label(fileStatus.message, systemImage: fileStatus.icon)

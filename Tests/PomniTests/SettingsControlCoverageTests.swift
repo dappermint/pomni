@@ -3,32 +3,32 @@
 
 import Foundation
 @testable import Pomni
+import SwiftUI
 import XCTest
 
+@MainActor
 final class SettingsControlCoverageTests: XCTestCase {
-    func testPersistentSlidersGoThroughTheDraftControl() throws {
-        let slider = try NSRegularExpression(pattern: #"\bSlider\s*\("#)
-        let native = try uiFiles().compactMap { url, text -> String? in
-            let range = NSRange(text.startIndex..., in: text)
-            return slider.firstMatch(in: text, range: range) == nil ? nil : url.lastPathComponent
-        }
-        XCTAssertEqual(
-            Set(native),
-            ["SettingsValueSlider.swift", "AppWindowCornerSettings.swift"],
-            "The second slider writes macOS global window corner preferences."
+    func testZoomSliderUpdatesTheLiveSettingAndPersistsTheLastEdit() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let persistence = SettingsFilePersistence(directory: directory, startWatching: false)
+        let settings = SettingsStore(persistence: persistence, runtimeState: RuntimeStateStore(directory: directory))
+        let original = try Data(contentsOf: persistence.fileURL)
+        let slider = SettingsValueSlider(
+            label: "Zoom", value: Bindable(settings.overview).zoom, range: 0.5 ... 1.5, step: 0.05,
+            valueText: "100%", width: 56
         )
-    }
+        XCTAssertEqual(slider.value, try SettingsDocument(original).export.overview.zoom)
+        XCTAssertEqual(try Data(contentsOf: persistence.fileURL), original)
 
-    private func uiFiles() throws -> [(URL, String)] {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let files = try XCTUnwrap(FileManager.default.enumerator(
-            at: root.appendingPathComponent("Sources/Pomni/UI"),
-            includingPropertiesForKeys: nil
-        ))
-        return try files.compactMap { item in
-            guard let url = item as? URL, url.pathExtension == "swift" else { return nil }
-            return try (url, String(contentsOf: url, encoding: .utf8))
-        }
+        slider.value = 0.75
+        XCTAssertEqual(settings.overview.zoom, 0.75)
+        slider.value = 1.25
+        XCTAssertEqual(settings.overview.zoom, 1.25)
+
+        XCTAssertTrue(persistence.flushNow())
+        let saved = try SettingsDocument(Data(contentsOf: persistence.fileURL)).export
+        XCTAssertEqual(saved.overview.zoom, 1.25)
+        XCTAssertEqual(saved, settings.toExport())
     }
 }

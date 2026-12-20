@@ -34,7 +34,7 @@ struct MonitorSetupWorkspaceHomesStep: View {
 
             MonitorSetupCard {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Workspace home monitors")
+                    Text("Workspace home displays")
                         .font(.headline)
                     Text("You can change these later in Workspaces settings.")
                         .font(.caption)
@@ -130,7 +130,7 @@ private struct MonitorSetupWorkspaceRow: View {
             )
             .labelsHidden()
             .frame(width: 260)
-            .accessibilityLabel("Home monitor for workspace \(configuration.name)")
+            .accessibilityLabel("Home display for workspace \(configuration.name)")
 
             if canRemove {
                 Button(role: .destructive, action: onRemove) {

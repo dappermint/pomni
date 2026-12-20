@@ -169,7 +169,7 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
         XCTAssertEqual(hiddenPresentation.hiddenIndicatorStyle, .appHidden)
         XCTAssertTrue(hiddenPresentation.appliesHiddenTint)
         XCTAssertEqual(hiddenPresentation.iconOpacity, 0.9)
-        XCTAssertEqual(hiddenPresentation.accessibilityLabel, "Mail window")
+        XCTAssertEqual(hiddenPresentation.accessibilityLabel, "Mail window, Window 1")
         XCTAssertEqual(hiddenPresentation.accessibilityValue, "Focused, App hidden")
         XCTAssertEqual(hiddenPresentation.accessibilityHint, "Unhides the app and focuses this window")
 

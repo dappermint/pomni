@@ -31,7 +31,7 @@ struct HotkeySettingsView: View {
         ).failures
         let modeLeaderAssigned = Self.hasAssignedModeLeader(settings.hotkeyBindings)
         HotkeySettingsPage(
-            subtitle: "Search commands, edit shortcuts, and review registration problems without leaving the settings window."
+            subtitle: "Search commands, edit shortcuts, and resolve conflicts."
         ) {
             Section("Controls") {
                 LabeledContent("System Hyper Trigger") {
@@ -63,35 +63,49 @@ struct HotkeySettingsView: View {
                     SettingsCaption(systemHyperTriggerFailureMessage(triggerFailure))
                 }
                 SettingsCaption(
-                    "Hold this key or button to act as \(settings.hyperKeyModifiers.symbolsString) (Hyper). Needs Input Monitoring permission. Leave as None to use a Hyper key set up elsewhere, such as Karabiner."
+                    "Hold this key or button for \(settings.hyperKeyModifiers.symbolsString) (Hyper). Choose None if another app provides Hyper."
                 )
 
-                LabeledContent("Hyper Key Modifiers") {
-                    HStack(spacing: 12) {
-                        hyperModifierToggle("⌃ Control", flag: UInt32(controlKey))
-                        hyperModifierToggle("⌥ Option", flag: UInt32(optionKey))
-                        hyperModifierToggle("⇧ Shift", flag: UInt32(shiftKey))
-                        hyperModifierToggle("⌘ Command", flag: UInt32(cmdKey))
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 0) {
+                        Text("Hyper Key Modifiers").fixedSize()
+                        Spacer(minLength: 16)
+                        hyperModifierToggles
                     }
-                    .fixedSize()
-                    .onChange(of: settings.hyperKeyModifiers) { _, _ in
-                        controller.updateHotkeyBindings(settings.hotkeyBindings, force: true)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Hyper Key Modifiers")
+                        Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
+                            GridRow {
+                                hyperModifierToggle("⌃ Control", flag: UInt32(controlKey))
+                                hyperModifierToggle("⌥ Option", flag: UInt32(optionKey))
+                            }
+                            GridRow {
+                                hyperModifierToggle("⇧ Shift", flag: UInt32(shiftKey))
+                                hyperModifierToggle("⌘ Command", flag: UInt32(cmdKey))
+                            }
+                        }
                     }
                 }
-                SettingsCaption(
-                    "Modifiers that make up the Hyper chord. Unchecked modifiers stay free to combine with Hyper in shortcuts, such as Hyper+Shift when Shift is excluded."
-                )
+                .id("Hyper Key Modifiers")
+                .onChange(of: settings.hyperKeyModifiers) { _, _ in
+                    controller.updateHotkeyBindings(settings.hotkeyBindings, force: true)
+                }
+                SettingsCaption("Unchecked modifiers can be combined with Hyper in shortcuts.")
 
                 LabeledContent("Input Monitoring") {
                     HStack(spacing: 10) {
                         Text(inputMonitoringStatus.displayText)
                             .foregroundStyle(inputMonitoringStatus == .granted ? Color.secondary : Color.orange)
-                        Button("Request Permission") {
-                            refreshInputMonitoringStatus(requestIfNeeded: true)
+                        if inputMonitoringStatus != .granted {
+                            Button("Request Permission") {
+                                refreshInputMonitoringStatus(requestIfNeeded: true)
+                            }
+                        } else if let url = LaunchPermissionKind.inputMonitoring.settingsURL {
+                            Link("Open System Settings", destination: url)
                         }
-                        .id("Request Permission")
                     }
                 }
+                .id("Input Monitoring")
 
                 Toggle("Pause Palette Paste During Secure Input", isOn: $settings.pausePalettePasteDuringSecureInput)
                     .id("Pause Palette Paste During Secure Input")
@@ -196,6 +210,13 @@ struct HotkeySettingsView: View {
                 granted: HotkeyCenter.inputMonitoringAccessGranted()
             )
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            let granted = HotkeyCenter.inputMonitoringAccessGranted()
+            if granted != (inputMonitoringStatus == .granted) {
+                inputMonitoringStatus = HotkeyInputMonitoringStatus(granted: granted)
+                controller.updateHotkeyBindings(settings.hotkeyBindings, force: true)
+            }
+        }
         .onChange(of: recordingTarget) { _, _ in
             syncHotkeyRecordingState()
         }
@@ -220,9 +241,7 @@ struct HotkeySettingsView: View {
                 controller.updateHotkeyBindings(settings.hotkeyBindings)
                 cancelRecording()
             }
-            .id("Reset Hotkeys")
             Button("Cancel", role: .cancel) {}
-                .id("Cancel")
         } message: {
             Text("All hotkey bindings will be restored to Pomni defaults.")
         }
@@ -241,7 +260,7 @@ extension HotkeySettingsView {
     private func systemHyperTriggerFailureMessage(_ failure: SystemHyperTriggerFailure) -> String {
         switch failure {
         case .eventTapUnavailable:
-            "System Hyper could not capture input. If this continues, open Diagnostics to retry."
+            "System Hyper could not capture input. If this continues, open Troubleshooting to retry."
         case .capsLockRemapUnavailable:
             "System Hyper trigger is unavailable: Caps Lock remapping failed."
         }
@@ -368,6 +387,7 @@ extension HotkeySettingsView {
                 .labelsHidden()
                 .frame(minWidth: 160)
             }
+            .id("Pause Timeout")
             SettingsCaption(
                 "While paused, only Pause or Resume Shortcuts and Leave Keyboard Mode keep working."
             )
@@ -375,6 +395,16 @@ extension HotkeySettingsView {
                 "In Prefix and Window mode, single keys run commands. After you give Begin Prefix or Enter or Leave Window Mode a shortcut, set mode keys beside the commands below. Needs Input Monitoring permission."
             )
         }
+    }
+
+    private var hyperModifierToggles: some View {
+        HStack(spacing: 16) {
+            hyperModifierToggle("⌃ Control", flag: UInt32(controlKey))
+            hyperModifierToggle("⌥ Option", flag: UInt32(optionKey))
+            hyperModifierToggle("⇧ Shift", flag: UInt32(shiftKey))
+            hyperModifierToggle("⌘ Command", flag: UInt32(cmdKey))
+        }
+        .fixedSize()
     }
 
     private func hyperModifierToggle(_ title: String, flag: UInt32) -> some View {
@@ -385,6 +415,8 @@ extension HotkeySettingsView {
                 settings.hyperKeyModifiers = updated
             }
         ))
+        .toggleStyle(.checkbox)
+        .fixedSize()
         .disabled(
             settings.hyperKeyModifiers.contains(flag)
                 && settings.hyperKeyModifiers.modifierCount <= HyperKeyModifiers.minimumModifierCount

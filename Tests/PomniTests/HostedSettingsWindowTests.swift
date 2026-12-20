@@ -117,6 +117,53 @@ final class HostedSettingsWindowTests: XCTestCase {
         XCTAssertNil(fixture.controller.workspaceManager.entry(for: token))
     }
 
+    func testQuitPreservesTheRuleOnCancelAndSavesBeforeClosingTiledOrFloatingSettings() throws {
+        for tiled in [false, true] {
+            let fixture = try HostedSettingsWindowFixture()
+            defer { fixture.close() }
+            let controller = fixture.controller
+            controller.settings.tileSettingsWindow = tiled
+            let rule = AppRule(bundleId: "com.example.Editor", layout: .tile)
+            controller.settings.appRules = tiled ? [rule] : []
+            var draft = AppRuleDraft(rule: rule)
+            draft.layoutAction = .float
+            let state = AppRulesEditorState()
+            state.edit = .init(draft: draft, adding: !tiled)
+            let guardState = CloseGuard()
+            let window = fixture.makeWindow()
+            let token = try XCTUnwrap(fixture.admit(window) {
+                state.resolve(guardState.allowsClose ? .save : .cancel, controller: controller) { error in
+                    XCTFail(error.localizedDescription)
+                }
+            })
+
+            XCTAssertFalse(fixture.manager.shutdown())
+            XCTAssertFalse(fixture.manager.isShuttingDown)
+            XCTAssertTrue(fixture.manager.windows[token] === window)
+            XCTAssertEqual(state.edit?.draft, draft)
+            XCTAssertEqual(controller.settings.appRules, tiled ? [rule] : [])
+
+            guardState.allowsClose = true
+            XCTAssertTrue(fixture.manager.shutdown())
+            XCTAssertFalse(state.isDirty)
+            XCTAssertNil(fixture.manager.windows[token])
+            XCTAssertEqual(controller.settings.appRules, [draft.makeRule()])
+        }
+    }
+
+    func testRuleCloseAlertNeverDefaultsToDiscard() throws {
+        for canSave in [true, false] {
+            let alert = AppRulesEditorState.closeAlert(canSave: canSave)
+            let save = try XCTUnwrap(alert.buttons.first { $0.title == "Save" })
+            let discard = try XCTUnwrap(alert.buttons.first { $0.title == "Discard" })
+            XCTAssertEqual(save.isEnabled, canSave)
+            XCTAssertEqual(save.keyEquivalent, canSave ? "\r" : "")
+            XCTAssertEqual(alert.buttons.first { $0.title == "Cancel" }?.keyEquivalent, "\u{1b}")
+            XCTAssertTrue(discard.hasDestructiveAction)
+            XCTAssertEqual(discard.keyEquivalent, "")
+        }
+    }
+
     private func presentationSubviews<T: NSView>(_ type: T.Type, in view: NSView) -> [T] {
         let matches = (view as? T).map { [$0] } ?? []
         return matches + view.subviews.flatMap { presentationSubviews(type, in: $0) }

@@ -95,9 +95,10 @@ body:
   - type: textarea
     id: diagnostics-bundle
     attributes:
-      label: Diagnostics log (strongly recommended)
+      label: Diagnostics summary (optional)
       description: |
-        The single most useful thing you can attach. In Pomni: open **Settings → Troubleshooting** and click **Start Recording**, reproduce the bug, then click **Stop & Save Recording**. Drag the resulting `pomni-trace-*.log` file into this box to upload it.
+        In **Settings → Troubleshooting**, click **Start Recording**, reproduce the bug and click **Stop & Save Recording**. In **Saved Diagnostics**, choose **Review Summary…**, check the text and use **Copy Summary** to paste it here.
+        Keep the original `.log` private. It can include window titles, paths, settings, launcher commands and arguments.
     validations:
       required: false
   - type: textarea

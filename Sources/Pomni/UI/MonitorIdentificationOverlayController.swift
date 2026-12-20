@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import Accessibility
 import AppKit
 import SwiftUI
 
@@ -31,13 +32,12 @@ final class MonitorIdentificationOverlayController {
             }
         )
 
+        var labels: [String] = []
         for (index, monitor) in monitors.enumerated() {
             guard let screen = screenByDisplayId[monitor.displayId] else { continue }
-            let panel = makePanel(
-                screen: screen,
-                number: index + 1,
-                name: displayLabels[monitor.id]?.accessibilityName ?? monitor.name
-            )
+            let name = displayLabels[monitor.id]?.accessibilityName ?? monitor.name
+            let panel = makePanel(screen: screen, number: index + 1, name: name)
+            labels.append("Display \(index + 1), \(name)")
             let surfaceId = "monitor-identification-\(monitor.displayId)"
             OwnedWindowRegistry.shared.register(
                 panel,
@@ -54,6 +54,7 @@ final class MonitorIdentificationOverlayController {
         }
 
         guard !panels.isEmpty else { return }
+        AccessibilityNotification.Announcement(labels.joined(separator: ". ")).post()
         dismissalTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: duration)
             guard !Task.isCancelled else { return }

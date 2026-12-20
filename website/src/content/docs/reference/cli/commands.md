@@ -139,7 +139,7 @@ Workspace IDs are global, so `switch-workspace 3` targets workspace `3` wherever
 | `command move-to-monitor` | `<left\|right\|up\|down>` | shared | Move the focused window to the active workspace on an adjacent monitor |
 | `command swap-workspace-with-monitor` | `<left\|right\|up\|down>` | shared | Swap active workspace with the workspace on an adjacent monitor |
 
-`command move-to-monitor` does not wrap when no monitor exists in the requested direction. It honors **Follow Window to Monitor** and operates independently of **Move Window Across Monitor at Edge**.
+`command move-to-monitor` does not wrap when no monitor exists in the requested direction. It honors **Follow Window to Display** and operates independently of **Move Window Across Displays at Edge**.
 
 ### Container and Column Operations
 
@@ -248,7 +248,7 @@ See [keyboard modes](/guides/keyboard-shortcuts/#keyboard-modes).
 | `command toggle-window-mode` | — | shared | Enter Window mode, where mode keys run their commands until Escape, or leave it; refused for the same reasons as `begin-prefix` |
 | `command exit-keyboard-mode` | — | shared | Leave Pause, Prefix, or Window mode |
 
-Overview is modal with respect to external commands. While it is open every IPC/external command except `toggle-overview` returns `ignored_overview`; `pomnictl command toggle-overview` closes it onto the current selection, exactly like Escape, Enter, backdrop dismissal, or the configured physical Overview toggle.
+Overview is modal with respect to external commands. While it is open every IPC/external command except `toggle-overview` returns `ignored_overview`; `pomnictl command toggle-overview` closes it onto the current selection, like Return or the configured physical Overview toggle. Escape and clicking the backdrop return to the previous app.
 
 **Layout compatibility:**
 - `shared` — works with any active layout
@@ -271,6 +271,8 @@ pomnictl capture status
 ```
 
 Only one capture can be active. `capture stop` stops whichever profile is recording and waits for finalization before returning. Starting while a capture is active, or stopping while the coordinator is idle, starting, or finalizing, returns `capture_state_conflict` with the current capture snapshot.
+
+Keep the original logs private. Problem recordings can include app names, window titles, paths, settings, launcher commands and arguments. For a bug report, open **Settings → Troubleshooting → Saved Diagnostics**, choose **Review Summary…** and check the text before copying or saving it.
 
 A trace capture writes an atomic partial immediately, refreshes it periodically, and replaces it with the final trace on stop or automatic finalization. A performance capture writes only its final artifact. Both profiles automatically finalize after 10 minutes and keep their existing size and retention limits.
 

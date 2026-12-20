@@ -5,7 +5,7 @@ import Cocoa
 import GhosttyKit
 
 @MainActor
-final class QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
+final class QuakeTerminalTabs {
     private enum Mutation {
         case newTab
         case closeTab(ghostty_action_close_tab_mode_e)
@@ -41,6 +41,12 @@ final class QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
         return min(active, remaining - 1)
     }
 
+    let closePrompt = QuakeClosePrompt()
+
+    var needsConfirmQuit: Bool {
+        tabs.contains { $0.splitContainer.allSurfaceViews().contains(where: closePrompt.requiresConfirmation) }
+    }
+
     private var tabs: [QuakeTerminalTab] = []
     private var activeTabIndex: Int = 0
 
@@ -54,6 +60,7 @@ final class QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
     }
 
     func removeAll() {
+        closePrompt.cancel()
         for tab in tabs {
             for view in tab.splitContainer.allSurfaceViews() {
                 view.releaseSurface()
@@ -84,7 +91,7 @@ final class QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
     func attach(to window: QuakeTerminalWindow, container: NSView) {
         self.window = window
         containerView = container
-        let bar = QuakeTerminalTabBar()
+        let bar = QuakeTerminalTabBar(frame: .zero)
         bar.delegate = self
         bar.isHidden = true
         bar.autoresizingMask = [.width]
@@ -158,14 +165,11 @@ final class QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
                 container.split(view: view, direction: direction, newView: newView, before: before)
                 if index == self.activeTabIndex { self.window?.makeFirstResponder(newView) }
             case let .closeTab(mode):
-                for candidate in self.tabs.indices.reversed() {
-                    if mode == GHOSTTY_ACTION_CLOSE_TAB_MODE_THIS && candidate == index
+                self.requestCloseTabs(self.tabs.indices.filter { candidate in
+                    mode == GHOSTTY_ACTION_CLOSE_TAB_MODE_THIS && candidate == index
                         || mode == GHOSTTY_ACTION_CLOSE_TAB_MODE_OTHER && candidate != index
                         || mode == GHOSTTY_ACTION_CLOSE_TAB_MODE_RIGHT && candidate > index
-                    {
-                        self.closeTab(at: candidate)
-                    }
-                }
+                })
             }
         }
     }
@@ -215,8 +219,31 @@ final class QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
     }
 
     func closeTab(at index: Int) {
-        guard index >= 0, index < tabs.count else { return }
+        guard tabs.indices.contains(index) else { return }
+        requestCloseTabs([index])
+    }
 
+    private func requestCloseTabs(_ indices: [Int]) {
+        guard !indices.isEmpty else { return }
+        let ids = Set(indices.map { tabs[$0].id })
+        let views = indices.flatMap { tabs[$0].splitContainer.allSurfaceViews() }
+        closePrompt.request(for: views, tabCount: indices.count, on: window) { [weak self] in
+            guard let self else { return }
+            let current = tabs.indices.filter { ids.contains(tabs[$0].id) }
+            let remaining = current.flatMap { tabs[$0].splitContainer.allSurfaceViews() }
+            guard remaining.elementsEqual(views, by: { $0 === $1 }) else { return }
+            for index in current.reversed() { removeTab(at: index) }
+        }
+    }
+
+    func requestClosePane(_ view: GhosttySurfaceView) {
+        guard tabs.contains(where: { $0.splitContainer.contains(view: view) }) else { return }
+        closePrompt.request(for: [view], tabCount: nil, on: window) { [weak self] in
+            self?.surfaceClosed(view)
+        }
+    }
+
+    private func removeTab(at index: Int) {
         let tab = tabs[index]
         for view in tab.splitContainer.allSurfaceViews() {
             view.releaseSurface()
@@ -279,10 +306,7 @@ final class QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
                 width: containerView.bounds.width,
                 height: QuakeTerminalTabBar.barHeight
             )
-            tabBar.update(
-                titles: tabs.map { $0.title },
-                selectedIndex: activeTabIndex
-            )
+            tabBar.update(tabs: tabs, selectedIndex: activeTabIndex)
         }
 
         if let activeContainer = activeTab?.splitContainer {
@@ -304,7 +328,7 @@ final class QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
 
         let tab = tabs[tabIndex]
         if tab.splitContainer.root.leafCount() <= 1 {
-            closeTab(at: tabIndex)
+            removeTab(at: tabIndex)
             return
         }
 
@@ -315,7 +339,9 @@ final class QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
             }
         }
     }
+}
 
+extension QuakeTerminalTabs: QuakeTerminalTabBarDelegate {
     func tabBarDidSelectTab(at index: Int) {
         switchToTab(at: index)
     }

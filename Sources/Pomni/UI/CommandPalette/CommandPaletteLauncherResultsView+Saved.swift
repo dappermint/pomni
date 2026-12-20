@@ -9,6 +9,7 @@ extension CommandPaletteLauncherResultsView {
         if !savedEntries.isEmpty {
             Text("Saved").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20)
+                .accessibilityAddTraits(.isHeader)
             ForEach(savedEntries) { entry in
                 let selection = LauncherSelection(sectionID: .saved, itemID: entry.id.uuidString)
                 launcherRow(
@@ -43,22 +44,35 @@ extension CommandPaletteLauncherResultsView {
     private func launcherRow(
         name: String, subtitle: String, badge: String, symbol: String, selection: LauncherSelection
     ) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 23)).frame(width: 32)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(name).font(.system(size: 13, weight: .medium))
-                Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+        Button {
+            onActivate(selection)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 23)).frame(width: 32)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(name).font(.system(size: 13, weight: .medium))
+                    Text(subtitle).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                Spacer()
+                Text(badge).font(.system(size: 10)).foregroundStyle(.secondary)
             }
-            Spacer()
-            Text(badge).font(.system(size: 10)).foregroundStyle(.secondary)
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .background(
+                selectedItem == selection ? Color.accentColor.opacity(0.18) : Color.clear,
+                in: RoundedRectangle(cornerRadius: 8)
+            )
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, 12).padding(.vertical, 9)
-        .background(
-            selectedItem == selection ? Color.accentColor.opacity(0.18) : Color.clear,
-            in: RoundedRectangle(cornerRadius: 8)
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityValue([subtitle, badge].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityHint(
+            selection
+                .sectionID == .executables ? String(localized: "Opens run options") :
+                String(localized: "Runs the saved entry")
         )
-        .contentShape(Rectangle())
-        .onTapGesture { onActivate(selection) }
+        .accessibilityAddTraits(selectedItem == selection ? .isSelected : [])
         .onHover { if $0 { onSelect(selection) } }
         .padding(.horizontal, 12)
         .id(selection)

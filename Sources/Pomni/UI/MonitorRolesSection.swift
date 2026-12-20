@@ -30,7 +30,7 @@ struct MonitorRolesSection: View {
                 )
             }
 
-            Menu("Add Monitor") {
+            Menu("Add Display") {
                 ForEach(addableRankingEntries, id: \.self) { entry in
                     Button(rankedMonitorLabel(for: entry)) {
                         setMonitorRanking(settings.ranking + [entry])
@@ -41,15 +41,15 @@ struct MonitorRolesSection: View {
 
             if settings.ranking.isEmpty {
                 SettingsCaption(
-                    "Main is the display with the macOS menu bar; Secondary and Tertiary are the next displays in arrangement order. Add displays here to choose the order yourself: the highest-ranked connected display becomes Main, then Secondary, then Tertiary."
+                    "By default, Main is the macOS main display. Secondary and Tertiary follow the arrangement order. Add displays to choose your own order."
                 )
             } else {
                 SettingsCaption(
-                    "Workspaces assigned to Main, Secondary, or Tertiary follow this order using only the displays that are connected. Unranked displays follow after the ranked ones, and the Quake terminal's Main Monitor option uses the same Main."
+                    "Workspaces assigned to Main, Secondary, or Tertiary follow this order using only the displays that are connected. Unranked displays follow after the ranked ones, and the Quake terminal's Main Display option uses the same Main."
                 )
             }
         } header: {
-            Text("Monitor Roles")
+            Text("Display Roles")
         }
     }
 

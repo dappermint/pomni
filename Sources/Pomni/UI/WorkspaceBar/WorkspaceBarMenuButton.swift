@@ -64,6 +64,10 @@ struct WorkspaceBarMenuButton: NSViewRepresentable {
     }
 
     final class MenuButton: NSButton {
+        override var acceptsFirstResponder: Bool {
+            true
+        }
+
         var imageKey: ImageKey?
         var onClick: (NSView, NSEvent?) -> Void = { _, _ in }
 

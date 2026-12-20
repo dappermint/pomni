@@ -8,9 +8,9 @@ enum QuakeTerminalMonitorMode: String, CaseIterable, Codable {
 
     var displayName: String {
         switch self {
-        case .mouseCursor: "Mouse Cursor's Monitor"
-        case .focusedWindow: "Focused Window's Monitor"
-        case .mainMonitor: "Main Monitor"
+        case .mouseCursor: "Mouse Cursor's Display"
+        case .focusedWindow: "Focused Window's Display"
+        case .mainMonitor: "Main Display"
         }
     }
 }

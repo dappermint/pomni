@@ -193,9 +193,9 @@ after bootstrap succeeds.
 
 The launch permission check requires Accessibility and Input Monitoring before bootstrap. Screen Recording is
 optional and only controls capture-derived visuals. After granting permissions, the user returns to the permissions
-window and chooses **Start Pomni** or **Continue Without Screen Recording** to finish bootstrap. Ticking **Don't ask
-about Screen Recording again** stores the choice in runtime state, and later launches skip the window while
-Accessibility and Input Monitoring stay granted.
+window and chooses **Start Pomni** or **Continue Without Screen Recording** to finish bootstrap. Continuing without
+Screen Recording saves that choice automatically. Later launches skip the window while Accessibility and
+Input Monitoring stay granted. Granting Screen Recording clears the saved choice.
 
 The potentially interfering resident-manager catalog covers a second Pomni instance plus AeroSpace, Amethyst,
 bobrwm, Glide, komorebi for Mac, Nehir, Paneru, parket, Rift, Tangrid, TrimWM, yabai, and Yashiki. Dedicated
@@ -227,9 +227,8 @@ snapshot are outside scope.
 9. **`StatusBarController`** — menu-bar UI and manual update checks.
 10. **`IPCServer`** — started only if `ipcEnabled` is set.
 11. **Automatic update checks** — started after the rest of the core bootstrap succeeds.
-11. **Launch, Welcome and monitor-setup presentation** — starts monitor-readiness observation and plays
-    `LaunchOverlayController` on the primary display the first time each version launches with animations enabled.
-    When the overlay finishes or is skipped, `presentWelcomeIfNeeded` shows the first-run Welcome window and sets
+12. **Welcome and display setup** — starts observing display readiness.
+    `presentWelcomeIfNeeded` shows the first-run Welcome window and sets
     `RuntimeStateStore.welcomePresented`. Closing that first-run window schedules monitor-setup evaluation; later
     launches evaluate setup directly. Settings links leave Welcome open, and **Help & Links > Welcome to Pomni**
     reopens it without restarting the first-run setup sequence.
@@ -724,7 +723,7 @@ Native focus ownership and border projection are intentionally separate. `render
 
 While the Command Palette is open, `CommandPaletteController` passes its palette shortcut chords (`PaletteShortcuts`, built from the current keyboard layout) to `HotkeyCenter.setPaletteShortcutChords`. Colliding Carbon registrations and side-specific tap entries are removed so those keys reach the palette's local key monitor, and they are re-registered when the palette closes, subject to the same pause and suspension rules as every other registration. The chords are reserved for the whole palette session, whatever the mode; a keyboard layout change while the palette is open recomputes the layout-dependent letter chords. Keyboard-mode tables are not filtered.
 
-**Command routing** (`Core/Controller/CommandHandler.swift`). `handleHotkeyInvocation` gives `OverviewController` first refusal while Overview is open. The modal router uses physical keys for Escape, Enter, and non-repeating Command-W, recognizes the configured physical Overview toggle, and routes assigned structural commands against the selected Overview `WindowHandle`; recognized no-ops are consumed. Unsupported commands and triggerless external/IPC commands remain blocked. When Overview is inactive, `performCommand` enforces `isEnabled` and the **layout-compatibility guard**: a `.niri`-only command is ignored under Dwindle and vice versa (`.shared` commands work everywhere).
+**Command routing** (`Core/Controller/CommandHandler.swift`). `handleHotkeyInvocation` gives `OverviewController` first refusal while Overview is open. The modal router uses physical keys for Escape, Enter, and non-repeating Command-W, recognizes the configured physical Overview toggle, and routes assigned structural commands against the selected Overview `WindowHandle`; recognized no-ops are consumed. Escape cancels an active drag first and otherwise restores the prior app. External commands remain blocked except for `toggle-overview`, which accepts the highlighted window. When Overview is inactive, `performCommand` enforces `isEnabled` and the **layout-compatibility guard**: a `.niri`-only command is ignored under Dwindle and vice versa (`.shared` commands work everywhere).
 
 **Mouse events** (`Core/Controller/MouseEventHandler.swift`). A `CGEventTap` drives focus-follows-mouse through the existing 100 ms action-rate throttle and interactive move/resize. The throttle is not a configurable hover delay and has no new trailing-edge scheduler. Transient mouse events are coalesced *in the intake* before draining.
 
@@ -904,7 +903,7 @@ Optional gradients replace the visible solid rim with an even-odd ring mask, the
 
 `BorderSettings` owns optional gradient, glow, and dark-color values. Each absent dark endpoint inherits its corresponding light color independently, and the settings UI can reset optional overrides. `WMController` caches the resolved effective appearance at initialization, after an appearance setting is applied, and on effective-appearance notifications. `WorldView` passes that value into `BorderConfig`; animation ticks perform no AppKit appearance lookup. Style-only settings changes schedule border-only reconciliation.
 
-**`SurfaceCoordinator`** (a `.shared` singleton) is the registry of Pomni-owned surfaces, backed by `SurfaceScene`. Beyond "exclude from tiling" it answers hit-testing (`containsInteractive`), ScreenCaptureKit capture-eligibility (`isCaptureEligible`), and focus-recovery suppression (`hasFrontmostSuppressingWindow`). The vocabulary lives in `SurfaceScene.swift`: `SurfaceKind` (`border`, `parkingEdgeMask`, `workspaceBar`, `overview`, `nativeFullscreenPlaceholder`, `tabRail`, `dragGhost`, `utility`, `quake`, `launchOverlay`, `secureInputIndicator`, `hiddenBarPanel`), `HitTestPolicy`, `CapturePolicy`, and `SurfacePolicy` (which bundles them plus `suppressesManagedFocusRecovery`). `OwnedWindowRegistry` (in `App/`) is now a thin facade over `SurfaceCoordinator.shared`.
+**`SurfaceCoordinator`** (a `.shared` singleton) is the registry of Pomni-owned surfaces, backed by `SurfaceScene`. Beyond "exclude from tiling" it answers hit-testing (`containsInteractive`), ScreenCaptureKit capture-eligibility (`isCaptureEligible`), and focus-recovery suppression (`hasFrontmostSuppressingWindow`). The vocabulary lives in `SurfaceScene.swift`: `SurfaceKind` (`border`, `parkingEdgeMask`, `workspaceBar`, `overview`, `nativeFullscreenPlaceholder`, `tabRail`, `dragGhost`, `utility`, `quake`, `secureInputIndicator`, `hiddenBarPanel`), `HitTestPolicy`, `CapturePolicy`, and `SurfacePolicy` (which bundles them plus `suppressesManagedFocusRecovery`). `OwnedWindowRegistry` (in `App/`) is now a thin facade over `SurfaceCoordinator.shared`.
 
 Owned surfaces stay outside window management: the AX admission path refuses any window in the registry (`.ownedWindow`). The one exception is the Settings window. `HostedWindowManager.showSettingsWindow` admits it as a hosted `.main` window on the active workspace under Pomni's own bundle identifier. Settings floats by default. With `general.tileSettingsWindow` enabled (**Unreleased**, available when building from `main`), admission skips floating placement and geometry registration. It stays registered as an owned surface, but with `suppressesManagedFocusRecovery` turned off, and own-process activations while it is the focus target are left to `HostedWindowManager.windowDidBecomeKey`. If Settings opens before services start, it stays unmanaged until `startServices` admits it on the workspace that was active when it was shown, switching to that workspace when Settings is the key window. Every other Pomni window (palette, Welcome, updates, panels) remains unmanaged.
 

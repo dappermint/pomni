@@ -194,43 +194,39 @@ final class HiddenBarPanelGeometryTests: XCTestCase {
         XCTAssertEqual(frame.minX, narrow.minX + 8, accuracy: 0.5)
     }
 
-    func testBarSizeEmptyIsCompact() {
-        let size = HiddenBarPanelController.barSize(itemWidths: [], placement: detachedPlacement(maxContentWidth: 600))
-        XCTAssertEqual(size, CGSize(width: 140, height: 24))
+    func testDetachedBarSize() {
+        let cases: [(String, [CGFloat], CGFloat, CGSize)] = [
+            ("empty", [], 600, CGSize(width: 140, height: 24)),
+            ("one row", [30, 30, 30], 600, CGSize(width: 98, height: 24)),
+            ("two rows", [30, 30, 30], 70, CGSize(width: 68, height: 46))
+        ]
+        for (name, widths, limit, expected) in cases {
+            let placement = detachedPlacement(maxContentWidth: limit)
+            XCTAssertEqual(HiddenBarPanelController.barSize(itemWidths: widths, placement: placement), expected, name)
+        }
     }
 
-    func testBarSizeSingleRowWhenItemsFit() {
-        let size = HiddenBarPanelController.barSize(
-            itemWidths: [30, 30, 30], placement: detachedPlacement(maxContentWidth: 600)
-        )
-        XCTAssertEqual(size, CGSize(width: 30 * 3 + 8, height: 20 + 4))
+    func testRowRangesPackGreedilyAndIsolateOversizeItems() {
+        let cases: [([CGFloat], CGFloat, [Range<Int>])] = [
+            ([30, 30, 30], 70, [0 ..< 2, 2 ..< 3]),
+            ([200, 30], 100, [0 ..< 1, 1 ..< 2])
+        ]
+        for (widths, limit, expected) in cases {
+            let actual = HiddenBarPanelController.rowRanges(itemWidths: widths, maxContentWidth: limit)
+            XCTAssertEqual(actual, expected, "widths \(widths), limit \(limit)")
+        }
     }
 
-    func testBarSizeWrapsWhenExceedingMaxWidth() {
-        let size = HiddenBarPanelController.barSize(
-            itemWidths: [30, 30, 30], placement: detachedPlacement(maxContentWidth: 70)
-        )
-        XCTAssertEqual(size.height, 20 * 2 + 2 + 4)
-        XCTAssertEqual(size.width, 30 + 30 + 8)
-    }
-
-    func testRowRangesGreedyBoundaries() {
-        let ranges = HiddenBarPanelController.rowRanges(itemWidths: [30, 30, 30], maxContentWidth: 70)
-        XCTAssertEqual(ranges, [0 ..< 2, 2 ..< 3])
-    }
-
-    func testRowRangesOversizeItemGetsOwnRow() {
-        let ranges = HiddenBarPanelController.rowRanges(itemWidths: [200, 30], maxContentWidth: 100)
-        XCTAssertEqual(ranges, [0 ..< 1, 1 ..< 2])
-    }
-
-    func testGlyphDisplayWidthKeepsNativeWidth() {
-        XCTAssertEqual(HiddenBarPanelController.glyphDisplayWidth(for: CGSize(width: 40, height: 40)), 40)
-        XCTAssertEqual(HiddenBarPanelController.glyphDisplayWidth(for: CGSize(width: 30.2, height: 24)), 31)
-    }
-
-    func testGlyphDisplayWidthGuaranteesMinimumTarget() {
-        XCTAssertEqual(HiddenBarPanelController.glyphDisplayWidth(for: CGSize(width: 16, height: 16)), 20)
+    func testGlyphDisplayWidthRoundsUpWithMinimumTarget() {
+        let cases: [(CGSize, CGFloat)] = [
+            (CGSize(width: 40, height: 40), 40), (CGSize(width: 30.2, height: 24), 31), (
+                CGSize(width: 16, height: 16),
+                20
+            )
+        ]
+        for (size, expected) in cases {
+            XCTAssertEqual(HiddenBarPanelController.glyphDisplayWidth(for: size), expected, "size \(size)")
+        }
     }
 
     private func detachedPlacement(maxContentWidth: CGFloat) -> HiddenBarPanelPlacement {

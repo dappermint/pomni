@@ -13,6 +13,38 @@ enum StatusMenuKeyboardPolicy {
 }
 
 enum StatusMenuFocusNavigation {
+    static let columns = 3
+
+    static func gridTarget(
+        from item: StatusMenuFocusItem?,
+        in order: [StatusMenuFocusItem],
+        key: SwiftUI.KeyEquivalent,
+        rightToLeft: Bool
+    ) -> StatusMenuFocusItem? {
+        guard let item, item.isControl, let index = order.firstIndex(of: item),
+              let start = order.firstIndex(where: \.isControl),
+              let end = order.lastIndex(where: \.isControl)
+        else { return nil }
+
+        let column = (index - start) % columns
+        let rowStart = index - column
+        switch key {
+        case .leftArrow,
+             .rightArrow:
+            let delta = (key == .rightArrow) != rightToLeft ? 1 : -1
+            let target = index + delta
+            return target >= rowStart && target < rowStart + columns && target <= end ? order[target] : item
+        case .upArrow:
+            return rowStart == start ? step(from: order[start], in: order, backwards: true) : order[index - columns]
+        case .downArrow:
+            return rowStart + columns > end
+                ? step(from: order[end], in: order, backwards: false)
+                : order[min(index + columns, end)]
+        default:
+            return nil
+        }
+    }
+
     static func entryFocus(on page: StatusMenuPage, order: [StatusMenuFocusItem]) -> StatusMenuFocusItem? {
         page == .root ? .menu : order.first
     }
@@ -122,6 +154,11 @@ enum StatusMenuFocusItem: Hashable, Sendable {
     case menu
     case action(String)
     case control(StatusMenuControl)
+
+    var isControl: Bool {
+        if case .control = self { return true }
+        return false
+    }
 }
 
 struct StatusMenuControlHoverAction: Sendable {
@@ -226,6 +263,7 @@ struct StatusMenuPanelView: View {
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.statusMenuDismiss) private var dismissMenu
     @FocusState private var focusedItem: StatusMenuFocusItem?
     @State private var focusOrder: [StatusMenuFocusItem] = []
@@ -357,6 +395,16 @@ struct StatusMenuPanelView: View {
                 return .ignored
             }
             presentation.noteKeyboardUse()
+            if let next = StatusMenuFocusNavigation.gridTarget(
+                from: focusedItem, in: focusOrder, key: press.key,
+                rightToLeft: layoutDirection == .rightToLeft
+            ) {
+                if next != focusedItem {
+                    focusedItem = next
+                    onFocusMove()
+                }
+                return .handled
+            }
             if press.key == .leftArrow {
                 guard page != .root else { return .ignored }
                 onCloseSubmenu()

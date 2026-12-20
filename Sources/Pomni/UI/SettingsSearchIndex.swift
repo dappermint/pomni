@@ -28,13 +28,15 @@ extension SettingsSearchIndex {
         setting("Execution Defaults", section: .launcher, anchor: "launcher-execution"),
         setting("Shell", section: .launcher, anchor: "launcher-execution"),
         setting("Terminal", section: .launcher, anchor: "launcher-execution"),
-        setting("Show Results on Open", section: .commandPalette),
-        setting("Enable Unified Search", section: .commandPalette),
-        setting("Searched Modes", section: .commandPalette),
-        setting("Clear Pick History", section: .commandPalette),
+        setting("Show Results on Open", section: .commandPalette, anchor: "Show Results on Open"),
+        setting("Enable Unified Search", section: .commandPalette, anchor: "Enable Unified Search"),
+        setting("Searched Modes", section: .commandPalette, anchor: "Searched Modes"),
+        setting("Clear Pick History", section: .commandPalette, anchor: "Clear Pick History"),
         setting("Startup", section: .general, anchor: "Startup"),
-        setting("Start at Login", section: .general, anchor: "Start at Login"),
-        setting("Open Login Items Settings...", section: .general, anchor: "Open Login Items Settings..."),
+        setting(
+            "Start at Login", section: .general, anchor: "Start at Login",
+            keywords: ["open login items settings"]
+        ),
         setting("Settings Window", section: .general, anchor: "Settings Window"),
         setting("Tile Settings Window", section: .general, anchor: "Tile Settings Window"),
         setting("Updates", section: .general, anchor: "Updates"),
@@ -61,13 +63,15 @@ extension SettingsSearchIndex {
             "Floating Window Border Color",
             section: .appearance,
             tab: "borders",
-            anchor: "Floating Window Border Color"
+            anchor: "Floating Window Border Color",
+            keywords: ["reset", "customize"]
         ),
         setting(
             "Dark Mode Floating Window Border Color",
             section: .appearance,
             tab: "borders",
-            anchor: "Dark Mode Floating Window Border Color"
+            anchor: "Dark Mode Floating Window Border Color",
+            keywords: ["reset", "customize"]
         ),
         setting("Gradient Border", section: .appearance, tab: "borders", anchor: "Gradient Border"),
         setting("Gradient Direction", section: .appearance, tab: "borders", anchor: "Gradient Direction"),
@@ -82,9 +86,10 @@ extension SettingsSearchIndex {
         setting("Strength", section: .appearance, tab: "borders", anchor: "Strength"),
         setting("Fade Duration", section: .appearance, tab: "borders", anchor: "Fade In Focus Border"),
         setting("About", section: .appearance, tab: "borders", anchor: "About"),
-        setting("Reset", section: .appearance, tab: "borders", anchor: "Reset"),
-        setting("Customize", section: .appearance, tab: "borders", anchor: "Customize"),
-        setting("Status Bar", section: .menuBar, tab: "status", anchor: "Status Bar"),
+        setting(
+            "Menu Bar Item", section: .menuBar, tab: "status", anchor: "Menu Bar Item",
+            keywords: ["status bar", "status item"]
+        ),
         setting("Show Pomni in Menu Bar", section: .menuBar, tab: "status", anchor: "Show Pomni in Menu Bar"),
         setting("Show Workspace", section: .menuBar, tab: "status", anchor: "Show Workspace"),
         setting("Workspace Pills", section: .menuBar, tab: "status", anchor: "Workspace Pills"),
@@ -95,12 +100,9 @@ extension SettingsSearchIndex {
         setting("Show Focused App", section: .menuBar, tab: "status", anchor: "Show Focused App"),
         setting("Show Menu Bar Icon", section: .menuBar, tab: "status", anchor: "Show Menu Bar Icon"),
         setting("Hidden Bar", section: .menuBar, tab: "hidden", anchor: "Hidden Bar"),
-        setting("Enable Hidden Bar", section: .menuBar, tab: "hidden", anchor: "Enable Hidden Bar"),
         setting(
-            "Open Full Disk Access Settings",
-            section: .menuBar,
-            tab: "hidden",
-            anchor: "Open Full Disk Access Settings"
+            "Enable Hidden Bar", section: .menuBar, tab: "hidden", anchor: "Enable Hidden Bar",
+            keywords: ["open full disk access settings"]
         ),
         setting("Apps to Hide", section: .menuBar, tab: "hidden", anchor: "Apps to Hide"),
         setting("Hidden Icons Bar", section: .menuBar, tab: "hidden", anchor: "Hidden Icons Bar"),
@@ -176,9 +178,9 @@ extension SettingsSearchIndex {
             "Container Primary Span Presets",
             section: .layouts,
             tab: "niri",
-            anchor: "Container Primary Span Presets"
+            anchor: "Add Preset",
+            keywords: ["add preset"]
         ),
-        setting("Add Preset", section: .layouts, tab: "niri", anchor: "Add Preset"),
         setting("Reset Cycle Presets", section: .layouts, tab: "niri", anchor: "Reset Cycle Presets"),
         setting("Dwindle Layout", section: .layouts, tab: "dwindle", anchor: "Dwindle Layout"),
         setting("Smart Split", section: .layouts, tab: "dwindle", anchor: "Smart Split"),
@@ -193,11 +195,30 @@ extension SettingsSearchIndex {
         setting("Layout Algorithm", section: .workspaces, anchor: "Layout Algorithm"),
         setting("Wrap Around", section: .workspaces, anchor: "Wrap Around"),
         setting("Restore Windows of Reopened Apps", section: .workspaces, anchor: "Restore Windows of Reopened Apps"),
-        setting("Delete Workspace", section: .workspaces, anchor: "Delete Workspace"),
-        setting("Cancel", section: .workspaces, anchor: "Cancel"),
-        setting("Display Name (optional)", section: .workspaces, anchor: "Display Name (optional)"),
-        setting("Layout", section: .workspaces, anchor: "Layout"),
-        setting("Home Monitor", section: .workspaces, anchor: "Home Monitor"),
+        setting(
+            "Workspace Configurations", section: .workspaces, anchor: "Workspace Configurations",
+            keywords: [
+                "add workspace",
+                "edit workspace",
+                "delete workspace",
+                "display name",
+                "home display",
+                "home monitor",
+                "layout"
+            ]
+        ),
+        setting(
+            "Display Setup",
+            section: .monitors,
+            anchor: "Display Setup",
+            keywords: ["monitor setup", "guided setup"]
+        ),
+        setting(
+            "Display Roles",
+            section: .monitors,
+            anchor: "Display Roles",
+            keywords: ["monitor roles", "add display"]
+        ),
         setting("macOS Arrangement", section: .monitors, anchor: "macOS Arrangement"),
         setting("Pomni Routing Arrangement", section: .monitors, anchor: "Pomni Routing Arrangement"),
         setting("Arrangement", section: .monitors, anchor: "Arrangement"),
@@ -206,20 +227,20 @@ extension SettingsSearchIndex {
             section: .monitors,
             anchor: "Reset Custom Arrangement to macOS Layout"
         ),
-        setting("Cross-Monitor Behavior", section: .monitors, tab: "behavior", anchor: "Cross-Monitor Behavior"),
+        setting("Cross-Display Behavior", section: .monitors, tab: "behavior", anchor: "Cross-Display Behavior"),
         setting(
-            "Focus Across Monitor at Edge",
+            "Focus Across Displays at Edge",
             section: .monitors,
             tab: "behavior",
-            anchor: "Focus Across Monitor at Edge"
+            anchor: "Focus Across Displays at Edge"
         ),
         setting(
-            "Move Window Across Monitor at Edge",
+            "Move Window Across Displays at Edge",
             section: .monitors,
             tab: "behavior",
-            anchor: "Move Window Across Monitor at Edge"
+            anchor: "Move Window Across Displays at Edge"
         ),
-        setting("Follow Window to Monitor", section: .monitors, tab: "behavior", anchor: "Follow Window to Monitor"),
+        setting("Follow Window to Display", section: .monitors, tab: "behavior", anchor: "Follow Window to Display"),
         setting(
             "Constrain Cursor to Arrangement",
             section: .monitors,
@@ -227,7 +248,7 @@ extension SettingsSearchIndex {
             anchor: "Constrain Cursor to Arrangement"
         ),
         setting("Line Up Displays", section: .monitors, tab: "behavior", anchor: "Line Up Displays"),
-        setting("Monitor Orientation", section: .monitors, tab: "behavior", anchor: "Monitor Orientation"),
+        setting("Display Orientation", section: .monitors, tab: "behavior", anchor: "Display Orientation"),
         setting("Orientation Override", section: .monitors, tab: "behavior", anchor: "Orientation Override"),
         setting("Reset to Auto", section: .monitors, tab: "behavior", anchor: "Reset to Auto"),
         setting("Overview", section: .overview, anchor: "Overview"),
@@ -288,12 +309,16 @@ extension SettingsSearchIndex {
         setting("foot Appearance", section: .quakeTerminal, anchor: "foot Appearance"),
         setting("Override foot Opacity", section: .quakeTerminal, anchor: "Override foot Opacity"),
         setting("Dim Screen", section: .quakeTerminal, anchor: "Dim Screen"),
-        setting("Position & Size", section: .quakeTerminal, anchor: "Position & Size"),
+        setting(
+            "Position & Size",
+            section: .quakeTerminal,
+            anchor: "Position & Size",
+            keywords: ["reset to default position"]
+        ),
         setting("Position", section: .quakeTerminal, anchor: "Position"),
         setting("Show On", section: .quakeTerminal, anchor: "Show On"),
         setting("Width", section: .quakeTerminal, anchor: "Width"),
         setting("Height", section: .quakeTerminal, anchor: "Height"),
-        setting("Reset to Default Position", section: .quakeTerminal, anchor: "Reset to Default Position"),
         setting("Appearance", section: .quakeTerminal, anchor: "Appearance"),
         setting("Background Effect", section: .quakeTerminal, anchor: "Background Effect"),
         setting("Quake Background Opacity", section: .quakeTerminal, anchor: "Quake Background Opacity"),
@@ -304,7 +329,8 @@ extension SettingsSearchIndex {
         setting("About", section: .quakeTerminal, anchor: "About"),
         setting("Controls", section: .hotkeys, anchor: "Controls"),
         setting("System Hyper Trigger", section: .hotkeys, anchor: "System Hyper Trigger"),
-        setting("Request Permission", section: .hotkeys, anchor: "Request Permission"),
+        setting("Hyper Key Modifiers", section: .hotkeys, anchor: "Hyper Key Modifiers"),
+        setting("Input Monitoring", section: .hotkeys, anchor: "Input Monitoring", keywords: ["request permission"]),
         setting(
             "Pause Palette Paste During Secure Input",
             section: .hotkeys,
@@ -315,22 +341,26 @@ extension SettingsSearchIndex {
             section: .hotkeys,
             anchor: "Automatically Show Secure Input Explanation"
         ),
-        setting("Reset to Defaults", section: .hotkeys, anchor: "Reset to Defaults"),
-        setting("Shortcuts", section: .hotkeys, anchor: "Shortcuts"),
-        setting("Command, shortcut, or scope", section: .hotkeys, anchor: "Command, shortcut, or scope"),
-        setting("OK", section: .hotkeys, anchor: "OK"),
-        setting("Reset Hotkeys", section: .hotkeys, anchor: "Reset Hotkeys"),
-        setting("Cancel", section: .hotkeys, anchor: "Cancel"),
-        setting("Copy File", section: .diagnostics),
-        setting("Reveal", section: .diagnostics),
+        setting("Reset to Defaults", section: .hotkeys, anchor: "Reset to Defaults", keywords: ["reset hotkeys"]),
+        setting("Pause Timeout", section: .hotkeys, anchor: "Pause Timeout", keywords: ["keyboard modes"]),
+        setting(
+            "Search Shortcuts", section: .hotkeys, anchor: "Command, shortcut, or scope",
+            keywords: ["command", "scope"]
+        ),
+        setting(
+            "Saved Diagnostics", section: .diagnostics, anchor: "Saved Diagnostics",
+            keywords: ["review summary", "reveal", "share"]
+        ),
         setting("Private-API Capability", section: .diagnostics, anchor: "Private-API Capability"),
         setting("Run Private-API Probe", section: .diagnostics, anchor: "Run Private-API Probe"),
-        setting("Record a Problem", section: .diagnostics, anchor: "Record a Problem"),
-        setting("Start Recording", section: .diagnostics, anchor: "Start Recording"),
-        setting("Stop & Save Recording", section: .diagnostics, anchor: "Stop & Save Recording"),
-        setting("Measure Performance", section: .diagnostics, anchor: "Measure Performance"),
-        setting("Start Performance Capture", section: .diagnostics, anchor: "Start Performance Capture"),
-        setting("Stop & Save Performance Capture", section: .diagnostics, anchor: "Stop & Save Performance Capture")
+        setting(
+            "Record a Problem", section: .diagnostics, anchor: "Record a Problem",
+            keywords: ["start recording", "stop & save recording"]
+        ),
+        setting(
+            "Measure Performance", section: .diagnostics, anchor: "Measure Performance",
+            keywords: ["start performance capture", "stop & save performance capture"]
+        )
     ]
 }
 
@@ -364,23 +394,25 @@ extension SettingsSearchIndex {
         section: SettingsSection,
         tab: String? = nil,
         anchor: String? = nil,
-        itemID: String? = nil
+        keywords: [String] = []
     ) -> SettingsSearchEntry {
         SettingsSearchEntry(
             title: title,
-            route: SettingsRoute(section: section, tab: tab, anchor: anchor, itemID: itemID)
+            route: SettingsRoute(section: section, tab: tab, anchor: anchor),
+            keywords: keywords
         )
     }
 
     private static let barSettings: [SettingsSearchEntry] = [
-        setting("Position", section: .bar),
-        setting("Notch Mode", section: .bar),
-        setting("Bar Height", section: .bar),
-        setting("Background Opacity", section: .bar),
-        setting("Notification Badges", section: .bar),
-        setting("Auto-Hide", section: .bar),
-        setting("Excluded Apps", section: .bar),
-        setting("Icon Overrides", section: .bar)
+        setting("Enable Workspace Bar", section: .bar, anchor: "Enable Workspace Bar"),
+        setting("Position", section: .bar, anchor: "Position"),
+        setting("Notch Mode", section: .bar, anchor: "Notch Mode"),
+        setting("Bar Thickness", section: .bar, anchor: "Bar Thickness", keywords: ["bar height"]),
+        setting("Background Opacity", section: .bar, anchor: "Background Opacity"),
+        setting("Notification Badges", section: .bar, anchor: "Notification Badges"),
+        setting("Auto-Hide", section: .bar, anchor: "Auto-Hide"),
+        setting("Excluded Apps", section: .bar, anchor: "Excluded Apps"),
+        setting("Icon Overrides", section: .bar, anchor: "Icon Overrides")
     ]
 
     private static let advancedSettings: [SettingsSearchEntry] = [
@@ -395,7 +427,10 @@ extension SettingsSearchIndex {
         case "appearance": "Appearance"
         case "behavior": "Behavior"
         case "apps": "Apps"
-        case "status": "macOS Status Item"
+        case "app": "App & Motion"
+        case "borders": "Window Borders"
+        case "mouse": "Mouse & Focus"
+        case "status": "Menu Bar Item"
         case "statusMenu": "Status Menu"
         case "hidden": "Hidden Bar"
         default: tab.capitalized

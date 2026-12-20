@@ -154,11 +154,17 @@ Every Swift source and test file starts with the two-line GPL-2.0 header enforce
 
 Use a focused regression test for changed behavior. Wait for the event or state transition the test needs. Avoid sleeps and fixed delays. For visible changes, describe what you tried by hand in the running app and what you observed.
 
+During development, run `make test-bars` for workspace bar, PomniShell, menu and system stats changes. Use `swift test --filter` for a single class or method with the tool paths above. These filters select tests by name and can miss dependencies.
+
+Run `make test-ui` in a logged-in Mac session with Screen Recording access for the Settings, Welcome, display picker, status panel, app rule and launcher fixtures. Set `POMNI_SETTINGS_SNAPSHOTS` and `POMNI_STATUS_MENU_SNAPSHOTS` to local directories to save reference images. CI compiles the live checks without presenting these windows.
+
 Runtime changes require the [full serial suite](#6-verify-and-open-a-pull-request). For concurrency changes, also run `make test-shards`. This runs several serial XCTest processes concurrently. Avoid `swift test --parallel` on your everyday Mac. It starts a process for each test and can leave behind CursorUIViewService windows that slow down window switching.
 
 Live tests that depend on the machine compile only when `POMNI_LIVE_CHECKS` is set. They run separately from the default suite.
 
 For changes to setup, packaging, development installation, or related tooling, also run `make test-dev-tools`. This runs the Python development-tooling tests and is included in CI's **Tooling** job.
+
+Use the [Mac interface checklist](docs/interface-checks.md) for interactions that need a real display, keyboard or assistive technology.
 
 Run `make release-check` to check the tree for references to removed extensions.
 
@@ -168,7 +174,7 @@ For website changes, follow the [website development guide](website/README.md). 
 
 ### What runs on GitHub
 
-**Pomni CI** runs on pull requests and pushes to `main` or a branch ending in `-release`. Changes confined to `docs/`, `website/` and root Markdown files skip this workflow. On a first contribution from a fork, a maintainer may need to [approve the workflow run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks). This is separate from reviewing the change.
+**Pomni CI** runs on pull requests and pushes to `pomni`, `main` or a branch ending in `-release`. Changes confined to `docs/`, `website/` and root Markdown files skip this workflow. On a first contribution from a fork, a maintainer may need to [approve the workflow run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks). This is separate from reviewing the change.
 
 **Website** runs on pull requests and pushes to `main` that touch `website/`, `.do/app.yaml` or `.github/workflows/website.yml`. It installs dependencies, type-checks the site and builds it. Run `npm test` locally for the demo and documentation tests.
 
@@ -186,7 +192,7 @@ When Swift tests are selected, **Verify** builds and uploads one shared test bun
 
 - `Scripts/ci_test_plan.py` uses timings in `Scripts/ci-suite-seconds.json`. When shard times drift, run `gh run view <run-id> --log | python3 Scripts/ci_test_plan.py seconds`. This updates measured suites and preserves timings for suites the run did not reach.
 - In the full plan, the last shard runs every suite the other shards did not select. Add suites that require Fish or Nushell to `SHELL_SUITES` so their shard installs both shells. See the [architecture notes](website/src/content/docs/developers/architecture.md) for the reduced glass-rendering grid.
-- **Cache dependencies** saves `.build/ci` on `main`. PRs only read that cache. `Scripts/restore-mtimes.py` restores source timestamps from Git and marks files changed since the cached commit for rebuilding. If Clang hits the precompiled-module write assertion after a restore, CI discards the restored Swift Build scratch directory and retries once.
+- **Cache dependencies** saves `.build/ci` on `pomni` and `main`. PRs only read that cache. `Scripts/restore-mtimes.py` restores source timestamps from Git and marks files changed since the cached commit for rebuilding. If Clang hits the precompiled-module write assertion after a restore, CI discards the restored Swift Build scratch directory and retries once.
 
 ## Troubleshooting
 
@@ -215,9 +221,9 @@ Build the Dev app with `nix run .#package`. The inherited signed-release workflo
 
 ## Trace Files
 
-Include a trace file when useful, especially for bug reports. Open **Settings → Troubleshooting**, click **Start Recording**, reproduce the bug, then click **Stop & Save Recording** and attach the saved `.log` file.
+For bug reports, open **Settings → Troubleshooting**, click **Start Recording**, reproduce the bug, then click **Stop & Save Recording**. In **Saved Diagnostics**, choose **Review Summary…** next to the recording. Check the text before choosing **Copy Summary** or **Save Summary…**.
 
-Before attaching a diagnostic, review it: the file can contain Pomni settings, application and window titles, and title-based App Rule matchers.
+Keep the original `.log` private. It can include window titles, app names, paths, settings, launcher commands and arguments. A problem summary shows versions, counts and health information from the start of the recording. Starting a new problem recording replaces the previous one.
 
 With IPC enabled, captures can also be scripted using the CLI: `capture start trace`, `capture stop`, and `capture status`.
 

@@ -65,7 +65,7 @@ struct WorkspaceBarIconOverridesSection: View {
     }
 
     var body: some View {
-        Section("App Icon Overrides — All Monitors") {
+        Section("App Icon Overrides — All Displays") {
             SettingsCaption("Shared by all styles")
             SettingsCaption(
                 "Choose an icon packaged inside an app, or select an image file. Runtime-generated Dock icons may not be available. Other Pomni surfaces keep the standard icon."

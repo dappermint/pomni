@@ -61,9 +61,7 @@ struct DiagnosticsIssue: Identifiable, Equatable {
     }
 
     var opensConfigFileDirectly: Bool {
-        switch kind {
-        default: false
-        }
+        configFileURL?.lastPathComponent == "defaults.yaml"
     }
 
     var id: String {
@@ -142,7 +140,10 @@ struct DiagnosticsIssue: Identifiable, Equatable {
     }
 
     var remediation: String {
-        switch kind {
+        if opensConfigFileDirectly {
+            return "Correct defaults.yaml. If Nix generates it, edit the Nix configuration and rebuild."
+        }
+        return switch kind {
         case .accessibilityNotGranted:
             "Open System Settings → Privacy & Security → Accessibility and enable Pomni."
         case let .inputTapUnavailable(failure):
@@ -269,23 +270,24 @@ extension DiagnosticsIssue {
     }
 
     var localizedRemediation: String {
-        switch kind {
+        if opensConfigFileDirectly { return remediation }
+        return switch kind {
         case .inputTapUnavailable: remediation
         case .accessibilityNotGranted:
             "Open System Settings → Privacy & Security → Accessibility and enable Pomni."
         case let .hotkeyRegistration(_, reason):
             switch reason {
             case .duplicateBinding:
-                "Assign a unique chord to one of the commands in Hotkeys."
+                "Assign a unique chord to one of the commands in Keyboard Shortcuts."
             case .systemReserved:
-                "Reassign this command to a free chord in Hotkeys."
+                "Reassign this command to a free chord in Keyboard Shortcuts."
             case .eventTapUnavailable:
-                "Open Diagnostics to retry input capture."
+                "Open Troubleshooting to retry input capture."
             }
         case .hotkeyCoFireAdvisory:
-            "Reassign this command in Hotkeys, or clear the conflicting shortcut in System Settings → Keyboard."
+            "Reassign this command in Keyboard Shortcuts, or clear the conflicting shortcut in System Settings → Keyboard."
         case .hotkeySidedHyper:
-            "In Hotkeys, set this shortcut's modifier side to “Either”, or re-record it without a side restriction. A single Hyper key emits generic modifier flags, so a left- or right-restricted binding cannot match it."
+            "In Keyboard Shortcuts, set this shortcut's modifier side to “Either”, or re-record it without a side restriction. A single Hyper key emits generic modifier flags, so a left- or right-restricted binding cannot match it."
         case .fixedDock:
             "Enable Dock auto-hide in System Settings → Desktop & Dock, or move the Dock off the parking edge."
         case .horizontalDisplayArrangement:

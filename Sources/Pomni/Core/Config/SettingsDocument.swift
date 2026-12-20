@@ -44,6 +44,30 @@ struct SettingsDocument {
         return .record(defaults.merging(local) { overlay($1, on: $0) })
     }
 
+    struct KeySources {
+        var local: [String] = []
+        var inherited: [String] = []
+    }
+
+    // Inspect only the keys from accepted files. Lists and explicit nulls replace their inherited value.
+    var keySources: KeySources {
+        var sources = KeySources()
+        func collect(_ merged: SettingsValue, local: SettingsValue?, path: String) {
+            if case let .record(fields) = merged {
+                for key in fields.keys.sorted() where !(path.isEmpty && key == "appTheming") {
+                    guard let field = fields[key] else { continue }
+                    collect(field, local: local?[key], path: path.isEmpty ? key : "\(path).\(key)")
+                }
+            } else if local != nil {
+                sources.local.append(path)
+            } else {
+                sources.inherited.append(path)
+            }
+        }
+        collect(Self.overlay(value, on: inherited), local: value, path: "")
+        return sources
+    }
+
     var data: Data {
         get throws {
             let body = try Yams.serialize(node: value.yaml, indent: 2, width: -1, allowUnicode: true)

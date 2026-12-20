@@ -7,6 +7,7 @@ extension StatusMenuItem {
     var title: String {
         switch self {
         case .hiddenIcons: "Show Hidden Icons"
+        case .focusWorkspaceBar: "Focus Workspace Bar"
         case .settings: "Settings"
         case .appRules: "App Rules"
         case .checkForUpdates: "Check for Updates..."
@@ -19,6 +20,7 @@ extension StatusMenuItem {
     var icon: String {
         switch self {
         case .hiddenIcons: "eye"
+        case .focusWorkspaceBar: "menubar.rectangle"
         case .settings: "gearshape"
         case .appRules: "slider.horizontal.3"
         case .checkForUpdates: "arrow.down.circle"

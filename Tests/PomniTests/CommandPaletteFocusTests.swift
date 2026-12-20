@@ -515,16 +515,21 @@ final class CommandPaletteFocusTests: XCTestCase {
         _ = try fixture.show()
         fixture.palette.selectMode(.clipboard)
         let itemCount = fixture.palette.clipboardItems.count
-        resignKey = { fixture.palette.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification)) }
+        let event = try CommandPaletteTestShortcuts.event(.nextResult)
+        resignKey = {
+            XCTAssertFalse(fixture.palette.handlesLocalKey(event))
+            fixture.palette.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        }
 
         let error = "Could not clear clipboard history."
         fixture.palette.clearClipboardHistory()
+        XCTAssertTrue(fixture.palette.handlesLocalKey(event))
         await fulfillment(of: [failed], timeout: failureBound)
         XCTAssertTrue(fixture.palette.isVisible)
         XCTAssertTrue(fixture.palette.isExpanded)
         XCTAssertEqual(fixture.palette.clipboardItems.count, itemCount)
         XCTAssertEqual(fixture.palette.clipboardErrorText, error)
-        resignKey?()
+        fixture.palette.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
         XCTAssertFalse(fixture.palette.isVisible)
     }
 

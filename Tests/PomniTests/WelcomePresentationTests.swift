@@ -13,7 +13,7 @@ final class WelcomePresentationTests: XCTestCase {
         let fixture = Fixture()
         defer { fixture.cleanup() }
 
-        fixture.finishLaunchOverlay()
+        fixture.finishLaunch()
 
         let window = try XCTUnwrap(fixture.presenter.window)
         XCTAssertEqual(fixture.recorder.flagsAtPresentation, [false])
@@ -25,7 +25,7 @@ final class WelcomePresentationTests: XCTestCase {
         XCTAssertEqual(window.styleMask, [.titled, .closable, .resizable])
         XCTAssertEqual(window.collectionBehavior, [.moveToActiveSpace])
         XCTAssertEqual(window.contentMinSize, WelcomeView.minimumSize)
-        XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, WelcomeView.minimumSize)
+        XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, WelcomeView.initialSize)
         XCTAssertNil(fixture.delegate.monitorSetupEvaluationTask)
     }
 
@@ -34,7 +34,7 @@ final class WelcomePresentationTests: XCTestCase {
         defer { fixture.cleanup() }
         fixture.runtimeState.welcomePresented = true
 
-        fixture.finishLaunchOverlay()
+        fixture.finishLaunch()
 
         XCTAssertNil(fixture.presenter.window)
         XCTAssertTrue(fixture.recorder.flagsAtPresentation.isEmpty)
@@ -46,7 +46,7 @@ final class WelcomePresentationTests: XCTestCase {
         defer { fixture.cleanup() }
         fixture.runtimeState.welcomePresented = true
         fixture.delegate.startMonitorSetupPresentationObservation()
-        fixture.finishLaunchOverlay()
+        fixture.finishLaunch()
         let queued = try XCTUnwrap(fixture.delegate.monitorSetupEvaluationTask)
 
         fixture.reopen()
@@ -63,7 +63,7 @@ final class WelcomePresentationTests: XCTestCase {
         let fixture = Fixture()
         defer { fixture.cleanup() }
         fixture.delegate.startMonitorSetupPresentationObservation()
-        fixture.finishLaunchOverlay()
+        fixture.finishLaunch()
 
         fixture.delegate.scheduleMonitorSetupEvaluation()
         fixture.evaluateDisplayGuide()
@@ -77,7 +77,7 @@ final class WelcomePresentationTests: XCTestCase {
         for close in [Fixture.Close.primaryButton, .escape, .closeButton] {
             let fixture = Fixture()
             defer { fixture.cleanup() }
-            fixture.finishLaunchOverlay()
+            fixture.finishLaunch()
 
             try fixture.close(close)
 
@@ -91,7 +91,7 @@ final class WelcomePresentationTests: XCTestCase {
             let fixture = Fixture()
             defer { fixture.cleanup() }
             fixture.runtimeState.welcomePresented = true
-            fixture.finishLaunchOverlay()
+            fixture.finishLaunch()
 
             fixture.reopen()
             try fixture.close(close)
@@ -104,7 +104,7 @@ final class WelcomePresentationTests: XCTestCase {
     func testSettingsButtonsKeepTheWelcomeOpenAndTheGuideWaitsUntilItCloses() throws {
         let fixture = Fixture()
         defer { fixture.cleanup() }
-        fixture.finishLaunchOverlay()
+        fixture.finishLaunch()
 
         try fixture.view().onOpenSettings(.bar)
         try fixture.view().onOpenSettings(.hotkeys)
@@ -129,7 +129,7 @@ final class WelcomePresentationTests: XCTestCase {
         let fixture = Fixture()
         defer { fixture.cleanup() }
         fixture.runtimeState.welcomePresented = true
-        fixture.finishLaunchOverlay()
+        fixture.finishLaunch()
 
         fixture.delegate.stopMonitorSetupPresentationObservation()
         fixture.delegate.scheduleMonitorSetupEvaluation()
@@ -158,7 +158,7 @@ final class WelcomePresentationTests: XCTestCase {
     func testMenuClickWhileTheFirstRunWelcomeIsOpenKeepsGetStartedAndItsGuideBehavior() throws {
         let fixture = Fixture()
         defer { fixture.cleanup() }
-        fixture.finishLaunchOverlay()
+        fixture.finishLaunch()
         let window = try XCTUnwrap(fixture.presenter.window)
 
         fixture.reopen()
@@ -421,13 +421,13 @@ final class WelcomePresentationTests: XCTestCase {
         let fixture = Fixture()
         defer { fixture.cleanup() }
         for reason in [WelcomeReason.firstRun, .reopened] {
-            for step in [WelcomeView.Step.system, .tour] {
+            for step in [WelcomeView.Step.system, .setup, .tour] {
                 let view = WelcomeView(
                     settings: fixture.settings, reason: reason, initialStep: step,
                     tourBindings: { fixture.settings.hotkeyBindings }, onOpenMonitorSetup: {},
                     onOpenSettings: { _ in }, onDone: {}
                 )
-                let fitted = NSHostingController(rootView: view.fixedSize(horizontal: false, vertical: step == .system))
+                let fitted = NSHostingController(rootView: view)
                     .sizeThatFits(in: WelcomeView.minimumSize)
                 XCTAssertEqual(fitted, WelcomeView.minimumSize, "\(reason), \(step)")
             }
@@ -501,9 +501,8 @@ private final class Fixture {
         }
     }
 
-    func finishLaunchOverlay() {
-        delegate.startMonitorSetupPresentationObservation()
-        delegate.launchOverlayDidFinish(runtimeState: runtimeState, controller: controller)
+    func finishLaunch() {
+        delegate.beginLaunchPresentation(runtimeState: runtimeState, controller: controller)
     }
 
     func reopen() {
@@ -550,7 +549,7 @@ private final class Fixture {
             )
         }
         XCTAssertTrue(MonitorSetupPresentationPolicy.shouldAutomaticallyPresent(
-            status: settings.monitorSetupStatus, monitors: displays, launchOverlayFinished: true
+            status: settings.monitorSetupStatus, monitors: displays
         ))
         delegate.evaluateMonitorSetupPresentation(monitors: displays)
     }

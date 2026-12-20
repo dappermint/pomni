@@ -27,8 +27,8 @@ struct CommandPaletteLauncherCell: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(displayName)
+        .accessibilityValue(subtitle ?? "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 

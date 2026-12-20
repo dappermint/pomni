@@ -8,14 +8,13 @@ import Foundation
 @MainActor
 final class OverviewInputHandler {
     enum KeyAction: Equatable {
-        case dismissSelection
+        case cancel
         case activateSelection
         case closeSelection
         case navigate(Direction)
         case cycleSelection(forward: Bool)
         case cycleMonitor(forward: Bool)
-        case deleteBackward
-        case appendToSearch(String)
+        case editSearch
         case consume
     }
 
@@ -95,16 +94,15 @@ final class OverviewInputHandler {
             return true
         case .opening:
             switch result.action {
-            case .dismissSelection:
-                dismissToSelection(animated: true)
+            case .cancel:
+                cancel()
             case .activateSelection:
                 dismissToSelection(animated: true)
             case .closeSelection,
                  .navigate,
                  .cycleSelection,
                  .cycleMonitor,
-                 .deleteBackward,
-                 .appendToSearch,
+                 .editSearch,
                  .consume:
                 break
             }
@@ -113,14 +111,17 @@ final class OverviewInputHandler {
             break
         }
 
+        if controller.hasActiveDragSession, result.action != .cancel { return true }
+        if let view = windowSession.searchView,
+           view.handleSearchKey(event, action: result.action) { return true }
         performAction(result.action, controller: controller)
         return true
     }
 
     private func performAction(_ action: KeyAction, controller: OverviewController) {
         switch action {
-        case .dismissSelection:
-            dismissToSelection(animated: true)
+        case .cancel:
+            cancel()
         case .activateSelection:
             activateSelectedWindow()
         case .closeSelection:
@@ -131,16 +132,18 @@ final class OverviewInputHandler {
             cycleSelection(forward: forward)
         case let .cycleMonitor(forward):
             cycleMonitor(forward: forward, controller: controller)
-        case .deleteBackward:
-            if !searchQuery.isEmpty {
-                searchQuery = String(searchQuery.dropLast())
-                updateSearchQuery(searchQuery)
-            }
-        case let .appendToSearch(text):
-            searchQuery += text
-            updateSearchQuery(searchQuery)
-        case .consume:
+        case .editSearch,
+             .consume:
             break
+        }
+    }
+
+    private func cancel() {
+        let cancelledPress = windowSession.cancelPointerInteraction()
+        if controller?.hasActiveDragSession == true {
+            controller?.drag.cancelDrag()
+        } else if !cancelledPress {
+            controller?.dismiss(reason: .cancel, animated: true)
         }
     }
 
@@ -166,7 +169,7 @@ final class OverviewInputHandler {
         switch keyCode {
         case KeyCode.escape:
             guard !isRepeat else { return .init(action: .consume, shouldConsume: true) }
-            return .init(action: .dismissSelection, shouldConsume: true)
+            return .init(action: .cancel, shouldConsume: true)
         case KeyCode.returnKey,
              KeyCode.keypadEnter:
             guard relevantModifiers.isEmpty else { break }
@@ -179,19 +182,17 @@ final class OverviewInputHandler {
             guard relevantModifiers.isEmpty, let direction = navigationDirection(for: keyCode) else { break }
             return .init(action: .navigate(direction), shouldConsume: true)
         case KeyCode.delete:
-            guard relevantModifiers.isEmpty else { break }
-            return .init(action: .deleteBackward, shouldConsume: true)
+            return .init(action: .editSearch, shouldConsume: true)
         default:
             break
         }
 
-        if relevantModifiers.isDisjoint(with: [.command, .control, .option]),
-           let charactersIgnoringModifiers = charactersIgnoringModifiers(),
-           let character = charactersIgnoringModifiers.first,
-           charactersIgnoringModifiers.count == 1,
-           character.isLetter || character.isNumber || character == " "
+        if relevantModifiers.isDisjoint(with: [.command, .control]),
+           let text = charactersIgnoringModifiers(), !text.isEmpty,
+           text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0)
+                   && !(0xF700 ... 0xF8FF).contains($0.value) })
         {
-            return .init(action: .appendToSearch(String(character)), shouldConsume: true)
+            return .init(action: .editSearch, shouldConsume: true)
         }
 
         return .init(action: .consume, shouldConsume: true)
@@ -224,9 +225,10 @@ extension OverviewInputHandler {
         if let trigger = invocation.trigger, let action = Self.physicalHotkeyAction(for: trigger) {
             guard !trigger.isRepeat else { return .handled }
             switch action {
-            case .dismissSelection:
-                dismissToSelection(animated: true)
+            case .cancel:
+                cancel()
             case .activateSelection:
+                guard controller?.hasActiveDragSession == false else { return .handled }
                 if case .opening = state {
                     dismissToSelection(animated: true)
                 } else {
@@ -243,7 +245,7 @@ extension OverviewInputHandler {
             & UInt32(controlKey | optionKey | shiftKey | cmdKey)
         switch trigger.keyCode {
         case UInt32(kVK_Escape):
-            return .dismissSelection
+            return .cancel
         case UInt32(kVK_Return),
              UInt32(kVK_ANSI_KeypadEnter):
             return relevantModifiers == 0 ? .activateSelection : nil

@@ -22,14 +22,16 @@ final class QuakeGhosttyRuntimeTests: XCTestCase {
         }
     }
 
-    func testSelectingGhosttyLeavesWindowUncreatedUntilFirstUse() {
+    func testSelectingGhosttyAndCheckingForQuitLeaveControllerUncreatedUntilFirstUse() {
         let controller = WindowAdmissionTestSupport.controller(prefix: "QuakeLazyStart")
         controller.settings.quakeTerminal.provider = .ghostty
         controller.setQuakeTerminalEnabled(true)
         controller.reloadQuakeTerminalAppearance()
         XCTAssertEqual(controller.appliedQuakeTerminalSelection, .ghostty)
-        XCTAssertNil(controller.quakeTerminalController.window)
+        XCTAssertFalse(controller.needsTerminalQuitConfirmation)
+        XCTAssertNil(controller.quakeTerminalControllerStorage)
         controller.setQuakeTerminalEnabled(false)
+        XCTAssertNil(controller.quakeTerminalControllerStorage)
     }
 
     func testConfigurationCreationFailureCanRetryWithoutCreatingSurfaceOrWindow() {
@@ -55,7 +57,7 @@ final class QuakeGhosttyRuntimeTests: XCTestCase {
         try checkConfiguration("") { config in
             var confirmation: UnsafePointer<CChar>?
             XCTAssertTrue(ghostty_config_get(config, &confirmation, "confirm-close-surface", 21))
-            XCTAssertEqual(confirmation.map { String(cString: $0) }, "false")
+            XCTAssertEqual(confirmation.map { String(cString: $0) }, "true")
             let closeTab = ghostty_config_trigger(config, "close_tab", 9)
             XCTAssertEqual(closeTab.key.unicode, 119)
             XCTAssertEqual(closeTab.mods, GHOSTTY_MODS_SUPER)
@@ -100,7 +102,7 @@ final class QuakeGhosttyRuntimeTests: XCTestCase {
     }
 
     func testUserCloseConfirmationPreferenceOverridesQuakeDefault() throws {
-        for value in ["true", "always"] {
+        for value in ["false", "always"] {
             try checkConfiguration("confirm-close-surface = \(value)") { config in
                 var confirmation: UnsafePointer<CChar>?
                 XCTAssertTrue(ghostty_config_get(config, &confirmation, "confirm-close-surface", 21))

@@ -81,14 +81,18 @@ struct AppRuleDetailView: View {
         }
         .formStyle(.grouped)
         .safeAreaInset(edge: .bottom) { saveBar }
-        .onChange(of: draft) { _, _ in editorState.isDirty = isDirty }
+        .onChange(of: draft) { _, _ in trackChanges() }
         .onChange(of: rule) { oldRule, newRule in
             if draft.represents(oldRule) {
                 draft = AppRuleDraft(rule: newRule)
             }
-            editorState.isDirty = isDirty
+            trackChanges()
         }
-        .onDisappear { editorState.isDirty = false }
+    }
+
+    private func trackChanges() {
+        guard editorState.edit?.adding != true else { return }
+        editorState.edit = isDirty ? .init(draft: draft, adding: false) : nil
     }
 
     private var saveBar: some View {
@@ -101,13 +105,13 @@ struct AppRuleDetailView: View {
             Spacer()
             Button("Revert") {
                 draft = AppRuleDraft(rule: rule)
-                editorState.isDirty = false
+                editorState.edit = nil
             }
             .disabled(!isDirty)
             Button("Save") {
                 rule = draft.makeRule(id: rule.id)
                 controller.updateAppRules()
-                editorState.isDirty = false
+                editorState.edit = nil
             }
             .keyboardShortcut("s", modifiers: .command)
             .buttonStyle(.borderedProminent)
@@ -125,6 +129,8 @@ struct AppRuleDetailView: View {
 }
 
 struct AppRuleAddSheet: View {
+    let editorState: AppRulesEditorState
+    let initialDraft: AppRuleDraft
     let workspaceNames: [String]
     let controller: WMController
     let onSave: (AppRule) -> Void
@@ -134,7 +140,7 @@ struct AppRuleAddSheet: View {
     @State private var isAdvancedMatchersExpanded: Bool
 
     init(
-        initialDraft: AppRuleDraft,
+        initialDraft: AppRuleDraft, editorState: AppRulesEditorState,
         workspaceNames: [String],
         controller: WMController,
         onSave: @escaping (AppRule) -> Void,
@@ -142,6 +148,8 @@ struct AppRuleAddSheet: View {
     ) {
         self.workspaceNames = workspaceNames
         self.controller = controller
+        self.editorState = editorState
+        self.initialDraft = initialDraft
         self.onSave = onSave
         self.onCancel = onCancel
         _draft = State(initialValue: initialDraft)
@@ -177,8 +185,10 @@ struct AppRuleAddSheet: View {
             }
 
             HStack {
-                Button("Cancel", action: onCancel)
-                    .keyboardShortcut(.cancelAction)
+                Button("Cancel") {
+                    if editorState.confirmClosing(controller: controller) { onCancel() }
+                }
+                .keyboardShortcut(.cancelAction)
 
                 Spacer()
 
@@ -191,6 +201,10 @@ struct AppRuleAddSheet: View {
         }
         .padding()
         .frame(minWidth: 520)
+        .interactiveDismissDisabled(draft != initialDraft)
+        .onChange(of: draft) { _, updated in
+            editorState.edit = updated == initialDraft ? nil : .init(draft: updated, adding: true)
+        }
     }
 }
 

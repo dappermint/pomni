@@ -35,7 +35,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         XCTAssertNil(cache.image(for: 1, maxPixelSize: 512, frame: frame))
         XCTAssertTrue(cache.isPending(for: 1))
         XCTAssertEqual(loads, 0)
-        await fulfillment(of: [ready], timeout: 2)
+        await fulfillment(of: [ready], timeout: failureBound)
         XCTAssertFalse(cache.isPending(for: 1))
         XCTAssertEqual(cache.image(for: 1, maxPixelSize: 512, frame: frame)?.width, 400)
         XCTAssertEqual(cache.image(for: 1, maxPixelSize: 64, frame: frame)?.width, 64)
@@ -56,7 +56,7 @@ final class OverviewWallpaperCacheTests: XCTestCase {
         }
         cache.onCapture = { XCTFail("A cleared cache must not update a later session") }
         XCTAssertNil(cache.image(for: 1, maxPixelSize: 512, frame: frame))
-        await fulfillment(of: [started], timeout: 2)
+        await fulfillment(of: [started], timeout: failureBound)
         cache.clear()
         try XCTUnwrap(resume).resume(returning: image)
         await Task.yield()

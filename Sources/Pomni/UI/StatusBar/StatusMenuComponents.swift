@@ -227,6 +227,7 @@ struct MenuToggleTile: View {
     @Environment(\.statusMenuKeyboardUse) private var noteKeyboardUse
     @Environment(\.statusMenuControlHover) private var controlHover
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.self) private var environment
     @State private var isHovered = false
 
     private var isFocused: Bool {
@@ -272,11 +273,24 @@ struct MenuToggleTile: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(fillColor(highlighted: highlighted))
         }
+        .overlay(alignment: .topTrailing) {
+            if isOn {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(labelColor)
+                    .padding(5)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+        }
         .overlay {
             if cue == .focusRing {
                 RoundedRectangle(cornerRadius: 11, style: .continuous)
                     .strokeBorder(Color.primary, lineWidth: 2)
                     .padding(-3)
+            } else if highlighted || environment.colorSchemeContrast == .increased {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(labelColor.opacity(highlighted ? 0.75 : 0.5), lineWidth: 1)
             }
         }
         .onKeyPress(keys: [.return, .space]) { press in
@@ -297,17 +311,24 @@ struct MenuToggleTile: View {
 
     private func fillColor(highlighted: Bool) -> Color {
         isOn
-            ? Color(nsColor: .controlAccentColor).opacity(highlighted ? 1.0 : 0.9)
+            ? Color(nsColor: .controlAccentColor)
             : Color.primary.opacity(highlighted ? 0.14 : 0.08)
     }
 
     private func iconColor(highlighted: Bool) -> Color {
-        if isOn { return .white }
+        if isOn { return labelColor }
         return highlighted ? Color(nsColor: .labelColor) : Color(nsColor: .secondaryLabelColor)
     }
 
     private var labelColor: Color {
-        isOn ? .white : Color(nsColor: .labelColor)
+        guard isOn else { return Color(nsColor: .labelColor) }
+        return Self.foreground(on: Color(nsColor: .controlAccentColor).resolve(in: environment))
+    }
+
+    static func foreground(on accent: Color.Resolved) -> Color {
+        // Black and white have equal contrast at a relative luminance of about 0.179.
+        let luminance = 0.2126 * accent.linearRed + 0.7152 * accent.linearGreen + 0.0722 * accent.linearBlue
+        return luminance > 0.179 ? .black : .white
     }
 }
 

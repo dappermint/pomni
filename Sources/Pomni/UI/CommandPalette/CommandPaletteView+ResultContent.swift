@@ -38,6 +38,7 @@ extension CommandPaletteView {
     var clipboardPreview: some View {
         if controller.isClipboardPreviewLoading {
             ProgressView()
+                .accessibilityLabel("Loading clipboard preview")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let preview = controller.clipboardPreview {
             ScrollView([.vertical, .horizontal]) {
@@ -51,6 +52,7 @@ extension CommandPaletteView {
                     if let image = controller.clipboardPreviewImage {
                         Image(nsImage: image)
                             .resizable()
+                            .accessibilityLabel("Clipboard image preview")
                             .scaledToFit()
                             .frame(maxWidth: .infinity)
                     } else {

@@ -151,20 +151,18 @@ final class MonitorSetupPresentationTests: XCTestCase {
             label: String,
             status: MonitorSetupStatus,
             displays: [Monitor],
-            overlayFinished: Bool,
             expected: Bool
         )] = [
-            ("overlay pending", .notPresented, monitors(count: 2), false, false),
-            ("one display", .notPresented, monitors(count: 1), true, false),
-            ("two displays", .notPresented, monitors(count: 2), true, true),
-            ("transient width", .notPresented, displays, true, false),
-            ("dismissed", .dismissed, monitors(count: 3), true, false),
-            ("completed", .completed, monitors(count: 3), true, false)
+            ("one display", .notPresented, monitors(count: 1), false),
+            ("two displays", .notPresented, monitors(count: 2), true),
+            ("transient width", .notPresented, displays, false),
+            ("dismissed", .dismissed, monitors(count: 3), false),
+            ("completed", .completed, monitors(count: 3), false)
         ]
         for row in cases {
             XCTAssertEqual(
                 MonitorSetupPresentationPolicy.shouldAutomaticallyPresent(
-                    status: row.status, monitors: row.displays, launchOverlayFinished: row.overlayFinished
+                    status: row.status, monitors: row.displays
                 ),
                 row.expected,
                 row.label

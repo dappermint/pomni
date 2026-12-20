@@ -10,7 +10,7 @@ sidebar:
 - macOS 26+ (Tahoe) on Apple Silicon
 - Accessibility and Input Monitoring permissions (required at launch)
 - Screen Recording for Overview thumbnails, drag previews and captured Hidden Bar icons (optional)
-- Full Disk Access for Hidden Bar concealment (optional)
+- macOS 27+ and Full Disk Access for Hidden Bar concealment (optional)
 - `Displays have separate Spaces` **ON** (the macOS default; Pomni pauses window management until it is enabled)
 
 ## Build from source

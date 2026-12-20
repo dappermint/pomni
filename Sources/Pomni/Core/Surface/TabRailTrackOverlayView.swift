@@ -171,14 +171,13 @@ final class TabRailTrackOverlayView: NSView {
         preserveRunningColorAnimation: Bool
     ) {
         guard !railLayout.items.isEmpty else { return }
-        let clampedActiveIndex = min(max(0, activeVisualIndex), railLayout.items.count - 1)
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         let startTime = CACurrentMediaTime()
 
         for item in railLayout.items {
             guard let segmentLayer = segmentLayers[item.visualIndex] else { continue }
             let rect = item.pillRect.offsetBy(dx: -railLayout.barRect.minX, dy: -railLayout.barRect.minY)
-            let selected = item.visualIndex == clampedActiveIndex
+            let selected = item.visualIndex == activeVisualIndex
             let hovered = hoveredVisualIndex == item.visualIndex
             let targetPath = CGPath(
                 roundedRect: rect,

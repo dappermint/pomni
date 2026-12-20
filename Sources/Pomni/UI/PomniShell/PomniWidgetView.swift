@@ -42,7 +42,8 @@ struct PomniWidgetView: View {
         switch widget.type {
         case .monitor:
             let metrics = widget.metrics ?? PomniWidget.Metric.allCases
-            return CGFloat(metrics.reduce(0) { $0 + ($1 == .network ? 89 : 48) })
+            return metrics.reduce(CGFloat.zero) { $0 + PomniMonitorView.width(for: $1, look: widget.look) }
+                + CGFloat(max(0, metrics.count - 1)) * 5
         case .focus,
              .label: return CGFloat(widget.width ?? 124)
         case .clock: return CGFloat(widget.width ?? 56)
@@ -72,17 +73,31 @@ struct PomniWidgetView: View {
             caption.frame(width: length, alignment: .leading)
         case .button:
             Button { runtime?.activate(widget) } label: { caption }
-                .buttonStyle(.plain)
-                .help(widget.text ?? widget.app ?? widget.action?.rawValue ?? "")
+                .buttonStyle(WorkspaceBarButtonStyle())
+                .accessibilityLabel(Text(verbatim: actionLabel))
+                .help(actionLabel)
         case .drawer:
             Button { open.toggle() } label: { caption }
-                .buttonStyle(.plain)
+                .buttonStyle(WorkspaceBarButtonStyle())
+                .accessibilityLabel(Text(verbatim: drawerLabel))
+                .help(drawerLabel)
                 .pomniPopover(isPresented: $open, readings: .init(items: widget.items ?? [], layout: layout)) {
                     PomniDrawer(items: widget.items ?? [], layout: layout, focus: focus)
                 }
         case .separator:
             Rectangle().opacity(0.35).frame(width: 1, height: max(10, height - 6))
         }
+    }
+
+    private var actionLabel: String {
+        if let text = widget.text { return focus.render(text) }
+        if let app = widget.app { return String(localized: "Open \(app)") }
+        return widget.action?.rawValue.capitalized ?? ""
+    }
+
+    private var drawerLabel: String {
+        let name = widget.text.map(focus.render) ?? (widget.items ?? []).joined(separator: ", ")
+        return String(localized: "Show \(name)")
     }
 
     private var caption: some View {
@@ -108,17 +123,40 @@ struct PomniDrawer: View {
     let layout: WorkspaceBarLayout
     let focus: PomniFocus
 
+    @State private var selectedMonitor: PomniWidget?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
-            ForEach(items, id: \.self) { name in
-                if let widget = layout.widget(name) {
-                    PomniWidgetView(
-                        widget: widget,
-                        layout: layout,
-                        focus: focus,
-                        foreground: layout.color("foreground"),
-                        height: 24
-                    )
+            if let selectedMonitor {
+                Button {
+                    self.selectedMonitor = nil
+                } label: {
+                    Label("Back", systemImage: "chevron.backward")
+                }
+                .keyboardShortcut(.cancelAction)
+                PomniMonitorView(widget: selectedMonitor, layout: layout, height: 24, presentation: .detail)
+            } else {
+                ForEach(items, id: \.self) { name in
+                    if let widget = layout.widget(name) {
+                        if widget.type == .monitor {
+                            PomniMonitorView(
+                                widget: widget, layout: layout, height: 24,
+                                presentation: .inDrawer { selectedMonitor = widget }
+                            )
+                            .foregroundStyle(
+                                widget.color.flatMap(layout.color) ?? layout
+                                    .color("foreground") ?? .primary
+                            )
+                        } else {
+                            PomniWidgetView(
+                                widget: widget,
+                                layout: layout,
+                                focus: focus,
+                                foreground: layout.color("foreground"),
+                                height: 24
+                            )
+                        }
+                    }
                 }
             }
         }

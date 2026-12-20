@@ -23,7 +23,7 @@ extension OverviewLayerRenderer {
             addRibbon(for: section, frame: layout.backgroundFrame(for: section), to: sectionLayer)
             let color = section.isActive ? Colors.workspaceLabelActive : Colors.workspaceLabelInactive
             let label = OverviewRenderer.textLayer(size: 16, color: color)
-            label.string = section.name
+            label.string = section.isActive ? "✓ \(section.name)" : section.name
             label.frame = section.labelFrame
             label.contentsScale = contentsScale
             sectionLayer.addSublayer(label)
@@ -217,7 +217,7 @@ extension OverviewLayerRenderer {
         let status: String
     }
 
-    func updateSearch(_ layout: OverviewLayout, state: OverviewRenderState, caretAnimated: Bool) {
+    func updateSearch(_ layout: OverviewLayout, state: OverviewRenderState) {
         let isEmpty = state.searchQuery.isEmpty
         let isCompact = layout.searchBarFrame.width < OverviewLayoutMetrics.searchBarMinimumWidth
         let status = isCompact
@@ -227,31 +227,18 @@ extension OverviewLayerRenderer {
             frame: layout.searchBarFrame, scale: OverviewLayoutCalculator.clampedScale(layout.scale),
             contentsScale: contentsScale, isEmpty: isEmpty, status: status
         )
-        let needsLayout = field != searchFieldLayout
         let text = isEmpty ? Self.searchPlaceholder : state.searchQuery
-        let textChanged = searchText.string as? String != text
-        if textChanged { searchText.string = text }
-        if needsLayout || textChanged {
-            let font = NSFont.systemFont(
-                ofSize: min(
-                    OverviewLayoutMetrics.searchMaximumFontSize,
-                    max(OverviewLayoutMetrics.searchMinimumFontSize, OverviewLayoutMetrics.searchFontSize * field.scale)
-                ),
-                weight: isEmpty ? .regular : .medium
-            )
-            if needsLayout {
-                searchFieldLayout = field
-                positionSearch(field, clear: layout.searchClearFrame, queryFont: font)
-            }
-            let frame = searchText.frame
-            let width = isEmpty ? 0 : ceil((text as NSString).size(withAttributes: [.font: font]).width)
-            let x = isEmpty ? max(0, frame.minX - 4) : frame.minX + min(width, frame.width) + 2
-            let height = max(14, 18 * field.scale)
-            caret.frame = CGRect(x: x, y: search.bounds.midY - height / 2, width: 2, height: height)
-            caret.isHidden = frame.width <= 0
-        }
-        caret.backgroundColor = state.palette.selectedBorder.copy(alpha: 1)
-        updateSearchCaret(animated: caretAnimated)
+        if searchText.string as? String != text { searchText.string = text }
+        guard field != searchFieldLayout else { return }
+        let font = NSFont.systemFont(
+            ofSize: min(
+                OverviewLayoutMetrics.searchMaximumFontSize,
+                max(OverviewLayoutMetrics.searchMinimumFontSize, OverviewLayoutMetrics.searchFontSize * field.scale)
+            ),
+            weight: isEmpty ? .regular : .medium
+        )
+        searchFieldLayout = field
+        positionSearch(field, clear: layout.searchClearFrame, queryFont: font)
     }
 
     private func positionSearch(_ field: SearchFieldLayout, clear: CGRect, queryFont: NSFont) {
@@ -293,24 +280,6 @@ extension OverviewLayerRenderer {
         searchClear.isHidden = isEmpty || clearFrame.width < 18
         searchClear.frame = CGRect(x: clearFrame.midX - 9, y: clearFrame.midY - 9, width: 18, height: 18)
         searchClear.contentsScale = contentsScale
-    }
-
-    private func updateSearchCaret(animated: Bool) {
-        if !caret.isHidden, animated {
-            if caret.animation(forKey: "blink") == nil {
-                let animation = CABasicAnimation(keyPath: "opacity")
-                animation.fromValue = 1
-                animation.toValue = 0
-                animation.duration = .pi / 3
-                animation.autoreverses = true
-                animation.repeatCount = .infinity
-                animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                caret.add(animation, forKey: "blink")
-            }
-        } else {
-            caret.removeAnimation(forKey: "blink")
-            caret.opacity = 1
-        }
     }
 
     func updateDropTarget(_ layout: OverviewLayout) {

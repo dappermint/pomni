@@ -157,14 +157,19 @@ final class HostedWindowManager: NSObject, NSWindowDelegate {
         return true
     }
 
-    func shutdown() {
-        guard !isShuttingDown else { return }
+    @discardableResult
+    func shutdown() -> Bool {
+        guard !isShuttingDown else { return true }
+        // NSWindow.close() bypasses windowShouldClose. Ask before changing any window or focus state.
+        guard Array(closeGuards.values).allSatisfy({ $0() }) else { return false }
+        if let pending = pendingSettingsWindow, pending.window != nil, !pending.shouldClose() { return false }
         isShuttingDown = true
         controller.layoutRefreshController.workspaceSwipe.cancelAll(reason: "quit")
         if let request = controller.intentLedger.activeManagedRequest, windows[request.token] != nil {
             controller.cancelManagedFocusRequest(request)
         }
         for window in Array(windows.values) { window.close() }
+        return true
     }
 
     func windowWillClose(_ notification: Notification) {

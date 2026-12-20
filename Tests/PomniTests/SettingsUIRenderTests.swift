@@ -112,7 +112,7 @@ import XCTest
                         try await render(
                             LauncherEntryEditor(
                                 entry: draft, runOnly: kind == .executable, configuration: fixture.settings.launcher,
-                                save: { _, _ in }, run: { _ in }
+                                save: { _ in }, run: { _ in }
                             ),
                             fixture: fixture, windowClass: WindowClass(
                                 size: CGSize(width: 620, height: 600),
@@ -215,20 +215,25 @@ import XCTest
             let fixture = try Fixture()
             do {
                 let original = fixture.settings.workspaceBar.export()
-                for windowClass in windowClasses {
-                    let navigation = SettingsNavigationModel()
-                    navigation.searchText = "notch"
-                    let root = SettingsView(
-                        settings: fixture.settings, controller: fixture.controller,
-                        windowCornerPreferences: fixture.corners, updateCoordinator: nil, navigation: navigation
-                    )
-                    try await render(
-                        root, fixture: fixture, windowClass: windowClass,
-                        name: "settings-search-notch-\(windowClass.suffix)",
-                        requiredText: ["Notch Mode"]
-                    )
-                    XCTAssertEqual(fixture.settings.workspaceBar.export(), original)
-                    XCTAssertEqual(navigation.section, .general)
+                for (query, name, result) in [
+                    ("notch", "notch", "Notch Mode"),
+                    ("Home Monitor", "home-display", "Workspace Configurations")
+                ] {
+                    for windowClass in windowClasses {
+                        let navigation = SettingsNavigationModel()
+                        navigation.searchText = query
+                        let root = SettingsView(
+                            settings: fixture.settings, controller: fixture.controller,
+                            windowCornerPreferences: fixture.corners, updateCoordinator: nil, navigation: navigation
+                        )
+                        try await render(
+                            root, fixture: fixture, windowClass: windowClass,
+                            name: "settings-search-\(name)-\(windowClass.suffix)",
+                            requiredText: [result]
+                        )
+                        XCTAssertEqual(fixture.settings.workspaceBar.export(), original)
+                        XCTAssertEqual(navigation.section, .general)
+                    }
                 }
             } catch {
                 fixture.close()
@@ -341,7 +346,7 @@ import XCTest
                 let destinations: [(search: String, route: SettingsRoute, tabs: [String])] = [
                     ("gap", searchResult.route, ["Spacing", "Niri", "Dwindle"]),
                     ("", SettingsRoute(section: .appearance), ["App & Motion", "Window Borders"]),
-                    ("", SettingsRoute(section: .menuBar), ["macOS Status Item", "Hidden Bar"]),
+                    ("", SettingsRoute(section: .menuBar), ["Menu Bar Item", "Hidden Bar"]),
                     ("", SettingsRoute(section: .monitors), ["Arrangement", "Behavior"]),
                     ("", SettingsRoute(section: .mouseTrackpad), ["Trackpad", "Mouse & Focus"])
                 ]
@@ -419,7 +424,16 @@ import XCTest
             await display(window, appearance: appearance)
             let viewport = hosting.convert(window.contentLayoutRect, from: nil)
             XCTAssertEqual(viewport.size, windowClass.size, name)
-            let bitmap = try await capture(window)
+            let bitmap: NSBitmapImageRep
+            do {
+                bitmap = try await capture(window)
+            } catch {
+                // ScreenCaptureKit can lose its session between successive fixture windows.
+                // Refresh the window and request a new capture before checking its contents.
+                print("Retrying screen capture for \(name) after \(error)")
+                await display(window, appearance: appearance)
+                bitmap = try await capture(window)
+            }
             XCTAssertEqual(bitmap.pixelsWide, Int(windowClass.size.width * window.backingScaleFactor), name)
             XCTAssertEqual(bitmap.pixelsHigh, Int(windowClass.size.height * window.backingScaleFactor), name)
             let renderedImage = try XCTUnwrap(bitmap.cgImage)

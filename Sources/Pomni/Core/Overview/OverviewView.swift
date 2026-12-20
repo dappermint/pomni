@@ -22,7 +22,7 @@ final class OverviewView: NSView {
     var onWindowClosed: ((WindowHandle) -> Void)?
     var onNewWorkspace: (() -> Void)?
     var onTabSelected: ((WindowHandle) -> Void)?
-    var onClearSearch: (() -> Void)?
+    var onSearchChanged: ((String) -> Void)?
     var onStripPan: ((CGPoint, CGFloat) -> Void)?
     var onWorkspaceSelected: ((WorkspaceDescriptor.ID) -> Void)?
     var onOverflowPillPressed: ((OverviewOverflowPill) -> Void)?
@@ -35,6 +35,7 @@ final class OverviewView: NSView {
 
     private var trackingArea: NSTrackingArea?
     private var rightDragPoint: CGPoint?
+    private var closeCandidate: WindowHandle?
     private var dragCandidateHandle: WindowHandle?
     private var dragStartPoint: CGPoint = .zero
     private var isDragging: Bool = false
@@ -45,6 +46,10 @@ final class OverviewView: NSView {
         tabPicker != nil
     }
 
+    let searchField = NSTextField()
+    let clearButton = NSButton()
+    var accessibilityCards: [OverviewSelection: OverviewAccessibilityElement] = [:]
+    private(set) var isInteractive = false
     let layerRenderer: OverviewLayerRenderer
     private let camera: OverviewPinchCamera
     private let dragThreshold: CGFloat = 6.0
@@ -62,6 +67,10 @@ final class OverviewView: NSView {
         wantsLayer = true
         layerContentsRedrawPolicy = .onSetNeedsDisplay
         layer?.addSublayer(layerRenderer.root)
+        configureSearchField()
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        setAccessibilityLabel("Overview")
     }
 
     required init?(coder _: NSCoder) {
@@ -78,7 +87,10 @@ final class OverviewView: NSView {
         selection: OverviewSelection? = nil,
         update: OverviewLayoutUpdate = .preserve
     ) {
+        let previousSelection = isInteractive ? self.selection : nil
         self.layout = layout
+        isInteractive = state.isOpen && !state.isAnimating
+        if !isInteractive { cancelPointerInteraction() }
         camera.updateLayout(layout, state: state, animationsEnabled: animationsEnabled)
         self.searchQuery = searchQuery
         self.selection = selection ?? selectedWindowHandle.map(OverviewSelection.window)
@@ -88,8 +100,10 @@ final class OverviewView: NSView {
             closeTabPicker()
         }
         if let hoveredWindowHandle,
-           layout.window(for: hoveredWindowHandle)?.matchesSearch != true
+           !isInteractive || layout.window(for: hoveredWindowHandle)?.matchesSearch != true
+           || layout.window(for: hoveredWindowHandle)?.isDisplayed != true
         {
+            closeCandidate = nil
             self.hoveredWindowHandle = nil
             closeButtonHovered = false
         }
@@ -110,10 +124,11 @@ final class OverviewView: NSView {
         layerRenderer.updateLayout(
             layout,
             state: renderState,
-            caretAnimated: !state.isAnimating && state.isOpen && animationsEnabled,
             update: update,
             animationsEnabled: animationsEnabled
         )
+        updateSearchField()
+        updateAccessibility(previousSelection: previousSelection)
         needsDisplay = true
     }
 
@@ -194,21 +209,26 @@ final class OverviewView: NSView {
     override func becomeFirstResponder() -> Bool {
         true
     }
+}
 
+extension OverviewView {
     override func mouseMoved(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         updateHoverState(at: camera.scenePoint(at: point))
     }
 
+    override func mouseExited(with event: NSEvent) {
+        closeCandidate = nil
+        updateHoverState(at: nil)
+    }
+
     override func mouseDown(with event: NSEvent) {
-        guard !camera.isTracking else { return }
+        guard isInteractive, !camera.isTracking else { return }
         let viewPoint = convert(event.locationInWindow, from: nil)
         let point = camera.scenePoint(at: viewPoint)
         camera.reset()
-        if !searchQuery.isEmpty, layout.searchClearFrame.contains(viewPoint) {
-            onClearSearch?()
-            return
-        }
+        closeCandidate = nil
+        if focusSearch(at: viewPoint) { return }
         let layoutPoint = layerRenderer.layoutPoint(at: point, layout: layout)
         if let pill = layout.overflowPill(at: layoutPoint) {
             onOverflowPillPressed?(pill)
@@ -230,7 +250,7 @@ final class OverviewView: NSView {
         let hit = layerRenderer.windowHit(at: point, layout: layout)
 
         if let hit, hit.isCloseButton {
-            onWindowClosed?(hit.window.handle)
+            closeCandidate = hit.window.handle
             return
         }
 
@@ -250,8 +270,13 @@ final class OverviewView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let handle = dragCandidateHandle else { return }
         let point = convert(event.locationInWindow, from: nil)
+        if let closeCandidate {
+            updateHoverState(at: point)
+            if !closeButtonHovered || hoveredWindowHandle !== closeCandidate { self.closeCandidate = nil }
+            return
+        }
+        guard let handle = dragCandidateHandle else { return }
         let distance = hypot(point.x - dragStartPoint.x, point.y - dragStartPoint.y)
 
         if !isDragging {
@@ -266,6 +291,16 @@ final class OverviewView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        if let closeCandidate {
+            self.closeCandidate = nil
+            let point = convert(event.locationInWindow, from: nil)
+            if let hit = layerRenderer.windowHit(at: point, layout: layout),
+               hit.isCloseButton, hit.window.handle === closeCandidate
+            {
+                onWindowClosed?(closeCandidate)
+            }
+            return
+        }
         guard let handle = dragCandidateHandle else { return }
         let dragged = isDragging
         cancelDragState()
@@ -341,13 +376,23 @@ extension OverviewView {
         tabPicker = nil
     }
 
+    @discardableResult
+    func cancelPointerInteraction() -> Bool {
+        let pending = dragCandidateHandle != nil || rightDragPoint != nil || closeCandidate != nil || camera.isTracking
+        cancelDragState()
+        closeCandidate = nil
+        rightDragPoint = nil
+        if camera.isTracking { camera.cancel() }
+        return pending
+    }
+
     private func cancelDragState() {
         dragCandidateHandle = nil
         isDragging = false
     }
 
-    private func updateHoverState(at point: CGPoint) {
-        let hit = layerRenderer.windowHit(at: point, layout: layout)
+    private func updateHoverState(at point: CGPoint?) {
+        let hit = point.flatMap { layerRenderer.windowHit(at: $0, layout: layout) }
         let nextHoveredHandle = hit?.window.handle
         let nextCloseButtonHovered = hit?.isCloseButton ?? false
         guard nextHoveredHandle != hoveredWindowHandle
@@ -360,7 +405,7 @@ extension OverviewView {
     }
 
     func magnify(_ pinch: OverviewPinch) {
-        guard dragCandidateHandle == nil, rightDragPoint == nil, !isTabPickerOpen else { return }
+        guard dragCandidateHandle == nil, closeCandidate == nil, rightDragPoint == nil, !isTabPickerOpen else { return }
         switch pinch {
         case let .began(point, magnification):
             camera.begin(at: point, magnification: magnification, in: bounds, hitTest: pinchTarget)

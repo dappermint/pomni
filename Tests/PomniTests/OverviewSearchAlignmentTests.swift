@@ -34,7 +34,7 @@ final class OverviewSearchAlignmentTests: XCTestCase {
                         palette: .default
                     )
 
-                    renderer.updateLayout(layout, state: state, caretAnimated: false, animationsEnabled: false)
+                    renderer.updateLayout(layout, state: state, animationsEnabled: false)
 
                     let font = NSFont.systemFont(ofSize: fontSize, weight: query.isEmpty ? .regular : .medium)
                     XCTAssertEqual(renderer.searchText.fontSize, fontSize)
@@ -59,13 +59,12 @@ final class OverviewSearchAlignmentTests: XCTestCase {
                     XCTAssertEqual(renderer.searchStatus.alignmentMode, .right)
                     XCTAssertLessThan(renderer.searchText.frame.maxX, renderer.searchStatus.frame.minX)
                     XCTAssertEqual(renderer.searchClear.isHidden, query.isEmpty)
-                    XCTAssertFalse(renderer.caret.isHidden)
                 }
             }
         }
     }
 
-    func testSearchKeepsCaretAndStatusCurrentWhenReusingTheField() {
+    func testSearchKeepsStatusCurrentWhenReusingTheField() {
         let renderer = OverviewLayerRenderer()
         var layout = OverviewLayout()
         layout.scale = 1
@@ -73,33 +72,26 @@ final class OverviewSearchAlignmentTests: XCTestCase {
             x: 0, y: 0, width: OverviewLayoutMetrics.searchBarMinimumWidth,
             height: OverviewLayoutMetrics.searchBarHeight
         )
-        func update(_ query: String, blink: Bool) {
+        func update(_ query: String) {
             let state = OverviewRenderState(
                 searchQuery: query, selectedWindowHandle: nil, hoveredWindowHandle: nil,
                 closeButtonHovered: false, progress: 1, bounds: layout.searchBarFrame, palette: .default
             )
-            renderer.updateSearch(layout, state: state, caretAnimated: blink)
+            renderer.updateSearch(layout, state: state)
         }
 
-        update("Safari", blink: true)
-        let typed = renderer.caret.frame
-        XCTAssertNotNil(renderer.caret.animation(forKey: "blink"))
+        update("Safari")
         XCTAssertFalse(renderer.searchClear.isHidden)
         XCTAssertEqual(renderer.searchStatus.string as? String, "No matching windows")
-        update("Safari", blink: false)
-        XCTAssertNil(renderer.caret.animation(forKey: "blink"))
-        XCTAssertEqual(renderer.caret.frame, typed)
 
         layout.searchBarFrame.size.width -= 1
         renderer.contentsScale = 2
-        update("Safari", blink: true)
-        XCTAssertNotNil(renderer.caret.animation(forKey: "blink"))
+        update("Safari")
         XCTAssertEqual(renderer.searchStatus.string as? String, "No matches")
         XCTAssertEqual(renderer.searchText.contentsScale, renderer.contentsScale)
-        update("", blink: false)
+        update("")
         XCTAssertTrue(renderer.searchClear.isHidden)
         XCTAssertTrue(renderer.searchStatus.isHidden)
-        XCTAssertLessThan(renderer.caret.frame.minX, typed.minX)
     }
 
     private func renderedInkRows(

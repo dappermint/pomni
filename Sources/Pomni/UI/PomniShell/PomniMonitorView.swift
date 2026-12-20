@@ -5,9 +5,16 @@ import SwiftUI
 
 @MainActor
 struct PomniMonitorView: View {
+    enum Presentation {
+        case popover
+        case inDrawer(() -> Void)
+        case detail
+    }
+
     let widget: PomniWidget
     let layout: WorkspaceBarLayout
     let height: CGFloat
+    var presentation: Presentation = .popover
     @Environment(PomniShellRuntime.self) private var runtime: PomniShellRuntime?
     @State private var expanded = false
 
@@ -52,9 +59,28 @@ struct PomniMonitorView: View {
     }
 
     var body: some View {
-        Button { expanded.toggle() } label: {
+        switch presentation {
+        case .popover:
+            button { expanded.toggle() }
+                .onChange(of: layout) { expanded = false }
+                .pomniPopover(isPresented: $expanded) { detail.foregroundStyle(.primary).padding(16) }
+        case let .inDrawer(showDetail):
+            button(action: showDetail)
+        case .detail:
+            detail.foregroundStyle(layout.color("foreground") ?? .primary)
+        }
+    }
+
+    static func width(for metric: PomniWidget.Metric, look: PomniWidget.Look?) -> CGFloat {
+        if metric == .network { return 96 }
+        return look == .text ? 48 : 37
+    }
+
+    private func button(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 5) {
                 ForEach(metrics, id: \.self) { metric in
+                    let width = Self.width(for: metric, look: widget.look)
                     if widget.look == .text || metric == .network {
                         HStack(spacing: 2) {
                             if metric != .network {
@@ -63,35 +89,35 @@ struct PomniMonitorView: View {
                             Text(verbatim: value(metric)).monospacedDigit()
                         }
                         .font(.system(size: 10, weight: .medium))
-                        .minimumScaleFactor(0.75)
-                        .frame(width: metric == .network ? 84 : 43)
+                        .frame(width: width)
                     } else {
-                        trace(metric).frame(width: 37, height: min(height - 2, 18))
+                        trace(metric).frame(width: width, height: min(height - 2, 18))
                     }
                 }
             }
             .lineLimit(1)
+            .frame(minHeight: max(20, height))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WorkspaceBarButtonStyle())
         .accessibilityLabel(Text(verbatim: metrics.map { title($0) + " " + value($0) }.joined(separator: ", ")))
         .help("System monitor")
-        .onChange(of: layout) { expanded = false }
-        .pomniPopover(isPresented: $expanded) {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(metrics, id: \.self) { metric in
-                    HStack {
-                        Text(verbatim: title(metric))
-                        Spacer()
-                        Text(verbatim: value(metric) + (metric == .network ? " /s" : "")).monospacedDigit()
-                    }
-                    trace(metric).frame(height: 34)
+    }
+
+    private var detail: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(metrics, id: \.self) { metric in
+                HStack {
+                    Text(verbatim: title(metric))
+                    Spacer()
+                    Text(verbatim: value(metric) + (metric == .network ? " /s" : "")).monospacedDigit()
                 }
+                .accessibilityElement(children: .combine)
+                trace(metric).frame(height: 34).accessibilityHidden(true)
             }
-            .foregroundStyle(.primary)
-            .padding(16)
-            .frame(width: 252)
         }
+        .font(.body)
+        .frame(width: 224)
     }
 
     private func trace(_ metric: PomniWidget.Metric) -> some View {

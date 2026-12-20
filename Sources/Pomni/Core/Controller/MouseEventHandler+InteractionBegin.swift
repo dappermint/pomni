@@ -48,7 +48,7 @@ extension MouseEventHandler {
         guard let controller,
               let monitor = controller.workspaceManager.monitor(for: wsId),
               let frame = tiledWindow.renderedFrame ?? tiledWindow.frame,
-              engine.interactiveResizeTarget(windowId: tiledWindow.id, in: wsId) != nil
+              let target = engine.interactiveResizeTarget(windowId: tiledWindow.id, in: wsId)
         else { return false }
 
         let edges = resizeEdges(for: location, in: frame)
@@ -59,14 +59,10 @@ extension MouseEventHandler {
         )
         controller.niriLayoutHandler.cancelActiveAnimations(for: wsId, finishFocusWarp: false)
         let currentViewOffset = controller.workspaceManager.niriViewportState(for: wsId).viewOffset
-        guard engine.interactiveResizeBegin(
-            windowId: tiledWindow.id,
-            edges: edges,
-            startLocation: location,
-            in: wsId,
-            orientation: orientation,
+        engine.beginInteractiveResize(
+            target: target, edges: edges, startLocation: location, orientation: orientation,
             viewOffset: currentViewOffset
-        ) else { return false }
+        )
 
         state.isResizing = true
         state.resizeLayout = .niri

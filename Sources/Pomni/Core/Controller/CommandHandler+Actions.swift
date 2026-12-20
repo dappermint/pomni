@@ -338,7 +338,7 @@ extension CommandHandler {
         case .workspaceBar:
             controller.toggleWorkspaceBarVisibility()
         case .hiddenBar:
-            controller.toggleHiddenBarPanel()
+            return controller.toggleHiddenBarPanel()
         case .quakeTerminal:
             guard controller.settings.quakeTerminal.enabled else { return .ignoredDisabled }
             controller.toggleQuakeTerminal()
@@ -346,7 +346,7 @@ extension CommandHandler {
             guard controller.settings.overview.enabled else { return .ignoredDisabled }
             controller.toggleOverview()
         case .systemStats:
-            controller.toggleSystemStats()
+            return controller.toggleSystemStats()
         }
         return .executed
     }

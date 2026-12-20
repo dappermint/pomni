@@ -43,7 +43,7 @@ enum LaunchPermissionKind: CaseIterable, Identifiable {
         case .inputMonitoring:
             "Lets Pomni receive global keyboard, mouse, and trackpad input. Window management cannot start without it."
         case .screenRecording:
-            "Enables Overview thumbnails, drag previews, and captured Hidden Bar glyphs. These visuals are unavailable without it; a restart may be required after granting access."
+            "Shows window previews and Hidden Bar icons. If you continue without access, Pomni remembers your choice. You can grant access later in System Settings."
         }
     }
 
@@ -64,10 +64,6 @@ struct LaunchPermissionSnapshot: Equatable {
 
     var requiredGranted: Bool {
         accessibilityGranted && inputMonitoringGranted
-    }
-
-    var allGranted: Bool {
-        requiredGranted && screenRecordingGranted
     }
 
     func needsPrompt(screenRecordingDeclined: Bool) -> Bool {
@@ -119,15 +115,14 @@ struct LaunchPermissionEnvironment {
 @MainActor @Observable
 final class LaunchPermissionsModel {
     private(set) var snapshot: LaunchPermissionSnapshot
-    var screenRecordingDeclined: Bool
     @ObservationIgnored private let environment: LaunchPermissionEnvironment
     @ObservationIgnored private let runtimeState: RuntimeStateStore
 
     init(environment: LaunchPermissionEnvironment = .live, runtimeState: RuntimeStateStore) {
         self.environment = environment
         self.runtimeState = runtimeState
-        screenRecordingDeclined = runtimeState.screenRecordingPromptDeclined
         snapshot = environment.snapshot()
+        if snapshot.screenRecordingGranted { runtimeState.screenRecordingPromptDeclined = false }
     }
 
     var needsPrompt: Bool {
@@ -156,7 +151,7 @@ final class LaunchPermissionsModel {
     func confirmStart() -> Bool {
         refresh()
         guard snapshot.requiredGranted else { return false }
-        runtimeState.screenRecordingPromptDeclined = screenRecordingDeclined
+        runtimeState.screenRecordingPromptDeclined = !snapshot.screenRecordingGranted
         return true
     }
 }
@@ -257,10 +252,6 @@ struct LaunchPermissionsView: View {
                             onRequest: { model.request(kind) }
                         )
                     }
-                    if !model.snapshot.screenRecordingGranted {
-                        Toggle("Don't ask about Screen Recording again", isOn: $model.screenRecordingDeclined)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
                 }
                 .padding(24)
             }
@@ -343,5 +334,27 @@ private struct LaunchPermissionRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
+    }
+}
+
+struct PreviewPermissionHint: View {
+    @State private var granted = ScreenCapturePermissionMonitor.shared.isGranted
+
+    var body: some View {
+        Group {
+            if !granted, let url = LaunchPermissionKind.screenRecording.settingsURL {
+                VStack(alignment: .leading, spacing: 6) {
+                    SettingsCaption(
+                        "Window titles still work without Screen Recording. Allow access to see live previews."
+                    )
+                    Button("Open Screen Recording Settings…") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            granted = ScreenCapturePermissionMonitor.shared.refresh()
+        }
     }
 }

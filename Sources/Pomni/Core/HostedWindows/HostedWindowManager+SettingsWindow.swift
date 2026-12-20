@@ -12,17 +12,15 @@ extension HostedWindowManager {
 
     @discardableResult
     func showSettingsWindow(_ window: NSWindow, shouldClose: @escaping () -> Bool) -> Bool {
-        guard controller.hasStartedServices, !isShuttingDown else {
-            pendingSettingsWindow = PendingSettingsWindow(
-                window: window, workspace: controller.activeWorkspace()?.id, shouldClose: shouldClose
-            )
-            return false
-        }
-        pendingSettingsWindow = nil
         let existing = WindowToken(ownWindow: window)
         if windows[existing] === window { return navigateToHostedWindow(existing) }
-        guard let token = admitSettingsWindow(window, shouldClose: shouldClose),
+        pendingSettingsWindow = PendingSettingsWindow(
+            window: window, workspace: controller.activeWorkspace()?.id, shouldClose: shouldClose
+        )
+        guard controller.hasStartedServices, !isShuttingDown,
+              let token = admitSettingsWindow(window, shouldClose: shouldClose),
               let workspace = controller.workspaceManager.workspace(for: token) else { return false }
+        pendingSettingsWindow = nil
         focusAdmittedWindow(token, in: workspace)
         return true
     }
@@ -41,13 +39,13 @@ extension HostedWindowManager {
 
     func admitPendingSettingsWindow() {
         guard let pending = pendingSettingsWindow else { return }
-        pendingSettingsWindow = nil
         guard controller.hasStartedServices, !isShuttingDown, let window = pending.window,
               window.isVisible || window.isMiniaturized
         else { return }
         let workspace = pending.workspace.flatMap { controller.workspaceManager.descriptor(for: $0)?.id }
         guard let token = admitSettingsWindow(window, to: workspace, shouldClose: pending.shouldClose),
               let admittedWorkspace = controller.workspaceManager.workspace(for: token) else { return }
+        pendingSettingsWindow = nil
         if window.isKeyWindow, navigateToHostedWindow(token) { return }
         controller.layoutRefreshController.requestRelayout(
             reason: .axWindowChanged, affectedWorkspaceIds: [admittedWorkspace]

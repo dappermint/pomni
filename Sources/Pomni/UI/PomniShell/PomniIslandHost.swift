@@ -102,11 +102,14 @@ struct PomniIslandView: View {
             }
             if let items = island.expanded {
                 Button { expanded.toggle() } label: {
-                    Image(systemName: "chevron.down.circle.fill")
+                    Image(systemName: expanded ? "chevron.up.circle.fill" : "chevron.down.circle.fill")
                         .foregroundStyle(layout.color("accent") ?? .white)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Expand island")
+                .buttonStyle(WorkspaceBarButtonStyle())
+                .accessibilityLabel(expanded ? "Collapse island" : "Expand island")
+                .help(expanded ? "Collapse island" : "Expand island")
                 .pomniPopover(isPresented: $expanded, readings: .init(items: items, layout: layout)) {
                     PomniDrawer(items: items, layout: layout, focus: focus)
                 }

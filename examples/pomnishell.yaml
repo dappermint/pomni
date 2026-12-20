@@ -33,7 +33,7 @@ pomniShell:
         expanded: [window, monitor, overview]
     quiet:
       theme: dusk
-      leading: [pomni, workspaces]
+      leading: [apple-menu, app-menu, pomni, workspaces]
       trailing: [clock]
       widgets:
         clock: {type: clock, format: "EEE HH:mm", width: 96}

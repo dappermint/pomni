@@ -89,11 +89,7 @@ extension QuakeTerminalPosition {
 
 extension QuakeTerminalMonitorMode {
     var localizedDisplayName: String {
-        switch self {
-        case .mouseCursor: "Mouse Cursor's Monitor"
-        case .focusedWindow: "Focused Window's Monitor"
-        case .mainMonitor: "Main Monitor"
-        }
+        displayName
     }
 }
 

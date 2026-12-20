@@ -6,7 +6,7 @@ import AppKit
 import XCTest
 
 final class DiagnosticsCaptureTests: XCTestCase {
-    func testCrashReportBodyIncludesContextAndReport() {
+    func testCrashReportBodyIncludesContextAndReport() throws {
         let body = CrashReportBody.fatal(
             reason: "boom",
             coordinate: "Foo.swift:1 bar()",
@@ -20,6 +20,11 @@ final class DiagnosticsCaptureTests: XCTestCase {
         XCTAssertTrue(body.contains("== Section =="))
         XCTAssertTrue(body.contains("== Stacktrace =="))
         XCTAssertTrue(body.contains("frame0"))
+        let preview = try XCTUnwrap(DiagnosticsSummary.decodeHeader(Data(body.utf8))).text
+        XCTAssertTrue(preview.hasSuffix("Fatal error"))
+        for value in ["boom", "frame0", "Foo.swift", "Section"] {
+            XCTAssertFalse(preview.contains(value))
+        }
     }
 
     func testCrashReportBodyOmitsReportWhenNil() {

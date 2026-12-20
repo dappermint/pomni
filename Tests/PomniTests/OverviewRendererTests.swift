@@ -429,7 +429,7 @@ final class OverviewRendererTests: XCTestCase {
                 palette: .default
             )
         }
-        renderer.updateLayout(layout, state: state(first.handle), caretAnimated: false)
+        renderer.updateLayout(layout, state: state(first.handle))
         renderer.updatePresentation(layout, state: state(first.handle))
         let untouched = try XCTUnwrap(renderer.windowLayers[third.handle])
         let sentinelPosition = CGPoint(x: 501, y: 502)
@@ -508,7 +508,7 @@ final class OverviewRendererTests: XCTestCase {
             palette: .default
         )
 
-        renderer.updateLayout(layout, state: state, caretAnimated: false)
+        renderer.updateLayout(layout, state: state)
 
         let card = try XCTUnwrap(renderer.windowLayers[item.handle])
         XCTAssertTrue(card.preview === cached)
@@ -516,7 +516,7 @@ final class OverviewRendererTests: XCTestCase {
 
         let live = try makeOverviewPreviewFrame()
         renderer.updatePreview(live, for: item.handle)
-        renderer.updateLayout(layout, state: state, caretAnimated: false)
+        renderer.updateLayout(layout, state: state)
         XCTAssertTrue(card.preview === live)
     }
 
@@ -532,36 +532,6 @@ final class OverviewRendererTests: XCTestCase {
         view.updateLayout(.init(), state: .open, searchQuery: "", selectedWindowHandle: nil)
         XCTAssertTrue(view.layerRenderer.windowLayers.isEmpty)
         XCTAssertNil(card.root.superlayer)
-    }
-
-    @MainActor
-    func testCaretBlinksWithOrWithoutQueryAndStopsForDisabledMotion() {
-        let renderer = OverviewLayerRenderer()
-        var layout = OverviewLayout()
-        layout.searchBarFrame = CGRect(x: 20, y: 400, width: 400, height: 44)
-        func state(_ query: String) -> OverviewRenderState {
-            OverviewRenderState(
-                searchQuery: query,
-                selectedWindowHandle: nil,
-                hoveredWindowHandle: nil,
-                closeButtonHovered: false,
-                progress: 1,
-                bounds: CGRect(x: 0, y: 0, width: 800, height: 600),
-                palette: .default
-            )
-        }
-        renderer.updateLayout(layout, state: state("term"), caretAnimated: true)
-        XCTAssertNotNil(renderer.caret.animation(forKey: "blink"))
-        XCTAssertFalse(renderer.caret.isHidden)
-
-        renderer.updateLayout(layout, state: state("term"), caretAnimated: false)
-        XCTAssertNil(renderer.caret.animation(forKey: "blink"))
-        XCTAssertEqual(renderer.caret.opacity, 1)
-
-        renderer.updateLayout(layout, state: state(""), caretAnimated: true)
-        XCTAssertNotNil(renderer.caret.animation(forKey: "blink"))
-        XCTAssertFalse(renderer.caret.isHidden)
-        XCTAssertLessThan(renderer.caret.frame.maxX, renderer.searchText.frame.minX)
     }
 
     @MainActor

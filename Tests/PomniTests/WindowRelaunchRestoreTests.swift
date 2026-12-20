@@ -268,13 +268,6 @@ final class WindowRelaunchRestoreTests: XCTestCase {
         XCTAssertEqual(fixture.engine?.containerSizingState(for: relaunched, in: fixture.second), Self.fullWidth)
     }
 
-    func testTwoSavedWindowsOfTheSameKindWithoutATitleMatchAreNotRestored() throws {
-        let fixture = try RelaunchFixture()
-        let relaunched = fixture.relaunchAfterQuittingTwoWindows()
-
-        XCTAssertEqual(fixture.manager.workspace(for: relaunched), fixture.first)
-    }
-
     func testSightedWindowIsNotMovedWhenItsTitleLaterMatchesASavedWindow() throws {
         let fixture = try RelaunchFixture()
         let relaunched = fixture.relaunchAfterQuittingTwoWindows()

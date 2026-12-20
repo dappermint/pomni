@@ -47,6 +47,8 @@ Import the fork's Home Manager module to keep your Settings edits across rebuild
 }
 ```
 
+Open **Settings → Advanced → Configuration Files → Setting Sources** to see which keys come from each file. Remove a key from `settings.yaml` to inherit its default again. If a file fails validation, the list reflects the last accepted configuration. See **Troubleshooting** for the error.
+
 Set `dev = false` for the normal app. In editable mode, Home Manager generates `defaults.yaml` and the app keeps local changes in `settings.yaml`. Local values win. Mappings merge by key and lists replace earlier lists. Remove a local key to inherit its Nix value again. A local `null` restores the built-in default.
 
 Set `editable = false` to have Home Manager own `settings.yaml` directly. You can also generate this read-only file without importing the module. JSON is valid YAML, so this example needs no extra packages.

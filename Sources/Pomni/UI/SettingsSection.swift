@@ -60,7 +60,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             Presentation(
                 "Menu Bar",
                 "menubar.arrow.up.rectangle",
-                "Manage Pomni’s status item and hidden menu-bar apps."
+                "Manage Pomni’s menu bar item and hidden apps."
             )
         case .workspaces:
             Presentation(

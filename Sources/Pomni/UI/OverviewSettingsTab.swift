@@ -18,6 +18,7 @@ struct OverviewSettingsTab: View {
                     set: { controller.setOverviewEnabled($0) }
                 ))
                 .id("Enable Overview")
+                if settings.overview.enabled { PreviewPermissionHint() }
             }
             .id("Overview")
 

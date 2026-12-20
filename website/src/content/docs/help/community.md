@@ -30,10 +30,10 @@ If you find OmniWM useful, consider supporting development through [GitHub Spons
 
 ## Reporting bugs
 
-Report bugs with the [GitHub issue form](https://github.com/dappermint/pomni/issues/new/choose) and include your Pomni and macOS versions. A trace helps most: open **Settings → Troubleshooting**, click **Start Recording**, reproduce the bug, then click **Stop & Save Recording** and attach the saved `.log`.
+Report bugs with the [GitHub issue form](https://github.com/dappermint/pomni/issues/new/choose) and include your Pomni and macOS versions. To include a summary, open **Settings → Troubleshooting**, click **Start Recording**, reproduce the bug, then click **Stop & Save Recording**. In **Saved Diagnostics**, choose **Review Summary…**, check the text and use **Copy Summary** to paste it into the issue.
 
-:::caution[Review before you attach]
-Review the `.log` before attaching it to a public issue: it can include settings, app and window titles, and title-based rule matchers.
+:::caution[Keep the original log private]
+The original `.log` can include settings, app names, window titles, paths, launcher commands and arguments.
 :::
 
 ## Contributing

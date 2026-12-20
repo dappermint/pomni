@@ -7,6 +7,8 @@ sidebar:
 
 PomniShell runs inside Pomni. Add `pomniShell` at the top level of `settings.yaml` or supply the same keys through [Home Manager](/config/configuration/#generate-settings-with-nix). The widgets use native macOS services. There is no separate process to start or plugin package to install.
 
+Use [Focus Workspace Bar](/features/workspace-bar/#use-the-keyboard) to reach the widgets from the keyboard. Inside a drawer, open the monitor to see its history and use **Back** to return to the other widgets.
+
 ## Try two profiles
 
 This example puts CPU and memory graphs beside the workspace chips and shows network speed in both directions. Click the sliders to open a drawer. The floating island shows the focused app and expands to show the window title, system monitor and Overview button. For a simpler bar, switch to `quiet` in **Settings > Workspace Bar > PomniShell profile**.
@@ -47,7 +49,7 @@ pomniShell:
         expanded: [window, monitor, overview]
     quiet:
       theme: dusk
-      leading: [pomni, workspaces]
+      leading: [apple-menu, app-menu, pomni, workspaces]
       trailing: [clock]
       widgets:
         clock: {type: clock, format: "EEE HH:mm", width: 96}

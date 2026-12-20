@@ -468,7 +468,7 @@ final class OverviewBehaviorTests: XCTestCase {
         XCTAssertEqual(forwardTab.action, .cycleSelection(forward: true))
     }
 
-    func testEscapeDismissesSelectionOnTheFirstPressOnly() {
+    func testEscapeCancelsOnTheFirstPressOnly() {
         let firstEscape = OverviewInputHandler.keyHandlingResult(
             keyCode: UInt16(kVK_Escape),
             modifierFlags: [],
@@ -482,24 +482,21 @@ final class OverviewBehaviorTests: XCTestCase {
             isRepeat: true
         )
 
-        XCTAssertEqual(firstEscape.action, .dismissSelection)
+        XCTAssertEqual(firstEscape.action, .cancel)
         XCTAssertEqual(repeatedEscape.action, .consume)
     }
 
     func testOrdinaryTypingIncludesLowercaseAndUppercaseWAndRepeats() {
-        for word in ["qwerty", "WezTerm", "W", "www"] {
+        for word in ["qwerty", "WezTerm", "W", "www", "x_y+?! 🎪", "שָׁלוֹם"] {
             for repeats in [false, true] {
-                var query = ""
                 for character in word {
                     let code = character.lowercased() == "w" ? kVK_ANSI_W : kVK_ANSI_Q
                     let result = OverviewInputHandler.keyHandlingResult(
                         keyCode: UInt16(code), modifierFlags: character.isUppercase ? .shift : [],
                         charactersIgnoringModifiers: String(character), isRepeat: repeats
                     )
-                    XCTAssertEqual(result.action, .appendToSearch(String(character)))
-                    if case let .appendToSearch(text) = result.action { query += text }
+                    XCTAssertEqual(result.action, .editSearch)
                 }
-                XCTAssertEqual(query, word)
             }
         }
     }
@@ -642,6 +639,10 @@ final class OverviewBehaviorTests: XCTestCase {
         let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
         let handoffScheduler = OverviewPostCloseHandoffScheduler()
         var environment = fixture.environment
+        var activatedPIDs: [pid_t] = []
+        environment.frontmostApplicationPID = { 91_300 }
+        environment.currentProcessID = { 91_301 }
+        environment.activateApplication = { activatedPIDs.append($0) }
         environment.schedulePostCloseHandoff = handoffScheduler.schedule
         let overview = OverviewController(
             wmController: fixture.controller,
@@ -649,8 +650,9 @@ final class OverviewBehaviorTests: XCTestCase {
             environment: environment
         )
         overview.prepareOpenState()
+        overview.beginOwnedSession()
         overview.onAnimationComplete(state: .open)
-        let selectedHandle = try XCTUnwrap(overview.selectedWindowHandle)
+        XCTAssertNotNil(overview.selectedWindowHandle)
         var activatedHandle: WindowHandle?
         overview.onActivateWindow = { handle, _ in activatedHandle = handle }
 
@@ -669,7 +671,8 @@ final class OverviewBehaviorTests: XCTestCase {
         XCTAssertNil(activatedHandle)
         XCTAssertEqual(handoffScheduler.count, 1)
         handoffScheduler.runNext()
-        XCTAssertEqual(activatedHandle, selectedHandle)
+        XCTAssertNil(activatedHandle)
+        XCTAssertEqual(activatedPIDs, [91_300])
         XCTAssertFalse(overview.state.isOpen)
     }
 
@@ -1326,6 +1329,37 @@ final class OverviewBehaviorTests: XCTestCase {
         overview.input.selectAndActivateWindow(originalSelection)
 
         XCTAssertEqual(overview.selectedWindowHandle, closingSelection)
+    }
+
+    func testEscapeDuringDragCancelsDragBeforeDismissingWithoutActivation() throws {
+        let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
+        let overview = OverviewController(
+            wmController: fixture.controller,
+            motionPolicy: fixture.controller.motionPolicy,
+            environment: fixture.environment
+        )
+        overview.open()
+        defer { overview.dismiss(animated: false) }
+        let handle = try XCTUnwrap(overview.selectedWindowHandle)
+        let monitorId = try XCTUnwrap(fixture.controller.workspaceManager.monitors.first?.id)
+        overview.drag.beginDrag(on: monitorId, handle: handle, startPoint: .zero)
+        XCTAssertTrue(overview.hasActiveDragSession)
+        func press(_ key: Int) throws -> Bool {
+            let event = try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: UInt16(key)
+            ))
+            return overview.input.handleKeyDown(event)
+        }
+        XCTAssertTrue(try press(kVK_Return))
+        XCTAssertTrue(overview.hasActiveDragSession)
+        XCTAssertTrue(try press(kVK_Escape))
+        XCTAssertFalse(overview.hasActiveDragSession)
+        XCTAssertTrue(overview.state.isOpen)
+        XCTAssertNil(overview.windowSession.dragPreviewRequest)
+        XCTAssertTrue(try press(kVK_Escape))
+        XCTAssertFalse(overview.state.isOpen)
     }
 
     func testDismissalCancelsDragBeforeAnimatedCloseCompletes() throws {

@@ -1492,17 +1492,24 @@ final class RuntimeArchitectureTests: XCTestCase {
     }
 
     @MainActor
-    func testFocusFollowsMouseUsesTopmostFloatingWindowIdOverTiledGeometry() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
+    private final class FocusRecorder {
+        private(set) var tokens: [WindowToken] = []
+
+        var operations: WindowFocusOperations {
+            WindowFocusOperations(
                 activateApp: { _ in },
                 focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
+                    self.tokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
                 },
                 raiseWindow: { _ in }
             )
-        )
+        }
+    }
+
+    @MainActor
+    func testFocusFollowsMouseUsesTopmostFloatingWindowIdOverTiledGeometry() throws {
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.setFocusFollowsMouse(true)
@@ -1550,7 +1557,7 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: topmostFloatingToken.windowId
         )
 
-        XCTAssertEqual(focusedTokens, [topmostFloatingToken])
+        XCTAssertEqual(focusRecorder.tokens, [topmostFloatingToken])
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.token, topmostFloatingToken)
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.origin, .focusFollowsMouse)
         XCTAssertNil(controller.layoutRefreshController.layoutState.pendingRefresh)
@@ -1570,21 +1577,13 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: ignoredFloatingToken.windowId
         )
 
-        XCTAssertEqual(focusedTokens, [topmostFloatingToken])
+        XCTAssertEqual(focusRecorder.tokens, [topmostFloatingToken])
     }
 
     @MainActor
     func testFocusFollowsMouseUsesExactTiledWindowIdInsteadOfGeometryFallback() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.setFocusFollowsMouse(true)
@@ -1669,7 +1668,7 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: authoritativeToken.windowId
         )
 
-        XCTAssertEqual(focusedTokens, [authoritativeToken])
+        XCTAssertEqual(focusRecorder.tokens, [authoritativeToken])
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.token, authoritativeToken)
 
         let peerIndex = try XCTUnwrap(
@@ -1686,21 +1685,13 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: authoritativeToken.windowId
         )
 
-        XCTAssertEqual(focusedTokens, [authoritativeToken])
+        XCTAssertEqual(focusRecorder.tokens, [authoritativeToken])
     }
 
     @MainActor
     func testFocusFollowsMouseDoesNotFallThroughForUntrackedWindowId() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.setFocusFollowsMouse(true)
@@ -1731,22 +1722,14 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: 999_999
         )
 
-        XCTAssertTrue(focusedTokens.isEmpty)
+        XCTAssertTrue(focusRecorder.tokens.isEmpty)
         XCTAssertNil(controller.intentLedger.activeManagedRequest)
     }
 
     @MainActor
     func testFocusFollowsMouseDoesNotFocusHiddenFloatingWindowId() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.setFocusFollowsMouse(true)
@@ -1772,22 +1755,14 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: floatingToken.windowId
         )
 
-        XCTAssertTrue(focusedTokens.isEmpty)
+        XCTAssertTrue(focusRecorder.tokens.isEmpty)
         XCTAssertNil(controller.intentLedger.activeManagedRequest)
     }
 
     @MainActor
     func testScreenshotSelectionPausesAndResumesFocusFollowsMouse() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.setFocusFollowsMouse(true)
@@ -1830,7 +1805,7 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: target.windowId
         )
 
-        XCTAssertTrue(focusedTokens.isEmpty)
+        XCTAssertTrue(focusRecorder.tokens.isEmpty)
         XCTAssertNil(controller.intentLedger.activeManagedRequest)
         XCTAssertEqual(controller.workspaceManager.selectedManagedToken, source)
         XCTAssertEqual(selectionChecks, 1)
@@ -1841,23 +1816,15 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: target.windowId
         )
 
-        XCTAssertEqual(focusedTokens, [target])
+        XCTAssertEqual(focusRecorder.tokens, [target])
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.token, target)
         XCTAssertEqual(selectionChecks, 2)
     }
 
     @MainActor
     func testFocusLockModifierSuppressesFocusFollowsMouseWhileHeld() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.setFocusFollowsMouse(true)
@@ -1901,29 +1868,20 @@ final class RuntimeArchitectureTests: XCTestCase {
             at: targetFrame.center,
             modifiersRawValue: CGEventFlags.maskAlternate.rawValue
         )
-        XCTAssertTrue(focusedTokens.isEmpty, "Focus lock modifier held should suppress focus-follows-mouse")
+        XCTAssertTrue(focusRecorder.tokens.isEmpty, "Focus lock modifier held should suppress focus-follows-mouse")
 
         controller.mouseEventHandler.dispatchMouseMoved(at: targetFrame.center, modifiersRawValue: 0)
-        XCTAssertEqual(focusedTokens.last, token, "Releasing the modifier should restore focus-follows-mouse")
+        XCTAssertEqual(focusRecorder.tokens.last, token, "Releasing the modifier should restore focus-follows-mouse")
     }
 
     @MainActor
     func testDwindleFocusFollowsMouseDispatchFocusesHoveredWindowImmediately() throws {
-        var focusedTokens: [WindowToken] = []
+        let focusRecorder = FocusRecorder()
         let settings = Self.settingsStore()
         settings.workspaces.configurations = settings.workspaces.configurations.map {
             $0.name == "1" ? $0.with(layoutType: .dwindle) : $0
         }
-        let controller = WMController(
-            settings: settings,
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let controller = WMController(settings: settings, windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.setFocusFollowsMouse(true)
@@ -1956,7 +1914,7 @@ final class RuntimeArchitectureTests: XCTestCase {
 
         controller.mouseEventHandler.dispatchMouseMoved(at: targetFrame.center)
 
-        XCTAssertEqual(focusedTokens.last, token)
+        XCTAssertEqual(focusRecorder.tokens.last, token)
         XCTAssertNil(controller.layoutRefreshController.layoutState.pendingRefresh)
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.origin, .focusFollowsMouse)
 
@@ -1974,7 +1932,7 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: exactTiledToken.windowId
         )
 
-        XCTAssertEqual(focusedTokens.last, exactTiledToken)
+        XCTAssertEqual(focusRecorder.tokens.last, exactTiledToken)
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.token, exactTiledToken)
 
         let floatingToken = controller.workspaceManager.addWindow(
@@ -1992,29 +1950,20 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: floatingToken.windowId
         )
 
-        XCTAssertEqual(focusedTokens.last, floatingToken)
+        XCTAssertEqual(focusRecorder.tokens.last, floatingToken)
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.token, floatingToken)
         XCTAssertNil(controller.layoutRefreshController.layoutState.pendingRefresh)
     }
 
     @MainActor
     func testFocusLockModifierSuppressesDwindleFocusFollowsMouseWhileHeld() throws {
-        var focusedTokens: [WindowToken] = []
+        let focusRecorder = FocusRecorder()
         let settings = Self.settingsStore()
         settings.workspaces.configurations = settings.workspaces.configurations.map {
             $0.name == "1" ? $0.with(layoutType: .dwindle) : $0
         }
         settings.focus.lockModifier = .option
-        let controller = WMController(
-            settings: settings,
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let controller = WMController(settings: settings, windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.setFocusFollowsMouse(true)
@@ -2049,24 +1998,23 @@ final class RuntimeArchitectureTests: XCTestCase {
             at: targetFrame.center,
             modifiersRawValue: CGEventFlags.maskAlternate.rawValue
         )
-        XCTAssertTrue(focusedTokens.isEmpty, "Focus lock modifier held should suppress Dwindle focus-follows-mouse")
+        XCTAssertTrue(
+            focusRecorder.tokens.isEmpty,
+            "Focus lock modifier held should suppress Dwindle focus-follows-mouse"
+        )
 
         controller.mouseEventHandler.dispatchMouseMoved(at: targetFrame.center, modifiersRawValue: 0)
-        XCTAssertEqual(focusedTokens.last, token, "Releasing the modifier should restore Dwindle focus-follows-mouse")
+        XCTAssertEqual(
+            focusRecorder.tokens.last,
+            token,
+            "Releasing the modifier should restore Dwindle focus-follows-mouse"
+        )
     }
 
     @MainActor
     func testFocusFollowsMouseRetriesSameUnconfirmedHoveredWindowAfterDebounce() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.setFocusFollowsMouse(true)
@@ -2096,19 +2044,19 @@ final class RuntimeArchitectureTests: XCTestCase {
 
         controller.mouseEventHandler.state.lastFocusFollowsMouseTime = .distantPast
         controller.mouseEventHandler.dispatchMouseMoved(at: targetFrame.center)
-        XCTAssertEqual(focusedTokens, [token])
+        XCTAssertEqual(focusRecorder.tokens, [token])
         let firstRequest = try XCTUnwrap(controller.intentLedger.activeManagedRequest)
         XCTAssertEqual(firstRequest.token, token)
         XCTAssertEqual(firstRequest.origin, .focusFollowsMouse)
 
         controller.mouseEventHandler.state.lastFocusFollowsMouseTime = .distantFuture
         controller.mouseEventHandler.dispatchMouseMoved(at: targetFrame.center)
-        XCTAssertEqual(focusedTokens, [token])
+        XCTAssertEqual(focusRecorder.tokens, [token])
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.requestId, firstRequest.requestId)
 
         controller.mouseEventHandler.state.lastFocusFollowsMouseTime = .distantPast
         controller.mouseEventHandler.dispatchMouseMoved(at: targetFrame.center)
-        XCTAssertEqual(focusedTokens, [token, token])
+        XCTAssertEqual(focusRecorder.tokens, [token, token])
         let request = try XCTUnwrap(controller.intentLedger.activeManagedRequest)
         XCTAssertEqual(request.token, token)
         XCTAssertEqual(request.origin, .focusFollowsMouse)
@@ -2124,21 +2072,13 @@ final class RuntimeArchitectureTests: XCTestCase {
         controller.mouseEventHandler.state.lastFocusFollowsMouseTime = .distantPast
         controller.mouseEventHandler.dispatchMouseMoved(at: targetFrame.center)
 
-        XCTAssertEqual(focusedTokens, [token, token])
+        XCTAssertEqual(focusRecorder.tokens, [token, token])
     }
 
     @MainActor
     func testFocusFollowsMouseUsesPointerWorkspaceForFallbackAndEntryWorkspaceForExactId() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let leftMonitor = Monitor(
             id: .init(displayId: 10_001),
             displayId: 10_001,
@@ -2179,7 +2119,7 @@ final class RuntimeArchitectureTests: XCTestCase {
 
         controller.mouseEventHandler.dispatchMouseMoved(at: targetFrame.center)
 
-        XCTAssertEqual(focusedTokens.last, token)
+        XCTAssertEqual(focusRecorder.tokens.last, token)
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.workspaceId, rightWorkspaceId)
 
         let overhangingFrame = CGRect(x: 1100, y: 40, width: 240, height: 160)
@@ -2198,7 +2138,7 @@ final class RuntimeArchitectureTests: XCTestCase {
             windowIdUnderPointer: floatingToken.windowId
         )
 
-        XCTAssertEqual(focusedTokens.last, floatingToken)
+        XCTAssertEqual(focusRecorder.tokens.last, floatingToken)
         XCTAssertEqual(controller.intentLedger.activeManagedRequest?.workspaceId, leftWorkspaceId)
     }
 
@@ -3073,16 +3013,8 @@ final class RuntimeArchitectureTests: XCTestCase {
 
     @MainActor
     func testLayoutPlanDoesNotActivateWindowOverFocusedSystemModal() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
         )
@@ -3128,7 +3060,7 @@ final class RuntimeArchitectureTests: XCTestCase {
         XCTAssertEqual(controller.workspaceManager.selectedManagedToken, modalToken)
         XCTAssertNil(controller.workspaceManager.pendingFocusedToken)
         XCTAssertNil(controller.intentLedger.activeManagedRequest)
-        XCTAssertTrue(focusedTokens.isEmpty)
+        XCTAssertTrue(focusRecorder.tokens.isEmpty)
     }
 
     @MainActor
@@ -3234,16 +3166,8 @@ final class RuntimeArchitectureTests: XCTestCase {
 
     @MainActor
     func testOverviewMutationSuppressionSurvivesWindowRemovalMergeAndFollowUp() async throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
         )
@@ -3313,7 +3237,7 @@ final class RuntimeArchitectureTests: XCTestCase {
         let secondToken = try XCTUnwrap(followUpToken)
         XCTAssertNotNil(engine.findNode(for: firstToken, in: workspaceId))
         XCTAssertNotNil(engine.findNode(for: secondToken, in: workspaceId))
-        XCTAssertTrue(focusedTokens.isEmpty)
+        XCTAssertTrue(focusRecorder.tokens.isEmpty)
         XCTAssertNil(controller.workspaceManager.pendingFocusedToken)
         XCTAssertNil(controller.intentLedger.activeManagedRequest)
         XCTAssertNil(controller.layoutRefreshController.layoutState.activeRefresh)
@@ -4283,16 +4207,8 @@ final class RuntimeArchitectureTests: XCTestCase {
 
     @MainActor
     func testNiriFocusNeighborAcrossColumnsFocusesSelectedWindowAfterViewportCommit() async throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
@@ -4335,21 +4251,13 @@ final class RuntimeArchitectureTests: XCTestCase {
 
         XCTAssertEqual(controller.workspaceManager.niriViewportState(for: workspaceId).selectedNodeId, secondNode.id)
         XCTAssertEqual(controller.workspaceManager.lastFocusedToken(in: workspaceId), secondToken)
-        XCTAssertEqual(focusedTokens.last, secondToken)
+        XCTAssertEqual(focusRecorder.tokens.last, secondToken)
     }
 
     @MainActor
     func testNiriPostLayoutFocusAppliesSynchronously() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
@@ -4407,26 +4315,18 @@ final class RuntimeArchitectureTests: XCTestCase {
         )
         controller.niriLayoutHandler.focusSelectedWindowAndRequestRelayout(in: workspaceId)
 
-        XCTAssertEqual(focusedTokens.last, selectedToken)
+        XCTAssertEqual(focusRecorder.tokens.last, selectedToken)
 
         _ = controller.workspaceManager.rememberFocus(staleLastFocusedToken, in: workspaceId)
 
-        XCTAssertEqual(focusedTokens.last, selectedToken)
+        XCTAssertEqual(focusRecorder.tokens.last, selectedToken)
         XCTAssertEqual(controller.workspaceManager.lastFocusedToken(in: workspaceId), staleLastFocusedToken)
     }
 
     @MainActor
     func testNiriRapidFocusNavigationAppliesFinalSelectionSynchronously() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
@@ -4492,21 +4392,13 @@ final class RuntimeArchitectureTests: XCTestCase {
 
         XCTAssertEqual(controller.workspaceManager.niriViewportState(for: workspaceId).selectedNodeId, secondNode.id)
         XCTAssertEqual(thirdNode.token, thirdToken)
-        XCTAssertEqual(focusedTokens, [secondToken, thirdToken, secondToken])
+        XCTAssertEqual(focusRecorder.tokens, [secondToken, thirdToken, secondToken])
     }
 
     @MainActor
     func testDwindleFocusNeighborFocusesSelectedWindowSynchronously() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         let engine = DwindleLayoutEngine()
@@ -4557,22 +4449,14 @@ final class RuntimeArchitectureTests: XCTestCase {
         XCTAssertTrue(controller.dwindleLayoutHandler.focusNeighbor(direction: .right))
         XCTAssertTrue(controller.dwindleLayoutHandler.focusNeighbor(direction: .left))
 
-        XCTAssertEqual(focusedTokens, [secondToken, thirdToken, secondToken])
+        XCTAssertEqual(focusRecorder.tokens, [secondToken, thirdToken, secondToken])
         XCTAssertEqual(engine.selectedNode(in: workspaceId)?.windowToken, secondToken)
     }
 
     @MainActor
     func testDwindleActivateWindowFocusesSynchronouslyWhenLayoutRefreshBlocked() throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         let engine = DwindleLayoutEngine()
@@ -4609,7 +4493,7 @@ final class RuntimeArchitectureTests: XCTestCase {
 
         controller.dwindleLayoutHandler.activateWindow(firstToken, in: workspaceId, layoutRefresh: true)
 
-        XCTAssertEqual(focusedTokens, [firstToken])
+        XCTAssertEqual(focusRecorder.tokens, [firstToken])
     }
 
     @MainActor
@@ -6483,16 +6367,8 @@ final class RuntimeArchitectureTests: XCTestCase {
 
     @MainActor
     func testNiriFocusedRemovalPreferredRecoveryUsesLayoutRememberedToken() async throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
@@ -6553,21 +6429,13 @@ final class RuntimeArchitectureTests: XCTestCase {
             controller.workspaceManager.niriViewportState(for: workspaceId).selectedNodeId,
             resolverFallbackNode.id
         )
-        XCTAssertEqual(focusedTokens.last, resolverFallbackToken)
+        XCTAssertEqual(focusRecorder.tokens.last, resolverFallbackToken)
     }
 
     @MainActor
     func testNiriManagedReplacementProtectedRemovalResolvesFocusFallbackDuringValidation() async throws {
-        var focusedTokens: [WindowToken] = []
-        let controller = Self.controller(
-            windowFocusOperations: WindowFocusOperations(
-                activateApp: { _ in },
-                focusSpecificWindow: { pid, windowId, _ in
-                    focusedTokens.append(WindowToken(pid: pid, windowId: Int(windowId)))
-                },
-                raiseWindow: { _ in }
-            )
-        )
+        let focusRecorder = FocusRecorder()
+        let controller = Self.controller(windowFocusOperations: focusRecorder.operations)
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
@@ -6641,7 +6509,7 @@ final class RuntimeArchitectureTests: XCTestCase {
             resolverFallbackNode.id
         )
         XCTAssertEqual(controller.workspaceManager.lastFocusedToken(in: workspaceId), resolverFallbackToken)
-        XCTAssertEqual(focusedTokens.last, resolverFallbackToken)
+        XCTAssertEqual(focusRecorder.tokens.last, resolverFallbackToken)
     }
 
     private static func snapshot(

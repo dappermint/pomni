@@ -49,15 +49,21 @@ extension StatusBarController {
     nonisolated static func statusButtonAccessibilityValue(
         workspaceLabel: String?,
         focusedAppName: String?,
-        isRecording: Bool,
+        recording: TraceCaptureProfile?,
         isSecureInputActive: Bool,
+        inputUnavailable: Bool = false,
+        modeTitle: String? = nil,
         layout: ActiveLayoutKind? = nil,
         pills: [StatusBarWorkspacePill] = []
     ) -> String {
         var components: [String] = []
-        if isRecording {
-            components.append("Recording diagnostics")
+        switch recording {
+        case .problem: components.append("Recording diagnostics")
+        case .performance: components.append("Measuring performance")
+        case nil: break
         }
+        if inputUnavailable { components.append("Some input features are unavailable") }
+        if let modeTitle { components.append(modeTitle) }
         if isSecureInputActive {
             components.append("Secure Input is on")
         }

@@ -44,7 +44,9 @@ struct AppRulesView: View {
                 .clipped()
             }
         }
-        .sheet(item: $addDraft, content: addSheet)
+        .sheet(item: $addDraft, onDismiss: {
+            if editorState.edit?.adding == true { editorState.edit = nil }
+        }, content: addSheet)
         .onAppear(perform: presentRequestedDraft)
         .onChange(of: editorState.requestedDraft?.id) { _, _ in presentRequestedDraft() }
         .confirmationDialog(
@@ -59,12 +61,10 @@ struct AppRulesView: View {
         } message: { rule in
             Text("Delete the rule for \(rule.displayLabel)?")
         }
-        .confirmationDialog(
-            "Discard unsaved changes?",
-            isPresented: $isConfirmingDiscard
-        ) {
-            Button("Discard Changes", role: .destructive) {
-                editorState.isDirty = false
+        .confirmRuleChanges(
+            isPresented: $isConfirmingDiscard, state: editorState, controller: controller,
+            onCancel: { pendingDraft = nil },
+            proceed: {
                 if let pendingDraft {
                     selectedRuleId = nil
                     addDraft = pendingDraft
@@ -73,10 +73,7 @@ struct AppRulesView: View {
                     selectedRuleId = pendingSelection
                 }
             }
-            Button("Cancel", role: .cancel) { pendingDraft = nil }
-        } message: {
-            Text("You have unsaved changes to this app rule.")
-        }
+        )
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
     }
@@ -85,6 +82,7 @@ struct AppRulesView: View {
         Binding(
             get: { selectedRuleId },
             set: { newValue in
+                guard selectedRuleId != newValue else { return }
                 if editorState.isDirty {
                     pendingSelection = newValue
                     isConfirmingDiscard = true
@@ -165,7 +163,6 @@ struct AppRulesView: View {
         } else {
             AppRulesEmptyState(
                 controller: controller,
-                onAdd: { presentNewRule() },
                 onCreateRuleFromSnapshot: presentNewRule(from:)
             )
         }
@@ -173,10 +170,11 @@ struct AppRulesView: View {
 
     private func addSheet(_ draft: AppRuleDraft) -> AppRuleAddSheet {
         AppRuleAddSheet(
-            initialDraft: draft,
+            initialDraft: draft, editorState: editorState,
             workspaceNames: workspaceNames,
             controller: controller,
             onSave: { newRule in
+                editorState.edit = nil
                 settings.appRules.append(newRule)
                 controller.updateAppRules()
                 selectedRuleId = newRule.id
@@ -216,6 +214,7 @@ struct AppRulesView: View {
     private func deleteRule(_ rule: AppRule) {
         settings.appRules.removeAll { $0.id == rule.id }
         controller.updateAppRules()
+        if editorState.edit?.draft.id == rule.id { editorState.edit = nil }
         if selectedRuleId == rule.id {
             selectedRuleId = nil
         }
@@ -256,12 +255,24 @@ struct AppRulesSidebar: View {
         VStack(alignment: .leading, spacing: 12) {
             TextField("Search rules", text: $searchText)
                 .textFieldStyle(.roundedBorder)
-            Button("Add Rule", systemImage: "plus", action: onAdd)
+            HStack {
+                Button("Add Rule", systemImage: "plus", action: onAdd)
+                Spacer()
+                if let selection, rules.count > 1 {
+                    moveButtons(for: selection)
+                        .labelStyle(.iconOnly)
+                        .controlSize(.small)
+                }
+            }
             List(selection: $selection) {
                 ForEach(rows.rules) { rule in
                     AppRuleSidebarRow(rule: rule)
                         .tag(rule.id)
                         .contextMenu {
+                            if onMove != nil, rules.count > 1 {
+                                moveButtons(for: rule.id)
+                                Divider()
+                            }
                             Button(role: .destructive) {
                                 onDelete(rule)
                             } label: {
@@ -273,7 +284,7 @@ struct AppRulesSidebar: View {
 
                 if rules.count > 1, onMove != nil {
                     Text(
-                        "Each setting comes from the most specific matching rule that sets it; ties break by order — drag to reorder."
+                        "The most specific rule wins. To break ties, drag rules or choose Move Up or Move Down."
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -295,6 +306,18 @@ struct AppRulesSidebar: View {
             }
         }
         .padding(12)
+    }
+
+    @ViewBuilder
+    private func moveButtons(for ruleID: AppRule.ID) -> some View {
+        if let onMove, let index = rules.firstIndex(where: { $0.id == ruleID }) {
+            Button("Move Up", systemImage: "arrow.up") { onMove(IndexSet(integer: index), index - 1) }
+                .help("Move Up")
+                .disabled(index == 0)
+            Button("Move Down", systemImage: "arrow.down") { onMove(IndexSet(integer: index), index + 2) }
+                .help("Move Down")
+                .disabled(index == rules.count - 1)
+        }
     }
 }
 
@@ -390,7 +413,6 @@ struct AppRuleSidebarRow: View {
 
 struct AppRulesEmptyState: View {
     let controller: WMController
-    let onAdd: () -> Void
     let onCreateRuleFromSnapshot: (WindowDecisionDebugSnapshot) -> Void
 
     var body: some View {
@@ -399,10 +421,7 @@ struct AppRulesEmptyState: View {
                 ContentUnavailableView {
                     Label("No App Rule Selected", systemImage: "app.badge.checkmark")
                 } description: {
-                    Text("Select a rule from the sidebar to edit it, or add a new rule to get started.")
-                } actions: {
-                    Button("Add Rule", action: onAdd)
-                        .buttonStyle(.borderedProminent)
+                    Text("Select a rule or add one.")
                 }
 
                 FocusedWindowInspectorView(

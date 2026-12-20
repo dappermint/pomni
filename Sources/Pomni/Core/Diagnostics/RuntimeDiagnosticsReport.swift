@@ -8,9 +8,10 @@ import Foundation
 @MainActor
 enum RuntimeDiagnosticsReport {
     static func build(_ controller: WMController, traceLimit: Int) -> String {
-        [
-            systemSection(controller),
-            section("Active Issues", issuesSection(controller)),
+        let issues = DiagnosticsIssueAggregator.applicableIssues(controller: controller)
+        return [
+            systemSection(controller, issues: issues),
+            section("Active Issues", issuesSection(issues)),
             section("Private API Capability", PrivateAPIHealthDiagnostics.snapshot().formatted()),
             section("Recent Errors", LogErrorTap.shared.dump()),
             monitorSection(),
@@ -237,8 +238,7 @@ enum RuntimeDiagnosticsReport {
         "== \(title) ==\n\(body)"
     }
 
-    private static func issuesSection(_ controller: WMController) -> String {
-        let issues = DiagnosticsIssueAggregator.applicableIssues(controller: controller)
+    private static func issuesSection(_ issues: [DiagnosticsIssue]) -> String {
         guard !issues.isEmpty else { return "none" }
         return issues
             .map { issue in
@@ -248,8 +248,9 @@ enum RuntimeDiagnosticsReport {
             .joined(separator: "\n")
     }
 
-    private static func systemSection(_ controller: WMController) -> String {
+    private static func systemSection(_ controller: WMController, issues: [DiagnosticsIssue]) -> String {
         let lines = [
+            DiagnosticsSummary.health(controller, issues: issues).header,
             "generatedAt=\(Date().ISO8601Format())",
             "appVersion=\(PomniBuildInfo.version)",
             "build=\(PomniBuildInfo.build)",

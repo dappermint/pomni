@@ -3,7 +3,7 @@
 
 import AppKit
 
-enum OverviewSelection: Equatable {
+enum OverviewSelection: Hashable {
     case window(WindowHandle)
     case workspace(WorkspaceDescriptor.ID)
     case newWorkspace(Monitor.ID)

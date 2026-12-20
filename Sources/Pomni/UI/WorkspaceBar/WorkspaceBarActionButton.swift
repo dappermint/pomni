@@ -4,6 +4,20 @@
 import AppKit
 import SwiftUI
 
+struct WorkspaceBarButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(.plain)
+            .onKeyPress(keys: [.space, .return], phases: .down) { press in
+                guard press.modifiers.isDisjoint(with: [.command, .control, .option, .shift]) else {
+                    return .ignored
+                }
+                configuration.trigger()
+                return .handled
+            }
+    }
+}
+
 struct WorkspaceBarActionButton: View {
     let item: WorkspaceBarLayout.Item
     let itemHeight: CGFloat
@@ -29,7 +43,7 @@ struct WorkspaceBarActionButton: View {
                     }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WorkspaceBarButtonStyle())
         .foregroundStyle(textColor ?? .primary)
         .onHover { isHovered = $0 }
         .accessibilityLabel(label)

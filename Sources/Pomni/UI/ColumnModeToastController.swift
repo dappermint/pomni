@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import Accessibility
 import AppKit
 import SwiftUI
 
@@ -15,6 +16,15 @@ final class ColumnModeToastController {
         case columnMode(isTabbed: Bool, columnId: NodeId)
         case stackRefused(swapped: Bool, columnId: NodeId)
         case overflowUndone(columnId: NodeId, window: WindowToken?)
+
+        var text: String {
+            switch self {
+            case let .columnMode(isTabbed, _): isTabbed ? "Tabbed mode on" : "Tabbed mode off"
+            case let .stackRefused(swapped, _):
+                swapped ? "Not enough room to stack. Swapped positions." : "Not enough room to stack. Swap unavailable."
+            case .overflowUndone: "Not enough room for these windows, so the change was undone."
+            }
+        }
 
         var displayDuration: Duration {
             switch self {
@@ -70,6 +80,7 @@ final class ColumnModeToastController {
         }
         dismissalTask?.cancel()
         generation += 1
+        let shouldAnnounce = self.message?.text != message.text
         self.source = source
         self.message = message
         let (panel, hostingView) = prepareSurface(for: message)
@@ -83,6 +94,7 @@ final class ColumnModeToastController {
             panel.animator().alphaValue = 1
         }
         panel.orderFrontRegardless()
+        if shouldAnnounce { AccessibilityNotification.Announcement(message.text).post() }
 
         let shownGeneration = generation
         let sleep = sleep
@@ -194,17 +206,8 @@ final class ColumnModeToastController {
 struct ColumnModeToastView: View {
     let message: ColumnModeToastController.Message
 
-    private var text: String {
-        switch message {
-        case let .columnMode(isTabbed, _): isTabbed ? "Tabbed mode on" : "Tabbed mode off"
-        case let .stackRefused(swapped, _):
-            swapped ? "Not enough room to stack. Swapped positions." : "Not enough room to stack. Swap unavailable."
-        case .overflowUndone: "Not enough room for these windows, so the change was undone."
-        }
-    }
-
     var body: some View {
-        Text(text)
+        Text(message.text)
             .font(.system(size: 13, weight: .semibold))
             .padding(.horizontal, 14)
             .frame(height: 30)

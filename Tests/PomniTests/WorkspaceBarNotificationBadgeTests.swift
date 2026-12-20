@@ -8,6 +8,12 @@ import XCTest
 
 @MainActor
 final class WorkspaceBarNotificationBadgeTests: XCTestCase {
+    func testBadgeUsesDotWhenFullValueWouldBeUnreadable() {
+        XCTAssertFalse(WorkspaceBarNotificationBadge.canDisplayText("1", iconSize: 14))
+        XCTAssertFalse(WorkspaceBarNotificationBadge.canDisplayText("1234", iconSize: 22))
+        XCTAssertTrue(WorkspaceBarNotificationBadge.canDisplayText("7", iconSize: 22))
+    }
+
     func testBadgesPreserveBarGeometryAcrossOrientationsAndScratchpadPresentations() async {
         let service = await makeService()
         defer { service.stop() }

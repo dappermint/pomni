@@ -7,6 +7,8 @@ sidebar:
 
 Open **App Rules** from Pomni's status-bar menu to configure window-matching behavior. Rules can match by bundle ID, app-name substring, title substring or regex, and AX role/subrole. When several rules match a window, each setting (layout, destination (workspace or scratchpad), minimum width, minimum height, initial container span, and border placement) comes from the most specific matching rule that sets it; ties follow list order. A setting left on Automatic, No Override, or turned off adds nothing, so it never erases another rule's value.
 
+To reorder rules, drag them or choose **Move Up** or **Move Down**. If you leave a rule with unsaved changes, **Cancel** keeps the draft open. **Discard** drops it. **Save** is available for valid rules with a writable settings file. If Nix owns that file, make permanent changes in Nix.
+
 ## Create a rule from a window
 
 1. Focus the window you want to match, then open **App Rules** from the status-bar menu.

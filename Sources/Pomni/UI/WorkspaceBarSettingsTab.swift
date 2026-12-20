@@ -44,11 +44,13 @@ struct WorkspaceBarSettingsTab: View {
                 settings: settings,
                 controller: controller
             )
+            .id("Excluded Apps")
 
             WorkspaceBarIconOverridesSection(
                 settings: settings,
                 controller: controller
             )
+            .id("Icon Overrides")
         }
         .formStyle(.grouped)
         .onAppear {
@@ -65,6 +67,7 @@ private struct GlobalBarSettingsSection: View {
     var body: some View {
         Section("Workspace Bar") {
             Toggle("Enable Workspace Bar", isOn: Bindable(settings.workspaceBar).enabled)
+                .id("Enable Workspace Bar")
                 .onChange(of: settings.workspaceBar.enabled) { _, newValue in
                     controller.setWorkspaceBarEnabled(newValue)
                 }
@@ -80,6 +83,7 @@ private struct GlobalBarSettingsSection: View {
                     Text("Dot").tag(WorkspaceBarNotificationBadgeMode.dot)
                     Text("Text").tag(WorkspaceBarNotificationBadgeMode.text)
                 }
+                .id("Notification Badges")
                 .onChange(of: settings.workspaceBar.notificationBadges) { _, _ in
                     controller.updateWorkspaceBarNotificationBadgeSettings()
                 }
@@ -120,6 +124,7 @@ private struct GlobalBarSettingsSection: View {
                     }
 
                 Toggle("Automatically hide and show the workspace bar", isOn: Bindable(settings.workspaceBar).autoHide)
+                    .id("Auto-Hide")
                     .onChange(of: settings.workspaceBar.autoHide) { _, _ in
                         controller.updateWorkspaceBarSettings()
                     }
@@ -189,7 +194,7 @@ private struct GlobalBarSettingsSection: View {
                         controller.updateWorkspaceBarSettings()
                     }
                     .help(
-                        "Hide the bar on a monitor while it shows a native fullscreen window"
+                        "Hide the bar on a display while it shows a native fullscreen window"
                     )
 
                 if let shell = settings.workspaceBar.pomniShell {
@@ -221,6 +226,7 @@ private struct GlobalBarSettingsSection: View {
                         Text(mode.displayName).tag(mode)
                     }
                 }
+                .id("Notch Mode")
                 .onChange(of: settings.workspaceBar.notchMode) { _, _ in
                     controller.updateWorkspaceBarSettings()
                 }
@@ -251,6 +257,7 @@ private struct GlobalBarSettingsSection: View {
                         Text(position.displayName).tag(position)
                     }
                 }
+                .id("Position")
                 .onChange(of: settings.workspaceBar.position) { _, _ in
                     controller.updateWorkspaceBarSettings()
                 }
@@ -297,6 +304,7 @@ private struct GlobalBarSettingsSection: View {
                     step: 2,
                     valueText: String(localized: "\(Int(settings.workspaceBar.height)) px")
                 )
+                .id("Bar Thickness")
                 .onChange(of: settings.workspaceBar.height) { _, _ in
                     controller.updateWorkspaceBarSettings()
                 }
@@ -308,6 +316,7 @@ private struct GlobalBarSettingsSection: View {
                     step: 0.05,
                     valueText: "\(Int(settings.workspaceBar.backgroundOpacity * 100))%"
                 )
+                .id("Background Opacity")
                 .onChange(of: settings.workspaceBar.backgroundOpacity) { _, _ in
                     controller.updateWorkspaceBarSettings()
                 }

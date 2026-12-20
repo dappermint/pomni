@@ -101,7 +101,7 @@ final class OverviewWindowSession {
             }
             window.onDismiss = { [weak controller, weak self] monitorId in
                 self?.projection.activeInteractionMonitorId = monitorId
-                controller?.input.dismissToSelection(animated: true)
+                controller?.dismiss(reason: .cancel, animated: true)
             }
             window.onScroll = { [weak controller] monitorId, delta in
                 controller?.input.adjustScrollOffset(by: delta, on: monitorId)
@@ -125,9 +125,9 @@ final class OverviewWindowSession {
     }
 
     private func bindRibbonEvents(_ window: OverviewWindow, controller: OverviewController) {
-        window.onClearSearch = { [weak controller, weak self] monitorId in
+        window.onSearchChanged = { [weak controller, weak self] monitorId, query in
             self?.projection.activeInteractionMonitorId = monitorId
-            controller?.input.updateSearchQuery("")
+            controller?.input.updateSearchQuery(query)
         }
         window.onNewWorkspace = { [weak controller] monitorId in
             controller?.createWorkspace(on: monitorId)
@@ -170,6 +170,17 @@ final class OverviewWindowSession {
                 )
             )
         }
+    }
+
+    var searchView: OverviewView? {
+        (windows.first(where: \.isKeyWindow) ?? primaryOverviewWindow())?.overlayView
+    }
+
+    func cancelPointerInteraction() -> Bool {
+        var cancelled = false
+        for window in windows where window.overlayView.cancelPointerInteraction() { cancelled = true }
+        magnificationWindow = nil
+        return cancelled
     }
 
     func primaryOverviewWindow() -> OverviewWindow? {

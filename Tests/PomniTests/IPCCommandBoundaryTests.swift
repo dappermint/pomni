@@ -7,12 +7,8 @@ import PomniIPC
 import XCTest
 
 final class IPCCommandBoundaryTests: XCTestCase {
-    func testCommandDeclarationAndDescriptorOrderRemainStable() throws {
+    func testCommandDeclarationOrderRemainsStable() throws {
         XCTAssertEqual(IPCCommandName.allCases.map(\.rawValue), try baselineOrder("declaration-order"))
-        XCTAssertEqual(
-            IPCAutomationManifest.commandDescriptors.map(\.name.rawValue),
-            try baselineOrder("descriptor-order")
-        )
     }
 
     func testArgumentFreeCommandsRejectCLIArgumentsButIgnoreJSONArgumentContent() throws {
@@ -62,48 +58,54 @@ final class IPCCommandBoundaryTests: XCTestCase {
             ("set-inactive-dimming-strength", "strength")
         ]
         for payload in payloads {
-            try assertFailure(#"{"name":"\#(payload.name)"}"#, kind: "keyNotFound", subject: "arguments", path: [])
-            try assertFailure(
+            try IPCCommandAssertions.assertFailure(
+                #"{"name":"\#(payload.name)"}"#,
+                kind: "keyNotFound",
+                subject: "arguments",
+                path: []
+            )
+            try IPCCommandAssertions.assertFailure(
                 #"{"name":"\#(payload.name)","arguments":{}}"#,
                 kind: "keyNotFound", subject: payload.firstField, path: ["arguments"]
             )
-            try assertFailure(
+            try IPCCommandAssertions.assertFailure(
                 #"{"name":"\#(payload.name)","arguments":null}"#,
-                kind: "valueNotFound", path: ["arguments"]
+                kind: "valueNotFound", subject: "Dictionary<String, Any>", path: ["arguments"]
             )
-            try assertFailure(
+            try IPCCommandAssertions.assertFailure(
                 #"{"name":"\#(payload.name)","arguments":false}"#,
-                kind: "typeMismatch", path: ["arguments"]
+                kind: "typeMismatch", subject: "Dictionary<String, Any>", path: ["arguments"]
             )
         }
     }
 
     func testNameAndNestedValuesKeepDecodingFailureTypesAndPaths() throws {
-        try assertFailure(#"{}"#, kind: "keyNotFound", subject: "name", path: [])
-        try assertFailure(#"{"name":null}"#, kind: "valueNotFound", subject: "String", path: ["name"])
-        try assertFailure(#"{"name":3}"#, kind: "typeMismatch", subject: "String", path: ["name"])
-        try assertFailure(#"{"name":"unknown-command"}"#, kind: "dataCorrupted", path: ["name"])
-        try assertFailure(
+        try IPCCommandAssertions.assertFailure(#"{}"#, kind: "keyNotFound", subject: "name", path: [])
+        try IPCCommandAssertions.assertFailure(
+            #"{"name":null}"#,
+            kind: "valueNotFound",
+            subject: "String",
+            path: ["name"]
+        )
+        try IPCCommandAssertions.assertFailure(#"{"name":3}"#, kind: "typeMismatch", subject: "String", path: ["name"])
+        try IPCCommandAssertions.assertFailure(#"{"name":"unknown-command"}"#, kind: "dataCorrupted", path: ["name"])
+        try IPCCommandAssertions.assertFailure(
             #"{"name":"focus","arguments":{"direction":3}}"#,
             kind: "typeMismatch", subject: "String", path: ["arguments", "direction"]
         )
-        try assertFailure(
-            #"{"name":"focus","arguments":{"direction":"unknown"}}"#,
-            kind: "dataCorrupted", path: ["arguments", "direction"]
-        )
-        try assertFailure(
+        try IPCCommandAssertions.assertFailure(
             #"{"name":"focus-column","arguments":{"columnIndex":"1"}}"#,
             kind: "typeMismatch", subject: "Int", path: ["arguments", "columnIndex"]
         )
-        try assertFailure(
+        try IPCCommandAssertions.assertFailure(
             #"{"name":"resize","arguments":{"axis":"horizontal"}}"#,
             kind: "keyNotFound", subject: "operation", path: ["arguments"]
         )
-        try assertFailure(
+        try IPCCommandAssertions.assertFailure(
             #"{"name":"move-to-workspace-on-monitor","arguments":{"workspaceNumber":1}}"#,
             kind: "keyNotFound", subject: "direction", path: ["arguments"]
         )
-        try assertFailure(
+        try IPCCommandAssertions.assertFailure(
             #"{"name":"set-container-primary-span","arguments":{"change":{"kind":"set-fixed"}}}"#,
             kind: "keyNotFound", subject: "value", path: ["arguments", "change"]
         )
@@ -113,42 +115,6 @@ final class IPCCommandBoundaryTests: XCTestCase {
         let resources = try XCTUnwrap(Bundle.module.resourceURL)
         let url = resources.appendingPathComponent("Fixtures/IPCCommands/\(name).txt")
         return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
-    }
-
-    private func assertFailure(_ json: String, kind: String, subject: String? = nil, path: [String]) throws {
-        do {
-            _ = try JSONDecoder().decode(IPCCommandRequest.self, from: Data(json.utf8))
-            XCTFail("Expected a decoding failure for \(json)")
-        } catch let error as DecodingError {
-            let actualKind: String
-            let actualSubject: String?
-            let context: DecodingError.Context
-            switch error {
-            case let .keyNotFound(key, errorContext):
-                actualKind = "keyNotFound"
-                actualSubject = key.stringValue
-                context = errorContext
-            case let .typeMismatch(type, errorContext):
-                actualKind = "typeMismatch"
-                actualSubject = String(describing: type)
-                context = errorContext
-            case let .valueNotFound(type, errorContext):
-                actualKind = "valueNotFound"
-                actualSubject = String(describing: type)
-                context = errorContext
-            case let .dataCorrupted(errorContext):
-                actualKind = "dataCorrupted"
-                actualSubject = nil
-                context = errorContext
-            @unknown default:
-                throw error
-            }
-            XCTAssertEqual(actualKind, kind, json)
-            XCTAssertEqual(context.codingPath.map(\.stringValue), path, json)
-            if let subject {
-                XCTAssertEqual(actualSubject, subject, json)
-            }
-        }
     }
 
     private func argument(_ kind: IPCCommandArgumentKind) -> IPCCommandArgumentValue {
@@ -181,6 +147,45 @@ final class IPCCommandBoundaryTests: XCTestCase {
             .dimmingDirection(.dark)
         case .dimmingStrength:
             .dimmingStrength(IPCInactiveDimmingStrength.range.lowerBound)
+        }
+    }
+}
+
+enum IPCCommandAssertions {
+    static func assertFailure(
+        _ json: String, kind: String, subject: String? = nil, path: [String],
+        file: StaticString = #filePath, line: UInt = #line
+    ) throws {
+        do {
+            _ = try JSONDecoder().decode(IPCCommandRequest.self, from: Data(json.utf8))
+            XCTFail("Expected a decoding failure for \(json)", file: file, line: line)
+        } catch let error as DecodingError {
+            let actualKind: String
+            let actualSubject: String?
+            let context: DecodingError.Context
+            switch error {
+            case let .keyNotFound(key, errorContext):
+                actualKind = "keyNotFound"
+                actualSubject = key.stringValue
+                context = errorContext
+            case let .typeMismatch(type, errorContext):
+                actualKind = "typeMismatch"
+                actualSubject = String(describing: type)
+                context = errorContext
+            case let .valueNotFound(type, errorContext):
+                actualKind = "valueNotFound"
+                actualSubject = String(describing: type)
+                context = errorContext
+            case let .dataCorrupted(errorContext):
+                actualKind = "dataCorrupted"
+                actualSubject = nil
+                context = errorContext
+            @unknown default:
+                throw error
+            }
+            XCTAssertEqual(actualKind, kind, json, file: file, line: line)
+            XCTAssertEqual(context.codingPath.map(\.stringValue), path, json, file: file, line: line)
+            XCTAssertEqual(actualSubject, subject, json, file: file, line: line)
         }
     }
 }

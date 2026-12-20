@@ -5,17 +5,6 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class SystemStatsPopupPanel: NSPanel {
-    override var canBecomeKey: Bool {
-        false
-    }
-
-    override var canBecomeMain: Bool {
-        false
-    }
-}
-
-@MainActor
 final class SystemStatsPopupController {
     private static let surfaceId = "system-stats-popup"
 
@@ -23,11 +12,17 @@ final class SystemStatsPopupController {
     var onVisibilityChanged: (() -> Void)?
 
     private(set) var isVisible = false
-    private var panel: SystemStatsPopupPanel?
+    private(set) var panel: NonactivatingPanel?
+    private(set) var anchoredMonitorId: Monitor.ID?
+    private weak var previousKeyWindow: NSWindow?
+    private weak var previousFirstResponder: NSResponder?
+    private let dismissalMonitor = PanelDismissalMonitor()
     private let model = SystemStatsModel()
     private var refreshTask: Task<Void, Never>?
-    private var eventMonitors: [Any] = []
-    private var anchoredMonitorId: Monitor.ID?
+
+    isolated deinit {
+        dismiss()
+    }
 
     func toggle(attachment: PopupAttachment, monitorId: Monitor.ID, screenVisibleFrame: CGRect) {
         if isVisible {
@@ -43,9 +38,18 @@ final class SystemStatsPopupController {
         anchoredMonitorId = nil
         refreshTask?.cancel()
         refreshTask = nil
-        removeEventMonitors()
+        dismissalMonitor.stop()
+        let restoreFocus = panel?.isKeyWindow == true
         OwnedWindowRegistry.shared.unregister(surfaceId: Self.surfaceId)
         panel?.orderOut(nil)
+        if restoreFocus, let window = previousKeyWindow, window.isVisible {
+            window.makeKey()
+            if let previousFirstResponder {
+                window.makeFirstResponder(previousFirstResponder)
+            }
+        }
+        previousKeyWindow = nil
+        previousFirstResponder = nil
         onVisibilityChanged?()
     }
 
@@ -73,6 +77,8 @@ final class SystemStatsPopupController {
         guard size.width > 0, size.height > 0 else { return }
         let panel = self.panel ?? makePanel()
         self.panel = panel
+        previousKeyWindow = NSApp.keyWindow
+        previousFirstResponder = previousKeyWindow?.firstResponder
         anchoredMonitorId = monitorId
         model.snapshot = nil
         panel.contentView = NSHostingView(rootView: SystemStatsView(model: model, size: size))
@@ -87,18 +93,24 @@ final class SystemStatsPopupController {
                 kind: .systemStats,
                 hitTestPolicy: .interactive,
                 capturePolicy: .excluded,
-                suppressesManagedFocusRecovery: false
+                suppressesManagedFocusRecovery: true
             )
         )
-        panel.orderFrontRegardless()
+        panel.makeKeyAndOrderFront(nil)
         isVisible = true
         startRefresh(displayResolutions: Self.displayResolutions())
-        installEventMonitors(panel: panel)
+        dismissalMonitor.start(
+            panels: [panel],
+            isExemptWindow: { [weak self] window in self?.isToggleSourceWindow?(window) == true },
+            shouldHandleEscape: { [weak panel] in panel?.isKeyWindow == true },
+            monitorGlobalEscape: false,
+            onDismiss: { [weak self] in self?.dismiss() }
+        )
         onVisibilityChanged?()
     }
 
-    private func makePanel() -> SystemStatsPopupPanel {
-        let panel = SystemStatsPopupPanel(
+    private func makePanel() -> NonactivatingPanel {
+        let panel = NonactivatingPanel(
             contentRect: CGRect(origin: .zero, size: SystemStatsView.preferredSize),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -133,65 +145,6 @@ final class SystemStatsPopupController {
             let width = Int(screen.frame.width * scale)
             let height = Int(screen.frame.height * scale)
             return String(localized: "\(width)×\(height) @ \(screen.maximumFramesPerSecond) Hz")
-        }
-    }
-
-    private func installEventMonitors(panel: SystemStatsPopupPanel) {
-        let local = NSEvent.addLocalMonitorForEvents(
-            matching: [.leftMouseDown, .rightMouseDown, .keyDown]
-        ) { [weak self] event in
-            self?.handleLocalEvent(event)
-            return event
-        }
-        let globalMouse = NSEvent.addGlobalMonitorForEvents(
-            matching: [.leftMouseDown, .rightMouseDown]
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.dismissIfPointerOutsidePanel()
-            }
-        }
-        let globalKey = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            MainActor.assumeIsolated {
-                if event.keyCode == 53 {
-                    self?.dismiss()
-                }
-            }
-        }
-        eventMonitors = [local, globalMouse, globalKey].compactMap { $0 }
-    }
-
-    private func removeEventMonitors() {
-        for monitor in eventMonitors {
-            NSEvent.removeMonitor(monitor)
-        }
-        eventMonitors = []
-    }
-
-    private func handleLocalEvent(_ event: NSEvent) {
-        guard isVisible else { return }
-        if event.type == .keyDown {
-            if event.keyCode == 53 {
-                dismiss()
-            }
-            return
-        }
-        guard let window = event.window else {
-            dismissIfPointerOutsidePanel()
-            return
-        }
-        if window === panel {
-            return
-        }
-        if isToggleSourceWindow?(window) == true {
-            return
-        }
-        dismiss()
-    }
-
-    private func dismissIfPointerOutsidePanel() {
-        guard let panel, isVisible else { return }
-        if !panel.frame.contains(NSEvent.mouseLocation) {
-            dismiss()
         }
     }
 }

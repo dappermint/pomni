@@ -189,6 +189,7 @@ struct CommandPaletteView: View {
             }
             .font(.system(size: 18, weight: .medium))
             .foregroundColor(.secondary)
+            .accessibilityHidden(true)
 
             TextField(
                 controller.isUnifiedSearch
@@ -201,11 +202,18 @@ struct CommandPaletteView: View {
             .focused($isSearchFocused)
 
             if !controller.searchText.isEmpty {
-                Button(action: { controller.searchText = "" }, label: {
+                Button {
+                    controller.searchText = ""
+                    isSearchFocused = true
+                } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundColor(.secondary)
-                })
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Clear search")
+                .help("Clear search")
             }
 
             if controller.isExpanded, !controller.isUnifiedSearch {
@@ -225,7 +233,7 @@ struct CommandPaletteView: View {
                        controller.clipboardItems.contains(where: { !$0.isPinned })
                     {
                         Divider()
-                        Button("Clear Unpinned History", systemImage: "trash") {
+                        Button("Clear Unpinned History", systemImage: "trash", role: .destructive) {
                             controller.clearClipboardHistory()
                         }
                     }
@@ -253,20 +261,21 @@ struct CommandPaletteView: View {
                 isSummonRightAvailable: controller.isSummonRightAvailable,
                 isSelectedWindowEligibleForSummon: selectedWindowItem
                     .map(controller.allowsWindowAlternateAction) ?? true,
-                isCurrentWorkspaceEmpty: controller.isCurrentWorkspaceEmpty
+                isCurrentWorkspaceEmpty: controller.isCurrentWorkspaceEmpty,
+                shortcuts: controller.shortcuts
             )
         case .menu?:
             controller.menuStatusText
         case .clipboard?:
             controller.clipboardStatusText
         case .commands?:
-            String(localized: "Enter runs the selected command.")
+            String(localized: "Return runs the selected command.")
         case .applications?:
-            String(localized: "Enter launches an entry or configures a CLI tool.")
+            String(localized: "Return launches an entry or configures a CLI tool.")
         case .files?:
-            String(localized: "Enter opens the selected file.")
+            String(localized: "Return opens the selected file.")
         case nil:
-            String(localized: "Enter opens the selected result.")
+            String(localized: "Return opens the selected result.")
         }
     }
 
@@ -340,8 +349,9 @@ struct CommandPaletteModePicker: View {
         })
         .buttonStyle(.plain)
         .disabled(!enabled)
-        .help(String(localized: "\(hint.title) (\(hint.shortcut))"))
+        .help(hint.shortcut.isEmpty ? hint.title : "\(hint.title) (\(hint.shortcut))")
         .accessibilityLabel(hint.title)
+        .accessibilityValue(hint.shortcut)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

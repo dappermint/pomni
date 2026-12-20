@@ -3,6 +3,7 @@
 
 enum StatusMenuItem: String, CaseIterable, Identifiable {
     case hiddenIcons
+    case focusWorkspaceBar
     case settings
     case appRules
     case checkForUpdates

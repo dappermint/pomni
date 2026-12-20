@@ -36,7 +36,7 @@ extension StatusBarController {
         switch kind {
         case .normal: nil
         case .paused: "Pomni shortcuts are paused."
-        case .prefix: "Prefix: the next key runs an Pomni command. Escape cancels."
+        case .prefix: "Prefix: the next key runs a Pomni command. Escape cancels."
         case .window: "Window mode: keys run Pomni commands until you press Escape."
         case .named: "\(name ?? "Key") mode: its keys run their commands until you press Escape."
         }

@@ -364,7 +364,7 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
             searchQuery: "Window 1", selectedWindowHandle: nil, hoveredWindowHandle: nil, closeButtonHovered: false,
             progress: 1, bounds: screen, palette: .default
         )
-        renderer.updateLayout(filtered, state: state, caretAnimated: false)
+        renderer.updateLayout(filtered, state: state)
         renderer.updatePresentation(filtered, state: state)
         XCTAssertFalse(
             descendants(of: renderer.root)
@@ -504,9 +504,9 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
             let outside = CGPoint(x: clip.minX - 5, y: item.overviewFrame.midY)
             let inside = CGPoint(x: clip.minX + 5, y: item.overviewFrame.midY)
             XCTAssertTrue(item.overviewFrame.contains(outside))
-            XCTAssertNil(layout.windowHit(at: outside))
+            XCTAssertNil(layout.windowAt(point: outside))
             XCTAssertNil(renderer.windowHit(at: outside, layout: layout))
-            XCTAssertTrue(layout.windowHit(at: inside)?.window.handle === handle)
+            XCTAssertTrue(layout.windowAt(point: inside)?.handle === handle)
             XCTAssertTrue(renderer.windowHit(at: inside, layout: layout)?.window.handle === handle)
             let mask = try XCTUnwrap(renderer.windowLayers[handle]?.root.mask)
             XCTAssertEqual(mask.frame, clip.offsetBy(dx: -item.overviewFrame.minX, dy: -item.overviewFrame.minY))
@@ -633,7 +633,7 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
             searchQuery: "", selectedWindowHandle: nil, hoveredWindowHandle: nil, closeButtonHovered: false,
             progress: 1, bounds: screen, palette: .default
         )
-        renderer.updateLayout(layout, state: state, caretAnimated: false, update: .immediate)
+        renderer.updateLayout(layout, state: state, update: .immediate)
         renderer.updatePresentation(layout, state: state)
     }
 

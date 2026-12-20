@@ -19,7 +19,6 @@ enum SurfaceKind: String, CaseIterable, Hashable, Sendable {
     case dragGhost
     case utility
     case quake
-    case launchOverlay
     case secureInputIndicator
     case hiddenBarPanel
     case statusPanel

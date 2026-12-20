@@ -217,6 +217,15 @@ final class CommandPaletteUnifiedSearchTests: XCTestCase {
         let names = (1 ... UnifiedSearch.topHitLimit).map { "Report \($0).pdf" }
         publishFiles(recorder, names)
 
+        func shortcutHint() -> String? {
+            CommandPalettePresentation.topHitShortcut(at: index, shortcuts: fixture.palette.shortcuts)
+        }
+        XCTAssertEqual(shortcutHint(), replacement.displayString)
+        fixture.controller.settings.clearBinding(for: spec.id)
+        fixture.palette.refreshPaletteShortcutsIfVisible()
+        XCTAssertNil(shortcutHint())
+        fixture.controller.settings.updateTrigger(for: spec.id, newTrigger: .chord(replacement))
+        fixture.palette.refreshPaletteShortcutsIfVisible()
         _ = fixture.palette.handleKeyDown(try CommandPaletteTestShortcuts.event(action))
         XCTAssertTrue(recorder.openedFiles.isEmpty)
         XCTAssertTrue(fixture.palette.isUnifiedSearch)

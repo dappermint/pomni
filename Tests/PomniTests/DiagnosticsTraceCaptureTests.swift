@@ -31,6 +31,9 @@ final class DiagnosticsTraceCaptureTests: XCTestCase {
         XCTAssertNil(controller.traceCaptureStatus.startedAt)
         let contents = try String(contentsOf: artifact.url, encoding: .utf8)
         XCTAssertFalse(contents.isEmpty)
+        let summary = try XCTUnwrap(DiagnosticsSummary.read(from: artifact.url)).text
+        XCTAssertTrue(summary.contains("Tracked windows:"))
+        XCTAssertFalse(summary.contains("Settings (YAML)"))
     }
 
     @MainActor
@@ -364,6 +367,12 @@ final class DiagnosticsTraceCaptureTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let settings = makeSettingsStore()
         settings.focus.followsMouse = true
+        var entry = LauncherEntry()
+        entry.name = "private-tool"
+        entry.kind = .executable
+        entry.path = "/Users/private/bin/private-tool"
+        entry.arguments = ["--token=secret-argument"]
+        settings.launcher.entries = [entry]
 
         let controller = WMController(settings: settings, diagnosticsDirectory: directory)
         let report = try controller.writeDiagnosticsReport()
@@ -372,6 +381,32 @@ final class DiagnosticsTraceCaptureTests: XCTestCase {
         XCTAssertTrue(content.contains("== Settings (YAML) =="))
         XCTAssertTrue(content.contains("followsMouse: true"))
         XCTAssertFalse(content.contains("<redacted>"), "redaction must not sneak back in")
+        let preview = try XCTUnwrap(DiagnosticsSummary.read(from: report)).text
+        let lines = preview.components(separatedBy: "\n")
+        XCTAssertNotNil(lines.first?.range(of: #"^Pomni ([0-9.]+|unknown)$"#, options: .regularExpression))
+        XCTAssertNotNil(lines.dropFirst().first?.range(of: #"^macOS [0-9.]+$"#, options: .regularExpression))
+        let fields = lines.dropFirst(2).map { $0.components(separatedBy: ": ") }
+        XCTAssertEqual(fields.compactMap(\.first), [
+            "Displays", "Workspaces", "Tracked windows", "Window management enabled",
+            "Accessibility granted", "Warnings", "Critical issues"
+        ])
+        for field in fields {
+            let value = try XCTUnwrap(field.last)
+            XCTAssertEqual(field.count, 2)
+            XCTAssertTrue(Int(value) != nil || Bool(value) != nil)
+        }
+        for value in [entry.path, "secret-argument", entry.name, "followsMouse"] {
+            XCTAssertTrue(content.contains(value))
+            XCTAssertFalse(preview.contains(value))
+        }
+        XCTAssertEqual(try String(contentsOf: report, encoding: .utf8), content)
+
+        let extra = content.replacingOccurrences(of: "summaryV1={", with: #"summaryV1={"private":"secret-title","#)
+        XCTAssertEqual(DiagnosticsSummary.decodeHeader(Data(extra.utf8))?.text, preview)
+        for prefix in ["reason=private", "summaryV1=broken", "summaryV2={}"] {
+            let legacy = "== Pomni Diagnostics ==\n\(prefix)\n\(content)"
+            XCTAssertNil(DiagnosticsSummary.decodeHeader(Data(legacy.utf8)))
+        }
     }
 
     @MainActor

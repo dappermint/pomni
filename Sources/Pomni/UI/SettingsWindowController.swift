@@ -10,6 +10,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     private let presenter: HostedWindowPresenter
     private let navigation = SettingsNavigationModel()
+    private weak var editingController: WMController?
     private let windowCornerPreferences = GlobalWindowCornerPreferences()
 
     init(presenter: HostedWindowPresenter = HostedWindowPresenter()) {
@@ -32,6 +33,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     ) {
         let updateCoordinator = updateCoordinator ?? controller.statusBarController?.settingsMenuModel?
             .updateCoordinator
+        editingController = controller
         windowCornerPreferences.refresh()
         if presentMonitorSetup {
             navigation.requestMonitorSetupPresentation()
@@ -57,7 +59,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 self?.navigation.closeWindow = { [weak window] in window?.close() }
             },
             onWillClose: { [weak self] in
-                self?.navigation.ruleEditorState.isDirty = false
+                self?.navigation.ruleEditorState.edit = nil
             },
             onPresented: { [weak self] window in
                 guard let self else { return }
@@ -85,15 +87,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if navigation.leaveGuard?(nil) == true { return false }
         guard navigation.ruleEditorState.isDirty else { return true }
-        let alert = NSAlert()
-        alert.messageText = "Discard unsaved changes?"
-        alert
-            .informativeText =
-            "You have unsaved changes to this app rule. Closing the window will discard them."
-        alert.addButton(withTitle: "Discard")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return false }
-        navigation.ruleEditorState.isDirty = false
-        return true
+        guard let editingController else { return false }
+        return navigation.ruleEditorState.confirmClosing(controller: editingController)
     }
 }

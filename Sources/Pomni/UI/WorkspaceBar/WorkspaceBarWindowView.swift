@@ -78,6 +78,14 @@ struct WorkspaceBarWindowPresentation {
     }
 
     var accessibilityLabel: String {
+        if window.windowCount == 1,
+           let title = window.allWindows.first?.title.trimmingCharacters(in: .whitespacesAndNewlines),
+           !title.isEmpty, title != window.appName
+        {
+            return context == .floating
+                ? String(localized: "\(window.appName) floating window, \(title)")
+                : String(localized: "\(window.appName) window, \(title)")
+        }
         switch (context, window.windowCount > 1) {
         case (.tiled, false):
             return String(localized: "\(window.appName) window")
@@ -228,6 +236,7 @@ struct WindowIconView: View {
                             .offset(x: iconSize * 0.2, y: max(5, iconSize * 0.1))
                     }
                 }
+                .scaleEffect(scale)
                 .frame(width: icons.windowTarget, height: icons.windowTarget)
                 .overlay {
                     if isDropTarget {
@@ -237,8 +246,7 @@ struct WindowIconView: View {
                 }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .scaleEffect(scale)
+        .buttonStyle(WorkspaceBarButtonStyle())
         .animation(animationsEnabled ? .easeInOut(duration: 0.15) : nil, value: isFocused)
         .animation(animationsEnabled ? .easeInOut(duration: 0.1) : nil, value: isHovered)
         .onHover { hovering in

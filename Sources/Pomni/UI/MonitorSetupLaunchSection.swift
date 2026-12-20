@@ -15,7 +15,7 @@ struct MonitorSetupLaunchSection: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(
                             isComplete
-                                ? "Multi-monitor setup is complete"
+                                ? "Display setup is complete"
                                 : "Set up multiple displays"
                         )
                         .fontWeight(.medium)
@@ -41,7 +41,7 @@ struct MonitorSetupLaunchSection: View {
 
                 Spacer()
 
-                Button("Run Monitor Setup…", action: onOpen)
+                Button("Run Display Setup…", action: onOpen)
             }
         }
     }

@@ -9,11 +9,19 @@ enum SettingsConfigDiagnostics {
         notice: SettingsConfigNotice? = nil
     ) -> [DiagnosticsIssue] {
         guard let notice else { return [] }
-        let kind: DiagnosticsIssue.Kind = switch notice {
-        case let .persistenceWriteBlocked(reason): .settingsPersistenceBlocked(reason: reason)
-        case let .invalidRejected(reason): .settingsInvalidRejected(reason: reason)
+        let kind: DiagnosticsIssue.Kind
+        let reason: String
+        switch notice {
+        case let .persistenceWriteBlocked(detail):
+            reason = detail
+            kind = .settingsPersistenceBlocked(reason: detail)
+        case let .invalidRejected(detail):
+            reason = detail
+            kind = .settingsInvalidRejected(reason: detail)
         }
-        let file = directoryURL.appendingPathComponent(SettingsFilePersistence.fileName)
+        let file = directoryURL.appendingPathComponent(
+            reason.hasPrefix("defaults.yaml:") ? "defaults.yaml" : SettingsFilePersistence.fileName
+        )
         return [DiagnosticsIssue(kind: kind, configFileURL: file)]
     }
 }

@@ -11,6 +11,7 @@ final class TabRailView: NSView {
     private var iconView: TabRailIconView?
     private var style: TabRailStyle = .compact
     private var railLayout = TabRailLayout.empty
+    private var scrollRemainder: CGFloat = 0
 
     private var isHovered = false {
         didSet {
@@ -73,7 +74,13 @@ final class TabRailView: NSView {
         if style == .appIcons {
             iconView?.update(tabs: tabs, activeVisualIndex: activeVisualIndex)
         }
-        updateTrackView(rebuildLayout: countChanged || activeChanged || styleChanged)
+        let keepPosition = !styleChanged && !countChanged && railLayout.items.contains {
+            $0.visualIndex == activeVisualIndex
+        }
+        updateTrackView(
+            rebuildLayout: countChanged || activeChanged || styleChanged,
+            firstVisibleIndex: keepPosition ? railLayout.items.first?.visualIndex : nil
+        )
 
         if metadataChanged || styleChanged {
             refreshAccessibilityElements()
@@ -108,6 +115,7 @@ final class TabRailView: NSView {
     }
 
     func refreshAppearance() {
+        needsDisplay = true
         trackView.refreshAppearance()
         iconView?.refreshAppearance()
         updateTrackView()
@@ -196,9 +204,53 @@ final class TabRailView: NSView {
     override func scrollWheel(with event: NSEvent) {
         if style == .appIcons {
             iconView?.scrollWheel(with: event)
-        } else {
-            super.scrollWheel(with: event)
+            return
         }
+        guard let first = railLayout.items.first?.visualIndex, railLayout.items.count < tabCount else {
+            super.scrollWheel(with: event)
+            return
+        }
+        if event.phase == .began { scrollRemainder = 0 }
+        let delta = event.scrollingDeltaY
+        guard delta != 0 else { return }
+        scrollRemainder -= event.hasPreciseScrollingDeltas ? delta / TabRailMetrics
+            .minimumHitHeight : (delta > 0 ? 1 : -1)
+        let steps = Int(scrollRemainder)
+        scrollRemainder -= CGFloat(steps)
+        if steps != 0 { scrollCompactRail(to: first + steps) }
+    }
+
+    private func scrollCompactRail(to index: Int) {
+        let first = min(max(0, index), tabCount - railLayout.items.count)
+        guard first != railLayout.items.first?.visualIndex else { return }
+        invalidateHover()
+        updateTrackView(rebuildLayout: true, firstVisibleIndex: first)
+        refreshAccessibilityFrames()
+    }
+
+    private func reveal(_ index: Int) {
+        if style == .appIcons {
+            iconView?.reveal(index)
+        } else if !railLayout.items.contains(where: { $0.visualIndex == index }) {
+            scrollCompactRail(to: index - railLayout.items.count / 2)
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard style == .compact, let first = railLayout.items.first?.visualIndex,
+              railLayout.items.count < tabCount else { return }
+        let x = railLayout.barRect.minX / 2
+        let path = NSBezierPath()
+        func chevron(at y: CGFloat, direction: CGFloat) {
+            path.move(to: CGPoint(x: x - 3, y: y + direction * 2))
+            path.line(to: CGPoint(x: x, y: y))
+            path.line(to: CGPoint(x: x + 3, y: y + direction * 2))
+        }
+        if first > 0 { chevron(at: bounds.maxY - 1, direction: -1) }
+        if first + railLayout.items.count < tabCount { chevron(at: bounds.minY + 1, direction: 1) }
+        NSColor.labelColor.setStroke()
+        path.stroke()
     }
 
     func dragTarget(at point: CGPoint) -> (token: WindowToken, visualIndex: Int)? {
@@ -255,9 +307,11 @@ final class TabRailView: NSView {
     override func accessibilityHelp() -> String? {
         style == .appIcons
             ? "Click an app icon to select its window. Scroll to see more tabs."
-            : "Click a segment to select that tab."
+            : "Click a segment to select that tab. Scroll to see more tabs."
     }
+}
 
+extension TabRailView {
     private func updateHoveredVisualIndex(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let item = item(at: point)
@@ -269,7 +323,7 @@ final class TabRailView: NSView {
         onHoverChange?(tab, item?.pillRect)
     }
 
-    private func updateTrackView(rebuildLayout: Bool = false) {
+    private func updateTrackView(rebuildLayout: Bool = false, firstVisibleIndex: Int? = nil) {
         guard style == .compact else {
             iconView?.updateHover(hoveredVisualIndex)
             return
@@ -279,9 +333,11 @@ final class TabRailView: NSView {
                 tabCount: tabCount,
                 bounds: bounds,
                 activeVisualIndex: activeVisualIndex,
-                scale: window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+                scale: window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2,
+                firstVisibleIndex: firstVisibleIndex
             )
             trackView.frame = railLayout.barRect
+            needsDisplay = true
         }
         trackView.update(
             layout: railLayout,
@@ -304,10 +360,20 @@ final class TabRailView: NSView {
     }
 
     private func currentLayout() -> TabRailLayout {
-        style == .appIcons ? (iconView?.railLayout(in: self) ?? .empty) : railLayout
+        if style == .appIcons { return iconView?.railLayout(in: self) ?? .empty }
+        guard railLayout.items.count < tabCount else { return railLayout }
+        // Offscreen tabs stay reachable via accessibility focus.
+        let visible = Dictionary(uniqueKeysWithValues: railLayout.items.map { ($0.visualIndex, $0) })
+        let items = tabs.map { visible[$0.visualIndex] ?? .init(
+            visualIndex: $0.visualIndex,
+            hitRect: .zero,
+            pillRect: .zero
+        ) }
+        return .init(railRect: railLayout.railRect, barRect: railLayout.barRect, items: items)
     }
 
     private func configureStyle() {
+        needsDisplay = true
         trackView.isHidden = style != .compact
         if style == .appIcons {
             let icons = TabRailIconView(motionPolicy: motionPolicy, appInfoCache: appInfoCache)
@@ -351,7 +417,7 @@ extension TabRailView {
                     _ = self?.performAccessibilitySelection(visualIndex)
                 },
                 revealAction: { [weak self] visualIndex in
-                    self?.iconView?.reveal(visualIndex)
+                    self?.reveal(visualIndex)
                 }
             )
             return element
@@ -367,7 +433,7 @@ extension TabRailView {
 
     private func performAccessibilitySelection(_ visualIndex: Int) -> Bool {
         guard tabs.contains(where: { $0.visualIndex == visualIndex }) else { return false }
-        iconView?.reveal(visualIndex)
+        reveal(visualIndex)
         onSelect?(visualIndex)
         return true
     }

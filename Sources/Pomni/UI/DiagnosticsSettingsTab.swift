@@ -59,15 +59,18 @@ struct DiagnosticsSettingsTab: View {
     @State private var isPrivateAPIProbeRunning = false
     @State private var recentFiles: [DiagnosticsFile] = []
     @State private var reloadToken = 0
+    @State private var review: DiagnosticsSummaryReview.Request?
 
     private var directory: URL {
-        PomniStoragePaths.live.diagnosticsDirectory
+        controller.diagnosticsDirectory
     }
 
     var body: some View {
         Form {
             crashBannerSection
-            DiagnosticsHealthSection(issues: controller.diagnosticsIssues, retryInputTaps: controller.retryInputTaps)
+            DiagnosticsHealthSection(
+                issues: controller.diagnosticsIssues, retryInputTaps: controller.retryInputTaps, controller: controller
+            )
             privateAPICapabilitySection
             recordingSection
             performanceRecordingSection
@@ -75,10 +78,12 @@ struct DiagnosticsSettingsTab: View {
                 files: recentFiles,
                 onRevealFolder: revealFolder,
                 onRefresh: { reloadToken += 1 },
-                copyFile: copyFile
+                reviewSummary: { review = .init(url: $0) }
             )
+            .id("Saved Diagnostics")
         }
         .formStyle(.grouped)
+        .sheet(item: $review) { DiagnosticsSummaryReview(request: $0) }
         .task(id: reloadToken) {
             let directory = directory
             recentFiles = await Task.detached { DiagnosticsFileScanner.scan(directory) }.value
@@ -86,11 +91,10 @@ struct DiagnosticsSettingsTab: View {
         }
         .onChange(of: controller.traceCaptureStatus.lastArtifact) { _, artifact in
             guard let artifact else { return }
-            NSWorkspace.shared.activateFileViewerSelecting([artifact.url])
             traceStatus = .success(
                 artifact.profile == .performance
-                    ? "Performance capture saved \(artifact.url.lastPathComponent)"
-                    : "Recording saved \(artifact.url.lastPathComponent)"
+                    ? "Performance capture saved. Review the summary below before sharing."
+                    : "Recording saved. Review the summary below before sharing."
             )
             reloadToken += 1
         }
@@ -105,15 +109,13 @@ struct DiagnosticsSettingsTab: View {
                 Text(crash.reason)
                     .font(.callout)
                 HStack(spacing: 8) {
-                    Button("Copy File") {
-                        copyFile(crash.url)
+                    Button("Review Summary…") {
+                        review = .init(url: crash.url)
                     }
-                    .id("Copy File")
-                    .accessibilityLabel("Copy crash log file")
-                    Button("Reveal") {
+                    .accessibilityLabel("Review crash summary")
+                    Button("Reveal Original") {
                         NSWorkspace.shared.activateFileViewerSelecting([crash.url])
                     }
-                    .id("Reveal")
                     .accessibilityLabel("Reveal crash log in Finder")
                 }
                 .buttonStyle(.borderless)
@@ -141,6 +143,9 @@ struct DiagnosticsSettingsTab: View {
     @ViewBuilder
     private var recordingSection: some View {
         Section("Record a Problem") {
+            SettingsCaption(
+                "The private log can include window titles, file paths, app names and settings, including launcher commands and arguments. It stays on this Mac. Share only a reviewed summary from Saved Diagnostics."
+            )
             switch controller.traceCaptureStatus.phase {
             case .idle:
                 Button("Start Recording") {
@@ -177,7 +182,7 @@ struct DiagnosticsSettingsTab: View {
             }
             DiagnosticsStatusLabel(status: traceStatus)
             SettingsCaption(
-                "Start recording, reproduce one problem, then stop and attach the saved trace log. The app and window evidence is captured automatically. This detailed recording changes runtime work and must not be used for energy comparisons."
+                "Reproduce one problem and stop recording. A new recording replaces the previous problem log. To compare energy use, choose Measure Performance instead."
             )
         }
         .id("Record a Problem")
@@ -290,10 +295,5 @@ struct DiagnosticsSettingsTab: View {
     private func revealFolder() {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         NSWorkspace.shared.open(directory)
-    }
-
-    private func copyFile(_ url: URL) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects([url as NSURL])
     }
 }

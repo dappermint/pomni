@@ -44,23 +44,18 @@ final class IPCWireEncodingParityTests: XCTestCase {
         return data
     }
 
-    func testAllRequestModelsMatchReference() throws {
+    func testRequestModelsMatchReferenceAndCommandsMatchRecordedBytes() throws {
         let requests = try fixtures().filter { $0.kind == "request" }
         XCTAssertEqual(requests.count, 341)
         for fixture in requests {
             let request = try IPCWire.decodeRequest(from: fixture.data)
-            XCTAssertEqual(try IPCWire.encodeRequestLine(request), try reference(request), fixture.name)
-        }
-    }
-
-    func testAllCommandRequestsMatchTheRecordedBytes() throws {
-        for fixture in try fixtures() where fixture.kind == "request" {
+            let line = try IPCWire.encodeRequestLine(request)
+            XCTAssertEqual(line, try reference(request), fixture.name)
             let object = try XCTUnwrap(JSONSerialization.jsonObject(with: fixture.data) as? [String: Any])
             guard object["kind"] as? String == IPCRequestKind.command.rawValue else { continue }
-            let request = try IPCWire.decodeRequest(from: fixture.data)
             var expected = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
             expected.append(0x0A)
-            XCTAssertEqual(try IPCWire.encodeRequestLine(request), expected, fixture.name)
+            XCTAssertEqual(line, expected, fixture.name)
         }
     }
 
@@ -148,16 +143,18 @@ final class IPCWireEncodingParityTests: XCTestCase {
         let messages = try fixtures().filter { $0.kind != "request" }
         XCTAssertEqual(messages.count, 234)
         for fixture in messages {
-            for pretty in [false, true] {
-                if fixture.kind == "event" {
-                    let event = try IPCWire.decodeEvent(from: fixture.data)
+            if fixture.kind == "event" {
+                let event = try IPCWire.decodeEvent(from: fixture.data)
+                for pretty in [false, true] {
                     XCTAssertEqual(
                         try IPCWire.encodeEventLine(event, prettyPrinted: pretty),
                         try reference(event, prettyPrinted: pretty),
                         fixture.name
                     )
-                } else {
-                    let response = try IPCWire.decodeResponse(from: fixture.data)
+                }
+            } else {
+                let response = try IPCWire.decodeResponse(from: fixture.data)
+                for pretty in [false, true] {
                     XCTAssertEqual(
                         try IPCWire.encodeResponseLine(response, prettyPrinted: pretty),
                         try reference(response, prettyPrinted: pretty),

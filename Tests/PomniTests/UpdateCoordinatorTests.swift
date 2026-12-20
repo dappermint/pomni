@@ -95,10 +95,8 @@ final class UpdateCoordinatorTests: XCTestCase {
         }
     }
 
-    private var retainedCoordinators: [UpdateCoordinator] = []
-
     private final class WindowStub: UpdateWindowControlling {
-        var onWindowClosedWithoutAction: (() -> Void)?
+        var closeCount = 0
         var configuration: UpdatePopupConfiguration?
         var onEvent: (() -> Void)?
         var alertTitle: String?
@@ -108,38 +106,30 @@ final class UpdateCoordinatorTests: XCTestCase {
             onEvent?()
         }
 
-        func close(markingActionHandled: Bool) {}
+        func close() {
+            closeCount += 1
+        }
     }
 
     private final class InstallerStub: AppUpdateInstalling {
         var canInstall = true
         var failure: Error?
         var relaunchFailure: Error?
-        var suspends = false
-        var commitsBeforeSuspending = false
         var installed = false
         var events: [String] = []
-        var onInstall: (() -> Void)?
-        var onRelaunch: (() -> Void)?
-        var onFinish: (() -> Void)?
-        var gates: [CheckedContinuation<Void, Never>] = []
+        var onDownload: (() -> Void)?
+        var onInstalling: (() -> Void)?
 
         func isInstalled(_ release: GitHubRelease) -> Bool {
             installed
         }
 
-        func install(_ release: GitHubRelease) async throws {
+        func install(_ release: GitHubRelease, progress: UpdateProgress) async throws {
             events.append("install")
-            defer { onFinish?() }
-            onInstall?()
-            if commitsBeforeSuspending {
-                installed = true
-                await withCheckedContinuation { gates.append($0) }
-                return
-            }
-            if suspends {
-                await withCheckedContinuation { gates.append($0) }
-            }
+            onDownload?()
+            try Task.checkCancellation()
+            progress.phase = .installing
+            onInstalling?()
             try Task.checkCancellation()
             if let failure { throw failure }
             installed = true
@@ -147,7 +137,6 @@ final class UpdateCoordinatorTests: XCTestCase {
 
         func relaunch() throws {
             events.append("relaunch")
-            onRelaunch?()
             if let relaunchFailure { throw relaunchFailure }
         }
     }
@@ -172,145 +161,85 @@ final class UpdateCoordinatorTests: XCTestCase {
         }
     }
 
-    func testInstallRelaunchesOnlyAfterSuccessReportsFailuresAndCanBeRetried() async throws {
-        let modes: [String: ([String], [String])] = [
-            "install fails": (["install"], ["install", "install"]),
-            "relaunch fails": (["install", "relaunch"], ["install", "relaunch", "relaunch"]),
-            "quit cancelled": (["install", "relaunch"], ["install", "relaunch", "relaunch"])
-        ]
-        for (mode, (first, retried)) in modes {
-            let window = WindowStub()
-            let installer = InstallerStub()
-            installer.failure = mode == "install fails" ? AppSelfUpdateError.digestMismatch : nil
-            installer.relaunchFailure = mode == "relaunch fails" ? AppSelfUpdateError.missingApp : nil
-            let install = try await showInstall(window: window, installer: installer)
-            let signals = mode == "relaunch fails" ? 2 : 1
-
-            for expectedEvents in [first, retried] {
-                window.alertTitle = nil
-                let finished = expectation(description: mode)
-                finished.expectedFulfillmentCount = signals
-                window.onEvent = { finished.fulfill() }
-                installer.onRelaunch = { finished.fulfill() }
-                install()
-                install()
-                await fulfillment(of: [finished], timeout: failureBound)
-                XCTAssertEqual(installer.events, expectedEvents, mode)
-                let title: String? = switch mode {
-                case "install fails": "Could Not Install Update"
-                case "relaunch fails": "Could Not Relaunch Pomni"
-                default: nil
-                }
-                XCTAssertEqual(window.alertTitle, title, mode)
-            }
-        }
-    }
-
-    func testDecliningDuringInstallCancelsTheRelaunch() async throws {
-        for action in ["not now", "skip", "close", "release page"] {
-            let window = WindowStub()
-            let installer = InstallerStub()
-            installer.suspends = true
-            let install = try await showInstall(window: window, installer: installer)
-            let configuration = try XCTUnwrap(window.configuration)
-
-            let started = expectation(description: "\(action) started")
-            installer.onInstall = { started.fulfill() }
-            install()
-            await fulfillment(of: [started], timeout: failureBound)
-            switch action {
-            case "not now": configuration.notNow()
-            case "skip": configuration.skipThisVersion()
-            case "release page": configuration.openReleasePage()
-            default: window.onWindowClosedWithoutAction?()
-            }
-
-            let finished = expectation(description: "\(action) finished")
-            installer.onFinish = { finished.fulfill() }
-            window.onEvent = nil
-            installer.gates.removeFirst().resume()
-            await fulfillment(of: [finished], timeout: failureBound)
-            installer.onFinish = nil
-            XCTAssertEqual(installer.events, ["install"], action)
-            XCTAssertNil(window.alertTitle, action)
-
-            let relaunched = expectation(description: "\(action) retried")
-            installer.onRelaunch = { relaunched.fulfill() }
-            installer.suspends = false
-            installer.onInstall = nil
-            window.onEvent = nil
-            install()
-            await fulfillment(of: [relaunched], timeout: failureBound)
-            XCTAssertEqual(installer.events, ["install", "install", "relaunch"], action)
-        }
-    }
-
-    func testDecliningAfterTheInstallCommitsStillSkipsTheRelaunch() async throws {
+    func testOnlyDownloadingCanBeCancelledAndInstallationWaitsForExplicitRestart() async throws {
         let window = WindowStub()
         let installer = InstallerStub()
-        installer.commitsBeforeSuspending = true
-        let install = try await showInstall(window: window, installer: installer)
-        let configuration = try XCTUnwrap(window.configuration)
-
-        let started = expectation(description: "started")
-        installer.onInstall = { started.fulfill() }
+        let (coordinator, runtime) = makeCoordinator(
+            window: window, canary: true, archive: canaryArchive(), installer: installer
+        )
+        await coordinator.startAutomaticChecks()?.value
+        let popup = try XCTUnwrap(window.configuration)
+        let install = try XCTUnwrap(popup.installUpdate)
+        installer.onDownload = {
+            XCTAssertEqual(popup.progress.phase, .downloading)
+            popup.cancelDownload()
+            XCTAssertEqual(popup.progress.phase, .cancelling)
+            install()
+        }
         install()
-        await fulfillment(of: [started], timeout: failureBound)
-        configuration.notNow()
+        await coordinator.installTask?.value
+        XCTAssertFalse(installer.installed)
+        XCTAssertNil(window.alertTitle)
+        XCTAssertEqual(popup.progress.phase, .available)
 
-        let finished = expectation(description: "finished")
-        installer.onFinish = { finished.fulfill() }
-        window.onEvent = nil
-        installer.gates.removeFirst().resume()
-        await fulfillment(of: [finished], timeout: failureBound)
+        installer.onDownload = nil
+        installer.onInstalling = {
+            XCTAssertEqual(popup.progress.phase, .installing)
+            popup.cancelDownload()
+            popup.restartNow()
+            popup.skipThisVersion()
+            popup.openReleasePage()
+            popup.notNow()
+        }
+        install()
+        install()
+        await coordinator.installTask?.value
         XCTAssertTrue(installer.installed)
-        XCTAssertEqual(installer.events, ["install"])
-        XCTAssertNil(window.alertTitle)
+        XCTAssertEqual(popup.progress.phase, .installed)
+        XCTAssertEqual(installer.events, ["install", "install"])
+        XCTAssertNil(runtime.updaterSkippedReleaseTag)
+        XCTAssertEqual(window.closeCount, 0)
+
+        popup.notNow()
+        XCTAssertEqual(window.closeCount, 1)
+        coordinator.checkForUpdatesManually()
+        let reopened = try XCTUnwrap(window.configuration)
+        XCTAssertEqual(reopened.progress.phase, .installed)
+        reopened.restartNow()
+        XCTAssertEqual(installer.events, ["install", "install", "relaunch"])
+        XCTAssertEqual(window.closeCount, 2)
     }
 
-    func testInstallAfterADeclineStartsWhileTheDeclinedOneIsStillFinishing() async throws {
+    func testInstallAndRestartErrorsCanBeRetriedWithoutInstallingTwice() async throws {
         let window = WindowStub()
         let installer = InstallerStub()
-        installer.suspends = true
-        let install = try await showInstall(window: window, installer: installer)
-        let configuration = try XCTUnwrap(window.configuration)
-        window.onEvent = nil
-
-        for name in ["declined", "retried"] {
-            let started = expectation(description: "\(name) started")
-            installer.onInstall = { started.fulfill() }
-            install()
-            await fulfillment(of: [started], timeout: failureBound)
-            if name == "declined" { configuration.notNow() }
-        }
-        installer.onInstall = nil
-
-        let declinedFinished = expectation(description: "declined finished")
-        installer.onFinish = { declinedFinished.fulfill() }
-        installer.gates.removeFirst().resume()
-        await fulfillment(of: [declinedFinished], timeout: failureBound)
-        installer.onFinish = nil
-        install()
-        XCTAssertEqual(installer.events, ["install", "install"])
-
-        let relaunched = expectation(description: "relaunched")
-        installer.onRelaunch = { relaunched.fulfill() }
-        installer.gates.removeFirst().resume()
-        await fulfillment(of: [relaunched], timeout: failureBound)
-        XCTAssertEqual(installer.events, ["install", "install", "relaunch"])
-        XCTAssertNil(window.alertTitle)
-    }
-
-    private func showInstall(window: WindowStub, installer: InstallerStub) async throws -> () -> Void {
-        let shown = expectation(description: "shown")
-        window.onEvent = { shown.fulfill() }
         let (coordinator, _) = makeCoordinator(
             window: window, canary: true, archive: canaryArchive(), installer: installer
         )
-        coordinator.checkForUpdatesManually()
-        await fulfillment(of: [shown], timeout: failureBound)
-        retainedCoordinators.append(coordinator)
-        return try XCTUnwrap(window.configuration?.installUpdate)
+        await coordinator.startAutomaticChecks()?.value
+        let popup = try XCTUnwrap(window.configuration)
+        let install = try XCTUnwrap(popup.installUpdate)
+
+        installer.failure = AppSelfUpdateError.digestMismatch
+        install()
+        await coordinator.installTask?.value
+        XCTAssertEqual(window.alertTitle, "Could Not Install Update")
+        XCTAssertEqual(popup.progress.phase, .available)
+
+        installer.failure = nil
+        install()
+        await coordinator.installTask?.value
+        installer.relaunchFailure = AppSelfUpdateError.missingApp
+        popup.restartNow()
+        XCTAssertEqual(window.alertTitle, "Could Not Relaunch Pomni")
+        XCTAssertEqual(popup.progress.phase, .installed)
+        XCTAssertEqual(window.closeCount, 0)
+
+        installer.relaunchFailure = nil
+        install()
+        popup.restartNow()
+        XCTAssertEqual(installer.events, ["install", "install", "relaunch", "relaunch"])
+        XCTAssertEqual(window.closeCount, 1)
     }
 
     func testCanaryPopupCopiesCanaryCommandAndSkipsOnlyItsExactRelease() async throws {
@@ -362,8 +291,11 @@ final class UpdateCoordinatorTests: XCTestCase {
             await coordinator.startAutomaticChecks()?.value
             var configuration = try XCTUnwrap(window.configuration)
             configuration.installUpdate = {}
-            let row = NSHostingView(rootView: UpdatePopupActions(configuration: configuration).fixedSize())
-            XCTAssertLessThanOrEqual(row.fittingSize.width, availableWidth, configuration.latestVersion)
+            for phase in [UpdateProgress.Phase.available, .downloading, .cancelling, .installing, .installed] {
+                configuration.progress.phase = phase
+                let row = NSHostingView(rootView: UpdatePopupActions(configuration: configuration).fixedSize())
+                XCTAssertLessThanOrEqual(row.fittingSize.width, availableWidth, configuration.latestVersion)
+            }
         }
     }
 
@@ -377,7 +309,7 @@ final class UpdateCoordinatorTests: XCTestCase {
 
             switch action {
             case "not now": configuration.notNow()
-            case "close": try XCTUnwrap(window.onWindowClosedWithoutAction)()
+            case "close": window.close()
             default: configuration.skipThisVersion()
             }
 

@@ -131,6 +131,13 @@ final class PerformanceCaptureTests: XCTestCase {
         XCTAssertFalse(content.contains("Verbose Window Events"))
         XCTAssertFalse(content.contains(recorder.sectionTitle))
         XCTAssertFalse(content.contains("must-not-run"))
+        let preview = try XCTUnwrap(DiagnosticsSummary.read(from: artifact.url)).text
+        let fields = preview.components(separatedBy: "\n").dropFirst(2)
+        XCTAssertEqual(fields.compactMap { $0.components(separatedBy: ": ").first }, [
+            "Elapsed time", "CPU time", "Package idle wakeups", "Final memory footprint", "CPU energy"
+        ])
+        XCTAssertTrue(preview.contains("CPU energy: 1.000 J"))
+        XCTAssertFalse(preview.contains("windows="))
     }
 
     @MainActor
@@ -160,6 +167,9 @@ final class PerformanceCaptureTests: XCTestCase {
 
         let content = try String(contentsOf: artifact.url, encoding: .utf8)
         XCTAssertTrue(content.contains("resourceSnapshot=unavailable"))
+        let preview = try XCTUnwrap(DiagnosticsSummary.read(from: artifact.url)).text
+        XCTAssertTrue(preview.hasSuffix("Performance measurements unavailable"))
+        XCTAssertFalse(preview.contains("ids-only"))
     }
 
     @MainActor

@@ -71,7 +71,6 @@ let package = Package(
             ],
             path: "Sources/Pomni",
             resources: [
-                .process("Resources/PomniLaunchLockup.pdf"),
                 .process("Resources/PomniStatusTemplate.pdf"),
                 .process("Resources/kitty-quake-control.py")
             ],

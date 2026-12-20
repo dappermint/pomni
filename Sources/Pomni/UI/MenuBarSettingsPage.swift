@@ -17,7 +17,7 @@ struct MenuBarSettingsPage: View {
         SettingsTabs(
             selection: selection,
             tabs: [
-                ("macOS Status Item", "status"),
+                ("Menu Bar Item", "status"),
                 ("Status Menu", "statusMenu"),
                 ("Hidden Bar", "hidden")
             ]
@@ -28,7 +28,7 @@ struct MenuBarSettingsPage: View {
                 StatusMenuSettingsTab(settings: settings)
             } else {
                 Form {
-                    Section("Status Bar") {
+                    Section("Menu Bar Item") {
                         Toggle("Show Pomni in Menu Bar", isOn: Bindable(settings.statusBar).enabled)
                             .id("Show Pomni in Menu Bar")
                             .help(
@@ -88,7 +88,7 @@ struct MenuBarSettingsPage: View {
                             "Controls Pomni’s item in the macOS menu bar. Show Layout adds the active workspace’s layout to it. Show Workspace adds the active workspace and enables the app name and number options."
                         )
                     }
-                    .id("Status Bar")
+                    .id("Menu Bar Item")
                 }
                 .formStyle(.grouped)
             }

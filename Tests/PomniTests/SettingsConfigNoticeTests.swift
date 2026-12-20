@@ -38,8 +38,11 @@ final class SettingsConfigNoticeTests: XCTestCase {
         let originalSettings = fixture.settings.toExport()
         try fixture.edit("gaps: [\n")
         let panel = try fixture.panel()
-        let firstIssue = fixture.notices.issue
-        fixture.notices.dismiss()
+        let firstIssue = try XCTUnwrap(fixture.notices.issue)
+        let notice = try XCTUnwrap(NoticePanel.visible(for: firstIssue, in: fixture.registry))
+        XCTAssertTrue(panel === notice)
+        notice.orderOut(nil)
+        XCTAssertNil(NoticePanel.visible(for: firstIssue, in: fixture.registry))
 
         fixture.notices.refresh()
         fixture.persistence.handlePossibleSettingsFileChange()
@@ -60,6 +63,31 @@ final class SettingsConfigNoticeTests: XCTestCase {
         try fixture.edit("gaps: [\n")
         XCTAssertTrue(try fixture.panel().isVisible)
         XCTAssertEqual(fixture.notices.issue, firstIssue)
+    }
+
+    func testInvalidDefaultsOpenAtSourceAndKeepLastAcceptedKeySources() throws {
+        var openedURL: URL?
+        let fixture = try Fixture(initialText: "general: { animationsEnabled: false }\nappRules: []\n") {
+            openedURL = $0
+            return true
+        }
+        defer { fixture.close() }
+        let defaults = fixture.persistence.defaultsURL
+        let valid = "general: { animationsEnabled: true, tileSettingsWindow: true }\nappRules: []\n"
+        try Data(valid.utf8).write(to: defaults, options: .atomic)
+        fixture.persistence.handlePossibleSettingsFileChange()
+        XCTAssertEqual(fixture.settings.settingKeySources?.local, ["appRules", "general.animationsEnabled"])
+        XCTAssertEqual(fixture.settings.settingKeySources?.inherited, ["general.tileSettingsWindow"])
+
+        try Data("general: { animationsEnabled: wrong }\n".utf8).write(to: defaults, options: .atomic)
+        fixture.persistence.handlePossibleSettingsFileChange()
+        let issue = try XCTUnwrap(fixture.notices.issue)
+        XCTAssertEqual(issue.configFileURL, defaults)
+        XCTAssertTrue(issue.localizedMessage.contains("general.animationsEnabled"))
+        XCTAssertEqual(fixture.settings.settingKeySources?.inherited, ["general.tileSettingsWindow"])
+        fixture.notices.openIssueFile()
+        XCTAssertEqual(openedURL, defaults)
+        XCTAssertEqual(fixture.notices.fileStatus, .opened)
     }
 
     func testOpeningRejectedFileReportsFailureAndKeepsNoticeVisible() throws {

@@ -7,39 +7,19 @@ import Carbon
 @MainActor
 extension CommandPaletteController {
     func handleKeyDown(_ event: NSEvent) -> Bool {
+        if let client = presentation.panel?.firstResponder as? NSTextInputClient, client.hasMarkedText() {
+            return false
+        }
         guard sessionModesEnabled else { return true }
         let modifiers = event.modifierFlags.intersection([.shift, .command, .control, .option])
         let action = shortcuts.paletteAction(
             keyCode: event.keyCode, modifiers: modifiers, mode: isUnifiedSearch ? nil : selectedMode
         )
-        if action != nil || Self.isEditingKey(event.keyCode),
-           let inputClient = presentation.panel?.firstResponder as? NSTextInputClient,
-           inputClient.hasMarkedText()
-        {
-            return false
-        }
         if !isUnifiedSearch, handleLauncherScopeKey(event, modifiers: modifiers) { return true }
         if let action, handlePaletteShortcut(action) { return true }
         guard modifiers.isEmpty else { return false }
         if !isUnifiedSearch, handleLauncherEditingKey(event.keyCode) { return true }
         return handleBareKey(event.keyCode)
-    }
-
-    private static func isEditingKey(_ keyCode: UInt16) -> Bool {
-        switch Int(keyCode) {
-        case kVK_Return,
-             kVK_ANSI_KeypadEnter,
-             kVK_Tab,
-             kVK_Space,
-             kVK_Delete,
-             kVK_Escape,
-             kVK_LeftArrow,
-             kVK_RightArrow,
-             kVK_DownArrow,
-             kVK_UpArrow:
-            true
-        default: false
-        }
     }
 
     private func handlePaletteShortcut(_ action: PaletteShortcut) -> Bool {

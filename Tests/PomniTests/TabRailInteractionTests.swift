@@ -8,6 +8,33 @@ import XCTest
 
 @MainActor
 final class TabRailInteractionTests: XCTestCase {
+    func testCrowdedRailKeepsTargetsUsableAndRevealsSelectionAndAccessibilityFocus() throws {
+        let manager = TabRailManager(motionPolicy: MotionPolicy(animationsEnabled: false))
+        defer { manager.removeAll() }
+        let info = replacing(makeInfo(count: 12), tileFrame: CGRect(x: 300, y: 300, width: 400, height: 60))
+        manager.updateRails([info])
+        let window = try XCTUnwrap(manager.existingWindow(for: info.key) as? TabRailWindow)
+        let view = try XCTUnwrap(window.contentView as? TabRailView)
+        let children = try XCTUnwrap(view.accessibilityChildren() as? [TabRailAccessibilityElement])
+        XCTAssertEqual(children.count, 12)
+        func visible() -> [Int] {
+            children.filter { $0.accessibilityFrame().height >= 20 }.map(\.visualIndex)
+        }
+        XCTAssertEqual(visible(), [0, 1, 2])
+        let scroll = try XCTUnwrap(CGEvent(
+            scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -1, wheel2: 0, wheel3: 0
+        ))
+        view.scrollWheel(with: try XCTUnwrap(NSEvent(cgEvent: scroll)))
+        XCTAssertEqual(visible(), [1, 2, 3])
+        children[7].setAccessibilityFocused(true)
+        XCTAssertEqual(visible(), [6, 7, 8])
+        XCTAssertEqual(view.item(at: CGPoint(x: 10, y: 30))?.visualIndex, 7)
+        manager.updateRails([replacing(info, activeIndex: 11)])
+        XCTAssertEqual(visible(), [9, 10, 11])
+        XCTAssertTrue(children[11].isSelected)
+        XCTAssertEqual(view.item(at: CGPoint(x: 10, y: 10))?.visualIndex, 11)
+    }
+
     func testPackedMarkerCentersRemainInsideTheirFullWidthHitRegions() {
         for count in [2, 5, 6, 10] {
             for activeIndex in [0, count / 2, count - 1] {

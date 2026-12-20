@@ -29,7 +29,10 @@ final class SettingsNavigationModel {
     }
 
     func request(_ destination: SettingsRoute) {
-        guard route != destination else { return }
+        guard route != destination else {
+            searchText = ""
+            return
+        }
         if route.section == .appRules, ruleEditorState.isDirty {
             pendingRoute = destination
         } else if destination.section == route.section || leaveGuard?(destination) != true {
@@ -48,9 +51,9 @@ final class SettingsNavigationModel {
         searchText = ""
     }
 
-    func discardAndNavigate() {
+    func finishPendingNavigation() {
         guard let pendingRoute else { return }
-        ruleEditorState.isDirty = false
+        ruleEditorState.edit = nil
         route = pendingRoute
         if let pendingRuleDraft {
             ruleEditorState.requestedDraft = pendingRuleDraft

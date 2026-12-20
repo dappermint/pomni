@@ -5,6 +5,25 @@ import AppKit
 
 @MainActor
 final class WorkspaceBarPanel: FocusPanel, NSWindowDelegate {
+    enum Navigation: Equatable {
+        case previous, next, section(backwards: Bool), escape
+
+        init?(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) {
+            let flags = modifiers.intersection([.command, .option, .control, .shift])
+            guard flags.isEmpty || (keyCode == 48 && flags == .shift) else { return nil }
+            switch keyCode {
+            case 123,
+                 126: self = .previous
+            case 124,
+                 125: self = .next
+            case 48: self = .section(backwards: flags.contains(.shift))
+            case 53: self = .escape
+            default: return nil
+            }
+        }
+    }
+
+    var navigationHandler: ((Navigation) -> Void)?
     var targetScreen: NSScreen?
     var interactionHandler: ((NSEvent, WorkspaceBarPanel) -> Bool)?
     var onSheetChanged: (() -> Void)?
@@ -21,6 +40,12 @@ final class WorkspaceBarPanel: FocusPanel, NSWindowDelegate {
     }
 
     override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, let navigationHandler, !hasPresentedSheet,
+           let navigation = Navigation(keyCode: event.keyCode, modifiers: event.modifierFlags)
+        {
+            navigationHandler(navigation)
+            return
+        }
         if interactionHandler?(event, self) == true { return }
         super.sendEvent(event)
     }

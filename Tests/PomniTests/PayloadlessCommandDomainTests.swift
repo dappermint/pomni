@@ -51,7 +51,7 @@ final class PayloadlessCommandDomainTests: XCTestCase {
         try assertSpec(
             command: .monitorFocus(.previous),
             id: "focusMonitorPrevious",
-            title: "Focus Previous Monitor in Order",
+            title: "Focus Previous Display in Order",
             binding: .unassigned,
             ipcName: .monitorFocus(.previous)
         )
@@ -59,7 +59,7 @@ final class PayloadlessCommandDomainTests: XCTestCase {
         try assertSpec(
             command: .monitorFocus(.next),
             id: "focusMonitorNext",
-            title: "Focus Next Monitor in Order",
+            title: "Focus Next Display in Order",
             binding: KeyBinding(keyCode: UInt32(kVK_Tab), modifiers: UInt32(controlKey | cmdKey)),
             ipcName: .monitorFocus(.next)
         )
@@ -67,7 +67,7 @@ final class PayloadlessCommandDomainTests: XCTestCase {
         try assertSpec(
             command: .monitorFocus(.last),
             id: "focusMonitorLast",
-            title: "Focus Last Active Monitor",
+            title: "Focus Last Active Display",
             binding: KeyBinding(keyCode: UInt32(kVK_ANSI_Grave), modifiers: UInt32(controlKey | cmdKey)),
             ipcName: .monitorFocus(.last)
         )

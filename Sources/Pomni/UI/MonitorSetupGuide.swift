@@ -142,7 +142,7 @@ struct MonitorSetupGuide: View {
                 value: Double(step.rawValue + 1),
                 total: Double(Step.allCases.count)
             )
-            .accessibilityLabel("Monitor setup progress")
+            .accessibilityLabel("Display setup progress")
             .accessibilityValue("Step \(step.rawValue + 1) of \(Step.allCases.count)")
         }
         .padding(.horizontal, 28)

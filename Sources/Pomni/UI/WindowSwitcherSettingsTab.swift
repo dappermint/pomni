@@ -39,9 +39,10 @@ struct WindowSwitcherSettingsTab: View {
                         "Window Switcher shortcuts are unavailable. If this continues, open Diagnostics to retry."
                     )
                 }
-                SettingsCaption(
-                    "Previews require Screen Recording permission. Disable matching shortcuts in AltTab."
-                )
+                if settings.windowSwitcher.enabled {
+                    PreviewPermissionHint()
+                    SettingsCaption("Disable matching shortcuts in AltTab to avoid conflicts.")
+                }
             }
         }
         .formStyle(.grouped)

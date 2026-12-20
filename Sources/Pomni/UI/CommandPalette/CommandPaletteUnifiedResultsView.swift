@@ -80,21 +80,19 @@ struct CommandPaletteUnifiedResultsView: View {
     }
 
     private func topHitShortcut(_ id: CommandPaletteSelectionID) -> String? {
-        controller.unifiedResults.topHits.firstIndex(of: id).map(CommandPalettePresentation.topHitShortcut(at:))
+        controller.unifiedResults.topHits.firstIndex(of: id).flatMap {
+            CommandPalettePresentation.topHitShortcut(at: $0, shortcuts: controller.shortcuts)
+        }
     }
 
     private func menuRow(_ id: CommandPaletteSelectionID, _ item: MenuItemModel) -> some View {
-        CommandPaletteMenuRow(item: item, isSelected: controller.selectedItemID == id, shortcutHint: topHitShortcut(id))
-            .id(id)
-            .onTapGesture { activate(id) }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(([item.title] + item.parentTitles).joined(separator: ", "))
-            .accessibilityValue(CommandPalettePresentation.accessibilityValue(
-                item.keyboardShortcut ?? "",
-                topHitShortcut: topHitShortcut(id)
-            ))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAddTraits(controller.selectedItemID == id ? .isSelected : [])
+        CommandPaletteMenuRow(
+            item: item,
+            isSelected: controller.selectedItemID == id,
+            onSelect: { activate(id) },
+            shortcutHint: topHitShortcut(id)
+        )
+        .id(id)
     }
 
     private func commandRow(_ id: CommandPaletteSelectionID, _ item: CommandPaletteCommandItem) -> some View {
@@ -136,6 +134,7 @@ struct CommandPaletteUnifiedResultsView: View {
                     symbolName: entry.symbol,
                     image: nil
                 )
+                .accessibilityHint("Runs the saved entry")
             }
         case let .application(sectionID, itemID):
             if let item = controller.applicationResult(sectionID, itemID) {
@@ -158,7 +157,8 @@ struct CommandPaletteUnifiedResultsView: View {
             isSelected: controller.selectedItemID == .window(item.id),
             isSummonRightAvailable: controller.isSummonRightAvailable && controller.allowsWindowAlternateAction(item),
             onSelect: { activate(.window(item.id)) },
-            shortcutHint: topHitShortcut(.window(item.id))
+            shortcutHint: topHitShortcut(.window(item.id)),
+            shortcuts: controller.shortcuts
         )
         .id(CommandPaletteSelectionID.window(item.id))
     }
@@ -188,6 +188,7 @@ struct CommandPaletteUnifiedResultsView: View {
             symbolName: "app.fill",
             image: icons.applicationIcon(for: item, points: Self.iconPoints, scale: scale)
         )
+        .accessibilityHint("Opens the application")
         .task(id: item.id) {
             icons.loadApplicationIcon(for: item, points: Self.iconPoints, scale: scale)
         }
@@ -201,6 +202,10 @@ struct CommandPaletteUnifiedResultsView: View {
             subtitle: item.fileURL.deletingLastPathComponent().path,
             symbolName: item.isDirectory ? "folder.fill" : "doc.fill",
             image: icons.fileThumbnail(for: item, points: Self.iconPoints, scale: scale)
+        )
+        .accessibilityHint(
+            item
+                .isDirectory ? String(localized: "Opens the folder") : String(localized: "Opens the file")
         )
         .task(id: item.id) {
             icons.loadFileThumbnail(for: item, points: Self.iconPoints, scale: scale)
@@ -252,7 +257,6 @@ struct CommandPaletteUnifiedResultsView: View {
             .modifier(CommandPaletteResultRowStyle(isSelected: isSelected))
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
         .accessibilityValue(CommandPalettePresentation.accessibilityValue(
             subtitle ?? "",
@@ -281,6 +285,7 @@ struct CommandPaletteUnifiedResultsView: View {
             .modifier(CommandPaletteResultRowStyle(isSelected: isSelected))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(String(localized: "Show all in \(mode.localizedDisplayName)"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .id(id)
     }

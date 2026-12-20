@@ -228,8 +228,13 @@ final class StatusBarController: NSObject {
             Self.statusButtonAccessibilityValue(
                 workspaceLabel: workspaceLabel,
                 focusedAppName: summary?.focusedAppName,
-                isRecording: controller?.isTraceCaptureActive == true,
+                recording: controller?.traceCaptureStatus.profile,
                 isSecureInputActive: controller?.isSecureInputIndicated == true,
+                inputUnavailable: controller?.inputTapIssue != nil,
+                modeTitle: Self.keyboardModeTitle(
+                    controller?.keyboardModeKind ?? .normal,
+                    name: controller?.keyboardModeName
+                ),
                 layout: layout,
                 pills: pills
             )

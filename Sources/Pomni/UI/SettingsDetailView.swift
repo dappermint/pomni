@@ -26,8 +26,18 @@ struct SettingsDetailView: View {
                 GeometryReader { geometry in
                     contentView
                         .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
-                        .onChange(of: navigation.route, initial: true) { _, route in
-                            if let anchor = route.anchor { proxy.scrollTo(anchor, anchor: .top) }
+                        .onChange(
+                            of: navigation.searchText.isEmpty ? navigation.route : nil,
+                            initial: true
+                        ) { _, route in
+                            guard let route, let anchor = route.anchor else { return }
+                            if route.section == .bar, !settings.workspaceBar.enabled,
+                               anchor != "Excluded Apps", anchor != "Icon Overrides"
+                            {
+                                proxy.scrollTo("Enable Workspace Bar", anchor: .top)
+                            } else {
+                                proxy.scrollTo(anchor, anchor: .top)
+                            }
                         }
                 }
             }

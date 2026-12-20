@@ -26,7 +26,6 @@ for pt in 16 32 128 256 512; do
 done
 iconutil -c icns "$work/AppIcon.iconset" -o Resources/AppIcon.icns
 
-rsvg-convert -f pdf "$brand/launch.svg" -o "$native/PomniLaunchLockup.pdf"
 rsvg-convert -f pdf "$brand/status.svg" -o "$native/PomniStatusTemplate.pdf"
 cp "$brand/status.svg" "$public/safari-pinned-tab.svg"
 magick "$brand/pomni.png" -resize 256 -strip website/src/assets/brand/pomni.png

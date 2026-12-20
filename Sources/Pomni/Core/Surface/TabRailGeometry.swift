@@ -10,11 +10,9 @@ enum TabRailMetrics {
     static let trackCornerRadius: CGFloat = 5
     static let segmentCornerRadius: CGFloat = 2.5
     static let preferredSegmentHeight: CGFloat = 28
-    static let minimumSegmentHeight: CGFloat = 2
     static let preferredSegmentGap: CGFloat = 4
-    static let minimumSegmentGap: CGFloat = 0
     static let minVisibleIntersection: CGFloat = 10
-    static let minimumRailHeight: CGFloat = 8
+    static let minimumHitHeight: CGFloat = 20
     static let segmentWidth: CGFloat = 3
     static let segmentVerticalInset: CGFloat = 2
     static let trackEndInset: CGFloat = 6
@@ -92,27 +90,26 @@ struct TabRailLayout: Equatable {
         self.items = items
     }
 
-    init(tabCount: Int, bounds: CGRect, activeVisualIndex: Int = 0, scale: CGFloat = 2) {
+    init(tabCount: Int, bounds: CGRect, activeVisualIndex: Int = 0, scale: CGFloat = 2, firstVisibleIndex: Int? = nil) {
         guard tabCount > 0,
               bounds.width > 0,
-              bounds.height >= TabRailMetrics.minimumRailHeight
+              bounds.height >= TabRailMetrics.minimumHitHeight
         else {
             self = .empty
             return
         }
 
-        let segmentGap = Self.segmentGap(tabCount: tabCount, availableHeight: bounds.height)
-        let segmentHeight = Self.segmentHeight(
-            tabCount: tabCount,
-            availableHeight: bounds.height,
-            segmentGap: segmentGap
-        )
-        guard segmentHeight > 0 else {
-            self = .empty
+        let totalHeight = Self.preferredHeight(tabCount: tabCount)
+        let active = min(max(0, activeVisualIndex), tabCount - 1)
+        if bounds.height < totalHeight {
+            self = Self.scrollableLayout(
+                tabCount: tabCount, bounds: bounds, active: active, firstVisibleIndex: firstVisibleIndex
+            )
             return
         }
 
-        let totalHeight = Self.totalHeight(tabCount: tabCount, segmentHeight: segmentHeight, segmentGap: segmentGap)
+        let segmentGap = TabRailMetrics.preferredSegmentGap
+        let segmentHeight = TabRailMetrics.preferredSegmentHeight
         let railY = bounds.minY + max(0, (bounds.height - totalHeight) / 2)
         let railRect = CGRect(x: bounds.minX, y: railY, width: bounds.width, height: min(bounds.height, totalHeight))
         let sourceBarRect = Self.visualRailRect(in: railRect)
@@ -144,9 +141,37 @@ struct TabRailLayout: Equatable {
             items: items,
             railRect: railRect,
             sourceBarRect: sourceBarRect,
-            activeVisualIndex: min(max(0, activeVisualIndex), tabCount - 1),
+            activeVisualIndex: active,
             scale: scale
         )
+    }
+
+    private static func scrollableLayout(
+        tabCount: Int, bounds: CGRect, active: Int, firstVisibleIndex: Int?
+    ) -> Self {
+        // Keep the targets fixed as selection moves through a short rail.
+        let count = min(tabCount, Int(bounds.height / TabRailMetrics.minimumHitHeight))
+        let first = min(max(0, firstVisibleIndex ?? (active - count / 2)), tabCount - count)
+        let height = bounds.height / CGFloat(count)
+        let bar = Self.visualRailRect(in: bounds)
+        let items = (0 ..< count).map { offset in
+            let index = first + offset
+            let hit = CGRect(
+                x: bounds.minX,
+                y: bounds.maxY - CGFloat(offset + 1) * height,
+                width: bounds.width,
+                height: height
+            )
+            let markerHeight = (height - 8) * (index == active ? 1 : TabRailSegmentGeometry.inactiveHeightRatio)
+            let marker = CGRect(
+                x: bar.midX - TabRailMetrics.segmentWidth / 2,
+                y: hit.midY - markerHeight / 2,
+                width: TabRailMetrics.segmentWidth,
+                height: markerHeight
+            )
+            return Item(visualIndex: index, hitRect: hit, pillRect: marker)
+        }
+        return Self(railRect: bounds, barRect: bar, items: items)
     }
 
     private static func packedLayout(
@@ -188,18 +213,8 @@ struct TabRailLayout: Equatable {
     }
 
     static func fittedHeight(tabCount: Int, availableHeight: CGFloat) -> CGFloat {
-        guard tabCount > 0, availableHeight >= TabRailMetrics.minimumRailHeight else { return 0 }
-        let segmentGap = segmentGap(tabCount: tabCount, availableHeight: availableHeight)
-        let segmentHeight = segmentHeight(
-            tabCount: tabCount,
-            availableHeight: availableHeight,
-            segmentGap: segmentGap
-        )
-        guard segmentHeight >= TabRailMetrics.minimumSegmentHeight else { return 0 }
-        return min(
-            availableHeight,
-            totalHeight(tabCount: tabCount, segmentHeight: segmentHeight, segmentGap: segmentGap)
-        )
+        guard tabCount > 0, availableHeight >= TabRailMetrics.minimumHitHeight else { return 0 }
+        return min(availableHeight, preferredHeight(tabCount: tabCount))
     }
 
     static func visualRailRect(in bounds: CGRect) -> CGRect {
@@ -211,36 +226,8 @@ struct TabRailLayout: Equatable {
         )
     }
 
-    private static func totalHeight(tabCount: Int, segmentHeight: CGFloat, segmentGap: CGFloat) -> CGFloat {
-        CGFloat(tabCount) * segmentHeight + CGFloat(max(0, tabCount - 1)) * segmentGap
-    }
-
-    private static func segmentGap(tabCount: Int, availableHeight: CGFloat) -> CGFloat {
-        guard tabCount > 1 else { return 0 }
-        let preferredHeight = totalHeight(
-            tabCount: tabCount,
-            segmentHeight: TabRailMetrics.preferredSegmentHeight,
-            segmentGap: TabRailMetrics.preferredSegmentGap
-        )
-        guard preferredHeight > availableHeight else {
-            return TabRailMetrics.preferredSegmentGap
-        }
-        let scale = max(0, availableHeight / preferredHeight)
-        return max(
-            TabRailMetrics.minimumSegmentGap,
-            min(TabRailMetrics.preferredSegmentGap, TabRailMetrics.preferredSegmentGap * scale)
-        )
-    }
-
-    private static func segmentHeight(
-        tabCount: Int,
-        availableHeight: CGFloat,
-        segmentGap: CGFloat
-    ) -> CGFloat {
-        let totalGapHeight = CGFloat(max(0, tabCount - 1)) * segmentGap
-        let availableForSegments = max(0, availableHeight - totalGapHeight)
-        let fitHeight = availableForSegments / CGFloat(tabCount)
-        guard fitHeight >= TabRailMetrics.minimumSegmentHeight else { return 0 }
-        return min(TabRailMetrics.preferredSegmentHeight, fitHeight)
+    private static func preferredHeight(tabCount: Int) -> CGFloat {
+        CGFloat(tabCount) * TabRailMetrics.preferredSegmentHeight
+            + CGFloat(max(0, tabCount - 1)) * TabRailMetrics.preferredSegmentGap
     }
 }

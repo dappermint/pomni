@@ -230,10 +230,6 @@ struct OverviewLayout {
     }
 
     func windowAt(point: CGPoint) -> OverviewWindowItem? {
-        windowHit(at: point)?.window
-    }
-
-    func windowHit(at point: CGPoint) -> WindowHit? {
         let adjustedPoint = CGPoint(x: point.x, y: point.y + scrollOffset)
         for section in workspaceSections {
             for window in section.windows.reversed()
@@ -241,10 +237,7 @@ struct OverviewLayout {
             {
                 let clip = section.clipFrame(for: window)
                 if clip.isEmpty || clip.contains(adjustedPoint), window.overviewFrame.contains(adjustedPoint) {
-                    return WindowHit(
-                        window: window,
-                        isCloseButton: window.closeButtonFrame.contains(adjustedPoint)
-                    )
+                    return window
                 }
             }
         }

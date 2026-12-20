@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import Accessibility
 import AppKit
 import SwiftUI
 
@@ -26,6 +27,9 @@ final class InputTapNotice {
         let show = panel == nil
         let panel = panel ?? NoticePanel(contentRect: .zero, registry: registry, surfaceID: surfaceID)
         self.panel = panel
+        let issue = DiagnosticsIssue(kind: .inputTapUnavailable(failure))
+        panel.identifier = NSUserInterfaceItemIdentifier(issue.id)
+        panel.title = issue.localizedTitle
         let view = InputTapNoticeView(
             failure: failure,
             retry: { [weak controller] in controller?.retryInputTaps() },
@@ -43,7 +47,12 @@ final class InputTapNotice {
                 display: true
             )
         }
-        if show { panel.orderFrontRegardless() }
+        if show {
+            panel.orderFrontRegardless()
+            AccessibilityNotification.Announcement(
+                "\(failure.message) Open Troubleshooting in Pomni Settings to try again."
+            ).post()
+        }
     }
 
     private func close() {
@@ -76,7 +85,7 @@ private struct InputTapNoticeView: View {
                 .foregroundStyle(.secondary)
             HStack {
                 Button("Try Again", action: retry)
-                Button("Diagnostics…", action: diagnostics)
+                Button("Troubleshooting…", action: diagnostics)
                 if let url = failure.missingPermission?.settingsURL {
                     Button("Open Settings") { NSWorkspace.shared.open(url) }
                 } else {
@@ -85,6 +94,7 @@ private struct InputTapNoticeView: View {
                     }
                 }
             }
+            .controlSize(.small)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(16)

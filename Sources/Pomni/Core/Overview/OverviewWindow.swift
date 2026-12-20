@@ -6,7 +6,7 @@ import Foundation
 
 @MainActor
 final class OverviewWindow: NSPanel {
-    private let overlayView: OverviewView
+    let overlayView: OverviewView
     private let monitor: Monitor
 
     var monitorId: Monitor.ID {
@@ -21,7 +21,7 @@ final class OverviewWindow: NSPanel {
     var onWindowClosed: ((Monitor.ID, WindowHandle) -> Void)?
     var onNewWorkspace: ((Monitor.ID) -> Void)?
     var onTabSelected: ((Monitor.ID, WindowHandle) -> Void)?
-    var onClearSearch: ((Monitor.ID) -> Void)?
+    var onSearchChanged: ((Monitor.ID, String) -> Void)?
     var isTabPickerOpen: Bool {
         overlayView.isTabPickerOpen
     }
@@ -137,9 +137,9 @@ final class OverviewWindow: NSPanel {
     }
 
     private func bindRibbonEvents() {
-        overlayView.onClearSearch = { [weak self] in
+        overlayView.onSearchChanged = { [weak self] query in
             guard let self else { return }
-            self.onClearSearch?(self.monitor.id)
+            self.onSearchChanged?(self.monitor.id, query)
         }
         overlayView.onNewWorkspace = { [weak self] in
             guard let self else { return }

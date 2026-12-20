@@ -662,7 +662,10 @@ final class DwindleWindowCloseFocusRecoveryTests: XCTestCase {
 
     private static func settleClose(_ fixture: Fixture, confirmRecovery: Bool = true) async {
         let controller = fixture.controller
-        await controller.axEventHandler.awaitPendingManagedReplacementBursts(for: [fixture.closingToken.pid])
+        // Deliver the grace-period callback after both events, preserving their order.
+        controller.axEventHandler.flushManagedReplacementBurst(
+            for: .init(pid: fixture.closingToken.pid, workspaceId: fixture.localWorkspaceId)
+        )
         await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
         guard confirmRecovery else { return }
         guard let request = controller.intentLedger.activeManagedRequest else {

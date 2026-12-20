@@ -5,52 +5,46 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class UpdateWindowController: UpdateWindowControlling {
+final class UpdateWindowController: NSObject, UpdateWindowControlling, NSWindowDelegate {
     static let shared = UpdateWindowController()
 
-    var onWindowClosedWithoutAction: (() -> Void)?
-
     private let presenter = HostedWindowPresenter()
-    private var actionHandledOnClose = false
+    private weak var progress: UpdateProgress?
 
     func show(configuration: UpdatePopupConfiguration) {
-        actionHandledOnClose = false
+        progress = configuration.progress
+        let popup = UpdatePopupView(configuration: configuration) { [weak self] busy in
+            self?.presenter.window?.standardWindowButton(.closeButton)?.isEnabled = !busy
+        }
         if let window = presenter.window,
            let hosting = window.contentViewController as? NSHostingController<UpdatePopupView>
         {
-            hosting.rootView = UpdatePopupView(configuration: configuration)
+            hosting.rootView = popup
             centerOnMouseScreen(window)
         }
 
         presenter.present(
-            title: "Update Available",
+            title: "Pomni Update",
             styleMask: [.titled, .closable, .fullSizeContentView],
             contentSize: UpdatePopupView.size,
             minSize: NSSize(width: 620, height: 460),
             center: centerOnMouseScreen,
             configure: { window in
+                window.delegate = self
                 window.titlebarAppearsTransparent = true
                 window.titleVisibility = .hidden
                 window.collectionBehavior = [.moveToActiveSpace]
             },
-            onWillClose: { [weak self] in
-                guard let self else { return }
-                let shouldNotify = !actionHandledOnClose
-                actionHandledOnClose = false
-                if shouldNotify {
-                    onWindowClosedWithoutAction?()
-                }
-            },
-            content: {
-                UpdatePopupView(configuration: configuration)
-            }
+            content: { popup }
         )
     }
 
-    func close(markingActionHandled: Bool) {
-        if markingActionHandled {
-            actionHandledOnClose = true
-        }
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        progress?.isBusy != true
+    }
+
+    func close() {
+        guard progress?.isBusy != true else { return }
         presenter.close()
     }
 
@@ -75,6 +69,7 @@ struct UpdatePopupView: View {
 
     let configuration: UpdatePopupConfiguration
 
+    var onBusyChanged: (Bool) -> Void = { _ in }
     @State private var copiedCommand = false
 
     var body: some View {
@@ -87,15 +82,19 @@ struct UpdatePopupView: View {
         .padding(Self.contentPadding)
         .frame(width: Self.size.width, height: Self.size.height)
         .background(.ultraThinMaterial)
+        .onChange(of: configuration.progress.isBusy) { _, busy in onBusyChanged(busy) }
     }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: "arrow.down.circle.fill")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(.tint)
-                Text("Pomni Update Available")
+                Image(
+                    systemName: configuration.progress
+                        .phase == .installed ? "checkmark.circle.fill" : "arrow.down.circle.fill"
+                )
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundStyle(.tint)
+                Text(configuration.progress.phase == .installed ? "Pomni Update Installed" : "Pomni Update Available")
                     .font(.system(size: 28, weight: .bold))
             }
 
@@ -118,7 +117,7 @@ struct UpdatePopupView: View {
                 versionCard(label: "Current", value: configuration.currentVersion)
                 versionCard(label: "Latest", value: configuration.latestVersion)
             }
-            commandChip
+            if configuration.progress.phase == .available { commandChip }
         }
     }
 
@@ -188,17 +187,20 @@ struct UpdatePopupView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 12) {
             Group {
-                if configuration.installUpdate == nil {
-                    Text(
-                        "Updates stay manual. Pomni can open the release page or copy the Homebrew upgrade command for you."
-                    )
-                } else {
-                    Text(
-                        "Install and Relaunch downloads this release from GitHub, checks its signature, replaces this copy of Pomni and relaunches it."
-                    )
+                switch configuration.progress.phase {
+                case .available:
+                    if configuration.installUpdate == nil {
+                        Text("Open the release page or copy the Homebrew command to update Pomni.")
+                    } else {
+                        Text("Pomni will verify and install this release. You can choose when to restart.")
+                    }
+                case .downloading: Text("Downloading update…")
+                case .cancelling: Text("Cancelling download…")
+                case .installing: Text("Verifying and installing update…")
+                case .installed: Text("Restart Pomni to use the new version.")
                 }
             }
-            .font(.system(size: 12))
+            .font(.callout)
             .foregroundStyle(.secondary)
 
             UpdatePopupActions(configuration: configuration)
@@ -208,30 +210,45 @@ struct UpdatePopupView: View {
 
 struct UpdatePopupActions: View {
     let configuration: UpdatePopupConfiguration
-    @State private var installing = false
 
     var body: some View {
         HStack(spacing: 10) {
-            Button("Skip This Version", action: configuration.skipThisVersion)
-                .buttonStyle(.omniGlass)
-
-            Button("Not Now", action: configuration.notNow)
-                .keyboardShortcut(.cancelAction)
-                .buttonStyle(.omniGlass)
-
-            Spacer()
-
-            Button("Open Release Page", action: configuration.openReleasePage)
-                .buttonStyle(configuration.installUpdate == nil ? .omniGlassProminent : .omniGlass)
-
-            if let installUpdate = configuration.installUpdate {
-                Button(installing ? "Installing…" : "Install and Relaunch") {
-                    installing = true
-                    installUpdate()
+            switch configuration.progress.phase {
+            case .available:
+                Button("Skip This Version", action: configuration.skipThisVersion)
+                Button("Not Now", action: configuration.notNow)
+                    .keyboardShortcut(.cancelAction)
+                Spacer()
+                Button("Open Release Page", action: configuration.openReleasePage)
+                    .buttonStyle(configuration.installUpdate == nil ? .omniGlassProminent : .omniGlass)
+                if let installUpdate = configuration.installUpdate {
+                    Button("Install Update", action: installUpdate)
+                        .buttonStyle(.omniGlassProminent)
                 }
-                .disabled(installing)
-                .buttonStyle(.omniGlassProminent)
+            case .downloading:
+                if let download = configuration.progress.download {
+                    ProgressView(download)
+                        .accessibilityLabel("Downloading update")
+                } else {
+                    ProgressView().accessibilityLabel("Starting download")
+                }
+                Button("Cancel Download", action: configuration.cancelDownload)
+                    .keyboardShortcut(.cancelAction)
+            case .cancelling,
+                 .installing:
+                ProgressView().accessibilityLabel(
+                    configuration.progress.phase == .cancelling
+                        ? "Cancelling download" : "Verifying and installing update"
+                )
+            case .installed:
+                Spacer()
+                Button("Later", action: configuration.notNow)
+                    .keyboardShortcut(.cancelAction)
+                Button("Restart Now", action: configuration.restartNow)
+                    .buttonStyle(.omniGlassProminent)
             }
         }
+        .buttonStyle(.omniGlass)
+        .progressViewStyle(.linear)
     }
 }

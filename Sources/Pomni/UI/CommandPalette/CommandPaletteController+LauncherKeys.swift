@@ -13,6 +13,7 @@ extension CommandPaletteController {
             clearLauncherChip()
         case kVK_Escape where isLauncherPreviewVisible:
             isLauncherPreviewVisible = false
+            presentation.focusSearchField()
         case kVK_LeftArrow where launcherResultsFocused:
             moveLauncherSelection(horizontal: -1, vertical: 0)
         case kVK_RightArrow where launcherResultsFocused:

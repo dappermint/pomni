@@ -43,6 +43,22 @@ final class SettingsNavigationTests: XCTestCase {
         XCTAssertTrue(
             SettingsSearchIndex.results(for: "Show Results on Open").contains { $0.route.section == .commandPalette }
         )
+        for query in ["Delete Workspace", "Display Name", "Home Monitor", "Home Display"] {
+            let result = try XCTUnwrap(SettingsSearchIndex.results(for: query).first, query)
+            XCTAssertEqual(result.route, SettingsRoute(section: .workspaces, anchor: "Workspace Configurations"))
+        }
+        let destinations: [(String, SettingsSection, String)] = [
+            ("Monitor Setup", .monitors, "Display Setup"),
+            ("Request Permission", .hotkeys, "Input Monitoring"),
+            ("Reset Hotkeys", .hotkeys, "Reset to Defaults"),
+            ("Review Summary", .diagnostics, "Saved Diagnostics")
+        ]
+        for (query, section, anchor) in destinations {
+            let route = SettingsRoute(section: section, anchor: anchor)
+            XCTAssertTrue(SettingsSearchIndex.results(for: query).contains { $0.route == route }, query)
+        }
+        let transientTitles = ["Cancel", "OK", "Reset Hotkeys", "Request Permission", "Copy File", "Reveal"]
+        XCTAssertFalse(SettingsSearchIndex.entries.contains { transientTitles.contains($0.title) })
         XCTAssertTrue(SettingsSearchIndex.results(for: "zqvnomatch").isEmpty)
         XCTAssertTrue(SettingsSearchIndex.results(for: "  ").isEmpty)
     }
@@ -50,7 +66,7 @@ final class SettingsNavigationTests: XCTestCase {
     func testDirtyRuleBlocksNavigationAndCancelKeepsTheDraft() {
         let navigation = SettingsNavigationModel()
         navigation.section = .appRules
-        navigation.ruleEditorState.isDirty = true
+        navigation.ruleEditorState.edit = .init(draft: AppRuleDraft(), adding: false)
         navigation.searchText = "widgets"
         let requested = SettingsRoute(section: .bar, itemID: "clock")
         navigation.request(requested)
@@ -66,10 +82,10 @@ final class SettingsNavigationTests: XCTestCase {
     func testDiscardNavigatesToTheExactRequestedControl() {
         let navigation = SettingsNavigationModel()
         navigation.section = .appRules
-        navigation.ruleEditorState.isDirty = true
+        navigation.ruleEditorState.edit = .init(draft: AppRuleDraft(), adding: false)
         let requested = SettingsRoute(section: .layouts, tab: "niri", anchor: "Resize Increment")
         navigation.request(requested)
-        navigation.discardAndNavigate()
+        navigation.finishPendingNavigation()
         XCTAssertEqual(navigation.route, requested)
         XCTAssertFalse(navigation.ruleEditorState.isDirty)
         XCTAssertNil(navigation.pendingRoute)
@@ -78,7 +94,7 @@ final class SettingsNavigationTests: XCTestCase {
     func testRuleCreationWaitsForDiscardApproval() {
         let navigation = SettingsNavigationModel()
         navigation.section = .appRules
-        navigation.ruleEditorState.isDirty = true
+        navigation.ruleEditorState.edit = .init(draft: AppRuleDraft(), adding: false)
         let draft = AppRuleDraft()
         navigation.presentRuleDraft(draft)
         XCTAssertNil(navigation.ruleEditorState.requestedDraft)
@@ -86,7 +102,7 @@ final class SettingsNavigationTests: XCTestCase {
         XCTAssertNil(navigation.ruleEditorState.requestedDraft)
         XCTAssertTrue(navigation.ruleEditorState.isDirty)
         navigation.presentRuleDraft(draft)
-        navigation.discardAndNavigate()
+        navigation.finishPendingNavigation()
         XCTAssertEqual(navigation.ruleEditorState.requestedDraft?.id, draft.id)
         XCTAssertFalse(navigation.ruleEditorState.isDirty)
     }
@@ -94,11 +110,11 @@ final class SettingsNavigationTests: XCTestCase {
     func testCanceledMonitorSetupDoesNotAppearOnALaterDisplayVisit() {
         let navigation = SettingsNavigationModel()
         navigation.section = .appRules
-        navigation.ruleEditorState.isDirty = true
+        navigation.ruleEditorState.edit = .init(draft: AppRuleDraft(), adding: false)
         navigation.requestMonitorSetupPresentation()
         XCTAssertFalse(navigation.consumeMonitorSetupPresentationRequest())
         navigation.cancelNavigation()
-        navigation.ruleEditorState.isDirty = false
+        navigation.ruleEditorState.edit = nil
         navigation.section = .monitors
         XCTAssertFalse(navigation.consumeMonitorSetupPresentationRequest())
     }
@@ -141,10 +157,10 @@ final class SettingsNavigationTests: XCTestCase {
     func testDismissingTheRuleDiscardPromptAfterMonitorNavigationKeepsSetupArmed() {
         let navigation = SettingsNavigationModel()
         navigation.section = .appRules
-        navigation.ruleEditorState.isDirty = true
+        navigation.ruleEditorState.edit = .init(draft: AppRuleDraft(), adding: false)
         navigation.requestMonitorSetupPresentation()
         XCTAssertEqual(navigation.pendingRoute, SettingsRoute(section: .monitors))
-        navigation.discardAndNavigate()
+        navigation.finishPendingNavigation()
         XCTAssertEqual(navigation.section, .monitors)
         XCTAssertTrue(navigation.hasPendingMonitorSetupPresentation)
         navigation.cancelNavigation()

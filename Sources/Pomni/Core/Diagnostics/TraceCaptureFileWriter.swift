@@ -207,6 +207,7 @@ actor TraceCaptureFileWriter {
         try writeAtomically(to: url, temporaryPrefix: ".pomni-performance-") { sink in
             let writer = BoundedTraceWriter(sink: sink, reservedTailBytes: 0)
             _ = writer.appendLine("== Pomni Performance Capture ==")
+            _ = writer.appendLine(DiagnosticsSummary.performance(processResourceDelta).header)
             _ = writer.appendLine("startedAt=\(session.startedAt.ISO8601Format())")
             _ = writer.appendLine("endedAt=\(endedAt.ISO8601Format())")
             _ = writer.appendLine("scope=Pomni process CPU; WindowServer and GPU require external profiling")

@@ -7,7 +7,7 @@ Pomni manages windows, workspaces and displays. PomniShell shows and controls th
 | Area | Decision | Effect |
 | --- | --- | --- |
 | Themes | Keep Pomni's own palettes. Remove the template engine, file writers and reload commands for Ghostty, kitty and Neovim. | Pomni leaves existing files alone. Old `appTheming` values survive unrelated settings edits. See [configuration](configuration.md). |
-| Credits | Keep [upstream credits](upstream-credits.md) in the repository and on the website. | The app drops the scrolling gallery and 37 images. Its Swift package includes two PDFs and the kitty helper. |
+| Credits | Keep [upstream credits](upstream-credits.md) in the repository and on the website. | The app drops the scrolling gallery and 37 images. The launch overlay and its artwork are gone. SwiftPM bundles the status item PDF and kitty helper. |
 | Release packaging | Strip local symbols and debugging information from the app and CLI copies before signing. | Developers keep the original build products and debug symbols. Keep matching symbols when distributing a build for crash reports. |
 | Startup | Create the drop-down terminal on first use. Compute the executable hash when a client requests the version. | First use pays the initialisation cost. The default build still links GhosttyKit. |
 | PomniShell | Combine the readings requested by bar layouts and open popovers across displays. Tick clocks by the minute unless their format needs seconds. | Closing a drawer stops sampling metrics only it requested. A visible graph keeps its history when other readings change. |
@@ -37,7 +37,7 @@ A large directory identifies a maintenance cost. To decide whether a feature cos
 | --- | ---: | ---: | ---: | ---: |
 | OmniWM base `bd1c0fa01` | 2,503 | 20,360,641 | 2,151 | 14,209,957 |
 | Pomni before this pass `018b40e4a` | 1,618 | 13,091,583 | 1,574 | 9,991,738 |
-| Pomni after this pass | 1,549 | 10,489,720 | 1,542 | 9,816,197 |
+| Pomni after the first pass `d8ae6557d` | 1,549 | 10,489,720 | 1,542 | 9,816,197 |
 
 This pass removed a net 4,732 Swift lines from `Sources`, leaving 257,210. Most of the reduction in source-tree bytes came from images. The earlier fork accounts for the rest of the difference from OmniWM.
 

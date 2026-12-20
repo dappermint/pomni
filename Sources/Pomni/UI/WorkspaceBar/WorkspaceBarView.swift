@@ -114,7 +114,7 @@ private struct WorkspaceBarContentView: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     private var itemHeight: CGFloat {
-        max(16, snapshot.barHeight - 4)
+        max(20, snapshot.barHeight - 4)
     }
 
     private var icons: WorkspaceBarIconMetrics {
@@ -161,8 +161,8 @@ private struct WorkspaceBarContentView: View {
         .padding(snapshot.orientation.isVertical ? .vertical : .horizontal, 4)
         .frame(maxWidth: snapshot.backgroundStyle == .solidBlack ? .infinity : nil, alignment: .leading)
         .frame(
-            width: snapshot.orientation.isVertical ? itemHeight + 4 : nil,
-            height: snapshot.orientation.isVertical ? nil : itemHeight + 4
+            width: snapshot.orientation.isVertical ? snapshot.barHeight : nil,
+            height: snapshot.orientation.isVertical ? nil : snapshot.barHeight
         )
         .background {
             if snapshot.backgroundStyle == .solidBlack {

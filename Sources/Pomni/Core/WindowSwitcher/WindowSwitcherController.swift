@@ -18,8 +18,6 @@ final class WindowSwitcherController {
     private let panel: WindowSwitcherPanel
     private let capture: OverviewThumbnailCapture
     private var previews = WindowSwitcherPreviews()
-    private var previewHandles: [WindowHandle] = []
-    private var isReconcilingPreviews = false
     private var items: [WindowSwitcherItem] = []
     private var selection = WindowSwitcherSelection()
     private var workspaceId: WorkspaceDescriptor.ID?
@@ -51,7 +49,8 @@ final class WindowSwitcherController {
             panel.updatePreview(previews.preview(for: handle, candidate: frame), for: handle)
         }
         capture.onReadinessChange = { [weak self] in
-            self?.presentWhenReady()
+            guard let self, isVisible else { return }
+            panel.setCapturePending(capture.hasPendingFirstFrames)
         }
         panel.onSelect = { [weak self] token in
             self?.selection.select(token)
@@ -108,7 +107,6 @@ final class WindowSwitcherController {
         }
         items.removeAll()
         previews.removeAll()
-        previewHandles.removeAll()
         selection = WindowSwitcherSelection()
         guard isVisible else { return }
         isVisible = false
@@ -281,12 +279,7 @@ extension WindowSwitcherController {
 
     private func captureVisibleItems(_ displayed: [WindowSwitcherItem]) {
         guard isVisible, let controller else { return }
-        previewHandles = displayed.filter { !$0.isMinimized }.map(\.handle)
-        isReconcilingPreviews = true
-        defer {
-            isReconcilingPreviews = false
-            presentWhenReady()
-        }
+        defer { panel.setCapturePending(capture.hasPendingFirstFrames) }
         guard ScreenCapturePermissionMonitor.shared.isGranted else {
             previews.removeAll()
             capture.clear()
@@ -311,14 +304,6 @@ extension WindowSwitcherController {
         )
     }
 
-    private func presentWhenReady() {
-        guard isVisible, !isReconcilingPreviews else { return }
-        let pending = capture.hasPendingFirstFrames
-        panel.setCapturePending(pending)
-        guard previews.isReady(for: previewHandles) || !pending else { return }
-        panel.present()
-    }
-
     func refreshWindows() {
         guard isVisible else { return }
         reconcileItems()
@@ -327,7 +312,8 @@ extension WindowSwitcherController {
 
     private func close(_ token: WindowToken) {
         guard isVisible, let controller,
-              let target = scopedItems().first(where: { $0.handle.id == token })
+              let target = scopedItems().first(where: { $0.handle.id == token }),
+              panel.isShowing(target.handle)
         else { return }
         selection.select(token)
         render()

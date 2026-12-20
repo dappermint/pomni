@@ -9,10 +9,10 @@ import XCTest
 final class WorkspaceMonitorHotkeyCommandTests: XCTestCase {
     func testDirectionalWorkspaceMoveActionsAreRegistered() throws {
         let cases: [(direction: Direction, id: String, title: String)] = [
-            (.left, "moveWorkspaceToMonitor.left", "Move Workspace to Monitor on Left"),
-            (.right, "moveWorkspaceToMonitor.right", "Move Workspace to Monitor on Right"),
-            (.up, "moveWorkspaceToMonitor.up", "Move Workspace to Monitor Above"),
-            (.down, "moveWorkspaceToMonitor.down", "Move Workspace to Monitor Below")
+            (.left, "moveWorkspaceToMonitor.left", "Move Workspace to Display on Left"),
+            (.right, "moveWorkspaceToMonitor.right", "Move Workspace to Display on Right"),
+            (.up, "moveWorkspaceToMonitor.up", "Move Workspace to Display Above"),
+            (.down, "moveWorkspaceToMonitor.down", "Move Workspace to Display Below")
         ]
 
         for entry in cases {
@@ -74,10 +74,10 @@ final class WorkspaceMonitorHotkeyCommandTests: XCTestCase {
 
     func testDirectionalWindowMoveActionsAreRegistered() throws {
         let cases: [(direction: Direction, id: String, title: String)] = [
-            (.left, "moveWindowToMonitor.left", "Move Focused Window to Monitor on Left"),
-            (.right, "moveWindowToMonitor.right", "Move Focused Window to Monitor on Right"),
-            (.up, "moveWindowToMonitor.up", "Move Focused Window to Monitor Above"),
-            (.down, "moveWindowToMonitor.down", "Move Focused Window to Monitor Below")
+            (.left, "moveWindowToMonitor.left", "Move Focused Window to Display on Left"),
+            (.right, "moveWindowToMonitor.right", "Move Focused Window to Display on Right"),
+            (.up, "moveWindowToMonitor.up", "Move Focused Window to Display Above"),
+            (.down, "moveWindowToMonitor.down", "Move Focused Window to Display Below")
         ]
 
         for entry in cases {

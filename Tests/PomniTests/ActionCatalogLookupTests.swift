@@ -49,7 +49,7 @@ final class ActionCatalogLookupTests: XCTestCase {
 
         for expected in [
             "movewindowtomonitor left",
-            "move focused window to monitor on left",
+            "move focused window to display on left",
             "shared",
             "adjacent monitor",
             "send window",
@@ -80,8 +80,8 @@ final class ActionCatalogLookupTests: XCTestCase {
                 .windowMovement(.expelFromColumn),
                 "Push Bottom Window from Focused Column into New Column"
             ),
-            (.monitorFocus(.previous), "Focus Previous Monitor in Order"),
-            (.monitorFocus(.last), "Focus Last Active Monitor"),
+            (.monitorFocus(.previous), "Focus Previous Display in Order"),
+            (.monitorFocus(.last), "Focus Last Active Display"),
             (.fullscreen(.managed), "Toggle Pomni Fullscreen"),
             (.column(.toggleTabbed), "Toggle Tabbed Mode for Focused Column"),
             (.workspace(.moveTo(1)), "Move Focused Window to Workspace 2")

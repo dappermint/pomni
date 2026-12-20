@@ -60,7 +60,7 @@ struct MonitorSetupMouseWarpStep: View {
                     Text(mouseWarpEnabled ? "On" : "Off")
                         .foregroundStyle(.secondary)
                 }
-                Text("Cursor containment and other advanced options remain available in Monitors settings.")
+                Text("Cursor containment and other advanced options remain available in Displays settings.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

@@ -53,7 +53,9 @@ final class KeyboardModeIndicatorPanelTests: XCTestCase {
     }
 
     func testGuideStaysOnItsDisplayUntilTheModeChangesAndHidesOnNormal() {
-        let (indicator, registry) = makeIndicator()
+        let registry = OwnedWindowRegistry(surfaceCoordinator: SurfaceCoordinator())
+        var announcements: [String] = []
+        let indicator = KeyboardModeIndicatorController(ownedWindowRegistry: registry) { announcements.append($0) }
         defer { indicator.destroy() }
 
         indicator.show(kind: .window, guide: guide, monitors: [left, right], interactionMonitorId: left.id)
@@ -67,6 +69,7 @@ final class KeyboardModeIndicatorPanelTests: XCTestCase {
         indicator.show(kind: .normal, guide: [], monitors: [left, right], interactionMonitorId: left.id)
         XCTAssertTrue(registry.visibleWindows(kind: .keyboardModeIndicator).isEmpty)
         XCTAssertEqual(indicator.kind, .normal)
+        XCTAssertEqual(announcements, ["Window mode · Escape exits", "Shortcuts paused", "Normal keyboard mode"])
     }
 
     func testGuideIsCappedAndFitsTheDisplay() {

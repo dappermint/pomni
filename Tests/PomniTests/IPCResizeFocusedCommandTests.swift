@@ -6,10 +6,6 @@ import PomniIPC
 import XCTest
 
 final class IPCResizeFocusedCommandTests: XCTestCase {
-    func testConstructionRejectsMissingArgument() {
-        XCTAssertThrowsError(try IPCCommandRequest(name: .dwindle(.resizeFocused), argumentValues: []))
-    }
-
     func testJSONRoundTrip() throws {
         let original = IPCCommandRequest(.dwindle(.resizeFocused(operation: .shrink)))
         let data = try JSONEncoder().encode(original)

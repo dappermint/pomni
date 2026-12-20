@@ -4,6 +4,6 @@
 
 The name is a nod to the character. This is an independent project. The character and still belong to their respective owners and are separate from the code's GPL licence.
 
-The macOS app uses the square artwork in `Resources/AppIcon.icns`. The launch panel uses [the wordmark](launch.svg). The [small template](status.svg) keeps the silhouette and eyes legible at 14 and 18 points, with macOS supplying the colour.
+The macOS app uses the square artwork in `Resources/AppIcon.icns`. The social preview uses [the wordmark](launch.svg). The [small template](status.svg) keeps the silhouette and eyes legible at 14 and 18 points, with macOS supplying the colour.
 
 Run `./Scripts/generate-brand-assets.sh` from the repository root on macOS with ImageMagick 7, librsvg and `iconutil` on your path. It rebuilds the application icon, bundled PDFs, website assets and social preview from these sources.

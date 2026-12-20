@@ -92,20 +92,69 @@ final class OverviewViewInteractionTests: XCTestCase {
         XCTAssertTrue(surface.recorder.selected.isEmpty)
     }
 
-    func testCloseButtonClosesOnMouseDownWithoutArmingADrag() throws {
+    func testCloseRequiresVisibleButtonAndReleaseOnSameCard() throws {
         let surface = try makeSurface()
         defer { surface.panel.close() }
         let size = OverviewRenderStyle.Metrics.closeButtonSize
         let padding = OverviewRenderStyle.Metrics.closeButtonPadding
         let closeButton = CGPoint(x: cardFrame.maxX - padding - size / 2, y: cardFrame.maxY - padding - size / 2)
 
-        surface.view.mouseDown(with: try mouseEvent(.leftMouseDown, at: closeButton, in: surface.panel))
-        XCTAssertEqual(surface.recorder.closed, [surface.item.handle])
-        surface.view.mouseUp(with: try mouseEvent(.leftMouseUp, at: closeButton, in: surface.panel))
+        let down = try mouseEvent(.leftMouseDown, at: closeButton, in: surface.panel)
+        let up = try mouseEvent(.leftMouseUp, at: closeButton, in: surface.panel)
+        let hover = try mouseEvent(.mouseMoved, at: closeButton, in: surface.panel)
+        surface.view.mouseDown(with: down)
+        surface.view.mouseMoved(with: hover)
+        surface.view.mouseUp(with: up)
+        XCTAssertTrue(surface.recorder.closed.isEmpty)
+        XCTAssertEqual(surface.recorder.selected, [surface.item.handle])
+        surface.recorder.selected.removeAll()
+
+        surface.view.mouseDown(with: down)
+        surface.view.mouseUp(with: try mouseEvent(.leftMouseUp, at: cardInterior, in: surface.panel))
+        surface.view.mouseDown(with: down)
+        surface.view.mouseDragged(with: try mouseEvent(.leftMouseDragged, at: cardInterior, in: surface.panel))
+        surface.view.mouseUp(with: up)
+        surface.view.mouseDown(with: down)
+        XCTAssertTrue(surface.view.cancelPointerInteraction())
+        surface.view.mouseUp(with: up)
+        let layout = surface.view.layout
+        surface.view.mouseDown(with: down)
+        surface.view.updateLayout(.init(), state: .open, searchQuery: "", selectedWindowHandle: nil)
+        surface.view.updateLayout(layout, state: .open, searchQuery: "", selectedWindowHandle: nil)
+        surface.view.updateLayer()
+        surface.view.mouseMoved(with: hover)
+        surface.view.mouseUp(with: up)
+        surface.view.mouseDown(with: down)
+        XCTAssertTrue(surface.recorder.closed.isEmpty)
+        surface.view.mouseUp(with: up)
 
         XCTAssertEqual(surface.recorder.closed, [surface.item.handle])
         XCTAssertTrue(surface.recorder.selected.isEmpty)
         XCTAssertTrue(surface.recorder.dragBegins.isEmpty)
+    }
+
+    func testAccessibleCardsReflectSelectionAndRejectStalePresses() throws {
+        let surface = try makeSurface()
+        defer { surface.panel.close() }
+        let view = surface.view
+        let cards = try XCTUnwrap(view.accessibilityChildren()?.compactMap { $0 as? OverviewAccessibilityElement })
+        let card = try XCTUnwrap(cards.first { $0.target == .window(surface.item.handle) })
+        let workspace = try XCTUnwrap(cards.first { $0.target == .workspace(surface.item.workspaceId) })
+        XCTAssertEqual(card.accessibilityRole(), .button)
+        XCTAssertTrue(card.accessibilityLabel()?.contains("App, Window") == true)
+        XCTAssertEqual(card.accessibilityFrame().size, cardFrame.size)
+        XCTAssertFalse(card.isAccessibilitySelected())
+        view.updateLayout(view.layout, state: .open, searchQuery: "", selectedWindowHandle: surface.item.handle)
+        XCTAssertTrue(card.isAccessibilitySelected())
+        XCTAssertTrue(view.accessibilitySelectedChildren()?.first as? OverviewAccessibilityElement === card)
+        XCTAssertTrue(card.accessibilityPerformPress())
+        XCTAssertEqual(surface.recorder.selected, [surface.item.handle])
+        XCTAssertTrue(workspace.accessibilityLabel()?.contains("current") == true)
+        XCTAssertTrue(workspace.accessibilityPerformPress())
+        XCTAssertEqual(surface.recorder.workspaces, [surface.item.workspaceId])
+        view.updateLayout(.init(), state: .open, searchQuery: "", selectedWindowHandle: nil)
+        XCTAssertFalse(card.accessibilityPerformPress())
+        XCTAssertFalse(workspace.accessibilityPerformPress())
     }
 
     func testRibbonPressActivatesWorkspaceAndOverflowPillPages() throws {
@@ -148,6 +197,40 @@ final class OverviewViewInteractionTests: XCTestCase {
         XCTAssertTrue(surface.recorder.selected.isEmpty)
     }
 
+    func testSearchFieldEditsComposedTextAndKeepsSelectionAcrossLayoutUpdates() throws {
+        let surface = try makeSurface()
+        defer { surface.panel.close() }
+        let view = surface.view
+        var layout = view.layout
+        layout.searchBarFrame = CGRect(x: 200, y: 520, width: 400, height: 44)
+        view.updateLayout(layout, state: .open, searchQuery: "", selectedWindowHandle: nil)
+        var queries: [String] = []
+        view.onSearchChanged = { [weak view] query in
+            queries.append(query)
+            view?.updateLayout(layout, state: .open, searchQuery: query, selectedWindowHandle: nil)
+        }
+        view.mouseDown(with: try mouseEvent(.leftMouseDown, at: CGPoint(x: 210, y: 540), in: surface.panel))
+        XCTAssertEqual(surface.recorder.dismissals, 0)
+        XCTAssertEqual(view.searchField.accessibilityLabel(), "Search windows")
+        let editor = try XCTUnwrap(view.searchField.currentEditor() as? NSTextView)
+        let current = NSRange(location: NSNotFound, length: 0)
+        editor.setMarkedText("na", selectedRange: NSRange(location: 2, length: 0), replacementRange: current)
+        XCTAssertTrue(editor.hasMarkedText())
+        XCTAssertTrue(queries.isEmpty)
+        view.updateLayout(layout, state: .open, searchQuery: "", selectedWindowHandle: nil)
+        XCTAssertTrue(editor.hasMarkedText())
+        editor.insertText("な.🎪", replacementRange: current)
+        XCTAssertEqual(queries.last, "な.🎪")
+        editor.setSelectedRange(NSRange(location: 1, length: 1))
+        view.updateLayout(layout, state: .open, searchQuery: "な.🎪", selectedWindowHandle: nil)
+        XCTAssertEqual(editor.selectedRange(), NSRange(location: 1, length: 1))
+        editor.insertText("_", replacementRange: current)
+        XCTAssertEqual(queries.last, "な_🎪")
+        XCTAssertFalse(view.clearButton.isHidden)
+        view.clearSearch()
+        XCTAssertEqual(queries.last, "")
+    }
+
     func testClearSearchHasItsOwnHitTargetWithoutDismissal() throws {
         let surface = try makeSurface()
         defer { surface.panel.close() }
@@ -155,7 +238,7 @@ final class OverviewViewInteractionTests: XCTestCase {
         layout.searchBarFrame = CGRect(x: 200, y: 520, width: 400, height: 44)
         surface.view.updateLayout(layout, state: .open, searchQuery: "Missing", selectedWindowHandle: nil)
         var cleared = 0
-        surface.view.onClearSearch = { cleared += 1 }
+        surface.view.onSearchChanged = { query in if query.isEmpty { cleared += 1 } }
         let frame = layout.searchClearFrame
         surface.view.mouseDown(with: try mouseEvent(
             .leftMouseDown, at: CGPoint(x: frame.midX, y: frame.midY), in: surface.panel

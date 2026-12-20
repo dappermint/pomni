@@ -128,7 +128,6 @@ final class AppRulesSidebarRowsTests: XCTestCase {
                     autosaveEnabled: false
                 )
                 settings.workspaceBar.enabled = false
-                settings.island.enabled = false
                 settings.animationsEnabled = false
                 settings.hotkeyBindings = []
                 settings.appRules = [AppRule(bundleId: "com.example.Editor", layout: .tile)]

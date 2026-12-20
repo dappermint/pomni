@@ -113,7 +113,7 @@ The **Command Palette** section in **Settings > Keyboard Shortcuts** edits the k
 
 ### Overview shortcuts
 
-The **Overview** section edits the keys used inside Overview. The defaults are `Control + Tab` and `Control + Shift + Tab` to switch displays, `Tab` and `Shift + Tab` to cycle selections, and `Command + W` to close the selected window. The Overview toggle takes precedence if its global chord is also assigned to one of these actions. See [Overview](/features/overview/#finding-and-focusing-windows).
+The **Overview** section edits the keys used inside Overview. The defaults are `Control + Tab` and `Control + Shift + Tab` to switch displays, `Tab` and `Shift + Tab` to cycle selections, and `Command + W` to close the selected window. The Overview toggle takes precedence if its global chord is also assigned to one of these actions. Return accepts the selection. Escape cancels a drag first and otherwise returns to your previous app. See [Overview](/features/overview/#finding-and-focusing-windows).
 
 ## Move Window
 
@@ -127,19 +127,19 @@ The **Overview** section edits the keys used inside Overview. The defaults are `
 
 The pull action treats the focused column as the destination and does nothing when there is no next column. The push action moves the bottom window from the focused column into a new following column. Neither action wraps, and there is no pull-from-previous action.
 
-## Monitor
+## Display
 
 | Action | Default Shortcut | Layout |
 |--------|------------------|--------|
-| Focus Next Monitor in Order | `Control + Command + Tab` | `Shared` |
-| Focus Previous Monitor in Order | `Unassigned` | `Shared` |
-| Focus Last Active Monitor | `` Control + Command + ` `` | `Shared` |
-| Move Workspace to Monitor on Left / Right / Above / Below | `Unassigned` | `Shared` |
-| Move Focused Window to Monitor on Left / Right / Above / Below | `Unassigned` | `Shared` |
+| Focus Next Display in Order | `Control + Command + Tab` | `Shared` |
+| Focus Previous Display in Order | `Unassigned` | `Shared` |
+| Focus Last Active Display | `` Control + Command + ` `` | `Shared` |
+| Move Workspace to Display on Left / Right / Above / Below | `Unassigned` | `Shared` |
+| Move Focused Window to Display on Left / Right / Above / Below | `Unassigned` | `Shared` |
 
-The workspace-to-monitor actions target the active workspace and intentionally use the same temporary runtime override as `pomnictl workspace move-to-monitor --force`. They do not rewrite the workspace's Home Monitor or swap workspaces, and unsafe fullscreen, hidden-app, scratchpad, or focus states still block the move.
+The workspace-to-monitor actions target the active workspace and intentionally use the same temporary runtime override as `pomnictl workspace move-to-monitor --force`. They do not rewrite the workspace's Home Display or swap workspaces, and unsafe fullscreen, hidden-app, scratchpad, or focus states still block the move.
 
-The window-to-monitor actions send the focused window directly to the current workspace on the adjacent routed display, independently of **Move Window Across Monitor at Edge**. They do not wrap when no monitor exists in that direction. **Follow Window to Monitor** controls whether focus follows the window; when it is off, you remain in the source workspace.
+The window-to-monitor actions send the focused window directly to the current workspace on the adjacent routed display, independently of **Move Window Across Displays at Edge**. They do not wrap when no monitor exists in that direction. **Follow Window to Display** controls whether focus follows the window; when it is off, you remain in the source workspace.
 
 ## Layout
 

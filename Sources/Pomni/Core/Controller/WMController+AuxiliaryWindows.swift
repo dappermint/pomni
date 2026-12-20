@@ -69,9 +69,22 @@ extension WMController {
         }
     }
 
-    func toggleHiddenBarPanel(on monitorId: Monitor.ID? = nil, attachment: PopupAttachment? = nil) {
+    @discardableResult
+    func toggleHiddenBarPanel(
+        on monitorId: Monitor.ID? = nil,
+        attachment: PopupAttachment? = nil
+    ) -> ExternalCommandResult {
+        if hiddenBarController.isPanelVisible {
+            hiddenBarController.dismissPanel()
+            return .executed
+        }
+        guard settings.effectiveHiddenBarEnabled else { return .ignoredDisabled }
+        guard hiddenBarController.isHidingAvailable,
+              let placement = hiddenBarPanelPlacement(on: monitorId, attachment: attachment)
+        else { return .noChange }
         statusBarController?.dismissPanel()
-        hiddenBarController.togglePanel(placement: hiddenBarPanelPlacement(on: monitorId, attachment: attachment))
+        hiddenBarController.togglePanel(placement: placement)
+        return hiddenBarController.isPanelVisible ? .executed : .noChange
     }
 
     private func hiddenBarMonitor(on monitorId: Monitor.ID?) -> Monitor? {
@@ -134,19 +147,19 @@ extension WMController {
         }
         switch selection {
         case nil:
-            quakeTerminalController.cleanup()
+            quakeTerminalControllerStorage?.cleanup()
         case .ghostty:
             if previous == .kitty || previous == .foot {
                 reloadQuakeTerminalAppearance()
             }
         case .kitty:
             guard previous != .kitty else { return }
-            quakeTerminalController.hideForProviderSwitch()
+            quakeTerminalControllerStorage?.hideForProviderSwitch()
             kittyQuickAccessTerminal.activate()
             applyKittyQuakeSettings()
         case .foot:
             guard previous != .foot else { return }
-            quakeTerminalController.hideForProviderSwitch()
+            quakeTerminalControllerStorage?.hideForProviderSwitch()
             footQuickAccessTerminal.activate()
         }
     }
@@ -192,14 +205,14 @@ extension WMController {
 
     func reapplyQuakeTerminalGeometryForMonitorChange() {
         guard appliedQuakeTerminalSelection == .ghostty else { return }
-        quakeTerminalController.applyGeometryToVisibleWindow()
+        quakeTerminalControllerStorage?.applyGeometryToVisibleWindow()
     }
 
     func reloadQuakeTerminalAppearance() {
         guard appliedQuakeTerminalSelection == .ghostty else { return }
-        quakeTerminalController.applyGeometryToVisibleWindow()
-        quakeTerminalController.reloadOpacityConfig()
-        quakeTerminalController.reloadBackgroundBlur()
+        quakeTerminalControllerStorage?.applyGeometryToVisibleWindow()
+        quakeTerminalControllerStorage?.reloadOpacityConfig()
+        quakeTerminalControllerStorage?.reloadBackgroundBlur()
     }
 
     func presentQuakeTerminalFailure(title: String, message: String) {
@@ -214,26 +227,32 @@ extension WMController {
     }
 
     func reloadQuakeTerminalOpacity() {
-        quakeTerminalController.reloadOpacityConfig()
+        quakeTerminalControllerStorage?.reloadOpacityConfig()
     }
 
     func reloadQuakeTerminalBackgroundEffect() {
-        quakeTerminalController.reloadOpacityConfig()
+        quakeTerminalControllerStorage?.reloadOpacityConfig()
     }
 
     func reloadQuakeTerminalBackgroundBlur() {
-        quakeTerminalController.reloadBackgroundBlur()
+        quakeTerminalControllerStorage?.reloadBackgroundBlur()
     }
 
-    func toggleSystemStats() {
+    func toggleSystemStats() -> ExternalCommandResult {
+        if systemStatsPopupController.isVisible {
+            systemStatsPopupController.dismiss()
+            return .executed
+        }
+        guard settings.workspaceBar.enabled else { return .ignoredDisabled }
         let monitors = workspaceManager.monitors
         let target = SystemStatsPopupController.targetMonitor(
             pointer: NSEvent.mouseLocation.monitorApproximation(in: monitors),
             main: monitors.first(where: \.isMain),
             monitors: monitors
         ) { workspaceBarManager.statsAnchor(on: $0) != nil }
-        guard let target else { return }
+        guard let target else { return .noChange }
         toggleSystemStatsFromBar(on: target.id)
+        return systemStatsPopupController.isVisible ? .executed : .noChange
     }
 
     func toggleSystemStatsFromBar(on monitorId: Monitor.ID) {

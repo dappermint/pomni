@@ -173,7 +173,9 @@ struct StatusMenuPrimaryView: View {
             }
             if model.settings.statusMenu.showControls, !model.visibleToggleTiles.isEmpty {
                 MenuSectionLabel(text: "CONTROLS")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 3), spacing: 6) {
+                LazyVGrid(columns: Array(
+                    repeating: GridItem(.flexible(), spacing: 6), count: StatusMenuFocusNavigation.columns
+                ), spacing: 6) {
                     ForEach(model.visibleToggleTiles) { tile in
                         MenuToggleTile(
                             control: tile.control,
@@ -198,6 +200,14 @@ struct StatusMenuPrimaryView: View {
                         label: StatusMenuItem.hiddenIcons.title
                     ) {
                         model.showHiddenIcons()
+                    }
+                }
+                if model.showsFocusWorkspaceBar {
+                    MenuActionRow(
+                        icon: StatusMenuItem.focusWorkspaceBar.icon,
+                        label: StatusMenuItem.focusWorkspaceBar.title
+                    ) {
+                        model.focusWorkspaceBar()
                     }
                 }
                 if model.isMenuItemVisible(.settings) {
@@ -310,8 +320,8 @@ struct StatusMenuDiagnosticsView: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.traceCapturePhase == .idle {
-                MenuActionRow(icon: "record.circle", label: "Record a Problem") {
-                    model.toggleTraceRecording(profile: .problem)
+                MenuActionRow(icon: "record.circle", label: "Record a Problem…") {
+                    model.openSettings(section: .diagnostics)
                 }
                 MenuActionRow(
                     icon: "gauge.with.dots.needle.67percent",

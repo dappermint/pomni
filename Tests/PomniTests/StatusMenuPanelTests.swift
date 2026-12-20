@@ -6,6 +6,7 @@ import Carbon
 @testable import Pomni
 import QuartzCore
 import ScreenCaptureKit
+import SwiftUI
 import XCTest
 
 @MainActor
@@ -606,6 +607,9 @@ final class StatusMenuPanelTests: XCTestCase {
     }
 
     func testKeyboardFocusFillsFullWidthRowsAndRingsToggleTiles() {
+        let environment = EnvironmentValues()
+        XCTAssertEqual(MenuToggleTile.foreground(on: Color.yellow.resolve(in: environment)), .black)
+        XCTAssertEqual(MenuToggleTile.foreground(on: Color.black.resolve(in: environment)), .white)
         let presentation = StatusMenuPresentation()
         presentation.noteKeyboardUse()
 
@@ -707,6 +711,39 @@ final class StatusMenuPanelTests: XCTestCase {
         try fixture.pressKey(UInt16(kVK_Return), characters: "\r", in: panel)
 
         await fulfillment(of: [performed], timeout: failureBound)
+    }
+
+    func testFocusWorkspaceBarRowFollowsFeatureAndMenuVisibility() {
+        let fixture = makeFixture()
+        defer { fixture.cleanup() }
+        fixture.showOnlyBranchRows()
+        let model = fixture.model
+        model.settings.workspaceBar.enabled = true
+        XCTAssertFalse(model.showsFocusWorkspaceBar)
+        model.settings.statusMenu.setMenuItem(.focusWorkspaceBar, isVisible: true)
+        XCTAssertTrue(model.showsFocusWorkspaceBar)
+        XCTAssertTrue(model.hasVisiblePrimaryRows)
+        model.settings.workspaceBar.enabled = false
+        XCTAssertFalse(model.showsFocusWorkspaceBar)
+    }
+
+    func testControlArrowsFollowVisibleGridRowsIncludingAShortLastRow() {
+        let tiles = StatusMenuControl.allCases.prefix(7).map(StatusMenuFocusItem.control)
+        let order: [StatusMenuFocusItem] = [.action("Before")] + tiles + [.action("After")]
+        let cases: [(Int, SwiftUI.KeyEquivalent, Bool, Int?)] = [
+            (2, .upArrow, false, 0), (2, .downArrow, false, 5),
+            (6, .downArrow, false, 7), (7, .downArrow, false, 8), (7, .upArrow, false, 4),
+            (2, .leftArrow, false, 1), (2, .rightArrow, false, 3),
+            (2, .leftArrow, true, 3), (2, .rightArrow, true, 1),
+            (3, .rightArrow, false, 3), (4, .leftArrow, false, 4), (7, .rightArrow, false, 7),
+            (2, .tab, false, nil), (0, .downArrow, false, nil)
+        ]
+        for (index, key, rtl, expected) in cases {
+            let next = StatusMenuFocusNavigation.gridTarget(
+                from: order[index], in: order, key: key, rightToLeft: rtl
+            )
+            XCTAssertEqual(next, expected.map { order[$0] }, "index \(index), key \(key), RTL \(rtl)")
+        }
     }
 
     func testNavigationStartsNeutralAtTheRootAndOnTheFirstItemOfASubmenu() {
@@ -1036,6 +1073,7 @@ private final class StatusMenuPanelFixture {
         model.settings.statusMenu.showControls = false
         for item: StatusMenuItem in [
             .hiddenIcons,
+            .focusWorkspaceBar,
             .settings,
             .appRules,
             .checkForUpdates
@@ -1172,6 +1210,7 @@ private final class StatusMenuPanelFixture {
             XCTAssertTrue(panel.isKeyWindow, label)
             let bitmap = NSBitmapImageRep(cgImage: image)
             if let path = ProcessInfo.processInfo.environment["POMNI_STATUS_MENU_SNAPSHOTS"] {
+                try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
                 let url = URL(fileURLWithPath: path, isDirectory: true).appendingPathComponent("\(label).png")
                 let data = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
                 try data.write(to: url)

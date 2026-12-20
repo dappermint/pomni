@@ -139,6 +139,7 @@ struct WorkspacesSettingsTab: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
             }
+            .id("Workspace Configurations")
         }
         .formStyle(.grouped)
         .onAppear(perform: refreshConnectedMonitors)
@@ -184,9 +185,7 @@ struct WorkspacesSettingsTab: View {
             Button("Delete Workspace", role: .destructive) {
                 deleteConfiguration(config)
             }
-            .id("Delete Workspace")
             Button("Cancel", role: .cancel) {}
-                .id("Cancel")
         } message: { config in
             Text(deleteConfirmationMessage(for: config))
         }
@@ -397,7 +396,6 @@ struct WorkspaceEditSheet: View {
                     get: { configuration.displayName ?? "" },
                     set: { configuration.displayName = $0.isEmpty ? nil : $0 }
                 ))
-                .id("Display Name (optional)")
                 .textFieldStyle(.roundedBorder)
 
                 WorkspaceHomeMonitorPicker(
@@ -406,7 +404,7 @@ struct WorkspaceEditSheet: View {
                 )
 
                 Text(
-                    "Main, Secondary, and Tertiary follow the Monitor Roles order in Settings > Monitors; without a ranking, Main is the macOS main display and the others follow arrangement order. Specific Display pins this workspace to the selected monitor when available."
+                    "Main, Secondary, and Tertiary follow Display Roles in Settings > Displays. Choose Specific Display to keep this workspace on one display whenever it’s connected."
                 )
                 .font(.caption)
                 .foregroundColor(.secondary)
@@ -416,12 +414,10 @@ struct WorkspaceEditSheet: View {
                         Text(layout.localizedDisplayName).tag(layout)
                     }
                 }
-                .id("Layout")
             }
 
             HStack {
                 Button("Cancel", action: onCancel)
-                    .id("Cancel")
                     .keyboardShortcut(.cancelAction)
 
                 Spacer()
@@ -444,7 +440,7 @@ struct WorkspaceHomeMonitorPicker: View {
     var body: some View {
         let home = WorkspaceHomeSelection(selection, monitors: connectedMonitors)
         let labels = MonitorSettingsTabModel.displayLabels(for: connectedMonitors)
-        Picker("Home Monitor", selection: $selection) {
+        Picker("Home Display", selection: $selection) {
             Text("Main").tag(MonitorAssignment.main)
             Text("Secondary").tag(MonitorAssignment.secondary)
             Text("Tertiary").tag(MonitorAssignment.tertiary)
@@ -469,6 +465,5 @@ struct WorkspaceHomeMonitorPicker: View {
                 .tag(home.tag(for: monitor))
             }
         }
-        .id("Home Monitor")
     }
 }

@@ -6,8 +6,6 @@ import AppKit
 enum CommandPalettePresentation {
     static let unavailableMenuStatusText =
         "Open the palette while another app is frontmost to search its menus."
-    static let setMarkShortcut = "⌃⌥⇧M"
-    static let removeMarkShortcut = "⌃⌥⇧R"
 
     struct InlineHint: Equatable {
         let title: String
@@ -37,13 +35,15 @@ enum CommandPalettePresentation {
         InlineHint(title: mode.localizedDisplayName, shortcut: shortcuts.paletteLabel(for: .mode(mode)))
     }
 
-    static func topHitShortcut(at index: Int) -> String {
-        "⌘\(index + 1)"
+    static func topHitShortcut(at index: Int, shortcuts: PresentationShortcuts) -> String? {
+        let label = shortcuts.paletteLabel(for: .topHit(index))
+        return label.isEmpty ? nil : label
     }
 
     static func accessibilityValue(_ value: String, topHitShortcut: String?) -> String {
-        guard let topHitShortcut else { return value }
-        return "\(value), top hit \(topHitShortcut)"
+        guard let topHitShortcut, !topHitShortcut.isEmpty else { return value }
+        let hint = String(localized: "Top hit \(topHitShortcut)")
+        return value.isEmpty ? hint : "\(value), \(hint)"
     }
 
     static func modeNavigationTarget(
@@ -95,22 +95,25 @@ enum CommandPalettePresentation {
         selectedItem: CommandPaletteWindowItem?,
         isSummonRightAvailable: Bool,
         isSelectedWindowEligibleForSummon: Bool = true,
-        isCurrentWorkspaceEmpty: Bool = false
+        isCurrentWorkspaceEmpty: Bool = false,
+        shortcuts: PresentationShortcuts = .defaults
     ) -> String {
         if selectedItem?.isAppHidden == true {
-            return "Return · Unhide & Focus"
+            return "Return unhides and focuses the window."
         }
 
+        let shortcut = shortcuts.paletteLabel(for: .alternate)
+        guard !shortcut.isEmpty else { return "Return jumps." }
         let summonText = if isCurrentWorkspaceEmpty {
-            "Shift-Enter moves here (empty workspace)."
+            "\(shortcut) moves here (empty workspace)."
         } else if !isSelectedWindowEligibleForSummon {
-            "Shift-Enter unavailable for this window."
+            "\(shortcut) unavailable for this window."
         } else if isSummonRightAvailable {
-            "Shift-Enter summons right."
+            "\(shortcut) summons right."
         } else {
-            "Shift-Enter unavailable without an anchor."
+            "\(shortcut) unavailable without an anchor."
         }
-        return "Enter jumps. \(summonText)"
+        return "Return jumps. \(summonText)"
     }
 }
 

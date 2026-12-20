@@ -42,16 +42,20 @@ final class MouseInteractionCleanupTests: NiriInteractionTestCase {
         handler.state.activeInteractionSource = .trackpadGesture
         handler.state.currentHoveredEdges = .right
         let resize = try XCTUnwrap(fixture.engine.interactiveResize)
+        let column = try XCTUnwrap(fixture.engine.findColumn(containing: fixture.window, in: fixture.workspace))
+        let originalSizing = fixture.engine.containerSizingState(for: column)
+        let originalSpan = try XCTUnwrap(resize.originalContainerSpan)
         XCTAssertTrue(
             fixture.engine.interactiveResizeUpdate(
                 currentLocation: CGPoint(
-                    x: resize.startMouseLocation.x + 100,
+                    x: resize.startMouseLocation.x - 100,
                     y: resize.startMouseLocation.y
                 ),
                 monitorFrame: workingFrame,
                 gaps: LayoutGaps(horizontal: 0, vertical: 0)
             )
         )
+        XCTAssertNotEqual(column.cachedWidth, originalSpan)
         let worldSeqBeforeCancellation = fixture.controller.workspaceManager.worldSeq
 
         fixture.controller.isLockScreenActive = true
@@ -62,6 +66,8 @@ final class MouseInteractionCleanupTests: NiriInteractionTestCase {
         XCTAssertNil(handler.state.activeInteractionButton)
         XCTAssertTrue(handler.state.currentHoveredEdges.isEmpty)
         XCTAssertFalse(handler.isInteractiveGestureActive)
+        XCTAssertEqual(fixture.engine.containerSizingState(for: column), originalSizing)
+        XCTAssertEqual(column.cachedWidth, originalSpan)
         XCTAssertGreaterThan(fixture.controller.workspaceManager.worldSeq, worldSeqBeforeCancellation)
     }
 

@@ -21,6 +21,10 @@ final class QuakeTerminalController: NSObject {
     private var containerView: NSView?
     private let tabs = QuakeTerminalTabs()
 
+    var needsConfirmQuit: Bool {
+        tabs.needsConfirmQuit
+    }
+
     private var surfaceView: GhosttySurfaceView? {
         tabs.surfaceView
     }
@@ -199,7 +203,9 @@ final class QuakeTerminalController: NSObject {
             ).setFinal(in: window)
         }
     }
+}
 
+extension QuakeTerminalController {
     func toggle() {
         if visible {
             animateOut()
@@ -241,6 +247,7 @@ final class QuakeTerminalController: NSObject {
     func hideForProviderSwitch() {
         animator.invalidate()
         clipboardPrompts.cancelActivePrompt()
+        tabs.closePrompt.cancel()
         restoreTarget = nil
         pendingRestoreTarget = nil
         visible = false
@@ -254,6 +261,7 @@ final class QuakeTerminalController: NSObject {
         guard visible else { return }
 
         clipboardPrompts.cancelActivePrompt()
+        tabs.closePrompt.cancel()
         pendingRestoreTarget = switch hideBehavior {
         case .restoreLatestTarget:
             if isWindowFocused(window) {
@@ -371,7 +379,7 @@ extension QuakeTerminalController: NSWindowDelegate {
             guard window?.attachedSheet == nil else { return }
 
             await Task.yield()
-            guard visible else { return }
+            guard visible, window?.attachedSheet == nil else { return }
             restoreTarget = captureRestoreTarget()
 
             if settings.quakeTerminal.autoHide {
@@ -438,12 +446,11 @@ extension QuakeTerminalController {
     }
 
     func surfaceClosed(view closedView: GhosttySurfaceView, processAlive: Bool) {
-        guard !processAlive else {
-            if visible { animateOut() }
-            return
+        if processAlive {
+            tabs.requestClosePane(closedView)
+        } else {
+            tabs.surfaceClosed(closedView)
         }
-
-        tabs.surfaceClosed(closedView)
     }
 }
 

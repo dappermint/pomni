@@ -16,6 +16,11 @@ class NonactivatingPanel: NSPanel {
 
 @MainActor
 final class NoticePanel: NSPanel {
+    static func visible(for issue: DiagnosticsIssue, in registry: OwnedWindowRegistry) -> NoticePanel? {
+        registry.visibleWindows(kind: .utility).compactMap { $0 as? NoticePanel }
+            .first { $0.identifier?.rawValue == issue.id }
+    }
+
     override var canBecomeKey: Bool {
         false
     }
@@ -24,7 +29,7 @@ final class NoticePanel: NSPanel {
         false
     }
 
-    convenience init(contentRect: CGRect, registry: OwnedWindowRegistry, surfaceID: String) {
+    convenience init(contentRect: CGRect, registry: OwnedWindowRegistry, surfaceID: String, passive: Bool = false) {
         self.init(
             contentRect: contentRect,
             styleMask: [.borderless, .nonactivatingPanel],
@@ -40,9 +45,10 @@ final class NoticePanel: NSPanel {
         self.backgroundColor = .clear
         self.hasShadow = true
         self.animationBehavior = .none
+        self.ignoresMouseEvents = passive
         registry.register(self, surfaceId: surfaceID, policy: SurfacePolicy(
             kind: .utility,
-            hitTestPolicy: .interactive,
+            hitTestPolicy: passive ? .passthrough : .interactive,
             capturePolicy: .excluded,
             suppressesManagedFocusRecovery: false
         ))
@@ -75,6 +81,7 @@ final class PanelDismissalMonitor {
         containsPanelPoint: ((NSPanel, CGPoint) -> Bool)? = nil,
         onEscape: (() -> Void)? = nil,
         shouldHandleEscape: (() -> Bool)? = nil,
+        monitorGlobalEscape: Bool = true,
         shouldDismissOnScreenChange: (() -> Bool)? = nil,
         onDismiss: @escaping () -> Void
     ) {
@@ -99,14 +106,19 @@ final class PanelDismissalMonitor {
                 self?.handlePointer(location: NSEvent.mouseLocation)
             }
         }
-        let globalKey = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            MainActor.assumeIsolated {
-                if event.keyCode == 53 {
-                    self?.handleEscape()
+        eventMonitors = [local, globalMouse].compactMap { $0 }
+        if monitorGlobalEscape, let globalKey = NSEvent.addGlobalMonitorForEvents(
+            matching: .keyDown,
+            handler: { [weak self] event in
+                MainActor.assumeIsolated {
+                    if event.keyCode == 53 {
+                        self?.handleEscape()
+                    }
                 }
             }
+        ) {
+            eventMonitors.append(globalKey)
         }
-        eventMonitors = [local, globalMouse, globalKey].compactMap { $0 }
         let frames = Self.displayFrames()
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,

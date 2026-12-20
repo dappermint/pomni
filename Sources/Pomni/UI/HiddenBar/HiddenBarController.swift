@@ -21,6 +21,7 @@ final class HiddenBarController {
     let hider: NativeMenuBarHider
     let itemService: MenuBarItemService
     let iconCache = HiddenBarIconCache()
+    let activationNotice = HiddenBarActivationNotice()
     private let panel = HiddenBarPanelController()
     private let forwarder: HiddenBarClickForwarder
     let setMenuAccess: (Bool) -> Bool
@@ -95,6 +96,10 @@ final class HiddenBarController {
 
     func isExemptWindow(_ window: NSWindow) -> Bool {
         statusItems.ownsStatusItemWindow(window) || WorkspaceBarMenuButton.contains(NSApp.currentEvent, in: window)
+    }
+
+    var isPanelVisible: Bool {
+        panel.isVisible
     }
 
     var isHidingAvailable: Bool {
@@ -266,6 +271,7 @@ final class HiddenBarController {
     }
 
     private func deactivate() {
+        activationNotice.dismiss()
         observation.invalidate()
         capture.cancel()
         forwarder.cancel()
@@ -301,8 +307,8 @@ final class HiddenBarController {
 extension HiddenBarController {
     private func activateHiddenItem(_ key: MenuBarItemKey, button: CGMouseButton) {
         guard settings.effectiveHiddenBarEnabled, hider.available,
-              Set(settings.hiddenBar.hiddenBundleIDs).contains(key.bundleID)
-        else { return }
+              settings.hiddenBar.hiddenBundleIDs.contains(key.bundleID)
+        else { return activationNotice.show(hider.available ? .missingItem : .access) }
         let cachedItems = iconCache.resolvedSnapshot(for: key.bundleID)
         let cachedItem = cachedItems?.first { $0.key == key }
         let cachedIcons = iconCache.icons.filter { $0.key.bundleID == key.bundleID }
@@ -311,21 +317,12 @@ extension HiddenBarController {
             selectedItem: cachedItem,
             cachedItems: cachedItems,
             runningCandidates: HiddenBarRunningAppsSnapshot.current().candidates
-        ) else { return }
+        ) else { return activationNotice.show(.missingItem) }
+        activationNotice.dismiss()
         reconcealment.cancel(reason: .cancelled)
         MouseTrace.record("hidden.reveal pid=\(owner.pid) right=\(button == .right)")
         guard temporarilyReveal(key.bundleID, ownerPID: owner.pid, withMenuAccess: button == .right) else {
-            MouseTrace.record("hidden.revealFailed pid=\(owner.pid)")
-            cancelActivationIfInvalid(
-                configured: Set(settings.hiddenBar.hiddenBundleIDs),
-                snapshot: HiddenBarRunningAppsSnapshot.current()
-            )
-            if HiddenBarActivationPolicy.shouldResumeReconcealAfterFailedReveal(
-                hasTemporaryReveals: !temporarilyRevealed.isEmpty,
-                activationInFlight: activationTask != nil
-            ) {
-                reconcealment.schedule(intervalSeconds: settings.hiddenBar.rehideIntervalSeconds)
-            }
+            recoverFromFailedReveal(owner: owner)
             return
         }
         activationTask?.cancel()
@@ -351,6 +348,21 @@ extension HiddenBarController {
         }
     }
 
+    private func recoverFromFailedReveal(owner: HiddenBarActivationOwner) {
+        MouseTrace.record("hidden.revealFailed pid=\(owner.pid)")
+        cancelActivationIfInvalid(
+            configured: Set(settings.hiddenBar.hiddenBundleIDs),
+            snapshot: HiddenBarRunningAppsSnapshot.current()
+        )
+        if HiddenBarActivationPolicy.shouldResumeReconcealAfterFailedReveal(
+            hasTemporaryReveals: !temporarilyRevealed.isEmpty,
+            activationInFlight: activationTask != nil
+        ) {
+            reconcealment.schedule(intervalSeconds: settings.hiddenBar.rehideIntervalSeconds)
+        }
+        activationNotice.show(hider.available ? .missingItem : .access)
+    }
+
     private func resolveAndActivate(
         _ activation: ActiveActivation,
         key: MenuBarItemKey,
@@ -367,21 +379,15 @@ extension HiddenBarController {
             clicking: key
         ) else {
             MouseTrace.record("hidden.unresolved generation=\(activation.generation)")
-            finishActivation(activation)
+            finishActivation(activation, activated: false)
             return
         }
-        guard activationIsValid(activation) else {
-            cancelActivationIfCurrent(activation, removeReveal: true)
-            return
-        }
+        guard validateOrCancel(activation) else { return }
         let freshIcons = await HiddenBarIconCaptureService.captureVisible(
             freshItems,
             timeout: HiddenBarIconCaptureService.captureDeadline
         )
-        guard activationIsValid(activation) else {
-            cancelActivationIfCurrent(activation, removeReveal: true)
-            return
-        }
+        guard validateOrCancel(activation) else { return }
         let target = HiddenBarActivationPolicy.activationTarget(
             for: key,
             cachedItems: cachedItems,
@@ -389,57 +395,38 @@ extension HiddenBarController {
             freshItems: freshItems,
             freshIcons: freshIcons
         )
-        guard activationIsValid(activation) else {
-            cancelActivationIfCurrent(activation, removeReveal: true)
-            return
-        }
+        guard validateOrCancel(activation) else { return }
         iconCache.replaceResolvedItems(
             [key.bundleID: freshItems],
             capturedIcons: freshIcons,
             replacingCapturedIcons: true
         )
-        guard activationIsValid(activation) else {
-            cancelActivationIfCurrent(activation, removeReveal: true)
-            return
-        }
+        guard validateOrCancel(activation) else { return }
         MouseTrace.record("hidden.target generation=\(activation.generation) found=\(target != nil)")
-        if let target {
+        let activated = if let target {
             await forwarder.forward(to: target, button: activation.button)
+        } else {
+            false
         }
-        finishActivation(activation)
+        finishActivation(activation, activated: activated)
     }
 
-    func temporarilyReveal(_ bundleID: String, ownerPID: pid_t, withMenuAccess: Bool = false) -> Bool {
-        guard settings.effectiveHiddenBarEnabled, hider.available else { return false }
-        let hidden = Set(settings.hiddenBar.hiddenBundleIDs)
-        let snapshot = HiddenBarRunningAppsSnapshot.current()
-        guard hidden.contains(bundleID),
-              snapshot.candidates.contains(where: { $0.bundleID == bundleID && $0.pid == ownerPID })
-        else { return false }
-
-        guard takeMenuAccessForReveal(required: withMenuAccess) else { return false }
-        temporarilyRevealed.insert(bundleID)
-        capture.reconcile(
-            snapshot: snapshot,
-            captureBundleIDs: []
-        )
-        guard hider.isRevealed(bundleID) else {
-            temporarilyRevealed.remove(bundleID)
-            return false
-        }
-        return true
-    }
-
-    private func finishActivation(_ activation: ActiveActivation) {
-        guard activationIsValid(activation) else {
-            cancelActivationIfCurrent(activation, removeReveal: true)
-            return
-        }
+    private func finishActivation(_ activation: ActiveActivation, activated: Bool) {
+        guard validateOrCancel(activation) else { return }
         activeActivation = nil
         activationTask = nil
+        if !activated { activationNotice.show(.activation) }
         if temporarilyRevealed.contains(activation.bundleID) {
             reconcealment.schedule(intervalSeconds: settings.hiddenBar.rehideIntervalSeconds)
         }
+    }
+
+    private func validateOrCancel(_ activation: ActiveActivation) -> Bool {
+        guard activationIsValid(activation) else {
+            cancelActivationIfCurrent(activation, removeReveal: true)
+            return false
+        }
+        return true
     }
 
     private func activationIsValid(_ activation: ActiveActivation) -> Bool {
@@ -472,6 +459,9 @@ extension HiddenBarController {
     private func cancelActivationIfCurrent(_ activation: ActiveActivation, removeReveal: Bool) {
         guard activeActivation == activation else { return }
         if removeReveal {
+            if !Task.isCancelled, settings.hiddenBar.hiddenBundleIDs.contains(activation.bundleID) {
+                activationNotice.show(.missingItem)
+            }
             temporarilyRevealed.remove(activation.bundleID)
         }
         activationGeneration += 1

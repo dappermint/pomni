@@ -10,6 +10,11 @@ struct SystemStatsView: View {
     let model: SystemStatsModel
     let size: CGSize
 
+    @FocusState private var scrollFocused: Bool
+    @State private var position = ScrollPosition(edge: .top)
+    @State private var offset: CGFloat = 0
+    @State private var maximumOffset: CGFloat = 0
+
     var body: some View {
         Group {
             if let snapshot = model.snapshot {
@@ -17,6 +22,27 @@ struct SystemStatsView: View {
                     dashboard(snapshot)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .scrollPosition($position)
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, value in
+                    offset = value
+                }
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    max(0, geometry.contentSize.height - geometry.containerSize.height)
+                } action: { _, value in
+                    maximumOffset = value
+                }
+                .focusable()
+                .focused($scrollFocused)
+                .onAppear { scrollFocused = true }
+                .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
+                    guard press.modifiers.isDisjoint(with: [.command, .control, .option, .shift]) else {
+                        return .ignored
+                    }
+                    let delta: CGFloat = press.key == .upArrow ? -32 : 32
+                    position.scrollTo(y: min(maximumOffset, max(0, offset + delta)))
+                    return .handled
+                }
+                .accessibilityLabel("System Stats")
             } else {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

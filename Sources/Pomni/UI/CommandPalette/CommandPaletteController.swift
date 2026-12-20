@@ -111,7 +111,6 @@ final class CommandPaletteController: NSObject, NSWindowDelegate {
     let actionExecutor: CommandPaletteActionExecutor
     private let menuSession: CommandPaletteMenuSession
     private var isProgrammaticDismiss = false
-    var isConfirmingClipboardClear = false
     var isPresentingModalPrompt = false
     var clipboardPreviewGeneration = 0
     var shortcuts: PresentationShortcuts = .defaults
@@ -381,8 +380,9 @@ extension CommandPaletteController {
         }
     }
 
-    func handlesLocalKey(_: NSEvent) -> Bool {
-        !isPresentingModalPrompt
+    func handlesLocalKey(_ event: NSEvent) -> Bool {
+        guard !isPresentingModalPrompt, let panel = presentation.panel else { return false }
+        return event.windowNumber == 0 || event.windowNumber == panel.windowNumber
     }
 
     private func removeEventMonitor() {
@@ -406,7 +406,7 @@ extension CommandPaletteController {
     }
 
     func windowDidResignKey(_: Notification) {
-        guard isVisible, !isProgrammaticDismiss, !isConfirmingClipboardClear, !isPresentingModalPrompt else {
+        guard isVisible, !isProgrammaticDismiss, !isPresentingModalPrompt else {
             return
         }
         dismiss(reason: .deactivation)

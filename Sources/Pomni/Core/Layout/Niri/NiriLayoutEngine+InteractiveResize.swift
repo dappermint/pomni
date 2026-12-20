@@ -194,6 +194,7 @@ extension NiriLayoutEngine {
         case .horizontal: edges.contains(.left)
         case .vertical: edges.contains(.bottom)
         }
+        let workspace = ensureState(for: workspaceId)
         interactiveResize = InteractiveResize(
             windowId: windowNode.id,
             workspaceId: workspaceId,
@@ -203,7 +204,17 @@ extension NiriLayoutEngine {
             startMouseLocation: startLocation,
             columnIndex: columnIndex,
             orientation: orientation,
-            originalViewOffset: isLeadingPrimaryEdge ? viewOffset : nil
+            originalViewOffset: isLeadingPrimaryEdge ? viewOffset : nil,
+            origin: .init(
+                columnId: column.id,
+                sizing: containerSizingState(for: column),
+                fittedWidth: column.fittedWidth,
+                fittedHeight: column.fittedHeight,
+                secondary: windowNode.secondarySizing(orientation: orientation),
+                manualCount: orientation == .horizontal ? workspace.manualWidthColumnCount : workspace
+                    .manualHeightColumnCount,
+                shrinkToFit: workspace.shrinkToFitColumnIds.contains(column.id)
+            )
         )
 
         NiriLayoutTrace.record(
@@ -325,6 +336,31 @@ extension NiriLayoutEngine {
             }
         }
         return (minimum, maximum.map { max($0, minimum) })
+    }
+
+    func rollBackInteractiveResize() -> CGFloat? {
+        guard let resize = interactiveResize else { return nil }
+        clearInteractiveResize()
+        guard let origin = resize.origin,
+              let window = findNode(by: resize.windowId, in: resize.workspaceId) as? NiriWindow,
+              let column = findColumn(containing: window, in: resize.workspaceId),
+              column.id == origin.columnId else { return nil }
+        if resize.originalWindowBaseline != nil {
+            window.setSecondarySizing(origin.secondary, orientation: resize.orientation)
+        }
+        guard let span = resize.originalContainerSpan else { return nil }
+        let workspace = ensureState(for: resize.workspaceId)
+        applyContainerSizingState(origin.sizing, to: column)
+        column.setCachedPrimarySpan(span, orientation: resize.orientation)
+        column.fittedWidth = origin.fittedWidth
+        column.fittedHeight = origin.fittedHeight
+        if resize.orientation == .horizontal {
+            workspace.manualWidthColumnCount = origin.manualCount
+        } else {
+            workspace.manualHeightColumnCount = origin.manualCount
+        }
+        if origin.shrinkToFit { workspace.shrinkToFitColumnIds.insert(column.id) }
+        return resize.originalViewOffset
     }
 
     func clearInteractiveResize() {

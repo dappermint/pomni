@@ -4,6 +4,7 @@
 import AppKit
 import CryptoKit
 import Foundation
+import Observation
 import Security
 import Synchronization
 
@@ -26,11 +27,29 @@ struct ReleaseArchive: Equatable {
     }
 }
 
+@MainActor @Observable
+final class UpdateProgress: NSObject, URLSessionTaskDelegate {
+    enum Phase { case available, downloading, cancelling, installing, installed }
+
+    var phase: Phase = .available
+    var download: Progress?
+    var isBusy: Bool {
+        phase != .available && phase != .installed
+    }
+
+    nonisolated func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        Task { @MainActor [weak self] in
+            guard let self, phase == .downloading else { return }
+            download = task.progress
+        }
+    }
+}
+
 @MainActor
 protocol AppUpdateInstalling: AnyObject {
     var canInstall: Bool { get }
     func isInstalled(_ release: GitHubRelease) -> Bool
-    func install(_ release: GitHubRelease) async throws
+    func install(_ release: GitHubRelease, progress: UpdateProgress) async throws
     func relaunch() throws
 }
 
@@ -111,7 +130,7 @@ final class AppSelfUpdater: AppUpdateInstalling {
         return version.map(release.matches(installedVersion:)) ?? false
     }
 
-    func install(_ release: GitHubRelease) async throws {
+    func install(_ release: GitHubRelease, progress: UpdateProgress = UpdateProgress()) async throws {
         guard let archive = release.archive else { throw AppSelfUpdateError.missingArchive }
         let requirementText = try updateRequirement.get()
         let staging = try FileManager.default.url(
@@ -119,7 +138,10 @@ final class AppSelfUpdater: AppUpdateInstalling {
         )
         defer { try? FileManager.default.removeItem(at: staging) }
 
-        let zip = try await download(archive, into: staging)
+        let zip = try await download(archive, into: staging, progress: progress)
+        try Task.checkCancellation()
+        progress.phase = .installing
+        guard try await Self.sha256(of: zip) == archive.sha256 else { throw AppSelfUpdateError.digestMismatch }
         let app = try await Self.extract(zip, into: staging)
         try await Self.verify(app, matches: release, requirement: requirementText)
         try Task.checkCancellation()
@@ -185,13 +207,12 @@ final class AppSelfUpdater: AppUpdateInstalling {
         return child
     }
 
-    private func download(_ archive: ReleaseArchive, into staging: URL) async throws -> URL {
-        let (temporary, response) = try await session.download(from: archive.url)
+    private func download(_ archive: ReleaseArchive, into staging: URL, progress: UpdateProgress) async throws -> URL {
+        let (temporary, response) = try await session.download(from: archive.url, delegate: progress)
         let zip = staging.appendingPathComponent("update.zip")
         try FileManager.default.moveItem(at: temporary, to: zip)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200 ... 299).contains(status) else { throw AppSelfUpdateError.badStatus(status) }
-        guard try await Self.sha256(of: zip) == archive.sha256 else { throw AppSelfUpdateError.digestMismatch }
         return zip
     }
 

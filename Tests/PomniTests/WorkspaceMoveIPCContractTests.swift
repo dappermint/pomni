@@ -312,11 +312,8 @@ final class WorkspaceMoveIPCContractTests: XCTestCase {
         if shell == .nu {
             return try NuCompletionTestSupport.completions(arguments.map { "pomnictl \($0) " })
         }
-        return try arguments.map {
-            try CLICompletionTestSupport.complete(
-                shell: shell, words: ["pomnictl"] + $0.split(separator: " ").map(String.init) + [""]
-            )
-        }
+        let inputs = arguments.map { ["pomnictl"] + $0.split(separator: " ").map(String.init) + [""] }
+        return try CLICompletionTestSupport.completions(shell: shell, inputs: inputs)
     }
 
     private var workspaceMoveCompletionCases: [(arguments: String, expected: Set<String>)] {

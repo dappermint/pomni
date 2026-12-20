@@ -38,6 +38,10 @@ struct PomniApp: App {
                     .keyboardShortcut(",", modifiers: .command)
                     .disabled(!bootstrap.isReady)
             }
+            CommandGroup(after: .windowArrangement) {
+                Button("Focus Workspace Bar") { bootstrap.focusWorkspaceBar() }
+                    .disabled(!bootstrap.isReady)
+            }
         }
     }
 }

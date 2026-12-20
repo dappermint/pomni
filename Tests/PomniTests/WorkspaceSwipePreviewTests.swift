@@ -374,7 +374,7 @@ final class WorkspaceSwipePreviewTests: XCTestCase {
         preview.onFrameAvailable = { ready.fulfill() }
         preview.prepare(source: [], destination: [], monitor: monitor)
         XCTAssertFalse(preview.begin(source: [], destination: [], monitor: monitor))
-        await fulfillment(of: [ready], timeout: 2)
+        await fulfillment(of: [ready], timeout: failureBound)
         XCTAssertTrue(preview.begin(source: [], destination: [], monitor: monitor))
         XCTAssertEqual(loads, 1)
     }

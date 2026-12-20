@@ -46,8 +46,7 @@ enum KeyRecorderBindingResolver {
         }
 
         let resolvedModifiers = hyperActive ? modifiers | KeySymbolMapper.hyperModifiers : modifiers
-        let requiresModifier = !isSpecialKey(keyCode)
-        guard allowsBareKeys || !requiresModifier || resolvedModifiers != 0 else { return nil }
+        guard allowsBareKeys || resolvedModifiers != 0 || KeySymbolMapper.isFunctionKey(keyCode) else { return nil }
 
         return KeyBinding(keyCode: keyCode, modifiers: resolvedModifiers)
     }
@@ -61,14 +60,6 @@ enum KeyRecorderBindingResolver {
 
     private static func isHyperTriggerKey(_ keyCode: UInt32) -> Bool {
         keyCode == UInt32(kVK_CapsLock) || keyCode == CapsLockHyperMapping.f18KeyCode
-    }
-
-    private static func isSpecialKey(_ keyCode: UInt32) -> Bool {
-        (keyCode >= UInt32(kVK_F1) && keyCode <= UInt32(kVK_F12)) ||
-            keyCode == UInt32(kVK_F13) || keyCode == UInt32(kVK_F14) ||
-            keyCode == UInt32(kVK_F15) || keyCode == UInt32(kVK_F16) ||
-            keyCode == UInt32(kVK_F17) || keyCode == UInt32(kVK_F18) ||
-            keyCode == UInt32(kVK_F19) || keyCode == UInt32(kVK_F20)
     }
 }
 

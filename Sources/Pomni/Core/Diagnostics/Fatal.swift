@@ -52,6 +52,7 @@ enum CrashReportBody {
         var sections = [
             [
                 "== Pomni Crash ==",
+                DiagnosticsSummary.crash.header,
                 "kind=fatal",
                 "reason=\(reason)",
                 "coordinate=\(coordinate)",

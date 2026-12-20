@@ -6,7 +6,6 @@ import AppKit
 @MainActor
 enum PomniBrandMark {
     private static let statusTemplateSource = resourceImage(named: "PomniStatusTemplate", isTemplate: true)
-    private static let launchLockup = resourceImage(named: "PomniLaunchLockup", isTemplate: false)
     private static var statusTemplates: [CGFloat: NSImage] = [:]
 
     static func statusItemImage(pointSize: CGFloat) -> NSImage {
@@ -80,17 +79,6 @@ enum PomniBrandMark {
         }
         image.isTemplate = false
         return image
-    }
-
-    static var launchLockupImage: NSImage {
-        guard let image = launchLockup.copy() as? NSImage else {
-            fatalError("Unable to copy bundled brand resource PomniLaunchLockup.pdf")
-        }
-        return image
-    }
-
-    static var launchLockupAspect: CGFloat {
-        launchLockup.size.width / launchLockup.size.height
     }
 
     private static func resourceImage(named name: String, isTemplate: Bool) -> NSImage {

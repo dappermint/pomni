@@ -12,231 +12,147 @@ protocol QuakeTerminalTabBarDelegate: AnyObject {
 
 @MainActor
 final class QuakeTerminalTabBar: NSView {
+    private struct Tab {
+        let id: UUID
+        let select: NSButton
+        let close: NSButton
+    }
+
     static let barHeight: CGFloat = 28
+    private static let minWidth: CGFloat = 100
+    private static let maxWidth: CGFloat = 200
 
     weak var delegate: QuakeTerminalTabBarDelegate?
 
-    private var tabTitles: [String] = []
-    private var selectedIndex: Int = 0
-    private var hoveredIndex: Int = -1
-    private var hoveredCloseIndex: Int = -1
-    private var hoverTrackingAreas: [NSTrackingArea] = []
+    private var tabs: [Tab] = []
+    private var selectedIndex = 0
+    private var firstVisible = 0
+    private let add = NSButton()
+    private let overflow = NSButton()
 
-    private let tabMinWidth: CGFloat = 100
-    private let tabMaxWidth: CGFloat = 200
-    private let newTabButtonWidth: CGFloat = 28
-    private let closeButtonSize: CGFloat = 14
-    private let tabPadding: CGFloat = 8
-
-    override var isFlipped: Bool {
-        true
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        configure(add, image: "plus", label: "New Tab", action: #selector(newTab))
+        configure(overflow, image: "chevron.down", label: "Show All Tabs", action: #selector(showTabs))
+        overflow.isHidden = true
     }
 
-    func update(titles: [String], selectedIndex: Int) {
-        self.tabTitles = titles
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    private func configure(_ button: NSButton, image: String, label: String, action: Selector) {
+        button.image = NSImage(systemSymbolName: image, accessibilityDescription: label)
+        button.imagePosition = .imageOnly
+        button.isBordered = false
+        _ = button.sendAction(on: .leftMouseUp)
+        button.toolTip = label
+        button.setAccessibilityLabel(label)
+        button.target = self
+        button.action = action
+        addSubview(button)
+    }
+
+    func update(tabs models: [QuakeTerminalTab], selectedIndex: Int) {
+        if tabs.map(\.id) != models.map(\.id) {
+            for tab in tabs {
+                tab.select.removeFromSuperview()
+                tab.close.removeFromSuperview()
+            }
+            tabs = models.map { model in
+                let select = NSButton(title: "", target: self, action: #selector(selectTab))
+                select.isBordered = false
+                select.lineBreakMode = .byTruncatingTail
+                select.setAccessibilityRole(.radioButton)
+                addSubview(select)
+                let close = NSButton()
+                configure(close, image: "xmark", label: "Close Tab", action: #selector(closeTab))
+                return Tab(id: model.id, select: select, close: close)
+            }
+        }
         self.selectedIndex = selectedIndex
-        rebuildTrackingAreas()
+        for (index, tab) in tabs.enumerated() {
+            let selected = index == selectedIndex
+            let label = "Tab \(index + 1), \(models[index].title)"
+            tab.select.title = "\(index + 1)  \(models[index].title)"
+            tab.select.font = .systemFont(ofSize: 12, weight: selected ? .semibold : .regular)
+            tab.select.toolTip = label
+            tab.select.setAccessibilityLabel(label)
+            tab.select.setAccessibilityValue(selected)
+            tab.close.setAccessibilityLabel("Close \(label)")
+        }
+        needsLayout = true
+        needsDisplay = true
+    }
+
+    override func layout() {
+        super.layout()
+        let control = Self.barHeight
+        add.frame = NSRect(x: bounds.maxX - control, y: 0, width: control, height: control)
+        let fits = CGFloat(tabs.count) * Self.minWidth <= bounds.width - control
+        overflow.isHidden = fits
+        overflow.frame = NSRect(x: add.frame.minX - control, y: 0, width: control, height: control)
+        let available = max(0, fits ? add.frame.minX : overflow.frame.minX)
+        let count = fits ? tabs.count : max(1, Int(available / Self.minWidth))
+        firstVisible = max(0, selectedIndex + 1 - count, min(firstVisible, selectedIndex, tabs.count - count))
+        let width = min(Self.maxWidth, floor(available / CGFloat(max(1, count))))
+        for (index, tab) in tabs.enumerated() {
+            let visible = index >= firstVisible && index < firstVisible + count && width >= control + 20
+            tab.select.isHidden = !visible
+            tab.close.isHidden = !visible
+            guard visible else { continue }
+            let x = CGFloat(index - firstVisible) * width
+            tab.select.frame = NSRect(x: x, y: 0, width: width - control, height: control)
+            tab.close.frame = NSRect(x: x + width - control, y: 0, width: control, height: control)
+        }
         needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(white: 0.1, alpha: 0.95).setFill()
-        bounds.fill()
+        NSColor.windowBackgroundColor.setFill()
+        dirtyRect.fill()
+        guard tabs.indices.contains(selectedIndex), !tabs[selectedIndex].select.isHidden else { return }
+        let selected = tabs[selectedIndex]
+        let frame = selected.select.frame.union(selected.close.frame)
+        NSColor.controlAccentColor.withAlphaComponent(0.12).setFill()
+        frame.fill()
+        NSColor.controlAccentColor.setFill()
+        NSRect(x: frame.minX, y: 0, width: frame.width, height: 2).fill()
+    }
 
-        let tabWidth = calculateTabWidth()
+    @objc private func selectTab(_ sender: NSButton) {
+        guard !sender.isHiddenOrHasHiddenAncestor,
+              let index = tabs.firstIndex(where: { $0.select === sender }) else { return }
+        delegate?.tabBarDidSelectTab(at: index)
+    }
 
-        for i in 0 ..< tabTitles.count {
-            let tabRect = NSRect(x: CGFloat(i) * tabWidth, y: 0, width: tabWidth, height: bounds.height)
-            drawTab(at: i, in: tabRect)
+    @objc private func closeTab(_ sender: NSButton) {
+        guard !sender.isHiddenOrHasHiddenAncestor,
+              let index = tabs.firstIndex(where: { $0.close === sender }) else { return }
+        delegate?.tabBarDidRequestCloseTab(at: index)
+    }
+
+    @objc private func newTab() {
+        guard !add.isHiddenOrHasHiddenAncestor else { return }
+        delegate?.tabBarDidRequestNewTab()
+    }
+
+    @objc private func showTabs() {
+        guard !overflow.isHiddenOrHasHiddenAncestor else { return }
+        let menu = NSMenu()
+        for (index, tab) in tabs.enumerated() {
+            let item = menu.addItem(withTitle: tab.select.title, action: #selector(pickTab), keyEquivalent: "")
+            item.target = self
+            item.representedObject = tab.id
+            item.state = index == selectedIndex ? .on : .off
         }
-
-        let plusRect = NSRect(
-            x: CGFloat(tabTitles.count) * tabWidth,
-            y: 0,
-            width: newTabButtonWidth,
-            height: bounds.height
-        )
-        drawNewTabButton(in: plusRect)
-
-        NSColor(white: 0.2, alpha: 1).setFill()
-        NSRect(x: 0, y: bounds.height - 1, width: bounds.width, height: 1).fill()
+        menu.popUp(positioning: nil, at: NSPoint(x: overflow.frame.minX, y: bounds.minY), in: self)
     }
 
-    private func drawTab(at index: Int, in rect: NSRect) {
-        let isSelected = index == selectedIndex
-        let isHovered = index == hoveredIndex
-
-        if isSelected {
-            NSColor(white: 0.2, alpha: 1).setFill()
-            rect.fill()
-        } else if isHovered {
-            NSColor(white: 0.15, alpha: 1).setFill()
-            rect.fill()
-        }
-
-        let title = tabTitles[index]
-        let attrs: [NSAttributedString.Key: Any] = [
-            .foregroundColor: isSelected ? NSColor.white : NSColor(white: 0.6, alpha: 1),
-            .font: NSFont.systemFont(ofSize: 11, weight: isSelected ? .medium : .regular)
-        ]
-
-        let closeSpace: CGFloat = closeButtonSize + tabPadding
-        let maxTextWidth = rect.width - tabPadding * 2 - closeSpace
-        let attrStr = NSAttributedString(string: title, attributes: attrs)
-        let textSize = attrStr.size()
-        let textRect = NSRect(
-            x: rect.minX + tabPadding,
-            y: (rect.height - textSize.height) / 2,
-            width: min(textSize.width, maxTextWidth),
-            height: textSize.height
-        )
-        attrStr.draw(with: textRect, options: [.truncatesLastVisibleLine, .usesLineFragmentOrigin])
-
-        if isHovered || isSelected {
-            let closeRect = self.closeButtonRect(for: index, tabRect: rect)
-            let isCloseHovered = index == hoveredCloseIndex
-
-            if isCloseHovered {
-                NSColor(white: 0.35, alpha: 1).setFill()
-                let bg = NSBezierPath(roundedRect: closeRect.insetBy(dx: -2, dy: -2), xRadius: 3, yRadius: 3)
-                bg.fill()
-            }
-
-            let closeColor = isCloseHovered ? NSColor.white : NSColor(white: 0.5, alpha: 1)
-            let closeAttrs: [NSAttributedString.Key: Any] = [
-                .foregroundColor: closeColor,
-                .font: NSFont.systemFont(ofSize: 10, weight: .medium)
-            ]
-            let closeStr = NSAttributedString(string: "×", attributes: closeAttrs)
-            let closeSize = closeStr.size()
-            let drawRect = NSRect(
-                x: closeRect.midX - closeSize.width / 2,
-                y: closeRect.midY - closeSize.height / 2,
-                width: closeSize.width,
-                height: closeSize.height
-            )
-            closeStr.draw(in: drawRect)
-        }
-
-        NSColor(white: 0.25, alpha: 1).setFill()
-        NSRect(x: rect.maxX - 0.5, y: 4, width: 0.5, height: rect.height - 8).fill()
-    }
-
-    private func drawNewTabButton(in rect: NSRect) {
-        let attrs: [NSAttributedString.Key: Any] = [
-            .foregroundColor: NSColor(white: 0.5, alpha: 1),
-            .font: NSFont.systemFont(ofSize: 14, weight: .light)
-        ]
-        let str = NSAttributedString(string: "+", attributes: attrs)
-        let size = str.size()
-        let drawRect = NSRect(
-            x: rect.midX - size.width / 2,
-            y: rect.midY - size.height / 2,
-            width: size.width,
-            height: size.height
-        )
-        str.draw(in: drawRect)
-    }
-
-    private func closeButtonRect(for index: Int, tabRect: NSRect) -> NSRect {
-        NSRect(
-            x: tabRect.maxX - tabPadding - closeButtonSize,
-            y: (tabRect.height - closeButtonSize) / 2,
-            width: closeButtonSize,
-            height: closeButtonSize
-        )
-    }
-
-    private func calculateTabWidth() -> CGFloat {
-        guard !tabTitles.isEmpty else { return tabMinWidth }
-        let available = bounds.width - newTabButtonWidth
-        let perTab = available / CGFloat(tabTitles.count)
-        return min(max(perTab, tabMinWidth), tabMaxWidth)
-    }
-
-    private func tabIndex(at point: NSPoint) -> Int? {
-        let tabWidth = calculateTabWidth()
-        let index = Int(point.x / tabWidth)
-        guard index >= 0, index < tabTitles.count else { return nil }
-        return index
-    }
-
-    private func isNewTabButton(at point: NSPoint) -> Bool {
-        let tabWidth = calculateTabWidth()
-        let plusX = CGFloat(tabTitles.count) * tabWidth
-        return point.x >= plusX && point.x <= plusX + newTabButtonWidth
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-
-        if let index = tabIndex(at: point) {
-            let tabWidth = calculateTabWidth()
-            let tabRect = NSRect(x: CGFloat(index) * tabWidth, y: 0, width: tabWidth, height: bounds.height)
-            let closeRect = closeButtonRect(for: index, tabRect: tabRect).insetBy(dx: -4, dy: -4)
-            if closeRect.contains(point) {
-                delegate?.tabBarDidRequestCloseTab(at: index)
-                return
-            }
-            delegate?.tabBarDidSelectTab(at: index)
-            return
-        }
-
-        if isNewTabButton(at: point) {
-            delegate?.tabBarDidRequestNewTab()
-        }
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        updateHover(with: event)
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        hoveredIndex = -1
-        hoveredCloseIndex = -1
-        needsDisplay = true
-    }
-
-    private func updateHover(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
-        let oldHover = hoveredIndex
-        let oldClose = hoveredCloseIndex
-
-        hoveredIndex = tabIndex(at: point) ?? -1
-        hoveredCloseIndex = -1
-
-        if hoveredIndex >= 0 {
-            let tabWidth = calculateTabWidth()
-            let tabRect = NSRect(x: CGFloat(hoveredIndex) * tabWidth, y: 0, width: tabWidth, height: bounds.height)
-            let closeRect = closeButtonRect(for: hoveredIndex, tabRect: tabRect).insetBy(dx: -4, dy: -4)
-            if closeRect.contains(point) {
-                hoveredCloseIndex = hoveredIndex
-            }
-        }
-
-        if hoveredIndex != oldHover || hoveredCloseIndex != oldClose {
-            needsDisplay = true
-        }
-    }
-
-    private func rebuildTrackingAreas() {
-        for area in hoverTrackingAreas {
-            removeTrackingArea(area)
-        }
-        hoverTrackingAreas.removeAll()
-
-        let area = NSTrackingArea(
-            rect: bounds,
-            options: [.mouseEnteredAndExited, .mouseMoved, .activeInKeyWindow, .inVisibleRect],
-            owner: self,
-            userInfo: nil
-        )
-        addTrackingArea(area)
-        hoverTrackingAreas.append(area)
-    }
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        rebuildTrackingAreas()
+    @objc private func pickTab(_ sender: NSMenuItem) {
+        guard !isHiddenOrHasHiddenAncestor, let id = sender.representedObject as? UUID,
+              let index = tabs.firstIndex(where: { $0.id == id })
+        else { return }
+        delegate?.tabBarDidSelectTab(at: index)
     }
 }

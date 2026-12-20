@@ -139,7 +139,7 @@ final class OverviewDwindleControlsTests: XCTestCase {
         let originalLayer = try XCTUnwrap(renderer.tabControlLayers[fixture.handles[1]])
         var destination = fixture.layout(size: CGSize(width: 90, height: 80), x: 300)
         destination.scrollOffset = 40
-        renderer.updateLayout(destination, state: fixture.state, caretAnimated: false, update: .structural)
+        renderer.updateLayout(destination, state: fixture.state, update: .structural)
         XCTAssertTrue(renderer.tabControlLayers[fixture.handles[1]] === originalLayer)
         for _ in 0 ..< 2 {
             try assertPickerHits(renderer: renderer, layout: destination, handle: fixture.handles[1])
@@ -159,7 +159,7 @@ final class OverviewDwindleControlsTests: XCTestCase {
             let oldControl = try XCTUnwrap(renderer.tabControlLayers[fixture.handles[1]])
             let card = try XCTUnwrap(renderer.windowLayers[fixture.handles[1]])
             let destination = fixture.layout(size: compactDestination ? compact : full, x: 300)
-            renderer.updateLayout(destination, state: fixture.state, caretAnimated: false, update: .structural)
+            renderer.updateLayout(destination, state: fixture.state, update: .structural)
             let control = try XCTUnwrap(renderer.tabControlLayers[fixture.handles[1]])
             XCTAssertFalse(control === oldControl)
             XCTAssertTrue(renderer.windowLayers[fixture.handles[1]] === card)
@@ -213,7 +213,7 @@ final class OverviewDwindleControlsTests: XCTestCase {
             let initial = fixture.layout(size: compactDestination ? full : compact)
             let renderer = fixture.renderer(initial)
             let destination = fixture.layout(size: compactDestination ? compact : full, x: 300)
-            renderer.updateLayout(destination, state: fixture.state, caretAnimated: false, update: .structural)
+            renderer.updateLayout(destination, state: fixture.state, update: .structural)
             let card = try XCTUnwrap(renderer.windowLayers[fixture.handles[1]])
             let close = try XCTUnwrap(card.root.sublayers?.first { $0.sublayers?.first is CAShapeLayer })
             let closeFrame = displayedFrame(control: close, card: card, renderer: renderer)
@@ -328,7 +328,7 @@ final class OverviewDwindleControlsTests: XCTestCase {
 
         func renderer(_ layout: OverviewLayout) -> OverviewLayerRenderer {
             let renderer = OverviewLayerRenderer()
-            renderer.updateLayout(layout, state: state, caretAnimated: false)
+            renderer.updateLayout(layout, state: state)
             renderer.updatePresentation(layout, state: state)
             return renderer
         }

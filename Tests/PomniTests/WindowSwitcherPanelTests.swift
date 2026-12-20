@@ -44,7 +44,7 @@ final class WindowSwitcherPanelTests: XCTestCase {
         }
     }
 
-    func testPreparingPanelRequestsViewportPreviewsWithoutShowingLoadingCards() {
+    func testSwitcherPresentsSelectableCardsBeforeRequestingAnyPreviews() throws {
         let panel = WindowSwitcherPanel(ownedWindowRegistry: OwnedWindowRegistry())
         defer {
             panel.hide()
@@ -52,15 +52,49 @@ final class WindowSwitcherPanelTests: XCTestCase {
         }
         let items = (1 ... 3).map(makeItem)
         var requested: [WindowToken] = []
-        panel.onVisibleItemsChanged = { requested = $0.map(\.handle.id) }
+        panel.onVisibleItemsChanged = { [weak panel] displayed in
+            XCTAssertTrue(panel?.isVisible == true)
+            requested = displayed.map(\.handle.id)
+        }
         panel.prepare(
             content: .init(items: items, selected: items[1].handle.id, scope: .activeWorkspace, hasCaptureAccess: true),
             screenFrame: CGRect(x: 0, y: 0, width: 1600, height: 900)
         )
-        XCTAssertFalse(panel.isVisible)
+        XCTAssertTrue(panel.isVisible)
         XCTAssertEqual(requested, items.map(\.handle.id))
+        let cards = tiles(in: try XCTUnwrap(panel.contentView))
+        XCTAssertEqual(cards.filter { $0.isAccessibilitySelected() }.map(\.handle.id), [items[1].handle.id])
+        XCTAssertEqual(Set(cards.compactMap { $0.accessibilityLabel() }).count, items.count)
+        XCTAssertTrue(cards.allSatisfy { $0.accessibilityRole() == .button })
+        XCTAssertEqual(cards.first?.accessibilityCustomActions()?.map(\.name), ["Close Window"])
+        XCTAssertTrue(panel.isShowing(items[1].handle))
+        XCTAssertFalse(panel.isShowing(WindowHandle(id: items[1].handle.id)))
         panel.hide()
+        XCTAssertFalse(panel.isShowing(items[1].handle))
         XCTAssertFalse(panel.isVisible)
+    }
+
+    func testCloseRequiresAnOnscreenCardEvenWithoutCapturePermission() {
+        let panel = WindowSwitcherPanel(ownedWindowRegistry: OwnedWindowRegistry())
+        defer {
+            panel.hide()
+            panel.close()
+        }
+        let items = (1 ... 8).map(makeItem)
+        let screen = CGRect(x: 0, y: 0, width: 440, height: 460)
+        for index in [0, 7] {
+            panel.prepare(
+                content: .init(
+                    items: items,
+                    selected: items[index].handle.id,
+                    scope: .activeWorkspace,
+                    hasCaptureAccess: false
+                ),
+                screenFrame: screen
+            )
+            XCTAssertTrue(panel.isShowing(items[index].handle))
+            XCTAssertFalse(panel.isShowing(items[7 - index].handle))
+        }
     }
 
     func testPreviewFillsCardUsingOnlyCapturedContentForWideAndTallWindows() throws {

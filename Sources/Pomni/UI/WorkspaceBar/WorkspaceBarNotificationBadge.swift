@@ -10,30 +10,28 @@ struct WorkspaceBarNotificationBadge: View {
 
     @Environment(WorkspaceBarBadgeService.self) private var badges: WorkspaceBarBadgeService?
 
+    private static let font = NSFont.monospacedDigitSystemFont(ofSize: 10, weight: .semibold)
+
+    static func canDisplayText(_ label: String, iconSize: CGFloat) -> Bool {
+        guard iconSize >= 18, !label.contains(where: \.isNewline) else { return false }
+        let width = (label as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
+        return width + 4 <= iconSize - 6
+    }
+
     var body: some View {
         if let badges, badges.mode != .off, let label = badges.label(for: bundleId), !label.isEmpty {
             Group {
-                if badges.mode == .dot {
+                if badges.mode != .dot, Self.canDisplayText(label, iconSize: iconSize) {
+                    Text(verbatim: label)
+                        .font(Font(Self.font))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .padding(.horizontal, 2)
+                        .background(Color(nsColor: .systemRed), in: Capsule())
+                } else {
                     Circle()
                         .fill(Color(nsColor: .systemRed))
                         .frame(width: max(6, iconSize * 0.35), height: max(6, iconSize * 0.35))
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        Text(verbatim: label).fixedSize()
-                        Text(verbatim: "…")
-                            .font(.system(size: max(4, iconSize * 0.23), weight: .semibold))
-                            .fixedSize()
-                    }
-                    .font(.system(size: max(5, iconSize * 0.35), weight: .semibold).monospacedDigit())
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
-                    .padding(.horizontal, iconSize < 20 ? 1 : 3)
-                    .frame(
-                        minWidth: max(6, iconSize * 0.45),
-                        minHeight: max(8, iconSize * 0.55)
-                    )
-                    .background(Color(nsColor: .systemRed), in: Capsule())
-                    .frame(maxWidth: max(6, iconSize - 6), alignment: .leading)
                 }
             }
             .fixedSize()

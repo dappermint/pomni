@@ -38,7 +38,11 @@ class PackageUpdateChannelTests(unittest.TestCase):
         build.mkdir()
         for name in ("Pomni", "pomnictl"):
             (build / name).touch()
-        (build / "Pomni_Pomni.bundle").mkdir()
+        bundle = build / "Pomni_Pomni.bundle/Contents"
+        (bundle / "Resources").mkdir(parents=True)
+        (bundle / "Info.plist").touch()
+        for file in ("PomniStatusTemplate.pdf", "kitty-quake-control.py", "stale.pdf"):
+            (bundle / "Resources" / file).touch()
         resources = self.root / "Resources"
         (resources / "Licenses").mkdir(parents=True)
         (resources / "Licenses/Test.txt").touch()
@@ -90,6 +94,10 @@ class PackageUpdateChannelTests(unittest.TestCase):
         result = self.package()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("POMNICanaryTag", self.packaged_info())
+        bundle = self.root / "dist/Pomni.app/Contents/Resources/Pomni_Pomni.bundle/Contents"
+        self.assertTrue((bundle / "Info.plist").is_file())
+        self.assertEqual({f.name for f in (bundle / "Resources").iterdir()},
+                         {"PomniStatusTemplate.pdf", "kitty-quake-control.py"})
 
     def test_invalid_canary_identity_stops_before_building(self):
         result = self.package("v0.7.6")

@@ -98,6 +98,9 @@ extension MouseEventHandler {
             MouseTrace.record("gesture: \(mode) begin refused for \(token) at \(TraceFormat.point(location))")
             return false
         }
+        controller.hotkeys.onWindowGestureEscape = { [weak self] in
+            self?.abortActiveGestureIfNeeded()
+        }
         MouseTrace.record(
             "gesture: \(mode) began on \(token) at \(TraceFormat.point(location))"
                 + (mode == .windowResize ? " edges=\(state.currentHoveredEdges)" : "")
@@ -145,6 +148,29 @@ extension MouseEventHandler {
             completeActiveMove(at: location)
         } else if state.isResizing {
             completeActiveResize()
+        }
+    }
+
+    func rollBackGestureResize() {
+        guard let controller else { return }
+        if state.resizeLayout == .dwindle {
+            guard let engine = controller.dwindleEngine, let resize = engine.interactiveResize else { return }
+            controller.workspaceManager.withEngineMutationScope(in: resize.workspaceId, source: .mouse) {
+                // Reapply the original pointer position through the same split and child identity checks.
+                _ = engine.interactiveResizeUpdate(currentLocation: resize.startMouseLocation)
+                engine.clearInteractiveResize()
+            }
+        } else {
+            guard let engine = controller.niriEngine, let resize = engine.interactiveResize else { return }
+            controller.workspaceManager.withEngineMutationScope(in: resize.workspaceId, source: .mouse) {
+                if let offset = engine.rollBackInteractiveResize() {
+                    controller.workspaceManager
+                        .withNiriViewportState(for: resize.workspaceId) { $0.jumpOffset(to: offset) }
+                }
+            }
+        }
+        if controller.hasStartedServices {
+            controller.layoutRefreshController.requestImmediateRelayout(reason: .interactiveGesture)
         }
     }
 

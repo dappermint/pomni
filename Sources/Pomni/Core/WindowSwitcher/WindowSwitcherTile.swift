@@ -61,7 +61,15 @@ final class WindowSwitcherTile: NSView {
         setCapturePending(true)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("\(item.appName), \(item.title), \(item.workspaceName)")
+        updateAccessibilityPosition(1, count: 1)
+        setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: "Close Window") { [weak self] in
+                guard let self, let panel = window as? WindowSwitcherPanel,
+                      panel.isShowing(handle) else { return false }
+                onClose()
+                return true
+            }
+        ])
         if item.isMinimized { setAccessibilityHelp("Minimized") }
         toolTip = item.title
     }
@@ -78,10 +86,18 @@ final class WindowSwitcherTile: NSView {
             && hasCaptureAccess == content.hasCaptureAccess
     }
 
+    func updateAccessibilityPosition(_ position: Int, count: Int) {
+        let title = WindowSwitcherTitle.label(appName: item.appName, title: item.title)
+        let label = "\(title), Workspace \(item.workspaceName), \(position) of \(count)"
+        setAccessibilityLabel(label)
+        closeButton.setAccessibilityLabel("Close \(label)")
+    }
+
     func setSelected(_ selected: Bool) {
         layer?.borderWidth = selected ? Self.selectedBorderWidth : 1
         layer?.borderColor = (selected ? NSColor.controlAccentColor : NSColor.separatorColor).cgColor
         layer?.backgroundColor = NSColor.black.withAlphaComponent(selected ? 0.2 : 0.1).cgColor
+        setAccessibilitySelected(selected)
         setAccessibilityValue(selected ? "Selected" : "")
     }
 

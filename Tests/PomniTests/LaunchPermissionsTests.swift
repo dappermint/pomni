@@ -13,50 +13,21 @@ final class LaunchPermissionsTests: XCTestCase {
         var requested: [LaunchPermissionKind] = []
     }
 
-    func testRequiredPermissionMatrix() {
-        for accessibilityGranted in [false, true] {
-            for inputMonitoringGranted in [false, true] {
-                let snapshot = LaunchPermissionSnapshot(
-                    accessibilityGranted: accessibilityGranted,
-                    inputMonitoringGranted: inputMonitoringGranted,
-                    screenRecordingGranted: false
-                )
-                XCTAssertEqual(
-                    snapshot.requiredGranted,
-                    accessibilityGranted && inputMonitoringGranted
-                )
-            }
-        }
-    }
-
-    func testScreenRecordingIsOptional() {
-        let snapshot = LaunchPermissionSnapshot(
-            accessibilityGranted: true,
-            inputMonitoringGranted: true,
-            screenRecordingGranted: false
-        )
-
-        XCTAssertTrue(snapshot.requiredGranted)
-        XCTAssertFalse(snapshot.allGranted)
-    }
-
-    func testDeclinedScreenRecordingSkipsPromptOnlyWhenRequiredPermissionsAreGranted() {
-        let expectations: [[Bool]: Bool] = [
-            [true, true, false, false]: true,
-            [true, true, false, true]: false,
-            [true, true, true, false]: false,
-            [true, true, true, true]: false,
-            [false, true, false, true]: true,
-            [true, false, true, true]: true,
-            [false, false, false, true]: true
-        ]
-        for (flags, expected) in expectations {
+    func testOnlyMissingRequiredAccessOrAnUnansweredPreviewChoiceNeedsPrompting() {
+        for bits in 0 ..< 16 {
             let snapshot = LaunchPermissionSnapshot(
-                accessibilityGranted: flags[0],
-                inputMonitoringGranted: flags[1],
-                screenRecordingGranted: flags[2]
+                accessibilityGranted: bits & 1 != 0,
+                inputMonitoringGranted: bits & 2 != 0,
+                screenRecordingGranted: bits & 4 != 0
             )
-            XCTAssertEqual(snapshot.needsPrompt(screenRecordingDeclined: flags[3]), expected, "\(flags)")
+            let declined = bits & 8 != 0
+            let canStart = snapshot.accessibilityGranted && snapshot.inputMonitoringGranted
+            XCTAssertEqual(snapshot.requiredGranted, canStart, "permissions \(snapshot)")
+            XCTAssertEqual(
+                snapshot.needsPrompt(screenRecordingDeclined: declined),
+                !canStart || (!snapshot.screenRecordingGranted && !declined),
+                "permissions \(snapshot), declined \(declined)"
+            )
         }
     }
 
@@ -94,7 +65,6 @@ final class LaunchPermissionsTests: XCTestCase {
             environment: environment(state),
             runtimeState: RuntimeStateStore(directory: directory, deferSaves: false)
         )
-        model.screenRecordingDeclined = true
 
         XCTAssertFalse(model.confirmStart())
         XCTAssertFalse(RuntimeStateStore(directory: directory, deferSaves: false).screenRecordingPromptDeclined)
@@ -103,7 +73,20 @@ final class LaunchPermissionsTests: XCTestCase {
         XCTAssertTrue(model.confirmStart())
         let reopened = RuntimeStateStore(directory: directory, deferSaves: false)
         XCTAssertTrue(reopened.screenRecordingPromptDeclined)
-        XCTAssertFalse(LaunchPermissionsModel(environment: environment(state), runtimeState: reopened).needsPrompt)
+        let next = LaunchPermissionsModel(environment: environment(state), runtimeState: reopened)
+        XCTAssertFalse(next.needsPrompt)
+        state.inputMonitoringGranted = false
+        next.refresh()
+        XCTAssertTrue(next.needsPrompt)
+        state.inputMonitoringGranted = true
+        state.screenRecordingGranted = true
+        let withCapture = LaunchPermissionsModel(environment: environment(state), runtimeState: reopened)
+        XCTAssertFalse(withCapture.needsPrompt)
+        XCTAssertFalse(reopened.screenRecordingPromptDeclined)
+        state.screenRecordingGranted = false
+        withCapture.refresh()
+        XCTAssertTrue(withCapture.needsPrompt)
+        XCTAssertTrue(state.requested.isEmpty)
     }
 
     private func temporaryDirectory() -> URL {

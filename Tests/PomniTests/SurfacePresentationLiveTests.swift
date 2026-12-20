@@ -1195,7 +1195,7 @@ import XCTest
             let clientOrigin = clientRight - clientWidthPixels + 1
             let scanMinX = max(0, clientOrigin + railLeadingPixels)
             let scanMaxX = min(width - 1, scanMinX + railSpanPixels)
-            let minimumRailPixels = Int((TabRailMetrics.minimumSegmentHeight * pointPixelScale).rounded())
+            let minimumRailPixels = Int((2 * pointPixelScale).rounded())
             var railAnchor: Int?
 
             for x in scanMinX ... scanMaxX {

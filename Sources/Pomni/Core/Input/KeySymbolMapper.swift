@@ -15,6 +15,33 @@ enum KeySymbolMapper {
         KeyDescriptor(compact: compact, name: name ?? compact)
     }
 
+    private static let functionKeys: [UInt32: KeyDescriptor] = [
+        UInt32(kVK_F1): descriptor("F1"),
+        UInt32(kVK_F2): descriptor("F2"),
+        UInt32(kVK_F3): descriptor("F3"),
+        UInt32(kVK_F4): descriptor("F4"),
+        UInt32(kVK_F5): descriptor("F5"),
+        UInt32(kVK_F6): descriptor("F6"),
+        UInt32(kVK_F7): descriptor("F7"),
+        UInt32(kVK_F8): descriptor("F8"),
+        UInt32(kVK_F9): descriptor("F9"),
+        UInt32(kVK_F10): descriptor("F10"),
+        UInt32(kVK_F11): descriptor("F11"),
+        UInt32(kVK_F12): descriptor("F12"),
+        UInt32(kVK_F13): descriptor("F13"),
+        UInt32(kVK_F14): descriptor("F14"),
+        UInt32(kVK_F15): descriptor("F15"),
+        UInt32(kVK_F16): descriptor("F16"),
+        UInt32(kVK_F17): descriptor("F17"),
+        UInt32(kVK_F18): descriptor("F18"),
+        UInt32(kVK_F19): descriptor("F19"),
+        UInt32(kVK_F20): descriptor("F20")
+    ]
+
+    static func isFunctionKey(_ keyCode: UInt32) -> Bool {
+        functionKeys[keyCode] != nil
+    }
+
     private static let keyDescriptors: [UInt32: KeyDescriptor] = [
         UInt32(kVK_ANSI_A): descriptor("A"),
         UInt32(kVK_ANSI_B): descriptor("B"),
@@ -66,26 +93,6 @@ enum KeySymbolMapper {
         UInt32(kVK_PageUp): descriptor("⇞", "Page Up"),
         UInt32(kVK_PageDown): descriptor("⇟", "Page Down"),
         UInt32(kVK_ForwardDelete): descriptor("⌦", "Forward Delete"),
-        UInt32(kVK_F1): descriptor("F1"),
-        UInt32(kVK_F2): descriptor("F2"),
-        UInt32(kVK_F3): descriptor("F3"),
-        UInt32(kVK_F4): descriptor("F4"),
-        UInt32(kVK_F5): descriptor("F5"),
-        UInt32(kVK_F6): descriptor("F6"),
-        UInt32(kVK_F7): descriptor("F7"),
-        UInt32(kVK_F8): descriptor("F8"),
-        UInt32(kVK_F9): descriptor("F9"),
-        UInt32(kVK_F10): descriptor("F10"),
-        UInt32(kVK_F11): descriptor("F11"),
-        UInt32(kVK_F12): descriptor("F12"),
-        UInt32(kVK_F13): descriptor("F13"),
-        UInt32(kVK_F14): descriptor("F14"),
-        UInt32(kVK_F15): descriptor("F15"),
-        UInt32(kVK_F16): descriptor("F16"),
-        UInt32(kVK_F17): descriptor("F17"),
-        UInt32(kVK_F18): descriptor("F18"),
-        UInt32(kVK_F19): descriptor("F19"),
-        UInt32(kVK_F20): descriptor("F20"),
         UInt32(kVK_CapsLock): descriptor("CapsLock", "Caps Lock"),
         UInt32(kVK_Shift): descriptor("LeftShift", "Left Shift"),
         UInt32(kVK_RightShift): descriptor("RightShift", "Right Shift"),
@@ -124,7 +131,7 @@ enum KeySymbolMapper {
         UInt32(kVK_ANSI_KeypadEnter): descriptor("KPEnter", "Keypad Enter"),
         UInt32(kVK_ANSI_KeypadMinus): descriptor("KP-", "Keypad Minus"),
         UInt32(kVK_ANSI_KeypadEquals): descriptor("KP=", "Keypad Equals")
-    ]
+    ].merging(functionKeys) { _, functionKey in functionKey }
 
     private static let hyperModifiersStorage = Atomic<UInt32>(HyperKeyModifiers.default.carbonMask)
 

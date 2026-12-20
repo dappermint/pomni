@@ -67,6 +67,9 @@ final class WindowSwitcherPanel: NSPanel {
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
         scrollView.scrollerStyle = .overlay
+        gridView.setAccessibilityElement(true)
+        gridView.setAccessibilityRole(.group)
+        gridView.setAccessibilityLabel("Windows")
         scrollView.documentView = gridView
         scrollView.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
@@ -88,15 +91,27 @@ final class WindowSwitcherPanel: NSPanel {
         content: Content,
         screenFrame: CGRect
     ) {
+        let selectionChanged = !isVisible || selected != content.selected
         updateContent(content, screenFrame: screenFrame)
         registerSurface()
+        if !isVisible {
+            orderFrontRegardless()
+            tiles.forEach { $0.refreshHover() }
+        }
+        if selectionChanged, let tile = tiles.first(where: { $0.handle.id == selected }) {
+            NSAccessibility.post(element: gridView, notification: .selectedChildrenChanged)
+            if let label = tile.accessibilityLabel() {
+                NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested, userInfo: [
+                    .announcement: label, .priority: NSAccessibilityPriorityLevel.medium.rawValue
+                ])
+            }
+        }
         reportVisibleItems()
     }
 
-    func present() {
-        guard !isVisible else { return }
-        orderFrontRegardless()
-        tiles.forEach { $0.refreshHover() }
+    func isShowing(_ handle: WindowHandle) -> Bool {
+        guard isVisible, !isLayingOut, let tile = tiles.first(where: { $0.handle === handle }) else { return false }
+        return scrollView.documentVisibleRect.contains(CGPoint(x: tile.frame.midX, y: tile.frame.midY))
     }
 
     func updateContent(_ content: Content, screenFrame: CGRect) {
@@ -191,8 +206,15 @@ final class WindowSwitcherPanel: NSPanel {
                 x: CGFloat(index % columns) * (size.width + 12),
                 y: CGFloat(index / columns) * (size.height + 12)
             )
-            tile.onSelect = { [weak self] in self?.onSelect(item.handle.id) }
-            tile.onClose = { [weak self] in self?.onClose(item.handle.id) }
+            tile.updateAccessibilityPosition(index + 1, count: items.count)
+            tile.onSelect = { [weak self, weak tile] in
+                guard let self, tile?.superview === gridView else { return }
+                onSelect(item.handle.id)
+            }
+            tile.onClose = { [weak self, weak tile] in
+                guard let self, tile?.superview === gridView else { return }
+                onClose(item.handle.id)
+            }
             if tile.superview == nil { gridView.addSubview(tile) }
             return tile
         }
@@ -277,6 +299,10 @@ final class WindowSwitcherPanel: NSPanel {
 
 @MainActor
 private final class WindowSwitcherGridView: NSView {
+    override func accessibilitySelectedChildren() -> [Any]? {
+        subviews.compactMap { $0 as? WindowSwitcherTile }.filter { $0.isAccessibilitySelected() }
+    }
+
     override var isFlipped: Bool {
         true
     }

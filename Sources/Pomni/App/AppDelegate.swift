@@ -8,13 +8,11 @@ import PomniIPC
 struct MonitorSetupPresentationPolicy {
     static func shouldAutomaticallyPresent(
         status: MonitorSetupStatus,
-        monitors: [Monitor],
-        launchOverlayFinished: Bool
+        monitors: [Monitor]
     ) -> Bool {
         status == .notPresented
             && monitors.count >= 2
             && monitors.allSatisfy { $0.frame.width > 1 && $0.frame.height > 1 }
-            && launchOverlayFinished
     }
 }
 
@@ -28,6 +26,10 @@ public final class AppBootstrapState {
 
     public var isReady: Bool {
         settings != nil && controller != nil
+    }
+
+    public func focusWorkspaceBar() {
+        if controller?.workspaceBarManager.focusBar() != true { NSSound.beep() }
     }
 
     public func showSettings() {
@@ -54,11 +56,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cliManager: AppCLIManager?
     private var updateCoordinator: (any AppUpdateCoordinating)?
     private var runtimeStateStore: RuntimeStateStore?
-    private var launchOverlayController: LaunchOverlayController?
     private var settingsConfigNoticeController: SettingsConfigNoticeController?
     private(set) var monitorSetupScreenObserver: NSObjectProtocol?
     private(set) var monitorSetupEvaluationTask: Task<Void, Never>?
-    private var launchOverlayFinished = false
     private var launchPermissionsWindowController: LaunchPermissionsWindowController?
     private var didFinishBootstrap = false
     private var terminationPending = false
@@ -261,7 +261,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func scheduleMonitorSetupEvaluation() {
-        guard launchOverlayFinished, monitorSetupScreenObserver != nil,
+        guard monitorSetupScreenObserver != nil,
               !welcomeWindowController.isVisible else { return }
         monitorSetupEvaluationTask?.cancel()
         monitorSetupEvaluationTask = Task { @MainActor [weak self] in
@@ -278,8 +278,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         else { return }
         let shouldPresent = MonitorSetupPresentationPolicy.shouldAutomaticallyPresent(
             status: settings.monitorSetupStatus,
-            monitors: monitors,
-            launchOverlayFinished: launchOverlayFinished
+            monitors: monitors
         )
         guard shouldPresent, !welcomeWindowController.isVisible else {
             if settings.monitorSetupStatus != .notPresented {
@@ -371,20 +370,6 @@ extension AppDelegate {
         _ = alert.runModal()
     }
 
-    private func beginLaunchPresentation(runtimeState: RuntimeStateStore, controller: WMController) {
-        startMonitorSetupPresentationObservation()
-        let overlay = LaunchOverlayController()
-        launchOverlayController = overlay
-        overlay.play(
-            runtimeState: runtimeState,
-            animationsEnabled: controller.motionPolicy.animationsEnabled
-        ) { [weak self] in
-            guard let self else { return }
-            launchOverlayController = nil
-            launchOverlayDidFinish(runtimeState: runtimeState, controller: controller)
-        }
-    }
-
     private func observeConfigNotices(_ settings: SettingsStore, controller: WMController) {
         settings.onConfigNoticeChanged = { [weak self, weak controller] in
             controller?.refreshDiagnosticsIssues()
@@ -393,12 +378,11 @@ extension AppDelegate {
     }
 
     private func refreshConfigNotice() {
-        guard launchOverlayFinished else { return }
         settingsConfigNoticeController?.refresh()
     }
 
-    func launchOverlayDidFinish(runtimeState: RuntimeStateStore, controller: WMController) {
-        launchOverlayFinished = true
+    func beginLaunchPresentation(runtimeState: RuntimeStateStore, controller: WMController) {
+        startMonitorSetupPresentationObservation()
         settingsConfigNoticeController?.refresh()
         presentWelcomeIfNeeded(runtimeState: runtimeState, controller: controller)
     }

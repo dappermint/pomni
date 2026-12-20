@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import Accessibility
 import AppKit
 import SwiftUI
 
@@ -21,12 +22,18 @@ final class KeyboardModeIndicatorController {
     private typealias Surface = (panel: NSPanel, hostingView: NSHostingView<KeyboardModeIndicatorView>)
 
     private let ownedWindowRegistry: OwnedWindowRegistry
+    private let announce: (String) -> Void
+    private var announcedTitle: String?
     private var surfaces: [Monitor.ID: Surface] = [:]
     private(set) var kind = KeyboardModeKind.normal
     private(set) var guideMonitorId: Monitor.ID?
 
-    init(ownedWindowRegistry: OwnedWindowRegistry = .shared) {
+    init(
+        ownedWindowRegistry: OwnedWindowRegistry = .shared,
+        announce: @escaping (String) -> Void = { AccessibilityNotification.Announcement($0).post() }
+    ) {
         self.ownedWindowRegistry = ownedWindowRegistry
+        self.announce = announce
     }
 
     isolated deinit {
@@ -65,6 +72,11 @@ final class KeyboardModeIndicatorController {
             )
             panel.orderFrontRegardless()
         }
+        let title = KeyboardModeIndicatorView.title(for: kind, name: name)
+        if !monitors.isEmpty, announcedTitle != title {
+            announcedTitle = title
+            announce(title)
+        }
     }
 
     func hide() {
@@ -73,9 +85,14 @@ final class KeyboardModeIndicatorController {
         for surface in surfaces.values {
             surface.panel.orderOut(nil)
         }
+        if announcedTitle != nil {
+            announcedTitle = nil
+            announce(KeyboardModeIndicatorView.title(for: .normal, name: nil))
+        }
     }
 
     func destroy() {
+        announcedTitle = nil
         hide()
         for monitorId in Array(surfaces.keys) {
             destroySurface(monitorId)
@@ -181,7 +198,7 @@ struct KeyboardModeIndicatorView: View {
             if !guide.isEmpty {
                 guideCard
             }
-            Text(title)
+            Text(Self.title(for: kind, name: name))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)
@@ -191,12 +208,12 @@ struct KeyboardModeIndicatorView: View {
         .fixedSize()
     }
 
-    private var title: String {
+    static func title(for kind: KeyboardModeKind, name: String?) -> String {
         switch kind {
         case .paused: "Shortcuts paused"
         case .prefix: "Prefix · Escape cancels"
-        case .normal,
-             .window: "Window mode · Escape exits"
+        case .normal: "Normal keyboard mode"
+        case .window: "Window mode · Escape exits"
         case .named: "\(name ?? "Key mode") · Escape exits"
         }
     }
@@ -244,6 +261,7 @@ struct KeyboardModeIndicatorView: View {
                         .truncationMode(.tail)
                         .frame(width: titleWidth, alignment: .leading)
                 }
+                .accessibilityElement(children: .combine)
             }
         }
     }

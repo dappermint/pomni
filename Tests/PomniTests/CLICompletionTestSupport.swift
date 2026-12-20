@@ -7,28 +7,56 @@ import XCTest
 
 enum CLICompletionTestSupport {
     static func complete(shell: CLIShell, words: [String]) throws -> [String] {
+        try completions(shell: shell, inputs: [words])[0]
+    }
+
+    static func completions(shell: CLIShell, inputs: [[String]]) throws -> [[String]] {
+        guard !inputs.isEmpty else { return [] }
         let registration = CLICompletionGenerator.script(for: shell)
-        let encodedWords = words.map(Self.quote).joined(separator: " ")
-        let line = words.dropLast().map(Self.quote).joined(separator: " ") + " " + (words.last ?? "")
-        let script: String
+        let lines = inputs.map { words in
+            words.dropLast().map(Self.quote).joined(separator: " ") + " " + (words.last ?? "")
+        }
+        let setup: String
+        let commands: [String]
         let executable: String
         switch shell {
         case .zsh:
             executable = "/bin/zsh"
-            script = "pomnictl __complete zsh \(words.count) \(encodedWords)"
+            setup = ""
+            commands = inputs.map { words in
+                "pomnictl __complete zsh \(words.count) \(words.map(Self.quote).joined(separator: " ")) || exit $?"
+            }
         case .bash:
             executable = "/bin/bash"
-            script = "complete() { builtin complete \"$@\"; completion_command=\"$2\"; }; " + registration
-                + "\nexport COMP_LINE=\(Self.quote(line)) COMP_POINT=\(line.utf8.count); "
-                + "eval \"$completion_command\""
+            setup = "complete() { builtin complete \"$@\"; completion_command=\"$2\"; }; " + registration
+            commands = lines.map { line in
+                "export COMP_LINE=\(Self.quote(line)) COMP_POINT=\(line.utf8.count); eval \"$completion_command\" || exit $?"
+            }
         case .fish:
             executable = try fishExecutable()
-            script = registration + "\ncomplete -C " + Self.quote(line)
+            setup = registration
+            commands = lines.map { "complete -C \(Self.quote($0)); or exit $status" }
         case .nu:
-            return try NuCompletionTestSupport.completions([line])[0]
+            return try NuCompletionTestSupport.completions(lines)
         }
-        return try run(executable, arguments: ["-c", script])
-            .split(separator: "\n").map { String($0.split(separator: "\t", maxSplits: 1)[0]) }
+        // Keep empty completions distinct while sharing one real shell and registration.
+        let script = setup + "\n" + commands.joined(separator: "\nprintf '\\000'\n")
+        let output = try run(executable, arguments: ["-c", script])
+        let groups = output.components(separatedBy: "\0")
+        guard groups.count == inputs.count else {
+            throw CompletionError.unexpectedResultCount(
+                shell: shell.rawValue,
+                expected: inputs.count,
+                actual: groups.count
+            )
+        }
+        return groups.map { group in
+            group.split(separator: "\n").map { String($0.prefix(while: { $0 != "\t" })) }
+        }
+    }
+
+    private enum CompletionError: Error {
+        case unexpectedResultCount(shell: String, expected: Int, actual: Int)
     }
 
     static func run(_ executable: String, arguments: [String]) throws -> String {

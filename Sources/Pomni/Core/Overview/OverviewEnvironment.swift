@@ -13,7 +13,7 @@ enum OverviewHotkeyDisposition: Equatable {
 }
 
 enum OverviewPhysicalHotkeyAction: Equatable {
-    case dismissSelection
+    case cancel
     case activateSelection
 }
 

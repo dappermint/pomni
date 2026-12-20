@@ -268,6 +268,12 @@ private final class WorkspaceBarPreviewTile: NSView {
         return frame.contains(point) ? self : nil
     }
 
+    override func accessibilityPerformPress() -> Bool {
+        guard isSelectable else { return false }
+        onSelect()
+        return true
+    }
+
     override func mouseUp(with event: NSEvent) {
         guard isSelectable, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
         onSelect()

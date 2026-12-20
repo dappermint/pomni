@@ -33,6 +33,7 @@ import XCTest
                             "Continue"
                         ]
                     ),
+                    (.setup, ["Choose a starting setup", "Skip Setup", "Apply"]),
                     (
                         .tour, [
                             "Try Pomni",

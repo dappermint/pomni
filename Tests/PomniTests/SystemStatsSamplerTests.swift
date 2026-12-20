@@ -6,22 +6,18 @@ import Foundation
 import XCTest
 
 final class SystemStatsSamplerTests: XCTestCase {
-    func testCPUUsageFromTickDeltas() {
+    func testCPUUsageRequiresBothSamplesAndPositiveElapsedTicks() {
+        let initial = CPUTicks(busy: 1, idle: 1)
+        let same = CPUTicks(busy: 500, idle: 500)
         let previous = CPUTicks(busy: 1000, idle: 3000)
         let current = CPUTicks(busy: 1300, idle: 3900)
-
-        XCTAssertEqual(SystemStatsSampler.cpuUsage(previous: previous, current: current), 0.25)
-    }
-
-    func testCPUUsageZeroDeltaReturnsNil() {
-        let ticks = CPUTicks(busy: 500, idle: 500)
-
-        XCTAssertNil(SystemStatsSampler.cpuUsage(previous: ticks, current: ticks))
-    }
-
-    func testCPUUsageFirstSampleReturnsNil() {
-        XCTAssertNil(SystemStatsSampler.cpuUsage(previous: nil, current: CPUTicks(busy: 1, idle: 1)))
-        XCTAssertNil(SystemStatsSampler.cpuUsage(previous: CPUTicks(busy: 1, idle: 1), current: nil))
+        let cases: [(String, CPUTicks?, CPUTicks?, Double?)] = [
+            ("elapsed", previous, current, 0.25), ("no delta", same, same, nil),
+            ("no baseline", nil, initial, nil), ("no current sample", initial, nil, nil)
+        ]
+        for (name, before, after, expected) in cases {
+            XCTAssertEqual(SystemStatsSampler.cpuUsage(previous: before, current: after), expected, name)
+        }
     }
 
     func testMemoryUsedFormula() {

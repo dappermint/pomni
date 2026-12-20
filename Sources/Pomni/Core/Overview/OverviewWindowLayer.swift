@@ -226,7 +226,8 @@ final class OverviewWindowLayer {
             x: point.x - frame.minX + bounds.minX,
             y: point.y - frame.minY + bounds.minY
         )
-        return OverviewLayerMotion.displayedFrame(of: closeButton).contains(local)
+        return !closeButton.isHidden && OverviewLayerMotion.displayedOpacity(of: closeButton) > 0
+            && OverviewLayerMotion.displayedFrame(of: closeButton).contains(local)
     }
 
     var displayedFrame: CGRect {

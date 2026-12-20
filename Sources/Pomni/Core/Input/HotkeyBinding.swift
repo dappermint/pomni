@@ -453,7 +453,7 @@ enum HotkeyCategory: String, CaseIterable {
         .workspace: "Workspace",
         .focus: "Focus",
         .move: "Move Window",
-        .monitor: "Monitor",
+        .monitor: "Display",
         .layout: "Layout",
         .column: "Container and Column",
         .commandPalette: "Command Palette",

@@ -239,6 +239,7 @@ final class MonitorOverrideYAMLTests: XCTestCase {
             let text = observations.compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ")
             for label in required { XCTAssertTrue(text.contains(label), "\(snapshot): missing \(label) in \(text)") }
             if let path = ProcessInfo.processInfo.environment["POMNI_SETTINGS_SNAPSHOTS"] {
+                try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
                 try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
                     .write(to: URL(fileURLWithPath: path).appendingPathComponent("1220-\(snapshot).png"))
             }

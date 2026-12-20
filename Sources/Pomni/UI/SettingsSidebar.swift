@@ -25,16 +25,29 @@ struct SettingsSidebar: View {
                 }
             } else {
                 let results = SettingsSearchIndex.results(for: navigation.searchText)
-                ForEach(results) { result in
-                    Button {
-                        navigation.request(result.route)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(result.title).foregroundStyle(.primary)
-                            Text(result.context).font(.caption).foregroundStyle(.secondary)
+                let groups = Dictionary(grouping: results, by: { $0.route.section })
+                ForEach(SettingsSection.allCases) { section in
+                    if let matches = groups[section] {
+                        Section(section.displayName) {
+                            ForEach(matches) { result in
+                                Button {
+                                    navigation.request(result.route)
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(result.title).foregroundStyle(.primary)
+                                        if let tab = result.route.tab.map(SettingsSearchIndex.tabTitle),
+                                           tab != result.title
+                                        {
+                                            Text(tab).font(.caption).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
-                    .buttonStyle(.plain)
                 }
                 if results.isEmpty {
                     Text("No matching settings").foregroundStyle(.secondary)

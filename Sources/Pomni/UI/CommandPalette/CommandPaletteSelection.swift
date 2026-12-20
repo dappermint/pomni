@@ -47,7 +47,8 @@ extension CommandPaletteController {
         if let clipboardErrorText { return clipboardErrorText }
         guard isClipboardHistoryEnabled else { return "Clipboard history is disabled." }
         if clipboardItems.isEmpty { return "Clipboard history is empty." }
-        return "Enter copies. Shift-Enter pastes."
+        let shortcut = shortcuts.paletteLabel(for: .alternate)
+        return shortcut.isEmpty ? "Return copies." : "Return copies. \(shortcut) pastes."
     }
 
     var isCurrentWorkspaceEmpty: Bool {

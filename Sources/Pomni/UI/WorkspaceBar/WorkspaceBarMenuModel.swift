@@ -23,8 +23,8 @@ enum WorkspaceBarMenuAction: Equatable {
 }
 
 indirect enum WorkspaceBarMenuItem: Equatable {
-    case action(String, WorkspaceBarMenuAction, isEnabled: Bool = true, isChecked: Bool = false)
-    case submenu(String, [WorkspaceBarMenuItem], isEnabled: Bool = true)
+    case action(String, WorkspaceBarMenuAction, isChecked: Bool = false)
+    case submenu(String, [WorkspaceBarMenuItem])
     case header(String)
     case separator
 }
@@ -92,67 +92,46 @@ enum WorkspaceBarMenuBuilder {
             return [toggle] + (target.members.first.map { memberItems(for: $0, index: target.index) } ?? [])
         }
         let unassignable = target.members.filter(\.canUnassign).map(\.token)
-        return [toggle, .separator]
-            + target.members.map { .submenu($0.title, memberItems(for: $0, index: target.index)) }
-            + [
-                .separator,
-                .action(
-                    "Unassign All",
-                    .unassignScratchpadWindows(unassignable),
-                    isEnabled: !unassignable.isEmpty
-                )
-            ]
+        var items: [WorkspaceBarMenuItem] = [toggle, .separator]
+            + target.members.map { WorkspaceBarMenuItem.submenu($0.title, memberItems(for: $0, index: target.index)) }
+        if !unassignable.isEmpty {
+            items += [.separator, .action("Unassign All", .unassignScratchpadWindows(unassignable))]
+        }
+        return items
     }
 
     private static func memberItems(
         for member: WorkspaceBarScratchpadMenuTarget.Member,
         index: ScratchpadIndex
     ) -> [WorkspaceBarMenuItem] {
-        [
-            .action("Focus Window", .focusScratchpadWindow(member.token, index)),
-            .separator,
-            .action(
-                "Unassign from Scratchpad",
-                .unassignScratchpadWindows([member.token]),
-                isEnabled: member.canUnassign
-            )
-        ]
+        var items: [WorkspaceBarMenuItem] = [.action("Focus Window", .focusScratchpadWindow(member.token, index))]
+        if member.canUnassign {
+            items += [.separator, .action("Unassign from Scratchpad", .unassignScratchpadWindows([member.token]))]
+        }
+        return items
     }
 
     static func workspaceMenu(
         for target: WorkspaceBarWorkspaceMenuTarget,
         facts: WorkspaceBarMenuFacts
     ) -> [WorkspaceBarMenuItem] {
-        let canMoveFocusedWindow = facts.focusedWindowWorkspaceId.map { $0 != target.id } ?? false
+        var items: [WorkspaceBarMenuItem] = [.action("Focus Workspace", .focusWorkspace(target.id))]
+        if let focused = facts.focusedWindowWorkspaceId, focused != target.id {
+            items.append(.action("Move Focused Window Here", .moveFocusedWindow(toWorkspace: target.id)))
+        }
         let otherDisplays = facts.displays.filter { $0.id != target.monitorId }
-        return [
-            .action("Focus Workspace", .focusWorkspace(target.id)),
-            .action(
-                "Move Focused Window Here",
-                .moveFocusedWindow(toWorkspace: target.id),
-                isEnabled: canMoveFocusedWindow
-            ),
-            .separator,
-            .action(
-                target.isConfigured
-                    ? "Rename…"
-                    : "Rename… (configured workspaces only)",
-                .renameWorkspace(target.id),
-                isEnabled: target.isConfigured
-            ),
-            .submenu(
-                target.isConfigured
-                    ? "Layout"
-                    : "Layout (configured workspaces only)",
-                layoutItems(for: target),
-                isEnabled: target.isConfigured
-            ),
-            .submenu(
-                "Move Workspace to Monitor",
-                otherDisplays.map { .action($0.name, .moveWorkspaceToMonitor(target.id, $0.id)) },
-                isEnabled: !otherDisplays.isEmpty
-            )
-        ]
+        if target.isConfigured || !otherDisplays.isEmpty { items.append(.separator) }
+        if target.isConfigured {
+            items.append(.action("Rename…", .renameWorkspace(target.id)))
+            items.append(.submenu("Layout", layoutItems(for: target)))
+        }
+        if !otherDisplays.isEmpty {
+            items.append(.submenu(
+                "Move Workspace to Display",
+                otherDisplays.map { .action($0.name, .moveWorkspaceToMonitor(target.id, $0.id)) }
+            ))
+        }
+        return items
     }
 
     static func windowMenu(
@@ -167,9 +146,9 @@ enum WorkspaceBarMenuBuilder {
             sourceWorkspaceId: first.workspaceId,
             facts: facts,
             workspaceTitle: "Move All to Workspace",
-            monitorTitle: "Move All to Monitor"
+            monitorTitle: "Move All to Display"
         )
-        items.append(.separator)
+        if !items.isEmpty { items.append(.separator) }
         items += windows.map { window in
             .submenu(window.title, singleWindowItems(for: window, facts: facts))
         }
@@ -185,40 +164,25 @@ enum WorkspaceBarMenuBuilder {
             sourceWorkspaceId: window.workspaceId,
             facts: facts,
             workspaceTitle: "Move to Workspace",
-            monitorTitle: "Move to Monitor"
+            monitorTitle: "Move to Display"
         )
-        items += [
-            .separator,
-            .action(
-                window.isFloating ? "Tile Window" : "Float Window",
-                .toggleFloating(window.token),
-                isEnabled: window.canMove
-            ),
-            .action(
-                "Summon to the Right",
-                .summonRight(window.token),
-                isEnabled: window.canSummon
-            ),
-            .submenu(
+        if !items.isEmpty { items.append(.separator) }
+        if window.canMove {
+            items.append(.action(window.isFloating ? "Tile Window" : "Float Window", .toggleFloating(window.token)))
+        }
+        if window.canSummon { items.append(.action("Summon to the Right", .summonRight(window.token))) }
+        if window.canMove, !facts.scratchpadSlots.isEmpty {
+            items.append(.submenu(
                 "Assign to Scratchpad",
-                facts.scratchpadSlots.map { .action($0.name, .assignToScratchpad(window.token, $0.index)) },
-                isEnabled: window.canMove
-            ),
-            .action("Create App Rule…", .createAppRule(window.token)),
-            .separator,
-            .action(
-                "Mark Window…",
-                .windowMark(window.token, .set),
-                isEnabled: window.canMark
-            ),
-            .action(
-                "Remove Mark…",
-                .windowMark(window.token, .remove),
-                isEnabled: window.canMark && window.hasMarks
-            ),
-            .separator,
-            .action("Close Window", .closeWindow(window.token))
-        ]
+                facts.scratchpadSlots.map { .action($0.name, .assignToScratchpad(window.token, $0.index)) }
+            ))
+        }
+        items.append(.action("Create App Rule…", .createAppRule(window.token)))
+        if window.canMark {
+            items += [.separator, .action("Mark Window…", .windowMark(window.token, .set))]
+            if window.hasMarks { items.append(.action("Remove Mark…", .windowMark(window.token, .remove))) }
+        }
+        items += [.separator, .action("Close Window", .closeWindow(window.token))]
         return items
     }
 
@@ -229,6 +193,7 @@ enum WorkspaceBarMenuBuilder {
         workspaceTitle: String,
         monitorTitle: String
     ) -> [WorkspaceBarMenuItem] {
+        guard !tokens.isEmpty else { return [] }
         let workspaceTargets = workspaceTargetItems(
             tokens: tokens,
             excluding: sourceWorkspaceId,
@@ -237,18 +202,14 @@ enum WorkspaceBarMenuBuilder {
         let monitorTargets = facts.displays.filter { display in
             !display.workspaces.contains { $0.id == sourceWorkspaceId }
         }
-        return [
-            .submenu(
-                workspaceTitle,
-                workspaceTargets,
-                isEnabled: !tokens.isEmpty && !workspaceTargets.isEmpty
-            ),
-            .submenu(
-                monitorTitle,
-                monitorTargets.map { .action($0.name, .moveWindowsToMonitor(tokens, $0.id)) },
-                isEnabled: !tokens.isEmpty && !monitorTargets.isEmpty
-            )
-        ]
+        var items: [WorkspaceBarMenuItem] = []
+        if !workspaceTargets.isEmpty { items.append(.submenu(workspaceTitle, workspaceTargets)) }
+        if !monitorTargets.isEmpty {
+            items.append(.submenu(
+                monitorTitle, monitorTargets.map { .action($0.name, .moveWindowsToMonitor(tokens, $0.id)) }
+            ))
+        }
+        return items
     }
 
     private static func workspaceTargetItems(

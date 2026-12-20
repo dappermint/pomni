@@ -57,7 +57,7 @@ struct ScratchpadPillView: View {
                 }
 
                 Text(item.name)
-                    .font(.system(size: max(9, iconSize * 0.6), weight: .medium))
+                    .font(.system(size: max(10, iconSize * 0.6), weight: .medium))
                     .foregroundColor(
                         isHighlighted && showAccentHighlights
                             ? resolvedAccentColor
@@ -108,7 +108,7 @@ struct ScratchpadPillView: View {
             .frame(width: orientation.isVertical ? itemHeight : nil, height: orientation.isVertical ? nil : itemHeight)
             .contentShape(Capsule(style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WorkspaceBarButtonStyle())
         .scaleEffect(scale)
         .animation(animationsEnabled ? .easeInOut(duration: 0.12) : nil, value: isHovered)
         .animation(animationsEnabled ? .easeInOut(duration: 0.15) : nil, value: isHighlighted)

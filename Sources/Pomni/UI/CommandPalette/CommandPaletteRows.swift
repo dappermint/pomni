@@ -13,10 +13,14 @@ struct CommandPaletteWindowRow: View {
     let isSummonRightAvailable: Bool
     let onSelect: () -> Void
     var shortcutHint: String?
+    var shortcuts: PresentationShortcuts = .defaults
 
     private var summonHint: CommandPalettePresentation.InlineHint? {
         guard isSelected else { return nil }
-        return CommandPalettePresentation.selectedWindowHint(isSummonRightAvailable: isSummonRightAvailable)
+        return CommandPalettePresentation.selectedWindowHint(
+            isSummonRightAvailable: isSummonRightAvailable,
+            shortcuts: shortcuts
+        )
     }
 
     var body: some View {
@@ -84,7 +88,6 @@ struct CommandPaletteWindowRow: View {
             .modifier(CommandPaletteResultRowStyle(isSelected: isSelected))
         }
         .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(accessibilityValue)
         .accessibilityHint(
@@ -92,7 +95,6 @@ struct CommandPaletteWindowRow: View {
                 ? String(localized: "Unhides the app and focuses this window")
                 : String(localized: "Focuses this window")
         )
-        .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
@@ -114,40 +116,51 @@ struct CommandPaletteWindowRow: View {
         let value = item.isAppHidden
             ? String(localized: "App hidden, Workspace \(item.workspaceName)")
             : String(localized: "Workspace \(item.workspaceName)")
-        return CommandPalettePresentation.accessibilityValue(value, topHitShortcut: shortcutHint)
+        let details = [value, summonHint.map { "\($0.title) \($0.shortcut)" }].compactMap { $0 }.joined(separator: ", ")
+        return CommandPalettePresentation.accessibilityValue(details, topHitShortcut: shortcutHint)
     }
 }
 
 struct CommandPaletteMenuRow: View {
     let item: MenuItemModel
     let isSelected: Bool
+    let onSelect: () -> Void
     var shortcutHint: String?
 
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
-                    .font(.system(size: 13, weight: .medium))
-                    .lineLimit(1)
-                if !item.parentTitles.isEmpty {
-                    Text(item.parentTitles.joined(separator: " > "))
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+        Button(action: onSelect) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                        .font(.system(size: 13, weight: .medium))
                         .lineLimit(1)
+                    if !item.parentTitles.isEmpty {
+                        Text(item.parentTitles.joined(separator: " > "))
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer()
+
+                if let shortcutHint {
+                    CommandPaletteShortcutBadge(text: shortcutHint)
+                }
+
+                if let shortcut = item.keyboardShortcut {
+                    CommandPaletteShortcutBadge(text: shortcut)
                 }
             }
-
-            Spacer()
-
-            if let shortcutHint {
-                CommandPaletteShortcutBadge(text: shortcutHint)
-            }
-
-            if let shortcut = item.keyboardShortcut {
-                CommandPaletteShortcutBadge(text: shortcut)
-            }
+            .modifier(CommandPaletteResultRowStyle(isSelected: isSelected))
         }
-        .modifier(CommandPaletteResultRowStyle(isSelected: isSelected))
+        .buttonStyle(.plain)
+        .accessibilityLabel(([item.title] + item.parentTitles).joined(separator: ", "))
+        .accessibilityHint("Runs the menu command")
+        .accessibilityValue(CommandPalettePresentation.accessibilityValue(
+            item.keyboardShortcut ?? "", topHitShortcut: shortcutHint
+        ))
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -205,7 +218,6 @@ struct CommandPaletteCommandRow: View {
         .buttonStyle(.plain)
         .disabled(!item.isLayoutCompatible)
         .opacity(item.isLayoutCompatible ? 1 : 0.55)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel(item.spec.title)
         .accessibilityValue(accessibilityValue)
         .accessibilityHint(
@@ -213,7 +225,6 @@ struct CommandPaletteCommandRow: View {
                 ? String(localized: "Runs this Pomni command")
                 : String(localized: "Unavailable in the current layout")
         )
-        .accessibilityAddTraits(.isButton)
         .accessibilityAddTraits(isSelected && item.isLayoutCompatible ? .isSelected : [])
     }
 
@@ -268,20 +279,25 @@ struct CommandPaletteClipboardRow: View {
                     .layoutPriority(1)
 
                     Spacer(minLength: 8)
+                    if let shortcutHint {
+                        CommandPaletteShortcutBadge(text: shortcutHint)
+                    }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Copy")
             .accessibilityLabel(String(localized: "Copy \(item.title)"))
-
-            if let shortcutHint {
-                CommandPaletteShortcutBadge(text: shortcutHint)
-            }
+            .accessibilityValue(CommandPalettePresentation.accessibilityValue(
+                item.isPinned ? String(localized: "Pinned, \(item.subtitle)") : item.subtitle,
+                topHitShortcut: shortcutHint
+            ))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
 
             Button(action: onPaste) {
                 Image(systemName: "arrow.turn.down.left")
-                    .frame(width: 18, height: 18)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help("Paste")
@@ -295,10 +311,11 @@ struct CommandPaletteClipboardRow: View {
                     }
                 }
                 Button(item.isPinned ? String(localized: "Unpin") : String(localized: "Pin"), action: onPin)
-                Button("Delete", systemImage: "trash", action: onDelete)
+                Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
             } label: {
                 Image(systemName: "ellipsis")
-                    .frame(width: 18, height: 18)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
             .help("More Actions")

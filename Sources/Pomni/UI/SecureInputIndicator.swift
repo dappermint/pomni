@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import Accessibility
 import AppKit
 import SwiftUI
 
@@ -72,7 +73,11 @@ final class SecureInputIndicatorController {
                 display: true
             )
         }
+        let wasVisible = panel.isVisible
         panel.orderFrontRegardless()
+        if !wasVisible {
+            AccessibilityNotification.Announcement("Secure Input is on. Some shortcuts are paused.").post()
+        }
     }
 
     func hideExplanation() {
@@ -186,6 +191,7 @@ struct SecureInputExplanationView: View {
                     Image(systemName: "xmark")
                 }
                 .buttonStyle(.borderless)
+                .keyboardShortcut(.cancelAction)
                 .help("Close")
                 .accessibilityLabel("Close")
             }
@@ -205,7 +211,7 @@ struct SecureInputExplanationView: View {
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
-            Button("Open Hotkeys Settings", action: onOpenHotkeysSettings)
+            Button("Open Keyboard Shortcuts", action: onOpenHotkeysSettings)
         }
         .padding(16)
         .frame(width: explanationWidth, alignment: .leading)

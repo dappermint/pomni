@@ -463,6 +463,65 @@ final class WorkspaceBarManagerTests: XCTestCase {
         }
     }
 
+    #if POMNI_LIVE_CHECKS
+        func testFocusWorkspaceBarNavigatesActivatesAndReleasesThePanel() async throws {
+            let app = NSApplication.shared
+            let policy = app.activationPolicy()
+            XCTAssertTrue(app.setActivationPolicy(.accessory))
+            if !app.isRunning { app.finishLaunching() }
+            let manager = makeManager()
+            defer {
+                manager.cleanup()
+                _ = app.setActivationPolicy(policy)
+            }
+            manager.apply([barSurface(itemCount: 2)])
+            let panel = try XCTUnwrap(manager.barsByMonitor[monitor.id]?.primary.panel)
+            var actions: [String] = []
+            let controls = HStack {
+                Button("One") { actions.append("One") }
+                Button("Two") { actions.append("Two") }
+            }
+            .buttonStyle(WorkspaceBarButtonStyle())
+            panel.contentView = NSHostingView(rootView: controls)
+            panel.setContentSize(NSSize(width: 200, height: 40))
+            panel.displayIfNeeded()
+            await Task.yield()
+            XCTAssertFalse(panel.isKeyWindow)
+            XCTAssertTrue(manager.focusBar())
+            XCTAssertTrue(panel.isKeyWindow)
+            func press(_ keyCode: UInt16, _ characters: String) throws {
+                for type in [NSEvent.EventType.keyDown, .keyUp] {
+                    let event = try XCTUnwrap(NSEvent.keyEvent(
+                        with: type, location: .zero, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
+                        characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+                        keyCode: keyCode
+                    ))
+                    panel.sendEvent(event)
+                }
+            }
+            try press(49, " ")
+            try press(124, "\u{F703}")
+            try press(49, " ")
+            XCTAssertEqual(actions, ["One", "Two"])
+            try press(53, "\u{1B}")
+            XCTAssertFalse(panel.isKeyWindow)
+            XCTAssertFalse(panel.canBecomeKey)
+            XCTAssertNil(panel.navigationHandler)
+        }
+    #endif
+
+    func testBarNavigationLeavesActivationAndSystemShortcutsToControls() {
+        typealias Navigation = WorkspaceBarPanel.Navigation
+        XCTAssertEqual(Navigation(keyCode: 123, modifiers: [.numericPad, .function]), .previous)
+        XCTAssertEqual(Navigation(keyCode: 125, modifiers: []), .next)
+        XCTAssertEqual(Navigation(keyCode: 48, modifiers: [.shift]), .section(backwards: true))
+        XCTAssertEqual(Navigation(keyCode: 53, modifiers: []), .escape)
+        XCTAssertNil(Navigation(keyCode: 49, modifiers: []))
+        XCTAssertNil(Navigation(keyCode: 48, modifiers: [.command]))
+        XCTAssertNil(Navigation(keyCode: 124, modifiers: [.control]))
+    }
+
     func testAutoHideReusesHiddenPanelsAndRetainsPopupAndDragInteractions() throws {
         controller.settings.workspaceBar.autoHide = true
         let manager = makeManager()
@@ -519,7 +578,14 @@ final class WorkspaceBarManagerTests: XCTestCase {
 
         popup.orderOut(nil)
         OwnedWindowRegistry.shared.unregister(surfaceId: "test-popup")
+        XCTAssertFalse(panel.canBecomeKey)
+        panel.acceptsDeclaredFocus = true
         manager.refreshAutoHide()
+        XCTAssertTrue(manager.isPointerRevealed(on: monitor.id))
+        panel.acceptsDeclaredFocus = false
+        panel.windowWillBeginSheet(Notification(name: NSWindow.willBeginSheetNotification))
+        XCTAssertTrue(manager.isPointerRevealed(on: monitor.id))
+        panel.windowDidEndSheet(Notification(name: NSWindow.didEndSheetNotification))
         XCTAssertFalse(manager.isPointerRevealed(on: monitor.id))
         applyVisibility()
         XCTAssertFalse(panel.isVisible)

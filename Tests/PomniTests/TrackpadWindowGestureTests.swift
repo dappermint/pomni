@@ -2,6 +2,7 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import AppKit
+import Carbon
 import CoreGraphics
 @testable import Pomni
 import XCTest
@@ -738,7 +739,7 @@ final class TrackpadWindowGestureTests: XCTestCase {
         XCTAssertFalse(fixture.handler.state.isMoving)
     }
 
-    func testCancelledResizeKeepsAppliedDimensions() throws {
+    func testCancelledResizeRestoresOriginalDimensions() throws {
         let fixture = try makeNiriFixture(pid: 9_119)
         var gesture = fixture.driver(at: fixture.firstRightEdgeGrip)
         gesture.begin(fingers: 3, x: 0.4)
@@ -746,9 +747,41 @@ final class TrackpadWindowGestureTests: XCTestCase {
         let during = try XCTUnwrap(fixture.frames()[fixture.first.token]).width
         XCTAssertGreaterThan(during, fixture.firstFrame.width)
         gesture.end(.cancelled)
-        XCTAssertEqual(try XCTUnwrap(fixture.frames()[fixture.first.token]).width, during)
+        XCTAssertEqual(try XCTUnwrap(fixture.frames()[fixture.first.token]).width, fixture.firstFrame.width)
         XCTAssertNil(fixture.engine.interactiveResize)
         XCTAssertNil(fixture.handler.state.activeInteractionSource)
+    }
+
+    func testEscapeRollsBackWindowGesturesAndReleasesTheKeyAfterLift() throws {
+        let escape = UInt32(kVK_Escape)
+        for fingers in [3, 4] {
+            let fixture = try makeNiriFixture(pid: 9_122)
+            let keys = fixture.controller.hotkeys
+            var gesture = fixture.driver(at: fingers == 3 ? fixture.firstRightEdgeGrip : fixture.firstFrame.center)
+            XCTAssertFalse(keys.dispatchCommandKeyDown(keyCode: escape, rawFlags: 0))
+            gesture.begin(fingers: fingers, x: 0.2)
+            gesture.drag(fingers: fingers, fromX: 0.2, toX: 0.2 + fixture.travelToSecond)
+            XCTAssertTrue(fixture.handler.state.gestureOwnsWindowInteraction)
+            XCTAssertTrue(keys.dispatchCommandKeyDown(keyCode: escape, rawFlags: 0))
+            XCTAssertTrue(keys.releaseSuppressedKey(escape))
+            XCTAssertFalse(fixture.handler.state.gestureOwnsWindowInteraction)
+            XCTAssertFalse(keys.dispatchCommandKeyDown(keyCode: escape, rawFlags: 0))
+            gesture.end()
+            XCTAssertEqual(fixture.windowOrder(), [fixture.first.token, fixture.second.token])
+            XCTAssertEqual(try XCTUnwrap(fixture.frames()[fixture.first.token]).width, fixture.firstFrame.width)
+        }
+    }
+
+    func testCancelledDwindleResizeRestoresTheSplit() throws {
+        let fixture = try makeDwindleFixture(pid: 9_205)
+        var gesture = fixture.driver(at: CGPoint(x: fixture.firstFrame.maxX - 20, y: fixture.firstFrame.midY))
+        gesture.begin(fingers: 3, x: 0.4)
+        gesture.drag(fingers: 3, fromX: 0.4, toX: 0.5, steps: 8)
+        XCTAssertTrue(fixture.engine.interactiveResize?.didChange == true)
+        gesture.end(.cancelled)
+        fixture.relayout()
+        XCTAssertNil(fixture.engine.interactiveResize)
+        XCTAssertEqual(fixture.presentedFrame(fixture.first), fixture.firstFrame)
     }
 
     func testRestingFingerBelowTheGestureFloorStillEndsAMoveAfterTheFlickerGrace() async throws {

@@ -179,11 +179,11 @@ private struct WorkspaceLabelButton: View {
                 ))
                 .foregroundColor(resolvedLabelColor)
                 .lineLimit(1)
-                .frame(minWidth: 16)
+                .frame(minWidth: min(28, itemHeight), minHeight: itemHeight)
                 .fixedSize(horizontal: !orientation.isVertical, vertical: false)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(WorkspaceBarButtonStyle())
         .workspaceBarLabelRegion(item.id)
         .accessibilityLabel("Workspace \(item.name)")
         .accessibilityValue(item.isFocused ? String(localized: "Focused") : "")
@@ -239,8 +239,8 @@ private struct FloatingWindowsGroupView: View {
         }
         .padding(orientation.isVertical ? .vertical : .horizontal, 5)
         .frame(
-            width: orientation.isVertical ? max(16, itemHeight - 2) : nil,
-            height: orientation.isVertical ? nil : max(16, itemHeight - 2)
+            width: orientation.isVertical ? max(20, itemHeight - 2) : nil,
+            height: orientation.isVertical ? nil : max(20, itemHeight - 2)
         )
         .background {
             if showItemBackgrounds {

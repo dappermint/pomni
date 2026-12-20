@@ -11,6 +11,10 @@ SwiftUI draws the bar using your [YAML settings](/config/configuration/). For na
 
 Window hover previews can be turned off separately. Turning off the global Workspace Bar hides it on every monitor, while saved monitor overrides take effect again when it is re-enabled.
 
+## Use the keyboard
+
+Choose **Focus Workspace Bar** in Pomni’s Window menu or status menu. Move between controls with the arrow keys and press Space to activate one. Tab and Shift-Tab move between visible bar sections and the island. Escape leaves the bar. Clicking the bar still works without first giving it keyboard focus.
+
 ## Settings
 
 Open **Settings > Workspace Bar** to change position, appearance and behaviour. Choose a display to override the global settings for that display.
@@ -53,7 +57,7 @@ Place `stats` in the bar layout to open a popup with CPU, memory, GPU, disk and 
 
 ## Notification badges
 
-With **All Displays** selected, set **Notification Badges** under **Workspace Bar Behavior** to **Dot** or **Text** to show each app's Dock badge at the upper-left of its existing icons. **Text** shows the Dock's count or symbol, using an ellipsis when it cannot fit. Badges are off by default.
+With **All Displays** selected, set **Notification Badges** under **Workspace Bar Behavior** to **Dot** or **Text** to show each app's Dock badge at the upper-left of its existing icons. **Text** shows the Dock's count or symbol, using a dot when the full text cannot fit at a readable size. Hover over the icon or use VoiceOver to read the full badge. Badges are off by default.
 
 The same app-wide badge appears on every matching icon, including expanded scratchpads. Focusing a window does not clear it. Apps without a Dock badge do not show one, and badges do not add otherwise absent app icons.
 

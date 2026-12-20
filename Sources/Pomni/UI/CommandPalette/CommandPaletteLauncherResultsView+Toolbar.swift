@@ -67,6 +67,7 @@ extension CommandPaletteLauncherResultsView {
                 }
                 .menuStyle(.borderlessButton)
                 .accessibilityLabel("View content as")
+                .accessibilityValue(viewStyle == .grid ? String(localized: "Grid") : String(localized: "List"))
             }
         }
         .frame(height: 30)

@@ -209,14 +209,14 @@ final class StatusBarLayoutTests: XCTestCase {
             XCTAssertEqual(
                 StatusBarController.statusButtonAccessibilityValue(
                     workspaceLabel: nil, focusedAppName: nil,
-                    isRecording: false, isSecureInputActive: false, layout: layout
+                    recording: nil, isSecureInputActive: false, layout: layout
                 ),
                 name
             )
             XCTAssertEqual(
                 StatusBarController.statusButtonAccessibilityValue(
                     workspaceLabel: "Code", focusedAppName: "Xcode",
-                    isRecording: true, isSecureInputActive: true, layout: layout
+                    recording: .problem, isSecureInputActive: true, layout: layout
                 ),
                 "Recording diagnostics, Secure Input is on, Workspace Code, Focused app Xcode, " + name
             )
@@ -320,7 +320,7 @@ final class StatusBarLayoutTests: XCTestCase {
         XCTAssertEqual(
             button.accessibilityValue() as? String,
             StatusBarController.statusButtonAccessibilityValue(
-                workspaceLabel: nil, focusedAppName: nil, isRecording: false, isSecureInputActive: false
+                workspaceLabel: nil, focusedAppName: nil, recording: nil, isSecureInputActive: false
             )
         )
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import Carbon
+
 extension HotkeyCenter {
     func dispatchCommandKeyDown(
         keyCode: UInt32, rawFlags: @autoclosure () -> UInt64, isRepeat: @autoclosure () -> Bool = false
@@ -15,6 +17,11 @@ extension HotkeyCenter {
             return true
         case .resolve:
             break
+        }
+        if keyCode == UInt32(kVK_Escape), let onWindowGestureEscape {
+            heldTapKeys.suppressed.insert(keyCode)
+            onWindowGestureEscape()
+            return true
         }
         let rawFlags = rawFlags()
         if keyboardModeInput.capturesKeys, handleKeyboardModeKeyDown(keyCode: keyCode, rawFlags: rawFlags) {

@@ -35,10 +35,10 @@ struct WorkspaceBarExcludedAppsSection: View {
     }
 
     var body: some View {
-        Section("Excluded Apps — All Monitors") {
+        Section("Excluded Apps — All Displays") {
             SettingsCaption("Shared by all styles")
             SettingsCaption(
-                "Excluded apps stay running and fully managed by Pomni. Only their workspace-bar representation is removed on every monitor."
+                "Pomni still manages these apps but hides them from the Workspace Bar on every display."
             )
 
             if candidates.isEmpty {
