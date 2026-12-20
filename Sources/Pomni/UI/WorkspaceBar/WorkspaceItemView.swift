@@ -48,6 +48,7 @@ struct WorkspaceItemView: View {
             if showLabels {
                 WorkspaceLabelButton(
                     item: item,
+                    itemHeight: itemHeight,
                     showAccentHighlights: showAccentHighlights,
                     accentColor: accentColor,
                     textColor: textColor,
@@ -60,6 +61,7 @@ struct WorkspaceItemView: View {
             } else if item.windows.isEmpty {
                 WorkspaceLabelButton(
                     item: item,
+                    itemHeight: itemHeight,
                     showAccentHighlights: showAccentHighlights,
                     accentColor: accentColor,
                     textColor: textColor,
@@ -71,7 +73,7 @@ struct WorkspaceItemView: View {
                 WindowIconView(
                     window: window,
                     workspaceId: item.id,
-                    iconSize: iconSize,
+                    icons: WorkspaceBarIconMetrics(itemHeight: itemHeight),
                     isFocused: window.isFocused,
                     isInFocusedWorkspace: item.isFocused,
                     context: .tiled,
@@ -148,6 +150,7 @@ struct WorkspaceItemView: View {
 @MainActor
 private struct WorkspaceLabelButton: View {
     let item: WorkspaceBarItem
+    let itemHeight: CGFloat
     let showAccentHighlights: Bool
     let accentColor: Color?
     let textColor: Color?
@@ -169,7 +172,11 @@ private struct WorkspaceLabelButton: View {
     var body: some View {
         Button(action: onFocusWorkspace) {
             Text(item.name)
-                .font(.system(.caption, design: .monospaced).weight(.medium))
+                .font(.system(
+                    size: min(13, max(10, (itemHeight * 0.4).rounded())),
+                    weight: .medium,
+                    design: .monospaced
+                ))
                 .foregroundColor(resolvedLabelColor)
                 .lineLimit(1)
                 .frame(minWidth: 16)
@@ -216,7 +223,7 @@ private struct FloatingWindowsGroupView: View {
                 WindowIconView(
                     window: window,
                     workspaceId: workspaceId,
-                    iconSize: iconSize,
+                    icons: WorkspaceBarIconMetrics(itemHeight: itemHeight),
                     isFocused: window.isFocused,
                     isInFocusedWorkspace: isInFocusedWorkspace,
                     context: .floating,

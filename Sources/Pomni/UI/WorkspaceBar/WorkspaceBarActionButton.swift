@@ -11,19 +11,42 @@ struct WorkspaceBarActionButton: View {
     let bundleID: String?
     let onLaunch: () -> Void
 
+    @State private var isHovered = false
+
+    private var icons: WorkspaceBarIconMetrics {
+        WorkspaceBarIconMetrics(itemHeight: itemHeight)
+    }
+
     var body: some View {
         Button(action: activate) {
-            switch item {
-            case .appleMenu: Image(systemName: "apple.logo")
-            case .appMenu: Image(systemName: "menubar.rectangle")
-            default: Image(systemName: "square.grid.2x2")
-            }
+            icon
+                .frame(width: itemHeight, height: itemHeight)
+                .contentShape(Rectangle())
+                .background {
+                    if isHovered {
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill((textColor ?? .primary).opacity(0.12))
+                    }
+                }
         }
         .buttonStyle(.plain)
         .foregroundStyle(textColor ?? .primary)
-        .frame(width: itemHeight, height: itemHeight)
+        .onHover { isHovered = $0 }
         .accessibilityLabel(label)
         .help(label)
+    }
+
+    @ViewBuilder private var icon: some View {
+        if item == .appMenu {
+            FrontmostAppIcon()
+                .frame(width: icons.menu, height: icons.menu)
+        } else {
+            Image(systemName: item == .appleMenu ? "apple.logo" : "magnifyingglass")
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.medium)
+                .frame(width: icons.symbol, height: icons.symbol)
+        }
     }
 
     private var label: LocalizedStringKey {
@@ -44,5 +67,21 @@ struct WorkspaceBarActionButton: View {
         }
         guard let app = workspace.frontmostApplication else { return }
         MenuAnywhereController.shared.showNativeMenu(for: app, content: item == .appleMenu ? .apple : .application)
+    }
+}
+
+@MainActor
+private struct FrontmostAppIcon: View {
+    @State private var icon: NSImage?
+
+    var body: some View {
+        AppIconImage(icon: icon)
+            .onAppear { icon = NSWorkspace.shared.frontmostApplication?.icon }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(
+                for: NSWorkspace.didActivateApplicationNotification
+            )) { notification in
+                let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                icon = (application ?? NSWorkspace.shared.frontmostApplication)?.icon
+            }
     }
 }

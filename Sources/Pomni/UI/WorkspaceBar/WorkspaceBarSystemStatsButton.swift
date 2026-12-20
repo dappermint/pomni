@@ -19,7 +19,7 @@ struct SystemStatsButtonView: View {
     }
 
     private var symbolSize: CGFloat {
-        max(11, (itemHeight - 6) * 0.8)
+        WorkspaceBarIconMetrics(itemHeight: itemHeight).symbol
     }
 
     private var buttonShape: RoundedRectangle {

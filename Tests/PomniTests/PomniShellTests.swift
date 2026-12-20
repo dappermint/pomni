@@ -244,6 +244,35 @@ final class PomniShellTests: XCTestCase {
         XCTAssertEqual(frame.maxY, 746)
     }
 
+    func testIconArtworkLeavesRoomForFocusWithoutShrinkingClickTargets() {
+        XCTAssertEqual(WorkspaceBarIconMetrics(itemHeight: 20).window, 14)
+        let tall = WorkspaceBarIconMetrics(itemHeight: 36)
+        XCTAssertEqual(tall.window, 22)
+        XCTAssertEqual(tall.windowTarget, 34)
+        XCTAssertEqual(tall.menu, 24)
+        XCTAssertEqual(tall.symbol, 20)
+        for height in 16 ... 64 {
+            let icons = WorkspaceBarIconMetrics(itemHeight: CGFloat(height))
+            XCTAssertLessThanOrEqual(icons.window * 1.1, icons.windowTarget)
+            XCTAssertLessThanOrEqual(icons.menu, CGFloat(height))
+            XCTAssertLessThanOrEqual(icons.symbol, icons.menu)
+            XCTAssertGreaterThanOrEqual(icons.windowTarget, CGFloat(height - 2))
+        }
+    }
+
+    func testNativeMenuAndLauncherButtonsKeepTheirFullFrame() {
+        _ = NSApplication.shared
+        for height: CGFloat in [16, 20, 28, 36, 44] {
+            for item: WorkspaceBarLayout.Item in [.appleMenu, .appMenu, .launcher] {
+                let button = WorkspaceBarActionButton(
+                    item: item, itemHeight: height, textColor: nil, bundleID: nil, onLaunch: {}
+                )
+                let view = NSHostingView(rootView: button)
+                XCTAssertEqual(view.fittingSize, CGSize(width: height, height: height), item.rawValue)
+            }
+        }
+    }
+
     func testHorizontalAndVerticalBarsMeasureWithoutStartingServices() throws {
         _ = NSApplication.shared
         let layout = try XCTUnwrap(shell().activeLayout)

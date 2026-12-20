@@ -87,7 +87,10 @@ struct PomniWidgetView: View {
 
     private var caption: some View {
         HStack(spacing: 4) {
-            if let symbol = widget.symbol { Image(systemName: symbol) }
+            if let symbol = widget.symbol {
+                Image(systemName: symbol)
+                    .font(.system(size: WorkspaceBarIconMetrics(itemHeight: height).symbol, weight: .medium))
+            }
             if let text = widget.text {
                 Text(verbatim: focus.render(text))
             } else if widget.type == .focus {

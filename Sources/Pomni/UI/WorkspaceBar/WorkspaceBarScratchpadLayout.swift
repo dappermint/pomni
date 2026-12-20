@@ -36,7 +36,7 @@ enum WorkspaceBarScratchpadLayout {
     ) -> CGFloat {
         guard !items.isEmpty else { return 0 }
         let itemHeight = max(16, barHeight - 4)
-        let iconSize = max(12, itemHeight - 6)
+        let iconSize = WorkspaceBarIconMetrics(itemHeight: itemHeight).window
         return items.reduce(0) { width, item in
             width + estimatedWidth(of: item, iconSize: iconSize)
         } + CGFloat(items.count - 1) * 8

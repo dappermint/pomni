@@ -148,7 +148,11 @@ struct WorkspaceBarWindowListRowPresentation {
 struct WindowIconView: View {
     let window: WorkspaceBarWindowItem
     let workspaceId: WorkspaceDescriptor.ID
-    let iconSize: CGFloat
+    let icons: WorkspaceBarIconMetrics
+    private var iconSize: CGFloat {
+        icons.window
+    }
+
     let isFocused: Bool
     let isInFocusedWorkspace: Bool
     let context: WorkspaceBarWindowContext
@@ -224,7 +228,7 @@ struct WindowIconView: View {
                             .offset(x: iconSize * 0.2, y: max(5, iconSize * 0.1))
                     }
                 }
-                .frame(minWidth: max(16, iconSize + 4), minHeight: max(16, iconSize + 4))
+                .frame(width: icons.windowTarget, height: icons.windowTarget)
                 .overlay {
                     if isDropTarget {
                         RoundedRectangle(cornerRadius: 4, style: .continuous)

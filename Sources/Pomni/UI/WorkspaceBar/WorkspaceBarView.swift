@@ -117,8 +117,8 @@ private struct WorkspaceBarContentView: View {
         max(16, snapshot.barHeight - 4)
     }
 
-    private var iconSize: CGFloat {
-        max(12, itemHeight - 6)
+    private var icons: WorkspaceBarIconMetrics {
+        WorkspaceBarIconMetrics(itemHeight: itemHeight)
     }
 
     private var workspaceSpacing: CGFloat {
@@ -204,7 +204,7 @@ private struct WorkspaceBarContentView: View {
             case .pomni:
                 if slice.showsPomniButton {
                     WorkspaceBarMenuButton(
-                        iconSize: iconSize,
+                        iconSize: icons.menu,
                         textColor: textColor,
                         isSecureInputActive: snapshot.secureInputActive,
                         onClick: onPomniClick
@@ -256,7 +256,7 @@ private struct WorkspaceBarContentView: View {
         ForEach(slice.items(in: snapshot), id: \.id) { item in
             WorkspaceItemView(
                 item: item,
-                iconSize: iconSize,
+                iconSize: icons.window,
                 itemHeight: itemHeight,
                 windowSpacing: windowSpacing,
                 cornerRadius: cornerRadius,
@@ -277,7 +277,7 @@ private struct WorkspaceBarContentView: View {
         ForEach(slice.scratchpads(in: snapshot)) { scratchpad in
             ScratchpadPillView(
                 item: scratchpad,
-                iconSize: iconSize,
+                iconSize: icons.window,
                 itemHeight: itemHeight,
                 animationsEnabled: animationsEnabled,
                 showItemBackgrounds: snapshot.showItemBackgrounds,
