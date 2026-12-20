@@ -2,7 +2,7 @@
 
 # Pomni
 
-Pomni is a macOS window manager forked from [OmniWM](https://github.com/OmniNull/OmniWM). It includes Niri scrolling columns, Dwindle tiling, a command palette and local IPC. The workspace bar is native SwiftUI. [Configure it in YAML or generate the same file with Nix](docs/configuration.md).
+Pomni is a macOS window manager forked from [OmniWM](https://github.com/OmniNull/OmniWM). It includes Niri scrolling columns, Dwindle tiling, a command palette and local IPC. Its SwiftUI workspace bar includes [PomniShell](website/src/content/docs/features/pomnishell.md) for named profiles, live widgets, drawers and an optional floating island. [Configure it in YAML or generate the same file with Nix](docs/configuration.md).
 
 ## Build Pomni
 
@@ -49,7 +49,7 @@ See [Quick Start](website/src/content/docs/guides/quick-start.md), [YAML and Nix
 - Niri-style scrolling and Hyprland-style Dwindle BSP layouts
 - [Hidden Bar](website/src/content/docs/features/hidden-bar.md) for concealing menu-bar icons on macOS 27+ with Full Disk Access
 - Keep Awake (similar to Caffeine)
-- Interactive workspace and app-icon bar
+- Interactive workspace and app-icon bar with [two example PomniShell profiles](examples/pomnishell.yaml)
 
 ## Requirements
 

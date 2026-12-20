@@ -78,6 +78,14 @@ final class WorkspaceBarSettings {
         didSet { onChange?() }
     }
 
+    var pomniShell: PomniShell? {
+        didSet { onChange?() }
+    }
+
+    var activeLayout: WorkspaceBarLayout? {
+        pomniShell?.activeLayout ?? layout
+    }
+
     var layout: WorkspaceBarLayout? {
         didSet { onChange?() }
     }

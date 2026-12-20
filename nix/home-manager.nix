@@ -14,7 +14,7 @@ in
       default = { };
       example = {
         general.ipcEnabled = true;
-        workspaceBar.layout.leading = [ "workspaces" "stats" ];
+        pomniShell.profiles.default.leading = [ "workspaces" "monitor" ];
       };
       description = "Pomni settings. Attribute names match the keys in the YAML document.";
     };

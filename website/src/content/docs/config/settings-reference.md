@@ -263,6 +263,16 @@ The [window switcher](/features/window-switcher/). The table is optional; when a
 | --- | --- | --- | --- |
 | `pauseTimeoutSeconds` *(optional)* | number | unset | Seconds after which a shortcut pause ends by itself. Unset or `0` keeps the pause until you toggle it again. Settings > Keyboard Shortcuts > Keyboard Modes > Pause Timeout. |
 
+## pomniShell
+
+Optional. The selected [PomniShell profile](/features/pomnishell/) supplies the layout for each enabled bar. Omit this section to use `workspaceBar.layout` or the built-in arrangement.
+
+| Key | Type | Default | Description |
+| --- | --- | --- | --- |
+| `profile` | string | `default` | Name of the active profile. |
+| `profiles` | mapping | required | Named layouts with `leading`, `center`, `trailing`, `spacing`, `launcherBundleID`, `theme`, `palette`, [`widgets`](/features/pomnishell/#define-widgets) and [`island`](/features/pomnishell/#add-an-island). |
+| `palettes` | mapping | unset | Named sets of colour roles. A profile's inline `palette` overrides matching roles in its `theme`. |
+
 ## workspaceBar
 
 The per-monitor workspace bar. Set display exceptions in [monitorBarOverrides](#per-monitor-overrides).

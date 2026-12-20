@@ -14,7 +14,7 @@ extension WorkspaceBarManager {
 
     func isWorkspaceBarWindow(_ window: NSWindow) -> Bool {
         barsByMonitor.values.contains {
-            $0.primary.panel === window || $0.secondary?.panel === window
+            $0.primary.panel === window || $0.secondary?.panel === window || $0.pomniIsland.panel === window
         }
     }
 

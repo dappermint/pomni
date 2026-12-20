@@ -10,6 +10,7 @@ final class WorkspaceBarInstance {
     private let measurementView: NSHostingView<WorkspaceBarMeasurementView>
     let model: WorkspaceBarModel
 
+    let pomniIsland = PomniIslandHost()
     var primary: WorkspaceBarIslandPanel
     var secondary: WorkspaceBarIslandPanel?
     var monitor: Monitor
@@ -211,6 +212,7 @@ final class WorkspaceBarInstance {
             projection: current.projection,
             showLabels: current.showLabels,
             layout: current.layout,
+            focus: current.focus,
             showSystemStatsButton: current.showSystemStatsButton,
             backgroundOpacity: current.backgroundOpacity,
             inactiveIconOpacity: current.inactiveIconOpacity,

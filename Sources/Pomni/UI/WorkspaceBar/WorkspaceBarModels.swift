@@ -134,6 +134,7 @@ struct WorkspaceBarSnapshot: Equatable {
     let projection: WorkspaceBarProjection
     let showLabels: Bool
     let layout: WorkspaceBarLayout?
+    let focus: PomniFocus
     let showSystemStatsButton: Bool
     let backgroundOpacity: Double
     let inactiveIconOpacity: Double?
@@ -151,6 +152,7 @@ struct WorkspaceBarSnapshot: Equatable {
         projection: WorkspaceBarProjection,
         showLabels: Bool,
         layout: WorkspaceBarLayout? = nil,
+        focus: PomniFocus? = nil,
         showSystemStatsButton: Bool,
         backgroundOpacity: Double,
         inactiveIconOpacity: Double? = nil,
@@ -164,6 +166,7 @@ struct WorkspaceBarSnapshot: Equatable {
         orientation: WorkspaceBarOrientation = .horizontal,
         secureInputActive: Bool = false
     ) {
+        self.focus = focus ?? PomniFocus(projection: projection)
         if let items = layout?.items {
             self.projection = WorkspaceBarProjection(
                 items: items.contains(.workspaces) ? projection.items : [],
@@ -221,6 +224,7 @@ struct WorkspaceBarSnapshot: Equatable {
             ),
             showLabels: showLabels,
             layout: layout,
+            focus: focus,
             showSystemStatsButton: showSystemStatsButton,
             backgroundOpacity: backgroundOpacity,
             inactiveIconOpacity: inactiveIconOpacity,

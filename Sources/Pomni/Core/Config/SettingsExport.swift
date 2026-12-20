@@ -31,6 +31,7 @@ struct SettingsExport: Equatable {
     var hyperKeyModifiers: HyperKeyModifiers
 
     var workspaceBar: WorkspaceBar
+    var pomniShell: PomniShell?
     var scratchpads: Scratchpads
     var monitorBarSettings: [MonitorBarSettings]
 

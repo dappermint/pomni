@@ -136,7 +136,7 @@ struct WorldView {
                     snapshot: WorkspaceBarSnapshot(
                         projection: projection,
                         showLabels: resolved.showLabels,
-                        layout: settings.workspaceBar.layout,
+                        layout: settings.workspaceBar.activeLayout,
                         showSystemStatsButton: resolved.systemStatsButton,
                         backgroundOpacity: resolved.backgroundOpacity,
                         inactiveIconOpacity: resolved.inactiveIconOpacity,

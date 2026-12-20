@@ -7,7 +7,7 @@ sidebar:
 
 The workspace bar runs along the selected edge of each display, as a floating island or, with **Full Width**, across the whole edge. It shows a chip per workspace — with the workspace's name, emoji-friendly — and the icons of the apps open there.
 
-SwiftUI draws the bar using your [YAML settings](/config/configuration/).
+SwiftUI draws the bar using your [YAML settings](/config/configuration/). For named profiles, live widgets, drawers and a floating island, see [PomniShell](/features/pomnishell/). Its selected profile takes precedence over `workspaceBar.layout`.
 
 Window hover previews can be turned off separately. Turning off the global Workspace Bar hides it on every monitor, while saved monitor overrides take effect again when it is re-enabled.
 

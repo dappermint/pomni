@@ -5,15 +5,28 @@
     enabled = true;
     position = "overlappingMenuBar";
     notchMode = "fillLeftOfNotch";
-    layout = {
-      leading = [ "apple-menu" "app-menu" "workspaces" "stats" ];
-      center = [ ];
+  };
+  pomniShell = {
+    profile = "default";
+    palettes.dusk = {
+      background = "#17191B";
+      foreground = "#D2D0CB";
+      accent = "#B3A6BC";
+    };
+    profiles.default = {
+      theme = "dusk";
+      leading = [ "apple-menu" "app-menu" "workspaces" "monitor" ];
       trailing = [ "launcher" ];
-      palette = {
-        background = "#17191B";
-        foreground = "#D2D0CB";
-        accent = "#B3A6BC";
+      widgets.monitor = {
+        type = "monitor";
+        look = "trace";
+        metrics = [ "cpu" "memory" "network" ];
       };
+    };
+    profiles.quiet = {
+      theme = "dusk";
+      leading = [ "pomni" "workspaces" ];
+      trailing = [ "clock" ];
     };
   };
 }

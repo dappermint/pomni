@@ -65,6 +65,7 @@ extension WorkspaceBarManager {
             guard let instance = barsByMonitor[autoHideState.targets[index].id] else { continue }
             let isPinned = dragController.isDragging
                 || menuMonitorId == instance.monitorId
+                || shellRuntime.hasPopup(on: instance.monitorId)
                 || (renamePanel?.isVisible == true && renameMonitorId == instance.monitorId)
                 || hoverPreview?.visibleTarget.map { instance.monitor.frame.contains($0.attachment.anchor) } == true
                 || popupFrames.contains { instance.monitor.frame.contains($0.center) }
@@ -84,7 +85,8 @@ extension WorkspaceBarManager {
             return WorkspaceBarAutoHideTarget(
                 monitor: instance.monitor,
                 frames: panels.map(\.frame),
-                resolved: resolved
+                resolved: resolved,
+                island: instance.pomniIsland.panel?.frame
             )
         }
         autoHideState.replaceTargets(targets)

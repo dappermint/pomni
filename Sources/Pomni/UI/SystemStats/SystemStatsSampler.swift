@@ -101,7 +101,7 @@ struct SystemStatsSampler: Sendable {
         }
     }
 
-    private static func currentCPUTicks() -> CPUTicks? {
+    static func currentCPUTicks() -> CPUTicks? {
         var processorCount: natural_t = 0
         var infoArray: processor_info_array_t?
         var infoCount: mach_msg_type_number_t = 0
@@ -133,7 +133,7 @@ struct SystemStatsSampler: Sendable {
         return CPUTicks(busy: busy, idle: idle)
     }
 
-    private static func memorySample() -> (used: UInt64, total: UInt64) {
+    static func memorySample() -> (used: UInt64, total: UInt64) {
         let total = ProcessInfo.processInfo.physicalMemory
         var stats = vm_statistics64_data_t()
         var count = mach_msg_type_number_t(

@@ -45,6 +45,20 @@ workspaceBar:
 
 The native bar accepts `pomni`, `apple-menu`, `app-menu`, `workspaces`, `scratchpads`, `stats` and `launcher`. Include at least one item and use each at most once. Omit `layout` for the built-in arrangement. The stats button opens a popup. The launcher opens the Applications palette, or tries to open the app named by `layout.launcherBundleID` first. Quote hex colours so YAML treats them as strings. See [Workspace Bar](../website/src/content/docs/features/workspace-bar.md) for display and appearance options.
 
+## PomniShell
+
+Use [PomniShell](../website/src/content/docs/features/pomnishell.md) to switch between bar layouts, share palettes and add native widgets, drawers or a floating island. See the [complete YAML example](../examples/pomnishell.yaml) and [Nix example](../nix/example.nix). Keep display settings in `workspaceBar`. When present, the active profile takes precedence over `workspaceBar.layout`.
+
+For example, add this to your Home Manager module and switch profiles in **Settings > Workspace Bar**.
+
+```nix
+programs.pomni.settings.pomniShell = {
+  profile = "default";
+  profiles.default.leading = [ "apple-menu" "workspaces" "monitor" ];
+  profiles.quiet.leading = [ "workspaces" "clock" ];
+};
+```
+
 ## Use Home Manager
 
 Set `inputs.pomni.url = "github:dappermint/pomni/pomni";` in your flake and pass `inputs` to your Home Manager modules. The module configures the app separately from installation.

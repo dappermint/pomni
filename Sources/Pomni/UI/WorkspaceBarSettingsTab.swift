@@ -192,7 +192,20 @@ private struct GlobalBarSettingsSection: View {
                         "Hide the bar on a monitor while it shows a native fullscreen window"
                     )
 
-                if settings.workspaceBar.layout == nil {
+                if let shell = settings.workspaceBar.pomniShell {
+                    Picker("PomniShell profile", selection: Binding(
+                        get: { shell.profile },
+                        set: { name in
+                            settings.workspaceBar.pomniShell?.select(name)
+                            controller.updateWorkspaceBarSettings()
+                        }
+                    )) {
+                        ForEach(shell.profiles.keys.sorted(), id: \.self) { name in
+                            Text(verbatim: name).tag(name)
+                        }
+                    }
+                    .help("Edit pomniShell.profiles in settings.yaml to change styles, widgets and the island.")
+                } else if settings.workspaceBar.layout == nil {
                     Toggle("System Stats Button", isOn: Bindable(settings.workspaceBar).systemStatsButton)
                         .onChange(of: settings.workspaceBar.systemStatsButton) { _, _ in
                             controller.updateWorkspaceBarSettings()

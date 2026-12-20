@@ -1,0 +1,39 @@
+workspaceBar:
+  enabled: true
+  position: overlappingMenuBar
+  notchMode: fillLeftOfNotch
+pomniShell:
+  profile: everyday
+  palettes:
+    dusk:
+      background: "#17191B"
+      foreground: "#D2D0CB"
+      accent: "#B3A6BC"
+      cyan: "#8FA9B4"
+  profiles:
+    everyday:
+      theme: dusk
+      leading: [apple-menu, app-menu, workspaces, monitor]
+      trailing: [tools, launcher]
+      widgets:
+        monitor:
+          type: monitor
+          metrics: [cpu, memory, network]
+          look: trace
+        tools:
+          type: drawer
+          symbol: slider.horizontal.3
+          items: [clock, battery, overview, settings]
+        overview: {type: button, text: Overview, symbol: rectangle.grid.2x2, action: overview}
+        settings: {type: button, text: Settings, symbol: gearshape, action: settings}
+        caption: {type: focus, text: "{workspace} · {app}", width: 160}
+        window: {type: label, text: "{title}", width: 240}
+      island:
+        items: [caption]
+        expanded: [window, monitor, overview]
+    quiet:
+      theme: dusk
+      leading: [pomni, workspaces]
+      trailing: [clock]
+      widgets:
+        clock: {type: clock, format: "EEE HH:mm", width: 96}

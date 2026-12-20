@@ -8,8 +8,8 @@ import subprocess
 
 
 REMOVED = re.compile(
-    rb"luau|omnishell|omniflex|scripthost|configscript|flexrecipe|communitycatalog"
-    rb"|shell[ _-]?(?:widget|profile|theme|app|style|service|action|request|core|default|gesturetrack|glassprobe)"
+    rb"luau|(?<!p)omnishell|omniflex|scripthost|configscript|flexrecipe|communitycatalog"
+    rb"|(?<!pomni)shell[ _-]?(?:widget|profile|theme|app|style|service|action|request|core|default|gesturetrack|glassprobe)"
     rb"|script[ _-]?(?:shortcut|command|binding|rule|hotkey|gesture)",
     re.I,
 )

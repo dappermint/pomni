@@ -161,6 +161,17 @@ final class WorkspaceBarAutoHideStateTests: XCTestCase {
         XCTAssertEqual(state.revealed, [monitor.id])
     }
 
+    func testPointerOverIslandRetainsBarWithoutRevealingIt() {
+        let island = CGRect(x: monitor.frame.midX - 50, y: monitor.frame.midY, width: 100, height: 30)
+        let target = WorkspaceBarAutoHideTarget(
+            monitor: monitor, frames: [], resolved: WorkspaceBarSettings().resolved(for: monitor), island: island
+        )
+        let gap = CGPoint(x: island.midX, y: island.maxY + 3)
+        XCTAssertTrue(target.retains(gap))
+        XCTAssertTrue(target.retains(island.origin))
+        XCTAssertFalse(target.activates(gap))
+    }
+
     private func makeTarget(
         position: WorkspaceBarPosition, height: Double = 24, yOffset: Double = 0
     ) -> WorkspaceBarAutoHideTarget {

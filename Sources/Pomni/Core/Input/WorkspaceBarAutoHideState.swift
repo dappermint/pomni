@@ -9,13 +9,14 @@ struct WorkspaceBarAutoHideTarget {
     let activationRegions: [CGRect]
     let retentionRegions: [CGRect]
 
-    init(monitor: Monitor, frames: [CGRect], resolved: ResolvedBarSettings) {
+    init(monitor: Monitor, frames: [CGRect], resolved: ResolvedBarSettings, island: CGRect? = nil) {
         id = monitor.id
         monitorFrame = monitor.frame
         let geometry = WorkspaceBarGeometry.resolve(monitor: monitor, resolved: resolved, isVisible: true)
         let regions = frames.map { geometry.autoHideRegions(frame: $0, monitor: monitor, resolved: resolved) }
         activationRegions = regions.map(\.activation)
-        retentionRegions = regions.map(\.retention)
+        // Bridge the six-point gap to the island without creating a second reveal edge.
+        retentionRegions = regions.map(\.retention) + (island.map { [$0.insetBy(dx: 0, dy: -6)] } ?? [])
     }
 
     func activates(_ pointer: CGPoint) -> Bool {

@@ -30,6 +30,7 @@ final class WorkspaceBarManager {
     var autoHideState = WorkspaceBarAutoHideState()
     let autoHideDelays = WorkspaceBarAutoHideDelays()
     var hoverPreview: WorkspaceBarHoverPreviewController?
+    let shellRuntime = PomniShellRuntime()
     let notificationBadges: WorkspaceBarBadgeService
     var notificationBadgeTargetsByMonitor: [Monitor.ID: Set<String>] = [:]
     private let motionPolicy: MotionPolicy
@@ -55,6 +56,8 @@ final class WorkspaceBarManager {
 
     func setup(controller: WMController, settings: SettingsStore) {
         self.controller = controller
+        shellRuntime.controller = controller
+        shellRuntime.onPopupChange = { [weak self] in self?.refreshAutoHide() }
         self.settings = settings
         controller.systemStatsPopupController.onVisibilityChanged = { [weak self] in self?.refreshAutoHide() }
         controller.hiddenBarController.onPanelVisibilityChanged = { [weak self] in self?.refreshAutoHide() }
@@ -82,11 +85,15 @@ final class WorkspaceBarManager {
                 createBarForMonitor(bar.monitor, snapshot: bar.snapshot, resolved: resolved)
             }
             applyVisibility(bar.visible, on: bar.monitor.id)
+            barsByMonitor[bar.monitor.id]?.pomniIsland.apply(
+                bar, topBarBottom: topBarBottom(on: bar.monitor.id), runtime: shellRuntime
+            )
         }
 
         for monitorId in staleMonitorIds {
             removeBarForMonitor(monitorId)
         }
+        shellRuntime.configure(.init(layouts: bars.filter(\.visible).compactMap(\.snapshot.layout)))
         updateNotificationBadgeTargets(bars)
         dragController.barsDidUpdate()
         hoverPreview?.targetsDidChange { [weak self] key in
@@ -235,7 +242,9 @@ final class WorkspaceBarManager {
             },
             interaction: interaction,
             dragPresentation: dragController.presentation,
-            notificationBadges: notificationBadges
+            notificationBadges: notificationBadges,
+            shellRuntime: shellRuntime,
+            shellMonitor: monitorId
         )
     }
 
@@ -246,6 +255,8 @@ final class WorkspaceBarManager {
             controller?.dismissSystemStatsPopup(anchoredTo: monitorId)
             removeSecondaryPanel(from: instance)
             surfaceCoordinator.unregister(id: instance.surfaceId())
+            shellRuntime.removePopups(on: monitorId)
+            instance.pomniIsland.close()
             instance.primary.panel.orderOut(nil)
             instance.primary.panel.close()
             barsByMonitor.removeValue(forKey: monitorId)
@@ -260,6 +271,7 @@ final class WorkspaceBarManager {
         }
         handleAutoHideMouseMoved(at: .zero)
         controller?.mouseEventHandler.reconcileMouseMoveSubscription()
+        shellRuntime.configure(.init(layouts: []))
         notificationBadges.stop()
         notificationBadgeTargetsByMonitor.removeAll()
         hoverPreview?.dismiss()

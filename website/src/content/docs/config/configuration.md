@@ -103,6 +103,7 @@ The full schema is documented key by key in the [Settings Reference](/config/set
 | [`overview`](/config/settings-reference/#overview) | Overview visibility, zoom, input and colors |
 | [`windowSwitcher`](/config/settings-reference/#windowswitcher) | Command-Tab / Option-Tab window switcher |
 | [`keyboardModes`](/config/settings-reference/#keyboardmodes) | Shortcut pause timeout |
+| [`pomniShell`](/features/pomnishell/) | Named profiles, shared palettes, native widgets, drawers and an optional island |
 | [`workspaceBar`](/config/settings-reference/#workspacebar) | Workspace bar appearance and behavior |
 | [`gestures`](/config/settings-reference/#gestures) | Mouse and trackpad gestures |
 | [`statusBar`](/config/settings-reference/#statusbar) | Menu bar icon extras |

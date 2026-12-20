@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
+
+import SwiftUI
+
+extension WorkspaceBarLayout {
+    func color(_ role: String) -> Color? {
+        guard let value = palette?[role] ?? (role.hasPrefix("#") ? role : nil),
+              let color = NSColor(hex: value) else { return nil }
+        return Color(nsColor: color)
+    }
+}
+
+@MainActor
+struct PomniWidgetView: View {
+    let widget: PomniWidget
+    let layout: WorkspaceBarLayout
+    let focus: PomniFocus
+    let foreground: Color?
+    let height: CGFloat
+
+    @Environment(PomniShellRuntime.self) private var runtime: PomniShellRuntime?
+    @Environment(\.workspaceBarOrientation) private var orientation
+    @State private var open = false
+
+    var body: some View {
+        Group {
+            if orientation.isVertical {
+                content.frame(width: length, height: height).clipped().rotationEffect(.degrees(90))
+                    .frame(width: height, height: length)
+            } else {
+                content
+            }
+        }
+        .foregroundStyle(widget.color.flatMap(layout.color) ?? foreground ?? .primary)
+        .font(.system(size: min(13, max(10, height * 0.64)), weight: .medium))
+        .lineLimit(1)
+        .onChange(of: layout) { open = false }
+    }
+
+    private var length: CGFloat {
+        switch widget.type {
+        case .monitor:
+            let metrics = widget.metrics ?? PomniWidget.Metric.allCases
+            return CGFloat(metrics.reduce(0) { $0 + ($1 == .network ? 89 : 48) })
+        case .focus,
+             .label: return CGFloat(widget.width ?? 124)
+        case .clock: return CGFloat(widget.width ?? 56)
+        case .battery: return 66
+        case .drawer,
+             .button: return widget.text == nil ? height : 104
+        case .separator: return 2
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch widget.type {
+        case .monitor:
+            PomniMonitorView(widget: widget, layout: layout, height: height)
+        case .clock:
+            PomniClock(widget: widget).frame(width: length)
+        case .battery:
+            HStack(spacing: 3) {
+                let level = runtime?.history.last?.battery
+                Image(systemName: "battery.\((level ?? 0) / 25 * 25)percent")
+                Text(verbatim: level.map { "\($0)%" } ?? "—").monospacedDigit()
+            }
+            .frame(width: length)
+            .help("Battery charge")
+        case .focus,
+             .label:
+            caption.frame(width: length, alignment: .leading)
+        case .button:
+            Button { runtime?.activate(widget) } label: { caption }
+                .buttonStyle(.plain)
+                .help(widget.text ?? widget.app ?? widget.action?.rawValue ?? "")
+        case .drawer:
+            Button { open.toggle() } label: { caption }
+                .buttonStyle(.plain)
+                .pomniPopover(isPresented: $open) {
+                    PomniDrawer(items: widget.items ?? [], layout: layout, focus: focus)
+                }
+        case .separator:
+            Rectangle().opacity(0.35).frame(width: 1, height: max(10, height - 6))
+        }
+    }
+
+    private var caption: some View {
+        HStack(spacing: 4) {
+            if let symbol = widget.symbol { Image(systemName: symbol) }
+            if let text = widget.text {
+                Text(verbatim: focus.render(text))
+            } else if widget.type == .focus {
+                Text(verbatim: focus.app.isEmpty ? focus.workspace : focus.app)
+            }
+        }
+        .frame(minWidth: height, minHeight: height)
+        .contentShape(Rectangle())
+    }
+}
+
+@MainActor
+struct PomniDrawer: View {
+    let items: [String]
+    let layout: WorkspaceBarLayout
+    let focus: PomniFocus
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            ForEach(items, id: \.self) { name in
+                if let widget = layout.widget(name) {
+                    PomniWidgetView(
+                        widget: widget,
+                        layout: layout,
+                        focus: focus,
+                        foreground: layout.color("foreground"),
+                        height: 24
+                    )
+                }
+            }
+        }
+        .environment(\.workspaceBarOrientation, .horizontal)
+        .padding(14)
+        .frame(minWidth: 160, alignment: .leading)
+        .background(layout.color("background") ?? Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+private struct PomniClock: View {
+    let widget: PomniWidget
+
+    var body: some View {
+        TimelineView(.periodic(from: Date(timeIntervalSince1970: 0), by: includesSeconds ? 1 : 60)) { time in
+            Text(time.date, formatter: formatter)
+                .monospacedDigit()
+                .minimumScaleFactor(0.8)
+        }
+        .help(widget.timeZone ?? TimeZone.current.identifier)
+    }
+
+    private var includesSeconds: Bool {
+        widget.format?.contains(where: { "sSA".contains($0) }) == true
+    }
+
+    private var formatter: DateFormatter {
+        let formatter = DateFormatter()
+        formatter.timeZone = widget.timeZone.flatMap(TimeZone.init(identifier:)) ?? .autoupdatingCurrent
+        formatter.dateFormat = widget.format ?? "HH:mm"
+        return formatter
+    }
+}

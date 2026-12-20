@@ -17,6 +17,7 @@ struct SettingsFileModel: Codable, Equatable {
     var windowSwitcher: SettingsExport.WindowSwitcher
     var keyboardModes: SettingsExport.KeyboardModes
     var workspaceBar: SettingsExport.WorkspaceBar
+    var pomniShell: PomniShell?
     var gestures: SettingsExport.Gestures
     var statusBar: SettingsExport.StatusBar
     var statusMenu: SettingsExport.StatusMenu
@@ -140,6 +141,7 @@ extension SettingsFileModel {
         windowSwitcher = try Self.decodeOptionalTable(.windowSwitcher, from: container) ?? .init()
         keyboardModes = try Self.decodeOptionalTable(.keyboardModes, from: container) ?? .init()
         workspaceBar = try container.decode(SettingsExport.WorkspaceBar.self, forKey: .workspaceBar)
+        pomniShell = try container.decodeIfPresent(PomniShell.self, forKey: .pomniShell)
         gestures = try container.decode(SettingsExport.Gestures.self, forKey: .gestures)
         statusBar = try container.decode(SettingsExport.StatusBar.self, forKey: .statusBar)
         statusMenu = try Self.decodeStatusMenu(from: container)
@@ -188,6 +190,7 @@ extension SettingsFileModel {
         windowSwitcher = export.windowSwitcher
         keyboardModes = export.keyboardModes
         workspaceBar = export.workspaceBar
+        pomniShell = export.pomniShell
         gestures = export.gestures
         statusBar = export.statusBar
         statusMenu = export.statusMenu
@@ -232,6 +235,7 @@ extension SettingsFileModel {
             systemHyperTrigger: general.systemHyperTrigger,
             hyperKeyModifiers: general.hyperKeyModifiers,
             workspaceBar: workspaceBar,
+            pomniShell: pomniShell,
             scratchpads: scratchpads,
             monitorBarSettings: monitorBarOverrides,
             appRules: appRules,

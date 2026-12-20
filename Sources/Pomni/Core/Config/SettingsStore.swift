@@ -387,6 +387,7 @@ extension SettingsStore {
         hotkeyBindings = withDynamicHotkeys(export.hotkeyBindings)
         systemHyperTrigger = export.systemHyperTrigger
 
+        workspaceBar.pomniShell = export.pomniShell
         workspaceBar.applyIdentity(export.workspaceBar)
         scratchpadLabels = SettingsStore.normalizedScratchpadLabels(export.scratchpads.labels)
         workspaceBar.applyAppearance(export.workspaceBar, monitorOverrides: export.monitorBarSettings)

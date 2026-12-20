@@ -68,7 +68,7 @@ extension SettingsExport.WorkspaceBar {
         fullWidth = try container.decode(.fullWidth, or: defaults.fullWidth)
         fullWidthNotchMode = try container.decode(.fullWidthNotchMode, or: defaults.fullWidthNotchMode)
         fullWidthIgnoresDock = try container.decode(.fullWidthIgnoresDock, or: defaults.fullWidthIgnoresDock)
-        layout = try container.decodeIfPresent(WorkspaceBarLayout.self, forKey: .layout)
+        layout = try Self.decodeLayout(from: container)
         systemStatsButton = try container.decode(Bool.self, forKey: .systemStatsButton)
         deduplicateAppIcons = try container.decode(Bool.self, forKey: .deduplicateAppIcons)
         hideEmptyWorkspaces = try container.decode(Bool.self, forKey: .hideEmptyWorkspaces)
@@ -99,6 +99,16 @@ extension SettingsExport.WorkspaceBar {
         yOffset = try container.decode(Double.self, forKey: .yOffset)
         accentColor = try container.decodeIfPresent(SettingsColor.self, forKey: .accentColor)
         textColor = try container.decodeIfPresent(SettingsColor.self, forKey: .textColor)
+    }
+
+    private static func decodeLayout(from container: KeyedDecodingContainer<CodingKeys>) throws -> WorkspaceBarLayout? {
+        let layout = try container.decodeIfPresent(WorkspaceBarLayout.self, forKey: .layout)
+        if layout?.theme != nil {
+            throw DecodingError.dataCorruptedError(
+                forKey: .layout, in: container, debugDescription: "Named themes belong in pomniShell.profiles."
+            )
+        }
+        return layout
     }
 
     static func defaults() -> Self {

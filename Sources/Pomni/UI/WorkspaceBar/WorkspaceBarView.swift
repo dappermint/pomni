@@ -20,6 +20,8 @@ struct WorkspaceBarView: View {
     var interaction: WorkspaceBarIslandInteraction?
     var dragPresentation: WorkspaceBarDragPresentation?
     var notificationBadges: WorkspaceBarBadgeService?
+    var shellRuntime: PomniShellRuntime?
+    var shellMonitor: Monitor.ID?
 
     var body: some View {
         if model.snapshot.orientation.isVertical {
@@ -52,6 +54,8 @@ struct WorkspaceBarView: View {
         .environment(model)
         .environment(dragPresentation)
         .environment(notificationBadges)
+        .environment(shellRuntime)
+        .environment(\.pomniMonitor, shellMonitor)
     }
 }
 
@@ -117,7 +121,10 @@ private struct WorkspaceBarContentView: View {
         max(12, itemHeight - 6)
     }
 
-    private let workspaceSpacing: CGFloat = 8
+    private var workspaceSpacing: CGFloat {
+        snapshot.layout?.spacing ?? 8
+    }
+
     private let windowSpacing: CGFloat = 2
     private let cornerRadius: CGFloat = 6
 
@@ -232,6 +239,13 @@ private struct WorkspaceBarContentView: View {
                         textColor: textColor,
                         bundleID: snapshot.layout?.launcherBundleID,
                         onLaunch: onLaunch
+                    )
+                }
+
+            default:
+                if slice != .secondary, let layout = snapshot.layout, let widget = layout.widget(item.rawValue) {
+                    PomniWidgetView(
+                        widget: widget, layout: layout, focus: snapshot.focus, foreground: textColor, height: itemHeight
                     )
                 }
             }

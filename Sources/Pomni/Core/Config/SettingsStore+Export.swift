@@ -21,6 +21,7 @@ extension SettingsStore {
             systemHyperTrigger: systemHyperTrigger,
             hyperKeyModifiers: hyperKeyModifiers,
             workspaceBar: workspaceBar.export(),
+            pomniShell: workspaceBar.pomniShell,
             scratchpads: SettingsExport.Scratchpads(labels: scratchpadLabels),
             monitorBarSettings: workspaceBar.monitorOverrides,
             appRules: appRules,

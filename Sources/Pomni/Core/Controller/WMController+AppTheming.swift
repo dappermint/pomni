@@ -100,7 +100,7 @@ extension WMController {
 
     var appTheme: Theme {
         let bar = settings.workspaceBar
-        let palette = bar.layout?.palette ?? [:]
+        let palette = bar.activeLayout?.palette ?? [:]
         var problems: [String] = []
         var theme = Theme(light: palette, dark: palette, name: "workspaceBar", problems: &problems)
         for (role, value) in [(ThemeRole.accent, bar.accentColor), (.foreground, bar.textColor)] {
