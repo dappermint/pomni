@@ -1,5 +1,5 @@
 {
-  description = "OmniWM configuration and developer tooling";
+  description = "Pomni configuration and developer tooling";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
@@ -47,8 +47,8 @@
 
       ghosttykit =
         pkgs:
-        unzipped pkgs "GhosttyKit.xcframework" pins.OMNIWM_GHOSTTY_SOURCE_COMMIT pins.OMNIWM_GHOSTTY_DOWNLOAD_URL
-          pins.OMNIWM_GHOSTTY_ZIP_SHA256 ''
+        unzipped pkgs "GhosttyKit.xcframework" pins.POMNI_GHOSTTY_SOURCE_COMMIT pins.POMNI_GHOSTTY_DOWNLOAD_URL
+          pins.POMNI_GHOSTTY_ZIP_SHA256 ''
             cp -R GhosttyKit.xcframework "$out"
             find "$out" -type f -name '._*' -delete
           '';
@@ -64,11 +64,11 @@
         ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
           (releaseTool pkgs "swiftformat" pins.SWIFTFORMAT_VERSION
             "https://github.com/nicklockwood/SwiftFormat/releases/download/${pins.SWIFTFORMAT_VERSION}/swiftformat.zip"
-            pins.OMNIWM_SWIFTFORMAT_ZIP_SHA256
+            pins.POMNI_SWIFTFORMAT_ZIP_SHA256
           )
           (releaseTool pkgs "swiftlint" pins.SWIFTLINT_VERSION
             "https://github.com/realm/SwiftLint/releases/download/${pins.SWIFTLINT_VERSION}/portable_swiftlint.zip"
-            pins.OMNIWM_SWIFTLINT_ZIP_SHA256
+            pins.POMNI_SWIFTLINT_ZIP_SHA256
           )
         ];
     in
@@ -78,13 +78,13 @@
       apps.aarch64-darwin.package =
         let
           pkgs = nixpkgs.legacyPackages.aarch64-darwin;
-          package = pkgs.writeShellScript "omniwm-package" ''
+          package = pkgs.writeShellScript "pomni-package" ''
             set -eu
             export PATH="''${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin:$PATH"
             make setup
-            export OMNIWM_SIGNING_IDENTITY="''${OMNIWM_SIGNING_IDENTITY:-OmniWM Dev}"
-            export OMNIWM_APP_NAME="OmniWM Dev"
-            export OMNIWM_BUNDLE_ID="com.barut.OmniWM.dev"
+            export POMNI_SIGNING_IDENTITY="''${POMNI_SIGNING_IDENTITY:-Pomni Dev}"
+            export POMNI_APP_NAME="Pomni Dev"
+            export POMNI_BUNDLE_ID="io.github.dappermint.Pomni.dev"
             exec ./Scripts/package-app.sh debug dev
           '';
         in
@@ -100,7 +100,7 @@
         in
         {
           default = pkgs.buildEnv {
-            name = "omniwm-dev-tools";
+            name = "pomni-dev-tools";
             paths = tools pkgs;
           };
           example-settings = pkgs.writeText "settings.yaml" (builtins.toJSON (import ./nix/example.nix) + "\n");
@@ -119,7 +119,7 @@
         {
           default = nixpkgs.legacyPackages.${system}.mkShellNoCC {
             packages = [ devTools ];
-            OMNIWM_DEV_TOOLS = "${devTools}";
+            POMNI_DEV_TOOLS = "${devTools}";
           };
         }
       );

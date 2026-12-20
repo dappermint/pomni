@@ -5,10 +5,10 @@ use JSON::PP;
 use POSIX ();
 $| = 1;
 select STDERR; $| = 1; select STDOUT;
-my $options = decode_json($ENV{'OMNIWM_PROVIDER_OPTIONS'} || '{}');
+my $options = decode_json($ENV{'POMNI_PROVIDER_OPTIONS'} || '{}');
 my $tag = $options->{'tag'} || 'A';
 my $mode = $options->{'mode'} || 'echo';
-my $directory = $ENV{'OMNIWM_WIDGET_DIR'} or die 'missing widget directory';
+my $directory = $ENV{'POMNI_WIDGET_DIR'} or die 'missing widget directory';
 my $closed = $directory . '/closed';
 my $launches = $directory . '/launches';
 my $previous = '';
@@ -27,7 +27,7 @@ sub finish {
 }
 $SIG{'TERM'} = \&finish;
 my $identity = { tag => $tag, mode => $mode, pid => $$, previousClosed => $previous,
-    instance => $ENV{'OMNIWM_INSTANCE'}, protocol => $ENV{'OMNIWM_PROVIDER_PROTOCOL'} };
+    instance => $ENV{'POMNI_INSTANCE'}, protocol => $ENV{'POMNI_PROVIDER_PROTOCOL'} };
 emit(['state', 'identity', $identity]);
 emit(['event', 'ready', $identity]);
 print STDERR "fixture:ready:$tag\n";

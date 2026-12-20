@@ -1,4 +1,4 @@
-name: OmniWM canary
+name: Pomni canary
 
 # Publishes main HEAD as an automated signed and notarized prerelease for
 # testers. Daily schedule; runs become no-ops when nothing new landed after
@@ -17,9 +17,9 @@ on:
 permissions: {}
 
 env:
-  OMNIWM_RELEASE_SIGNING_IDENTITY: "${{ vars.OMNIWM_RELEASE_SIGNING_IDENTITY || 'Developer ID Application: Oliver Nikolic (VF8LDJRGFM)' }}"
-  OMNIWM_RELEASE_NOTARIZE_PROFILE: ${{ vars.OMNIWM_RELEASE_NOTARIZE_PROFILE || 'OmniWM-Notarize' }}
-  OMNIWM_NOTARIZE_TIMEOUT: 30m
+  POMNI_RELEASE_SIGNING_IDENTITY: "${{ vars.POMNI_RELEASE_SIGNING_IDENTITY || 'Developer ID Application: Oliver Nikolic (VF8LDJRGFM)' }}"
+  POMNI_RELEASE_NOTARIZE_PROFILE: ${{ vars.POMNI_RELEASE_NOTARIZE_PROFILE || 'Pomni-Notarize' }}
+  POMNI_NOTARIZE_TIMEOUT: 30m
 
 jobs:
   prereq:
@@ -166,15 +166,15 @@ jobs:
         id: build
         if: steps.check.outputs.should_skip != 'true'
         env:
-          OMNIWM_SIGNING_IDENTITY: ${{ env.OMNIWM_RELEASE_SIGNING_IDENTITY }}
-          OMNIWM_NOTARIZE_PROFILE: ${{ env.OMNIWM_RELEASE_NOTARIZE_PROFILE }}
+          POMNI_SIGNING_IDENTITY: ${{ env.POMNI_RELEASE_SIGNING_IDENTITY }}
+          POMNI_NOTARIZE_PROFILE: ${{ env.POMNI_RELEASE_NOTARIZE_PROFILE }}
         run: |
           set -euo pipefail
           STAMP="$(date -u +%Y%m%d-%H%M)"
           TAG="canary-$STAMP-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "stamp=$STAMP" >> "$GITHUB_OUTPUT"
-          OMNIWM_CANARY_TAG="$TAG" Scripts/package-app.sh release true
+          POMNI_CANARY_TAG="$TAG" Scripts/package-app.sh release true
       - name: Publish the canary prerelease
         id: publish
         if: steps.check.outputs.should_skip != 'true'
@@ -189,8 +189,8 @@ jobs:
           HEAD_SHA="$(git rev-parse HEAD)"
           SHORT="$(git rev-parse --short HEAD)"
           python3 Scripts/canary_release.py notes --repo . --output "$RUNNER_TEMP/canary-notes.md"
-          ZIP="dist/OmniWM-canary-$TAG.zip"
-          ditto -c -k --keepParent dist/OmniWM.app "$ZIP"
+          ZIP="dist/Pomni-canary-$TAG.zip"
+          ditto -c -k --keepParent dist/Pomni.app "$ZIP"
           URL="$(gh release create "$TAG" "$ZIP" \
             --target "$HEAD_SHA" \
             --prerelease \

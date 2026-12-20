@@ -3,17 +3,17 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>OmniWM</string>
+	<string>Pomni</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>OmniWM</string>
+	<string>Pomni</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.barut.OmniWM</string>
+	<string>io.github.dappermint.Pomni</string>
 	<key>CFBundleName</key>
-	<string>OmniWM</string>
+	<string>Pomni</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,14 +25,14 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>OmniWM opens command sessions in your chosen terminal.</string>
+	<string>Pomni opens command sessions in your chosen terminal.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>A program running within OmniWM's Quake Terminal would like to use your microphone.</string>
+	<string>A program running within Pomni's Quake Terminal would like to use your microphone.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSScreenCaptureUsageDescription</key>
-	<string>OmniWM uses screen capture for Overview thumbnails, window drag previews, and Hidden Bar icons.</string>
+	<string>Pomni uses screen capture for Overview thumbnails, window drag previews, and Hidden Bar icons.</string>
 </dict>
 </plist>

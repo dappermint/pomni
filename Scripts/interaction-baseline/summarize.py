@@ -511,11 +511,11 @@ def print_trials(case, label, trials, rates):
 
 def manifest_facts(manifest):
     build = manifest.get("build", {})
-    omniwm = manifest.get("omniwm", {})
+    pomni = manifest.get("pomni", {})
     return {
-        "revision": build.get("revision") or omniwm.get("git_hash") or None,
+        "revision": build.get("revision") or pomni.get("git_hash") or None,
         "product_sources_modified": build.get("product_sources_modified"),
-        "OmniWM executable hash": omniwm.get("executable_sha256") or None,
+        "Pomni executable hash": pomni.get("executable_sha256") or None,
         "fixture executable hash": manifest.get("fixture_sha256"),
     }
 
@@ -644,7 +644,7 @@ def compare(before, after):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Summarize an OmniWM interaction baseline run.")
+    parser = argparse.ArgumentParser(description="Summarize an Pomni interaction baseline run.")
     parser.add_argument("run_or_compare", metavar="RUN or compare")
     parser.add_argument("runs", nargs="*", type=Path)
     args = parser.parse_args()

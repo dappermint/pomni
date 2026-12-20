@@ -58,7 +58,7 @@ A **stack** is a column with several windows, one above another.
 - **Take a window out:** drag a stacked window sideways. Once a bit less than half of it is outside the column, it leaves the stack and a drop space opens beside the column on that side. From then on it's an ordinary drag.
 - **Stack onto a window:** drag your window over the middle third of another window and rest there a moment. A thin **landing hint** opens above it (over the top half) or below it (over the bottom half); let go while it shows to join that stack. Move on to the left or right third and the hint closes. A window with less than 300 points on screen has no middle third; for a window partly off screen, the thirds are those of the visible part.
 - **Width:** the new stack keeps the width of the column you stacked onto, and widens if your window can't be that narrow.
-- **Not enough room:** if the windows can't all be as short as the stack needs, because an app won't let its window get that short, OmniWM takes the stacking back and shows a message over the window that went back. The same happens when a keyboard move or a resize leaves a stack without room. Taking windows out of a stack is never undone.
+- **Not enough room:** if the windows can't all be as short as the stack needs, because an app won't let its window get that short, Pomni takes the stacking back and shows a message over the window that went back. The same happens when a keyboard move or a resize leaves a stack without room. Taking windows out of a stack is never undone.
 - **Moving a whole stack:** a stack can't be dragged as a whole. Move its windows one at a time, or make the column tabbed first and drag it by its title bar.
 
 In a **tabbed column**, drag the title bar to move the column with all its tabs, drag an entry in the tab rail to pull that tab out, and rest a window over the column's middle third to add it as a tab: a blank entry appears right after the active tab, and letting go adds the window there. With **Tab Rails** set to **Hidden**, the window still joins as a tab, but no blank entry shows. Pulling a tab out needs the rail, so it isn't available while **Tab Rails** is set to **Hidden**.
@@ -102,7 +102,7 @@ Drag a window onto another display and it joins that display's strip: a drop spa
 
 ![Dragging Notes from one display onto the strip of another.](../../../assets/macos-fusion/two-displays.svg)
 
-At the edge between two displays, the pointer holds for a moment while the strip can still scroll that way. Keep pushing to cross, or flick quickly to cross at once. A display that doesn't use a horizontal Niri strip (a Dwindle workspace, a portrait display or a fullscreen app) gets OmniWM's usual move instead.
+At the edge between two displays, the pointer holds for a moment while the strip can still scroll that way. Keep pushing to cross, or flick quickly to cross at once. A display that doesn't use a horizontal Niri strip (a Dwindle workspace, a portrait display or a fullscreen app) gets Pomni's usual move instead.
 
 ## Undo and Redo
 
@@ -111,7 +111,7 @@ At the edge between two displays, the pointer holds for a moment while the strip
 - Each workspace keeps its own history.
 - A move to another workspace or display can be undone on either side, and undoing it changes the other workspace too, even one that isn't on screen. A swap between two displays is undone on both.
 - Windows that closed since are left out, and windows that opened since stay where they are.
-- The history lasts until OmniWM quits. A workspace switched to Dwindle keeps its Niri arrangement and its history for when it switches back.
+- The history lasts until Pomni quits. A workspace switched to Dwindle keeps its Niri arrangement and its history for when it switches back.
 
 ## Good to know
 
@@ -131,7 +131,7 @@ All in **Settings → Layouts → Niri**. The config file keys are in the [setti
 | **Keep Strip Ends on Screen** (`keepStripEndsOnScreen`) | Focusing or closing the first or last column leaves no empty space past the end of the strip, except that **Center Focused Column** set to **Always** still centres the focused column | Off |
 | **Peripheral Vision** (`edgePeekPercent`) | How much of the next window stays in view at each screen edge with more windows, as a share of the display's width | 0% (off) |
 | **Span Mode** (`defaultContainerPrimarySpan`) | The span a new container starts at. **App’s Own Size** (`"app"`) uses the app's width in a horizontal strip or height in a vertical strip | 50% |
-| **Keep Existing Window Sizes** (`keepExistingWindowWidth`) | A window already open when OmniWM first tiles it keeps its width in a horizontal strip or height in a vertical strip | Off |
+| **Keep Existing Window Sizes** (`keepExistingWindowWidth`) | A window already open when Pomni first tiles it keeps its width in a horizontal strip or height in a vertical strip | Off |
 | **Keep Size When Pulling Out or Gathering** (`keepSizeOnUnstack`) | A window moved out of a stack, or gathered into a new column, takes the size of the column it came from | Off |
 | **Keep Sizes When Moving a Workspace to Another Display** (`keepSizesOnDisplayMove`) | A workspace moved to another display keeps its automatically sized columns as they are | Off |
 | **Keep Sizes When Layout Settings Change** (`keepSizesOnSettingsChange`) | Changing Visible Containers or the default span leaves open columns as they are | Off |

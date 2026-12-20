@@ -24,7 +24,7 @@ Revealed windows are ordinary floating windows: whether clicking something under
 
 ## Joining by App Rule
 
-An [App Rule](/features/app-rules/#rule-destination) with a **Scratchpad** destination adds each matching window to that slot when OmniWM starts managing it. The rule names the slot by number, not by label:
+An [App Rule](/features/app-rules/#rule-destination) with a **Scratchpad** destination adds each matching window to that slot when Pomni starts managing it. The rule names the slot by number, not by label:
 
 ```yaml
 appRules:
@@ -32,20 +32,20 @@ appRules:
     scratchpad: 1
 ```
 
-- **Hidden slot:** the new window is parked and the slot stays hidden. Focus stays on, or returns to, the window you were using when it's still on screen; otherwise OmniWM focuses another window, if there is one. The new window can show on screen for a moment before it's parked. If the new window is focused when it arrives, OmniWM reveals the slot instead, as if you clicked the window's icon in the slot's pill, and the window is never parked.
-- **Revealed slot:** the new window appears in place, on the workspace OmniWM would normally put it on, without being moved.
+- **Hidden slot:** the new window is parked and the slot stays hidden. Focus stays on, or returns to, the window you were using when it's still on screen; otherwise Pomni focuses another window, if there is one. The new window can show on screen for a moment before it's parked. If the new window is focused when it arrives, Pomni reveals the slot instead, as if you clicked the window's icon in the slot's pill, and the window is never parked.
+- **Revealed slot:** the new window appears in place, on the workspace Pomni would normally put it on, without being moved.
 - **Startup:** no slot is revealed, so matching windows that are already open go back into their slots, parked.
 - **Taking a window out:** a window you take out of a slot stays out, even when its title changes. The rule applies again only to windows the app opens later.
 
 A revealed slot is hidden again once its last window is gone, whether the window closed, its app quit, or you released, moved or tiled it. The next window to join it arrives as described under **Hidden slot**.
 
 :::caution
-Remove any script that calls `omniwmctl command scratchpad assign` or `omniwmctl window assign-to-scratchpad` on `windows-changed` events. Assigning is a toggle, so it would take a window the rule just added back out of its slot.
+Remove any script that calls `pomnictl command scratchpad assign` or `pomnictl window assign-to-scratchpad` on `windows-changed` events. Assigning is a toggle, so it would take a window the rule just added back out of its slot.
 :::
 
 ## Workspace-bar pills and labels
 
-Each non-empty slot gets a pill in the [workspace bar](/features/workspace-bar/) showing its name and its windows' icons; clicking the pill toggles that scratchpad. Slots are identified by number everywhere, and an optional label replaces the number in the workspace bar and in `omniwmctl` output. Labels live in `settings.yaml` (see [Configuration](/config/configuration/)):
+Each non-empty slot gets a pill in the [workspace bar](/features/workspace-bar/) showing its name and its windows' icons; clicking the pill toggles that scratchpad. Slots are identified by number everywhere, and an optional label replaces the number in the workspace bar and in `pomnictl` output. Labels live in `settings.yaml` (see [Configuration](/config/configuration/)):
 
 ```yaml
 scratchpads:
@@ -59,13 +59,13 @@ scratchpads:
 Scratchpads are scriptable through the [CLI](/reference/cli/overview/):
 
 ```sh
-omniwmctl command scratchpad assign 3
-omniwmctl command scratchpad toggle 3
-omniwmctl query windows --scratchpad
+pomnictl command scratchpad assign 3
+pomnictl command scratchpad toggle 3
+pomnictl query windows --scratchpad
 ```
 
 `scratchpad assign` and `scratchpad toggle` take a slot number from 1 to 10; the `--scratchpad` flag limits the window query to windows assigned to a scratchpad.
 
 :::note
-Scratchpad membership lasts for the lifetime of the OmniWM process; only the labels are persisted. App Rules with a scratchpad destination put matching windows back in their slots at startup.
+Scratchpad membership lasts for the lifetime of the Pomni process; only the labels are persisted. App Rules with a scratchpad destination put matching windows back in their slots at startup.
 :::

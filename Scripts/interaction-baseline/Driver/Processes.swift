@@ -4,7 +4,7 @@
 import AppKit
 import Darwin
 import Foundation
-import OmniWMIPC
+import PomniIPC
 
 enum Deadline {
     static let launchNs: UInt64 = 60_000_000_000
@@ -28,8 +28,8 @@ enum Deadline {
     }
 }
 
-enum OmniWMProcess {
-    static let executableName = "OmniWM"
+enum PomniProcess {
+    static let executableName = "Pomni"
 
     static func running() -> [pid_t] {
         let capacity = proc_listallpids(nil, 0)
@@ -55,13 +55,13 @@ enum OmniWMProcess {
 
     static func quitGracefully(_ pid: pid_t, _ known: NSRunningApplication? = nil) throws {
         guard let application = known ?? NSRunningApplication(processIdentifier: pid) else {
-            throw DriverError("OmniWM \(pid) is not a running application; quit it from its menu")
+            throw DriverError("Pomni \(pid) is not a running application; quit it from its menu")
         }
         guard application.terminate() else {
-            throw DriverError("OmniWM \(pid) refused the quit request; quit it from its menu")
+            throw DriverError("Pomni \(pid) refused the quit request; quit it from its menu")
         }
         guard waitForExit(pid, until: Deadline.after(Deadline.quitNs)) else {
-            throw DriverError("OmniWM \(pid) did not exit after the quit request; check it by hand")
+            throw DriverError("Pomni \(pid) did not exit after the quit request; check it by hand")
         }
     }
 }
@@ -97,11 +97,11 @@ struct BenchPaths {
     }
 
     var configDirectory: URL {
-        run.appending(path: "xdg/config/omniwm", directoryHint: .isDirectory)
+        run.appending(path: "xdg/config/pomni", directoryHint: .isDirectory)
     }
 
     var stateDirectory: URL {
-        run.appending(path: "xdg/state/omniwm", directoryHint: .isDirectory)
+        run.appending(path: "xdg/state/pomni", directoryHint: .isDirectory)
     }
 
     var settings: URL {
@@ -109,11 +109,11 @@ struct BenchPaths {
     }
 
     var log: URL {
-        run.appending(path: "logs/omniwm.log")
+        run.appending(path: "logs/pomni.log")
     }
 }
 
-final class BenchOmniWM {
+final class BenchPomni {
     let process = Process()
     let paths: BenchPaths
     private var application: NSRunningApplication?
@@ -132,7 +132,7 @@ final class BenchOmniWM {
         environment["XDG_CONFIG_HOME"] = paths.configDirectory.deletingLastPathComponent().path
         environment["XDG_STATE_HOME"] = paths.stateDirectory.deletingLastPathComponent().path
         environment[IPCSocketPath.environmentKey] = paths.socket
-        process.executableURL = products.appending(path: OmniWMProcess.executableName)
+        process.executableURL = products.appending(path: PomniProcess.executableName)
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = log
@@ -155,10 +155,10 @@ final class BenchOmniWM {
         let deadline = Deadline.after(Deadline.launchNs)
         while !FileManager.default.fileExists(atPath: secret) {
             guard process.isRunning else {
-                throw DriverError("bench OmniWM exited during launch; see \(paths.log.path)")
+                throw DriverError("bench Pomni exited during launch; see \(paths.log.path)")
             }
             guard Deadline.wait(changed, until: deadline) else {
-                throw DriverError("bench OmniWM did not open its IPC socket; see \(paths.log.path)")
+                throw DriverError("bench Pomni did not open its IPC socket; see \(paths.log.path)")
             }
         }
         application = NSRunningApplication(processIdentifier: pid)
@@ -170,7 +170,7 @@ final class BenchOmniWM {
 
     func quit() throws {
         guard process.isRunning else { return }
-        try OmniWMProcess.quitGracefully(pid, application)
+        try PomniProcess.quitGracefully(pid, application)
     }
 }
 
@@ -226,6 +226,6 @@ final class FixtureApp {
 
     func quit() {
         try? send(["quit"])
-        _ = OmniWMProcess.waitForExit(pid, until: Deadline.after(Deadline.quitNs))
+        _ = PomniProcess.waitForExit(pid, until: Deadline.after(Deadline.quitNs))
     }
 }

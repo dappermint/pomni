@@ -7,7 +7,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 tool="$root/Scripts/interaction-baseline"
 swiftly_bin="${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin"
-scratch="${OMNIWM_INTERACTION_BASELINE_SCRATCH:-$root/.build/interaction-baseline}"
+scratch="${POMNI_INTERACTION_BASELINE_SCRATCH:-$root/.build/interaction-baseline}"
 products="$scratch/products/out/Products/Release"
 bin="$scratch/bin"
 fixture=interaction-baseline-fixture
@@ -17,13 +17,13 @@ cd "$root"
 
 export LIBRARY_PATH="$(./Scripts/ghostty-preflight.sh print-library-dir)${LIBRARY_PATH:+:$LIBRARY_PATH}"
 "$swiftly_bin/swift" build -c release --arch arm64 --scratch-path "$scratch/products"
-for product in OmniWM omniwmctl OmniWMIPC.o OmniWMAutomation.o; do
+for product in Pomni pomnictl PomniIPC.o PomniAutomation.o; do
     [[ -e "$products/$product" ]] || { echo "missing $products/$product" >&2; exit 1; }
 done
 
 mkdir -p "$bin"
 "$swiftly_bin/swiftc" "${swiftc_flags[@]}" -I "$products" \
-    "$tool"/Driver/*.swift "$products/OmniWMIPC.o" "$products/OmniWMAutomation.o" \
+    "$tool"/Driver/*.swift "$products/PomniIPC.o" "$products/PomniAutomation.o" \
     -o "$bin/interaction-baseline"
 "$swiftly_bin/swiftc" "${swiftc_flags[@]}" -parse-as-library "$tool"/Fixture/*.swift -o "$bin/$fixture"
 
@@ -34,7 +34,7 @@ for name in A B; do
     mkdir -p "$app/Contents/MacOS"
     cp "$bin/$fixture" "$app/Contents/MacOS/$fixture"
     plutil -create xml1 "$plist"
-    plutil -insert CFBundleIdentifier -string "com.omniwm.interaction-baseline.fixture-$(tr AB ab <<<"$name")" "$plist"
+    plutil -insert CFBundleIdentifier -string "com.pomni.interaction-baseline.fixture-$(tr AB ab <<<"$name")" "$plist"
     plutil -insert CFBundleName -string "Baseline Fixture $name" "$plist"
     plutil -insert CFBundleDisplayName -string "Baseline Fixture $name" "$plist"
     plutil -insert CFBundleExecutable -string "$fixture" "$plist"
@@ -67,5 +67,5 @@ with open(output, "w", encoding="utf-8") as target:
     }, target, indent=2, sort_keys=True)
 PY
 
-"$bin/interaction-baseline" check-encoding --ctl "$products/omniwmctl"
+"$bin/interaction-baseline" check-encoding --ctl "$products/pomnictl"
 echo "built $bin/interaction-baseline and the fixture bundles BaselineFixtureA.app and BaselineFixtureB.app"

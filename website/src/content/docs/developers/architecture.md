@@ -1,11 +1,11 @@
 ---
 title: Architecture Guide
-description: A contributor's guide to OmniWM's internals — the four-stage pipeline, world state, layout engines, and key subsystems.
+description: A contributor's guide to Pomni's internals — the four-stage pipeline, world state, layout engines, and key subsystems.
 sidebar:
   order: 1
 ---
 
-This guide is for contributors who want to understand OmniWM's internals. It is not a user guide or an [IPC/CLI reference](/reference/cli/overview/); for the contribution process, see [Contributing](/developers/contributing/).
+This guide is for contributors who want to understand Pomni's internals. It is not a user guide or an [IPC/CLI reference](/reference/cli/overview/); for the contribution process, see [Contributing](/developers/contributing/).
 
 **Prerequisites**: Familiarity with Swift, macOS development concepts (AppKit, AXUIElement, CGWindowID), and basic tiling window manager concepts.
 
@@ -15,53 +15,53 @@ This guide is for contributors who want to understand OmniWM's internals. It is 
 
 ### SwiftPM Targets
 
-OmniWM is built with Swift Package Manager (the pinned Swift 6.6-dev snapshot, strict concurrency, language mode v6). The diagram shows how the default targets depend on one another.
+Pomni is built with Swift Package Manager (the pinned Swift 6.6-dev snapshot, strict concurrency, language mode v6). The diagram shows how the default targets depend on one another.
 
 ```
-OmniWMApp                          (@main entry point)
-└── OmniWM                         (main library)
-    ├── OmniWMAutomation           (typed commands, command and window-action forms)
-    ├── OmniWMIPC                  (IPC models and wire format)
-    │   └── OmniWMAutomation
-    ├── OmniWMLayerCorners         (Objective-C native border-layer bridge)
-    ├── OmniWMLauncherSPI          (Objective-C launcher integration bridge)
+PomniApp                          (@main entry point)
+└── Pomni                         (main library)
+    ├── PomniAutomation           (typed commands, command and window-action forms)
+    ├── PomniIPC                  (IPC models and wire format)
+    │   └── PomniAutomation
+    ├── PomniLayerCorners         (Objective-C native border-layer bridge)
+    ├── PomniLauncherSPI          (Objective-C launcher integration bridge)
     ├── Yams                       (YAML parser and serializer)
     └── GhosttyKit                 (binary xcframework)
 
 
-OmniWMCtl                          (omniwmctl CLI)
-├── OmniWMAutomation
-└── OmniWMIPC
+PomniCtl                          (pomnictl CLI)
+├── PomniAutomation
+└── PomniIPC
 
-OmniWMTests                        (test target)
+PomniTests                        (test target)
 ├── LauncherCaptureFixture
-├── OmniWM
-├── OmniWMAutomation
-├── OmniWMCtl
-├── OmniWMLayerCorners
+├── Pomni
+├── PomniAutomation
+├── PomniCtl
+├── PomniLayerCorners
 ```
 
 | Target | Purpose | Dependencies |
 |--------|---------|--------------|
 | `GhosttyKit` | Binary framework for the Quake Terminal | None |
-| `OmniWMAutomation` | Typed commands, argument values, command and window-action forms, and workspace addressing | None |
-| `OmniWMIPC` | Shared IPC data models and wire format | OmniWMAutomation |
-| `OmniWMLayerCorners` | Objective-C bridge for native CALayer corner radii and rim properties | None |
-| `OmniWMLauncherSPI` | Objective-C bridge for launcher integration | None |
-| `OmniWMCtl` | CLI tool (`omniwmctl`) | OmniWMAutomation, OmniWMIPC |
+| `PomniAutomation` | Typed commands, argument values, command and window-action forms, and workspace addressing | None |
+| `PomniIPC` | Shared IPC data models and wire format | PomniAutomation |
+| `PomniLayerCorners` | Objective-C bridge for native CALayer corner radii and rim properties | None |
+| `PomniLauncherSPI` | Objective-C bridge for launcher integration | None |
+| `PomniCtl` | CLI tool (`pomnictl`) | PomniAutomation, PomniIPC |
 | `LauncherCaptureFixture` | Executable fixture for launcher tests | None |
-| `OmniWM` | Core window manager library | OmniWMAutomation, OmniWMIPC, OmniWMLayerCorners, OmniWMLauncherSPI, GhosttyKit, Yams |
-| `OmniWMApp` | Executable wrapper with SwiftUI scene | OmniWM |
-| `OmniWMTests` | Test target (fixtures copied as a resource bundle) | OmniWM, OmniWMAutomation, LauncherCaptureFixture, OmniWMCtl, OmniWMLayerCorners |
+| `Pomni` | Core window manager library | PomniAutomation, PomniIPC, PomniLayerCorners, PomniLauncherSPI, GhosttyKit, Yams |
+| `PomniApp` | Executable wrapper with SwiftUI scene | Pomni |
+| `PomniTests` | Test target (fixtures copied as a resource bundle) | Pomni, PomniAutomation, LauncherCaptureFixture, PomniCtl, PomniLayerCorners |
 
 ### Source Directory Map
 
-The `OmniWM` library is organized by pipeline stage and subsystem. Large owners use focused extensions
+The `Pomni` library is organized by pipeline stage and subsystem. Large owners use focused extensions
 alongside their primary type; the map below shows those ownership areas rather than file counts:
 
 ```
 Sources/
-├── OmniWM/                          Main library
+├── Pomni/                          Main library
 │   ├── App/                         Bootstrap, delegate, updater, CLI install, launch-conflict gate
 │   ├── Core/
 │   │   ├── AppInfoCache.swift       App icon/name cache
@@ -104,17 +104,17 @@ Sources/
 │   ├── IPC/                         IPC server, connections, routing, broker
 │   ├── QuakeTerminal/               Drop-down terminal, Ghostty, Kitty and foot integration
 │   └── UI/                          SwiftUI/AppKit settings, bars, palette, status, stats
-├── OmniWMApp/                       @main entry + settings redirect
-├── OmniWMCtl/                       CLI parser, IPC client, renderer, completion
-├── OmniWMAutomation/                Typed commands, argument values, command and window-action forms
-├── OmniWMIPC/                       models, wire format, socket path, automation manifest
-├── OmniWMLayerCorners/              Objective-C native border-layer bridge (1 .m + 1 header)
-└── OmniWMLauncherSPI/               Objective-C launcher integration bridge
+├── PomniApp/                       @main entry + settings redirect
+├── PomniCtl/                       CLI parser, IPC client, renderer, completion
+├── PomniAutomation/                Typed commands, argument values, command and window-action forms
+├── PomniIPC/                       models, wire format, socket path, automation manifest
+├── PomniLayerCorners/              Objective-C native border-layer bridge (1 .m + 1 header)
+└── PomniLauncherSPI/               Objective-C launcher integration bridge
 ```
 
 ### External Dependencies
 
-OmniWM links the local GhosttyKit framework, Yams, vendored Material Color Utilities sources and system frameworks.
+Pomni links the local GhosttyKit framework, Yams, vendored Material Color Utilities sources and system frameworks.
 
 - **Yams** parses and emits the settings document. SwiftPM pins its version in `Package.resolved`.
 
@@ -129,7 +129,7 @@ OmniWM links the local GhosttyKit framework, Yams, vendored Material Color Utili
 ```bash
 make setup                   # Obtain pinned prebuilt GhosttyKit and development tools via flake.nix
 make build                   # Ghostty preflight + arm64 Debug build
-make run                     # Build, sign, install, and switch to OmniWM Dev
+make run                     # Build, sign, install, and switch to Pomni Dev
 make format                  # Rewrite formatting with SwiftFormat
 make lint                    # Run SwiftLint
 make verify                  # format-check + lint + arm64 Debug build
@@ -144,29 +144,29 @@ rule also inserts and enforces the two-line SPDX/GPL-2.0-only header that every 
 `Sources/` and `Tests/` must carry; `Package.swift` is the exception, because its `swift-tools-version` directive
 must stay on line one.
 
-Live, private API and measurement tests compile only when `OMNIWM_LIVE_CHECKS` is set, so the default suite never skips them. CI compiles them without running them. Run the ones you need with a filter:
+Live, private API and measurement tests compile only when `POMNI_LIVE_CHECKS` is set, so the default suite never skips them. CI compiles them without running them. Run the ones you need with a filter:
 
 ```sh
 ghostty_library_dir="$(./Scripts/ghostty-preflight.sh print-library-dir)" &&
   LIBRARY_PATH="$ghostty_library_dir${LIBRARY_PATH:+:$LIBRARY_PATH}" \
-  OMNIWM_LIVE_CHECKS=1 "${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin/swift" test --arch arm64 --filter TabRailWindowServerLiveTests
+  POMNI_LIVE_CHECKS=1 "${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin/swift" test --arch arm64 --filter TabRailWindowServerLiveTests
 ```
 
-They cover private SkyLight integration, the native border compositor, Finder Quick Look placement (with a Quick Look window open), surface presentation measurements, live Overview previews, read-only WindowServer metadata, AX write metric latency, installed applications and shells, native Terminal and iTerm2 Launcher sessions, and rendered Settings captures. A few need an input and fail without it: `OMNIWM_TEST_NIX_APP` for the Nix app case and `OMNIWM_STEP_RENDERS` or `OMNIWM_STEP_DASHBOARD_RENDERS` for the render exports.
+They cover private SkyLight integration, the native border compositor, Finder Quick Look placement (with a Quick Look window open), surface presentation measurements, live Overview previews, read-only WindowServer metadata, AX write metric latency, installed applications and shells, native Terminal and iTerm2 Launcher sessions, and rendered Settings captures. A few need an input and fail without it: `POMNI_TEST_NIX_APP` for the Nix app case and `POMNI_STEP_RENDERS` or `POMNI_STEP_DASHBOARD_RENDERS` for the render exports.
 
 `make test-skylight-live` runs the focused SkyLight transaction test.
 
 Documentation-only changes use the [website checks](/developers/website/) without an app build or Swift tests. For app runtime changes, run the [serial suite with the pinned tools and Ghostty library path](/developers/contributing/#6-verify-and-open-a-pull-request). For concurrency changes also run `make test-shards`, which runs serial XCTest shards concurrently. See [Verification](/developers/contributing/#verification).
 
-Use `make run` for normal development launches. It installs `~/Applications/OmniWM Dev.app` and opens it through
-LaunchServices with the fixed `com.barut.OmniWM.dev` identity and separate settings, state, and permissions.
-The helper builds before quitting the running OmniWM copy and leaves the normal release installed.
+Use `make run` for normal development launches. It installs `~/Applications/Pomni Dev.app` and opens it through
+LaunchServices with the fixed `io.github.dappermint.Pomni.dev` identity and separate settings, state, and permissions.
+The helper builds before quitting the running Pomni copy and leaves the normal release installed.
 See the [contributor guide](/developers/contributing/) for prerequisites,
-optional local signing, and switching between copies. `swift run OmniWM` starts an unbundled executable.
-Hidden Bar uses macOS per-app menu-bar visibility preferences. OmniWM keeps its native status item and a leading
-workspace-bar button available. Left-click either for OmniWM controls; right-click or Option-click to reveal hidden
+optional local signing, and switching between copies. `swift run Pomni` starts an unbundled executable.
+Hidden Bar uses macOS per-app menu-bar visibility preferences. Pomni keeps its native status item and a leading
+workspace-bar button available. Left-click either for Pomni controls; right-click or Option-click to reveal hidden
 icons. The workspace-bar button follows the bar's orientation and opens controls on that display. When the workspace
-bar is visible, hidden icons appear in a native panel. Icons come from the native menu-hosting window, including MenuBarAgent-hosted items. The app’s Hidden Bar setting determines how a left click opens it. OmniWM temporarily reveals the selected item, reads its menu and renders it in `hidden-bar-menu` beneath the icon. A missing menu releases the reveal and shows a disabled **Unavailable** row. Native left clicks and right clicks go directly to the item.
+bar is visible, hidden icons appear in a native panel. Icons come from the native menu-hosting window, including MenuBarAgent-hosted items. The app’s Hidden Bar setting determines how a left click opens it. Pomni temporarily reveals the selected item, reads its menu and renders it in `hidden-bar-menu` beneath the icon. A missing menu releases the reveal and shows a disabled **Unavailable** row. Native left clicks and right clicks go directly to the item.
 
 ---
 
@@ -174,10 +174,10 @@ bar is visible, hidden icons appear in a native panel. Icons come from the nativ
 
 ### Entry Point
 
-The application starts in `Sources/OmniWMApp/OmniWMApp.swift`:
+The application starts in `Sources/PomniApp/PomniApp.swift`:
 
 ```
-@main OmniWMApp (SwiftUI App)
+@main PomniApp (SwiftUI App)
   └─ @NSApplicationDelegateAdaptor → AppDelegate
        └─ applicationDidFinishLaunching()
             └─ bootstrapApplication()
@@ -187,18 +187,18 @@ The application starts in `Sources/OmniWMApp/OmniWMApp.swift`:
 
 Before `finishBootstrap()` builds the runtime object graph, `bootstrapApplication()` takes a one-shot snapshot of the current user's
 GUI applications and processes. Another active window manager that could issue window operations at the same time,
-a second OmniWM instance, or an incomplete process inventory blocks startup to prevent conflicting window mutations.
-While the warning is shown OmniWM rescans every second and dismisses the warning on its own once the interfering app
+a second Pomni instance, or an incomplete process inventory blocks startup to prevent conflicting window mutations.
+While the warning is shown Pomni rescans every second and dismisses the warning on its own once the interfering app
 or service is gone; Check Again forces an immediate rescan. There is no bypass and no background conflict monitoring
 after bootstrap succeeds.
 
 The launch permission check requires Accessibility and Input Monitoring before bootstrap. Screen Recording is
 optional and only controls capture-derived visuals. After granting permissions, the user returns to the permissions
-window and chooses **Start OmniWM** or **Continue Without Screen Recording** to finish bootstrap. Ticking **Don't ask
+window and chooses **Start Pomni** or **Continue Without Screen Recording** to finish bootstrap. Ticking **Don't ask
 about Screen Recording again** stores the choice in runtime state, and later launches skip the window while
 Accessibility and Input Monitoring stay granted.
 
-The potentially interfering resident-manager catalog covers a second OmniWM instance plus AeroSpace, Amethyst,
+The potentially interfering resident-manager catalog covers a second Pomni instance plus AeroSpace, Amethyst,
 bobrwm, Glide, komorebi for Mac, Nehir, Paneru, parket, Rift, Tangrid, TrimWM, yabai, and Yashiki. Dedicated
 IPC/CLI clients are excluded because they cannot manage windows without their resident server; if a product
 shares one executable between its server and client, a transient command can briefly match and **Check Again**
@@ -214,9 +214,9 @@ snapshot are outside scope.
 
 `AppDelegate.finishBootstrap()` (`App/AppDelegate.swift`) builds the object graph in dependency order:
 
-1. **`OmniWMStoragePaths.live`** — resolves config and state locations from absolute `XDG_CONFIG_HOME` /
-   `XDG_STATE_HOME` overrides, falling back to `~/.config/omniwm` and `~/.local/state/omniwm`. The fixed Dev bundle
-   identity `com.barut.OmniWM.dev` selects `omniwm-dev` beneath the same base directories.
+1. **`PomniStoragePaths.live`** — resolves config and state locations from absolute `XDG_CONFIG_HOME` /
+   `XDG_STATE_HOME` overrides, falling back to `~/.config/pomni` and `~/.local/state/pomni`. The fixed Dev bundle
+   identity `io.github.dappermint.Pomni.dev` selects `pomni-dev` beneath the same base directories.
 2. **`RuntimeStateStore`** — JSON store for non-settings runtime state (`runtime-state.json`).
 3. **`SettingsFilePersistence`** reads `settings.yaml` using `SettingsDocument` and validates it before applying it. It watches the settings file and its target for changes.
 4. **`SettingsStore`** owns settings on the main actor. A rejected reload keeps the last working values. Settings edits patch changed fields into the saved document before an atomic write.
@@ -224,7 +224,7 @@ snapshot are outside scope.
 6. **`WMController`** — central coordinator (see [4.1](#41-wmcontroller--the-coordinator)); passed the clipboard-history directory.
 7. **`AppCLIManager`** and **`UpdateCoordinator`** — CLI exposure plus GitHub release polling/popup.
 8. **`FatalCapture.install` / `consumePending`** — configure the diagnostic context used by the explicit `fatal()` /
-   `fatalOffMain()` shims and hand the newest pending `omniwm-crash-*.log` from the previous run to `WMController`.
+   `fatalOffMain()` shims and hand the newest pending `pomni-crash-*.log` from the previous run to `WMController`.
 9. **`StatusBarController`** — menu-bar UI and manual update checks.
 10. **`IPCServer`** — started only if `ipcEnabled` is set.
 11. **Automatic update checks** — started after the rest of the core bootstrap succeeds.
@@ -232,7 +232,7 @@ snapshot are outside scope.
     `LaunchOverlayController` on the primary display the first time each version launches with animations enabled.
     When the overlay finishes or is skipped, `presentWelcomeIfNeeded` shows the first-run Welcome window and sets
     `RuntimeStateStore.welcomePresented`. Closing that first-run window schedules monitor-setup evaluation; later
-    launches evaluate setup directly. Settings links leave Welcome open, and **Help & Links > Welcome to OmniWM**
+    launches evaluate setup directly. Settings links leave Welcome open, and **Help & Links > Welcome to Pomni**
     reopens it without restarting the first-run setup sequence.
 
 `FatalCapture` is not a process-wide Swift trap handler. Preconditions, force unwraps, Core Foundation ownership
@@ -263,7 +263,7 @@ services, flushes the window-restore catalog, settings, and runtime state, then 
 
 ### 3.1 The Four-Stage Pipeline
 
-OmniWM's main window-manager path is fundamentally **reactive**. Runtime events and semantic commands that can
+Pomni's main window-manager path is fundamentally **reactive**. Runtime events and semantic commands that can
 change semantic world state converge on a four-stage pipeline with exactly one semantic mutation point. This is
 not a claim that every IPC operation or timer enters `EventIntake`: read-only queries and direct asynchronous
 capture control bypass it because they do not mutate window-manager world state.
@@ -385,7 +385,7 @@ Some apps (Ghostty, browsers) destroy and recreate windows during internal opera
 
 **Workspace placement:**
 
-`PlacementResolver` applies continuity before fresh placement: automatic readmission keeps the existing workspace, structural replacements keep their original workspace and identity, and unique persisted restore matches retain restore authority. While `restoreReopenedAppWindows` is on, `PersistedRestoreCatalogStore` keeps the restore entry of each window OmniWM stops tracking, with its Niri column width and without a column slot or Dwindle tree placement. When its process terminates, entries closed within the preceding five seconds become claimable for two minutes while OmniWM runs and replace that bundle's older departed entries. When a departing window had reserved a boot entry with the same kind and title, that boot entry stops participating in semantic matches. Exact identity matches can still use it. Departures included in a saved catalog can still restore as boot entries after an OmniWM restart or reboot, even after the original two minutes have passed. With that setting on, a window's first hydration evaluation may also claim the sole boot or departed entry of its kind from another process even when the title differs, unless another running process of the same app tracks a window of that kind; later events only use identity and title matches. A window that the first-sighting fallback placed is not hydrated again; a window placed by a title match stays open to a later title match, as before. A claim made under a different title leaves the entry reserved for a window that later opens with the saved title. An identity match, from the same process and window when only OmniWM restarted, restores the exact column and tile slot. So does a boot entry matched by title after a reboot, unless the saved Niri column now holds a window that was not restored into it. Every other claim returns the window to its workspace and Niri column width as its own column; whenever the first-sighting fallback supplies the claim, of a departed entry or of a boot entry that identity and title could not match alone, Dwindle also uses normal insertion. A Dwindle tree rebuild for a restored arrival never tabs it with a window already in the tree that has left its saved tree path, or never had one; that arrival is inserted normally instead. A valid workspace rule is the initial default only while that running app instance has no tracked window; explicit rule application can still move existing windows. Later tiled and parentless floating live creates use a pending managed-focus destination and the interaction workspace captured when the create event arrived before mode-specific native-Space, focus, and frame fallbacks. Finder Quick Look is the narrow exception: native-Space and same-process tiled-window spawn placement remain ahead of interaction so its macOS focus churn cannot redirect the preview. Contextless startup and full-rescan discovery remain conservative and frame-distributed.
+`PlacementResolver` applies continuity before fresh placement: automatic readmission keeps the existing workspace, structural replacements keep their original workspace and identity, and unique persisted restore matches retain restore authority. While `restoreReopenedAppWindows` is on, `PersistedRestoreCatalogStore` keeps the restore entry of each window Pomni stops tracking, with its Niri column width and without a column slot or Dwindle tree placement. When its process terminates, entries closed within the preceding five seconds become claimable for two minutes while Pomni runs and replace that bundle's older departed entries. When a departing window had reserved a boot entry with the same kind and title, that boot entry stops participating in semantic matches. Exact identity matches can still use it. Departures included in a saved catalog can still restore as boot entries after an Pomni restart or reboot, even after the original two minutes have passed. With that setting on, a window's first hydration evaluation may also claim the sole boot or departed entry of its kind from another process even when the title differs, unless another running process of the same app tracks a window of that kind; later events only use identity and title matches. A window that the first-sighting fallback placed is not hydrated again; a window placed by a title match stays open to a later title match, as before. A claim made under a different title leaves the entry reserved for a window that later opens with the saved title. An identity match, from the same process and window when only Pomni restarted, restores the exact column and tile slot. So does a boot entry matched by title after a reboot, unless the saved Niri column now holds a window that was not restored into it. Every other claim returns the window to its workspace and Niri column width as its own column; whenever the first-sighting fallback supplies the claim, of a departed entry or of a boot entry that identity and title could not match alone, Dwindle also uses normal insertion. A Dwindle tree rebuild for a restored arrival never tabs it with a window already in the tree that has left its saved tree path, or never had one; that arrival is inserted normally instead. A valid workspace rule is the initial default only while that running app instance has no tracked window; explicit rule application can still move existing windows. Later tiled and parentless floating live creates use a pending managed-focus destination and the interaction workspace captured when the create event arrived before mode-specific native-Space, focus, and frame fallbacks. Finder Quick Look is the narrow exception: native-Space and same-process tiled-window spawn placement remain ahead of interaction so its macOS focus churn cannot redirect the preview. Contextless startup and full-rescan discovery remain conservative and frame-distributed.
 
 ### 3.4 Stage 2 — WorldStore, the Single Writer
 
@@ -445,7 +445,7 @@ Some apps (Ghostty, browsers) destroy and recreate windows during internal opera
 | `visibilityRefresh` | App hidden/unhidden | Reproject active affected layouts while preserving durable layout topology |
 | `windowRemoval` | Window destroyed | Remove + relayout + focus recovery |
 
-**Inventory scope and authority.** Startup, app-rule reevaluation, and incomplete scoped evidence retain the global inventory path. App launch and identity/binding recovery enumerate only the affected app PIDs. Active-Space changes enumerate the newly active native Spaces plus exact managed windows previously or currently known on those Spaces. If a fullscreen Space disappears between the baseline and stable topology, its previously mapped managed windows remain exact scoped targets, but the vanished Space itself is not queried and the scan does not widen to every window owned by those PIDs. Wake, unlock, and display changes apply each first usable topology sample immediately for frame-write safety by carrying forward known membership without issuing per-window membership queries, while deferring native-fullscreen lifecycle reconciliation. A matching second sample performs one membership-query pass, preserves last-known membership when a private query is inconclusive, and reconciles fullscreen state before issuing one coalesced scoped inventory. For each requested native Space, `SLSCopyWindowsWithOptionsAndTags` supplies raw membership. OmniWM deduplicates those IDs and performs one initial bulk WindowServer detail query; targeted reconciliation can issue additional bulk queries for preserved managed IDs and AX-discovered dependency windows. AX work is limited to selected application roots, although each selected root still enumerates `kAXWindows` and resolves WindowServer IDs before filtering.
+**Inventory scope and authority.** Startup, app-rule reevaluation, and incomplete scoped evidence retain the global inventory path. App launch and identity/binding recovery enumerate only the affected app PIDs. Active-Space changes enumerate the newly active native Spaces plus exact managed windows previously or currently known on those Spaces. If a fullscreen Space disappears between the baseline and stable topology, its previously mapped managed windows remain exact scoped targets, but the vanished Space itself is not queried and the scan does not widen to every window owned by those PIDs. Wake, unlock, and display changes apply each first usable topology sample immediately for frame-write safety by carrying forward known membership without issuing per-window membership queries, while deferring native-fullscreen lifecycle reconciliation. A matching second sample performs one membership-query pass, preserves last-known membership when a private query is inconclusive, and reconciles fullscreen state before issuing one coalesced scoped inventory. For each requested native Space, `SLSCopyWindowsWithOptionsAndTags` supplies raw membership. Pomni deduplicates those IDs and performs one initial bulk WindowServer detail query; targeted reconciliation can issue additional bulk queries for preserved managed IDs and AX-discovered dependency windows. AX work is limited to selected application roots, although each selected root still enumerates `kAXWindows` and resolves WindowServer IDs before filtering.
 
 A scoped scan may update missing-window counters only for explicit app roots whose AX enumeration and identity dependencies succeeded. Unrelated windows retain their existing counters and bindings. `LayoutRefreshController.LayoutState` owns these transient observations keyed by stable `WindowHandle` identity, so rekeys preserve an observation while a same-token reincarnation starts clean. Observing or resetting them does not mutate `WorldStore`, create a semantic reconcile transaction, advance world sequence, rebuild snapshots, or emit trace records. Missing windows still require two consecutive authoritative observations; the first scoped miss schedules one delayed confirmation of the same scope. A failed or unavailable native-Space query promotes the request to the global safety path rather than treating an unknown inventory as empty.
 
@@ -471,7 +471,7 @@ The reconciler is *not* called from inside `WorldStore.commit`; it reads current
 
 ### 3.7 Echo Classification & Intents
 
-When OmniWM activates an app or focuses a window, macOS emits an AX focus-changed event — an *echo* of our own action. Without bookkeeping, the system can't tell that echo apart from the user genuinely clicking another window. The Intent subsystem (`Core/Intent/`) solves this.
+When Pomni activates an app or focuses a window, macOS emits an AX focus-changed event — an *echo* of our own action. Without bookkeeping, the system can't tell that echo apart from the user genuinely clicking another window. The Intent subsystem (`Core/Intent/`) solves this.
 
 - **`IntentLedger`** is a `@MainActor` ring buffer (capacity 256) of `Intent` records. `IntentKind` has seven cases: `activateApp`, `appTerminationFocusRecovery`, `appRevealFocus`, `focusPolicyLease`, `focusWindow`, `replacementFocus`, `sameAppCloseProbe`. `appRevealFocus` carries the exact window-handle identity, a pending PID-to-visibility-generation map, focus watermark and fingerprint, plus a normal-window, scratchpad-slot, or exact scratchpad-member destination so unhide completion cannot focus stale state. `appTerminationFocusRecovery` correlates a focused floating app's termination with macOS's fallback activation long enough to restore the workspace's retained tiled focus without accepting a transient fallback application. Each record carries the global intake `seq` at issue time, a lifecycle `phase` (`pending`/`confirmed`/`superseded`/`expired`/`cancelled`), and retry state.
 - **`classifyFocusObservation(token:)`** returns an `EchoClassification`: `.echoOf(intent)` when an open intent targets the token, `.lateEcho(intent)` when a recently-retired intent (within a 1-second window) matches, otherwise `.external`. The consumer is `AXEventHandler`, which treats `.echoOf`/`.lateEcho` as confirmation of our pending request and only processes `.external` as a genuine user focus change.
@@ -518,7 +518,7 @@ There is one deliberate exception to "all mutation goes through commit": **per-f
 
 ### 4.1 WMController — The Coordinator
 
-**Files:** `Sources/OmniWM/Core/Controller/WMController.swift` and its `WMController+*.swift` extensions.
+**Files:** `Sources/Pomni/Core/Controller/WMController.swift` and its `WMController+*.swift` extensions.
 
 `WMController` is a `@MainActor @Observable` coordinator. After the redesign it owns the *plumbing* and the *handlers*, but **not** the window-manager state — that lives behind `WorkspaceManager` → `WorldStore`. Its job is wiring callbacks, applying settings, resolving workspace placement for new windows, and being the host object every lazy sub-handler captures as `controller: self`.
 
@@ -596,7 +596,7 @@ The focus session (`FocusSessionSnapshot`) and per-monitor visible-workspace sta
 
 ### 4.3 Niri Layout Engine (Orientation-Aware Scrolling Containers)
 
-**Directory:** `Sources/OmniWM/Core/Layout/Niri/`
+**Directory:** `Sources/Pomni/Core/Layout/Niri/`
 
 Niri arranges containers along the monitor's primary axis, inspired by the [Niri](https://github.com/niri-wm/niri) Wayland compositor. In horizontal orientation, vertical columns scroll left and right and their windows stack vertically. In vertical orientation, horizontal rows scroll up and down and their windows span left to right.
 
@@ -630,7 +630,7 @@ NiriRoot (per workspace)
 
 ### 4.4 Dwindle Layout Engine (BSP)
 
-**Directory:** `Sources/OmniWM/Core/Layout/Dwindle/`
+**Directory:** `Sources/Pomni/Core/Layout/Dwindle/`
 
 Dwindle recursively divides screen space using binary splits, in the style of Hyprland's dwindle / bspwm.
 
@@ -707,9 +707,9 @@ Focus management is split across several objects (there is no single coordinator
 
 Managed origins merge with `keyboardOrProgrammatic > pointerHover > focusFollowsMouse`; the request returned by `IntentLedger.beginManagedRequest` is authoritative, so a weaker hover cannot downgrade an existing request for the same target. Only `keyboardOrProgrammatic` confirmation may move the cursor into the focused window. Real Niri, Dwindle, deferred-Dwindle, and floating-window pointer focus use `focusFollowsMouse`; tab clicks and completed gestures retain `pointerHover` and therefore full fronting.
 
-Focus-follows-mouse has two effects. The generated default is `focus.raiseOnMouseFocus = false`; in that mode OmniWM omits `NSRunningApplication.activate`, `kAXRaiseAction`, and explicit SkyLight ordering. The private specific-window primitive still establishes keyboard routing through `_SLPSSetFrontProcessWithOptions`, so focus without raise is a best-effort ordering contract: macOS or the client may activate or reorder itself. With `raiseOnMouseFocus = true`, OmniWM uses the existing full-fronting sequence, except that a tiled target overlapped from the front by a visible managed floating window takes the focus-only path; `WMController.shouldRaiseManagedFocus` rechecks the live WindowServer order at each retry, same-app handoff, and retried system-modal confirmation. Both effects pass through the same hidden-app, lock-screen, and focus-policy gates.
+Focus-follows-mouse has two effects. The generated default is `focus.raiseOnMouseFocus = false`; in that mode Pomni omits `NSRunningApplication.activate`, `kAXRaiseAction`, and explicit SkyLight ordering. The private specific-window primitive still establishes keyboard routing through `_SLPSSetFrontProcessWithOptions`, so focus without raise is a best-effort ordering contract: macOS or the client may activate or reorder itself. With `raiseOnMouseFocus = true`, Pomni uses the existing full-fronting sequence, except that a tiled target overlapped from the front by a visible managed floating window takes the focus-only path; `WMController.shouldRaiseManagedFocus` rechecks the live WindowServer order at each retry, same-app handoff, and retried system-modal confirmation. Both effects pass through the same hidden-app, lock-screen, and focus-policy gates.
 
-Focus-only switching between key windows inside one application requires a staged private handoff. OmniWM deactivates the source key window, schedules target activation on the `DeadlineWheel` after 20 ms on `main`, and starts the normal 100 ms confirmation interval after that phase runs. A confirmation retry preserves its fact verification after activation. The handoff delay itself uses no retry budget. If focus-follows-mouse is disabled or the pointer target becomes stale during the gap, OmniWM restores the source only while the handoff still owns focus. An external, modal, or lock-screen takeover cancels the handoff without restoring focus. Cancellation retires the deadline and pending world request. Disabling focus-follows-mouse cancels only when the merged origin remains exactly `focusFollowsMouse`, while a stronger merged origin continues.
+Focus-only switching between key windows inside one application requires a staged private handoff. Pomni deactivates the source key window, schedules target activation on the `DeadlineWheel` after 20 ms on `main`, and starts the normal 100 ms confirmation interval after that phase runs. A confirmation retry preserves its fact verification after activation. The handoff delay itself uses no retry budget. If focus-follows-mouse is disabled or the pointer target becomes stale during the gap, Pomni restores the source only while the handoff still owns focus. An external, modal, or lock-screen takeover cancels the handoff without restoring focus. Cancellation retires the deadline and pending world request. Disabling focus-follows-mouse cancels only when the merged origin remains exactly `focusFollowsMouse`, while a stronger merged origin continues.
 
 `FocusPolicyEngine` (`Core/Reconcile/`) is a separate concern: time-bounded `FocusPolicyLease`s that suppress focus-follows-mouse during menus and app-switch transitions, scheduled on the same `DeadlineWheel`.
 
@@ -717,7 +717,7 @@ Native focus ownership and border projection are intentionally separate. `render
 
 ### 4.6 Input Handling
 
-**Hotkeys** (`Sources/OmniWM/Core/Input/`)
+**Hotkeys** (`Sources/Pomni/Core/Input/`)
 
 `ActionCatalog` is the source of truth for action metadata and shortcut assignability. `buildSpecs()` assembles `ActionSpec`s from focused extensions, including repeated workspace, column, window, and scratchpad bindings. Each spec has a title, search keywords, category, layout compatibility, default binding, and visibility. `HotkeyBinding`/`HotkeyBindingRegistry` persist bindings for assignable specs. `HotkeyBindingRegistry.resolve` rejects unknown, unassignable, or duplicate action IDs. Omitted entries from `defaultBindings` become `Unassigned`; dynamic assignable action IDs appear in the resolved list only when persisted. Each accepted trigger is still normalized through `canonicalizeTrigger`. Unassignable specs are never persisted but remain available to non-hotkey command surfaces such as IPC.
 
@@ -752,11 +752,11 @@ enum CGSWindowEvent {
 
 Window create/move/front-app events originate here; AX *destroy/miniaturize/focused-window-changed* come from the per-app AX observers.
 
-`AXEventHandler` is the sole owner of WindowServer movement subscriptions. The private subscription call replaces the complete set, so each update submits one sorted, deduplicated, nonempty array containing every managed entry, including hidden, parked, and native-fullscreen entries, plus exact prepared admissions. An identity revision forces resubmission across create, destroy, retirement, rekey, and prepared-admission transitions even when the WID set is unchanged. OmniWM retains the last successful set after a failure and retries on the next lifecycle transition. It deliberately does not make a count-zero call; when the desired set is empty, exact PID/WID and lifecycle checks reject stale events locally. External children are never added to this subscription set.
+`AXEventHandler` is the sole owner of WindowServer movement subscriptions. The private subscription call replaces the complete set, so each update submits one sorted, deduplicated, nonempty array containing every managed entry, including hidden, parked, and native-fullscreen entries, plus exact prepared admissions. An identity revision forces resubmission across create, destroy, retirement, rekey, and prepared-admission transitions even when the WID set is unchanged. Pomni retains the last successful set after a failure and retries on the next lifecycle transition. It deliberately does not make a count-zero call; when the desired set is empty, exact PID/WID and lifecycle checks reject stale events locally. External children are never added to this subscription set.
 
 ### 4.7 Window Rules Engine
 
-**Directory:** `Sources/OmniWM/Core/Rules/` — `WindowRuleEngine.swift` plus the
+**Directory:** `Sources/Pomni/Core/Rules/` — `WindowRuleEngine.swift` plus the
 `HiddenTitleBarRegistry` and `InputMethodBundleRegistry` structural lookup tables
 
 `decision(for:token:appFullscreen:) -> WindowDecision` establishes structural ownership before it ranks rule
@@ -823,10 +823,10 @@ the window to that slot once.
 
 ### 4.8 IPC System
 
-For the protocol spec, current wire version, and CLI reference, see the [CLI & IPC reference](/reference/cli/overview/). This section covers the internal code architecture; `OmniWMIPCProtocol.version` in `Sources/OmniWMIPC/IPCModels.swift` is authoritative.
+For the protocol spec, current wire version, and CLI reference, see the [CLI & IPC reference](/reference/cli/overview/). This section covers the internal code architecture; `PomniIPCProtocol.version` in `Sources/PomniIPC/IPCModels.swift` is authoritative.
 
 ```
-omniwmctl                         OmniWM process
+pomnictl                         Pomni process
 ─────────                         ──────────────
 CLIParser                         IPCServer  (AF_UNIX accept loop on a DispatchQueue)
     │                                 │  getpeereid == geteuid
@@ -849,13 +849,13 @@ IPCClient ──── Unix socket ────► IPCConnection (actor, per cli
 
 **Capture control is a direct asynchronous bridge route.** It does not mutate window-manager world state, so start, stop, and status bypass `EventIntake` and call the same `WMController` trace-capture orchestration used by the UI. The shared coordinator remains the sole capture-state owner. Capture requests therefore remain available while window management is disabled, Overview is open, or the active layout differs, while retaining the standard IPC authorization and protocol checks.
 
-**Actors and routers.** `IPCApplicationBridge`, `IPCConnection`, `IPCEventBroker`, and `IPCConnectionRegistry` are actors; the routers (`IPCCommandRouter`/`IPCQueryRouter`/`IPCRuleRouter`) and `IPCRuleProjection` are `@MainActor` and constructed fresh per request. `IPCEventBroker` holds per-channel `AsyncStream` continuations; `IPCEventDemandTracker` is an `NSLock`-guarded refcount so `hasSubscribers` can be checked nonisolated to skip producing events nobody wants. `IPCAutomationManifest` (in `OmniWMIPC`) is the shared declarative source of truth for commands/queries/channels.
+**Actors and routers.** `IPCApplicationBridge`, `IPCConnection`, `IPCEventBroker`, and `IPCConnectionRegistry` are actors; the routers (`IPCCommandRouter`/`IPCQueryRouter`/`IPCRuleRouter`) and `IPCRuleProjection` are `@MainActor` and constructed fresh per request. `IPCEventBroker` holds per-channel `AsyncStream` continuations; `IPCEventDemandTracker` is an `NSLock`-guarded refcount so `hasSubscribers` can be checked nonisolated to skip producing events nobody wants. `IPCAutomationManifest` (in `PomniIPC`) is the shared declarative source of truth for commands/queries/channels.
 
 **Security.** The trust boundary is the local user account. Each session carries an authorization token written newline-terminated at `<socket-path>.secret` with `0600` perms; the server enforces socket permissions `0600`, creates socket directories `0700`, and verifies the peer UID via `getpeereid()`.
 
 ### 4.9 Accessibility Layer
 
-**Directory:** `Sources/OmniWM/Core/Ax/`
+**Directory:** `Sources/Pomni/Core/Ax/`
 
 **Per-app threading.** `AXManager` keeps an `AppAXContext` per process. Each context spins a dedicated `NSThread`/`CFRunLoop` for enumeration, frame batches and AX observers (window destroy/miniaturize + focused-window-changed). Per-thread state is pinned with `ThreadGuardedValue` against a `@TaskLocal appThreadToken`. Each context runs retry raises on its own serial queue after checking the binding on the AX thread. Synchronous focus and control operations remain on the main actor.
 
@@ -871,13 +871,13 @@ IPCClient ──── Unix socket ────► IPCConnection (actor, per cli
 
 ### 4.10 Spaces & Native Fullscreen
 
-**Directory:** `Sources/OmniWM/Core/Spaces/`
+**Directory:** `Sources/Pomni/Core/Spaces/`
 
-OmniWM **requires** the macOS "Displays have separate Spaces" setting to be ON (`SkyLight.displaysHaveSeparateSpaces`, backed by `SLSGetSpaceManagementMode`); when it is OFF the window-management runtime does not start (the app stays alive with a status-bar warning), and an `unavailable` reading fails open so a missing private symbol never bricks tiling.
+Pomni **requires** the macOS "Displays have separate Spaces" setting to be ON (`SkyLight.displaysHaveSeparateSpaces`, backed by `SLSGetSpaceManagementMode`); when it is OFF the window-management runtime does not start (the app stays alive with a status-bar warning), and an `unavailable` reading fails open so a missing private symbol never bricks tiling.
 
 `SpaceTopology` is a pure value model of the macOS Spaces layout: per-display space lists + current space, the global active space (kept only as a frontmost-display hint), the set of fullscreen-type spaces, and a window→space map, with read-only derivations (`isCurrentSpace`, `isFullscreenSpace`, `isWindowOnKnownInactiveSpace`, `selectWindowSpace`, …). Because each display has its own active space, per-window space decisions use the **per-display current space** (`isCurrentSpace`) rather than the single global active space — e.g. `reconcileNativeFullscreenWithTopology` suspends a window whose fullscreen space is current **on its own display**. `SpaceTracker` is a `@MainActor` **stateless transform** that runs whenever services are active (it no longer gates the safety-critical refresh on `settings.spacesTrackingEnabled`): it rebuilds a fresh `SpaceTopology` from read-only SkyLight queries (`SLSCopyManagedDisplaySpaces`, `SLSCopySpacesForWindows`, selecting a window's desktop space via `SpaceTopology.selectWindowSpace`) and commits it through `WorldStore`. Refresh is driven by `NSWorkspace.activeSpaceDidChangeNotification` and `Notification.Name("NSWorkspaceActiveDisplayDidChangeNotification")`. The durable topology lives on `WorldStore` (`private(set) var spaceTopology`), not in the tracker.
 
-**Native-inactive safety.** Windows on a known **inactive native Space** are left to macOS: they are frame-write-suppressed (even when their OmniWM workspace is active) and never physically parked off-screen, and a window created on an inactive native Space defers admission until its Space becomes current. The suppression self-heals — it clears on the next topology refresh once the Space is current, and no-ops when a window's Space is unknown.
+**Native-inactive safety.** Windows on a known **inactive native Space** are left to macOS: they are frame-write-suppressed (even when their Pomni workspace is active) and never physically parked off-screen, and a window created on an inactive native Space defers admission until its Space becomes current. The suppression self-heals — it clears on the next topology refresh once the Space is current, and no-ops when a window's Space is unknown.
 
 **Native fullscreen** is now derived from facts, not inferred from AX element lifecycle:
 
@@ -891,7 +891,7 @@ When management is suspended, `NativeFullscreenPlaceholderManager` retains one n
 
 ### 4.11 Surface System
 
-**Directories:** `Sources/OmniWM/Core/Surface/`, `Sources/OmniWM/Core/Border/`
+**Directories:** `Sources/Pomni/Core/Surface/`, `Sources/Pomni/Core/Border/`
 
 `WorldView` is a read-only `@MainActor` facade wrapping a single `WMController`. It exposes exactly the state `SurfaceDerivation` needs (managed-only renderable focus, border focus projection, scoped fullscreen-transition queries, monitors, space topology, border config, per-window observed/pending frames) plus helpers that build tab-rail infos, bar surfaces, and native-fullscreen descriptors. It holds no mutable state and is constructed fresh per reconcile pass.
 
@@ -905,13 +905,13 @@ Optional gradients replace the visible solid rim with an even-odd ring mask, the
 
 `BorderSettings` owns optional gradient, glow, and dark-color values. Each absent dark endpoint inherits its corresponding light color independently, and the settings UI can reset optional overrides. `WMController` caches the resolved effective appearance at initialization, after an appearance setting is applied, and on effective-appearance notifications. `WorldView` passes that value into `BorderConfig`; animation ticks perform no AppKit appearance lookup. Style-only settings changes schedule border-only reconciliation.
 
-**`SurfaceCoordinator`** (a `.shared` singleton) is the registry of OmniWM-owned surfaces, backed by `SurfaceScene`. Beyond "exclude from tiling" it answers hit-testing (`containsInteractive`), ScreenCaptureKit capture-eligibility (`isCaptureEligible`), and focus-recovery suppression (`hasFrontmostSuppressingWindow`). The vocabulary lives in `SurfaceScene.swift`: `SurfaceKind` (`border`, `parkingEdgeMask`, `workspaceBar`, `overview`, `nativeFullscreenPlaceholder`, `tabRail`, `dragGhost`, `utility`, `quake`, `launchOverlay`, `secureInputIndicator`, `hiddenBarPanel`), `HitTestPolicy`, `CapturePolicy`, and `SurfacePolicy` (which bundles them plus `suppressesManagedFocusRecovery`). `OwnedWindowRegistry` (in `App/`) is now a thin facade over `SurfaceCoordinator.shared`.
+**`SurfaceCoordinator`** (a `.shared` singleton) is the registry of Pomni-owned surfaces, backed by `SurfaceScene`. Beyond "exclude from tiling" it answers hit-testing (`containsInteractive`), ScreenCaptureKit capture-eligibility (`isCaptureEligible`), and focus-recovery suppression (`hasFrontmostSuppressingWindow`). The vocabulary lives in `SurfaceScene.swift`: `SurfaceKind` (`border`, `parkingEdgeMask`, `workspaceBar`, `overview`, `nativeFullscreenPlaceholder`, `tabRail`, `dragGhost`, `utility`, `quake`, `launchOverlay`, `secureInputIndicator`, `hiddenBarPanel`), `HitTestPolicy`, `CapturePolicy`, and `SurfacePolicy` (which bundles them plus `suppressesManagedFocusRecovery`). `OwnedWindowRegistry` (in `App/`) is now a thin facade over `SurfaceCoordinator.shared`.
 
-Owned surfaces stay outside window management: the AX admission path refuses any window in the registry (`.ownedWindow`). The one exception is the Settings window. `HostedWindowManager.showSettingsWindow` admits it as a hosted `.main` window on the active workspace under OmniWM's own bundle identifier. Settings floats by default. With `general.tileSettingsWindow` enabled (**Unreleased**, available when building from `main`), admission skips floating placement and geometry registration. It stays registered as an owned surface, but with `suppressesManagedFocusRecovery` turned off, and own-process activations while it is the focus target are left to `HostedWindowManager.windowDidBecomeKey`. If Settings opens before services start, it stays unmanaged until `startServices` admits it on the workspace that was active when it was shown, switching to that workspace when Settings is the key window. Every other OmniWM window (palette, Welcome, Sponsors, updates, panels) remains unmanaged.
+Owned surfaces stay outside window management: the AX admission path refuses any window in the registry (`.ownedWindow`). The one exception is the Settings window. `HostedWindowManager.showSettingsWindow` admits it as a hosted `.main` window on the active workspace under Pomni's own bundle identifier. Settings floats by default. With `general.tileSettingsWindow` enabled (**Unreleased**, available when building from `main`), admission skips floating placement and geometry registration. It stays registered as an owned surface, but with `suppressesManagedFocusRecovery` turned off, and own-process activations while it is the focus target are left to `HostedWindowManager.windowDidBecomeKey`. If Settings opens before services start, it stays unmanaged until `startServices` admits it on the workspace that was active when it was shown, switching to that workspace when Settings is the key window. Every other Pomni window (palette, Welcome, Sponsors, updates, panels) remains unmanaged.
 
 ### 4.12 Animation System
 
-**Directory:** `Sources/OmniWM/Core/Animation/`
+**Directory:** `Sources/Pomni/Core/Animation/`
 
 - **`SpringAnimation` / `SpringConfig`** — a closed-form damped-spring solver sampled by absolute `CACurrentMediaTime`. `offsetBy(_:)` rebases both endpoints so the world can re-anchor a viewport mid-flight. The named presets (`niriHorizontalViewMovement`, `niriWindowMovement`, `niriWindowResize`, and the `snappy`/`balanced`/`default` aliases) all use the same critically-damped curve (`dampingRatio 1.0`, `stiffness 800`).
 - **`CubicAnimation`** — cubic-bezier easing used by the Dwindle path.
@@ -920,14 +920,14 @@ Owned surfaces stay outside window management: the AX admission path refuses any
 - **`AnimationDriver`** — owns the per-workspace **viewport scroll motion only**. Its `ViewportMotion` enum covers `gesture` (live `SwipeTracker`), `spring`, and `deceleration` (inertial throw), and it can seed or rebase either animation type. It is seeded from inside the commit path (`reconcileViewportCommit` re-seeds the spring from a committed `ViewportState` transition) and sampled per frame by `NiriLayoutHandler`. Per-window/column animations live in the Niri engine, not here.
 - **`SwipeTracker`** — accumulates trackpad deltas over an 80 ms history window and reports the release velocity that seeds the throw animation.
 - **`AnimationClock`** — a monotonic accumulating clock over `CACurrentMediaTime`, held by the engines and `WMController`.
-- **`MotionPolicy`** — a `@MainActor @Observable` gate for OmniWM-authored animations. Its effective `animationsEnabled` is `userAnimationsEnabled && !systemReducesMotion`. `AppDelegate` seeds the system preference from `NSWorkspace` and observes accessibility display-option changes, so macOS **Reduce Motion** takes effect while OmniWM is running.
+- **`MotionPolicy`** — a `@MainActor @Observable` gate for Pomni-authored animations. Its effective `animationsEnabled` is `userAnimationsEnabled && !systemReducesMotion`. `AppDelegate` seeds the system preference from `NSWorkspace` and observes accessibility display-option changes, so macOS **Reduce Motion** takes effect while Pomni is running.
 - **Native-fullscreen placeholder panels** — consume the same accepted Niri rendered frames or Dwindle interpolated frames as managed windows. Translation-only animation performs an origin move; actual tile-size animation resizes the full-tile panel while reusing cached app identity and Core Text lines.
 
 The per-frame **display link** is owned by `LayoutRefreshController` (not by `Animation/`); see [3.9](#39-the-ungated-animation-tier).
 
 ### 4.13 Clipboard History
 
-**Directory:** `Sources/OmniWM/Core/Clipboard/`
+**Directory:** `Sources/Pomni/Core/Clipboard/`
 
 `ClipboardHistoryService` polls `NSPasteboard.changeCount` every 0.5s, captures changed contents off-main through a pasteboard reader (filtering out 1Password/transient/concealed types), and feeds them to `ClipboardHistoryStore` — a Swift **actor** that deduplicates by SHA-256 digest, maintains MRU ordering, prunes by item/byte limits, and atomically persists to `clipboard-history.json` (`0600`). History is surfaced as the **clipboard mode** of the Command Palette; `WMController` exposes `clipboardPaletteItems()` / `copyClipboardItem(id:)` / `deleteClipboardItem(id:)` / `clearClipboardHistory()`.
 
@@ -1073,7 +1073,7 @@ SurfaceReconciler.noteWorldChanged → WorldView → desired surface scene diff-
 
 ### 5.3 IPC Command Flow
 
-User runs `omniwmctl command focus left`:
+User runs `pomnictl command focus left`:
 
 ```
 CLIParser.parse → IPCRequest { kind: .command, payload: focus(left) }
@@ -1097,7 +1097,7 @@ ExternalCommandResult → IPCResponse { ok: true } → NDJSON → client
 CLIRenderer displays the result
 ```
 
-`OmniWMAutomation` owns typed command forms, window actions and workspace addressing. `OmniWMIPC` encodes these values for the local socket, and the command handler routes them to native actions.
+`PomniAutomation` owns typed command forms, window actions and workspace addressing. `PomniIPC` encodes these values for the local socket, and the command handler routes them to native actions.
 
 ---
 
@@ -1109,19 +1109,19 @@ CLIRenderer displays the result
 2. **Add the action spec** in the relevant `Core/Input/ActionCatalog+*.swift` extension (title, keywords, category, layout compatibility, default binding, and visibility). `ActionCatalog.swift` assembles these specs and is the source of truth for command metadata and shortcut assignability; `.unassignable` specs are omitted from default bindings while retaining metadata for non-hotkey command surfaces.
 3. **Handle it** in `Core/Controller/CommandHandler.swift` or `CommandHandler+Actions.swift` — set the right `LayoutCompatibility` so the guard accepts it under the active layout. Mutations must reach the world through `WorkspaceManager.recordReconcileEvent`, never by touching `WindowModel`/engines directly.
 4. **Route structural Overview behavior** when applicable in `OverviewController`, using an explicit-`WindowHandle` entry point owned by `NiriLayoutHandler` or `WorkspaceNavigationHandler`; do not fall back to the desktop-focused window.
-5. **Expose via IPC** (optional): add the public command/request definitions and construction under `OmniWMIPC/`, route through `IPC/IPCCommandRouter.swift`, and register the descriptor in `OmniWMIPC/IPCAutomationManifest+Commands.swift`. `omniwmctl` reads command names and argument descriptors from the manifest, so commands using existing argument kinds need no per-command entry in `OmniWMCtl/CLIParser.swift`. New argument kinds also require typed parsing support in `OmniWMCtl/CLIArgumentParser.swift`.
+5. **Expose via IPC** (optional): add the public command/request definitions and construction under `PomniIPC/`, route through `IPC/IPCCommandRouter.swift`, and register the descriptor in `PomniIPC/IPCAutomationManifest+Commands.swift`. `pomnictl` reads command names and argument descriptors from the manifest, so commands using existing argument kinds need no per-command entry in `PomniCtl/CLIParser.swift`. New argument kinds also require typed parsing support in `PomniCtl/CLIArgumentParser.swift`.
 
 ### 6.2 Adding a New IPC Query
 
-1. Define the response model in `OmniWMIPC/IPCModels.swift`.
+1. Define the response model in `PomniIPC/IPCModels.swift`.
 2. Implement the read-only projection in `IPC/IPCQueryRouter.swift` from live `WMController`/`WorkspaceManager` state.
-3. Add CLI rendering/parsing in `OmniWMCtl/`, and the descriptor in `IPCAutomationManifest.swift`.
+3. Add CLI rendering/parsing in `PomniCtl/`, and the descriptor in `IPCAutomationManifest.swift`.
 
 ### 6.3 Adding a New Setting
 
 1. Add the property to its `Core/Config/` domain owner, such as `FocusSettings` or `NiriSettings`, with defaults, `onChange`, and export/apply mapping. `SettingsStore` owns these domains and connects their changes to `scheduleSave()`; add a direct store property only for settings owned there.
 2. Wire runtime behavior in `WMController.applyPersistedSettings()` or the consuming handler.
-3. Add UI under `Sources/OmniWM/UI/`.
+3. Add UI under `Sources/Pomni/UI/`.
 4. Map the field in the settings export, file model and controls. Verify loading and saving through `SettingsDocument`, then update the [settings reference](/config/settings-reference/).
 
 ### 6.4 Modifying Layout Behavior
@@ -1171,13 +1171,13 @@ CLIRenderer displays the result
 | `AXFrameApplicationLedger` | Dedups, verifies, retries, and records exact accepted size convergence for frame writes. |
 | `SurfaceReconciler` | Stage 4: derives border, bars, tab rails, native-fullscreen placeholders, and parking-edge masks from `WorldView` and diff-applies them. |
 | `WorldView` | Read-only facade over world state used by `SurfaceDerivation`. |
-| `SurfaceCoordinator` / `SurfaceScene` | Registry + policy store for OmniWM-owned surfaces (hit-testing, capture exclusion, focus-recovery suppression). |
+| `SurfaceCoordinator` / `SurfaceScene` | Registry + policy store for Pomni-owned surfaces (hit-testing, capture exclusion, focus-recovery suppression). |
 | `SpaceTopology` | Pure value model of the macOS Spaces layout (per-display spaces, current/fullscreen spaces, window→space map). |
 | `SpaceTracker` | Stateless transform that rebuilds `SpaceTopology` from read-only SkyLight queries and commits it. |
 | `NativeFullscreenRecord` | Per-window record (`originalToken`, `currentToken`, `workspaceId`, `transition`, `transitionGeneration`) from which lifecycle, exact focus ownership, and deadlines are derived. |
 | `AnimationDriver` | Owns per-workspace viewport scroll motion (gesture, spring, or deceleration). |
 | `SpringConfig` | Spring parameters; presets are all the same critically-damped curve. |
-| `MotionPolicy` | Gates OmniWM-authored animations on the app setting and macOS Reduce Motion preference. |
+| `MotionPolicy` | Gates Pomni-authored animations on the app setting and macOS Reduce Motion preference. |
 | `HotkeyCommand` | Semantic command enum shared by hotkey invocations and selected IPC routes. Catalogued cases receive binding, visibility, title, and compatibility metadata from `ActionCatalog`; IPC-only cases can be uncatalogued (such as `swapWorkspaceWithMonitor`) or use other request types. |
 | `WindowDecision` | Rule-evaluation result: `disposition`, `source`, `layoutDecisionKind`, `workspaceName`, `ruleEffects`, `admissionHints`, `heuristicReasons`, and `deferredReason`. |
 

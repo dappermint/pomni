@@ -15,19 +15,19 @@ from itertools import groupby
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TEST_TARGETS = ("OmniWMTests",)
+TEST_TARGETS = ("PomniTests",)
 SHARDS = 4
 UNLOCKED_GROUP = "unlocked desktop"
 UNLOCKED_TESTS = (
-    "OmniWMTests.StatusMenuPanelTests/testHardwareArrowKeyMovesMenuFocus",
-    "OmniWMTests.StatusMenuPanelTests/testPointerFocusSwitchesLevelsWithoutMovingKeyStatus",
-    "OmniWMTests.StatusMenuPanelTests/testArrowKeysMoveTheKeyboardBetweenLevelsOfTheKeyPanel",
-    "OmniWMTests.StatusMenuPanelTests/testEscapeFromAClickedSubmenuRestoresFocusOnlyWhenKey",
+    "PomniTests.StatusMenuPanelTests/testHardwareArrowKeyMovesMenuFocus",
+    "PomniTests.StatusMenuPanelTests/testPointerFocusSwitchesLevelsWithoutMovingKeyStatus",
+    "PomniTests.StatusMenuPanelTests/testArrowKeysMoveTheKeyboardBetweenLevelsOfTheKeyPanel",
+    "PomniTests.StatusMenuPanelTests/testEscapeFromAClickedSubmenuRestoresFocusOnlyWhenKey",
 )
 SHELL_SUITES = {
-    "OmniWMTests.CLICompletionSelectorTests", "OmniWMTests.CLICompletionTemplateTests",
-    "OmniWMTests.LauncherExecutionTests", "OmniWMTests.LauncherTerminalLiveTests",
-    "OmniWMTests.NuCompletionTests", "OmniWMTests.WorkspaceMoveIPCContractTests",
+    "PomniTests.CLICompletionSelectorTests", "PomniTests.CLICompletionTemplateTests",
+    "PomniTests.LauncherExecutionTests", "PomniTests.LauncherTerminalLiveTests",
+    "PomniTests.NuCompletionTests", "PomniTests.WorkspaceMoveIPCContractTests",
 }
 SECONDS = json.loads((ROOT / "Scripts/ci-suite-seconds.json").read_text())
 DEFAULT_SECONDS = 0.1
@@ -36,7 +36,7 @@ DECLARATION = re.compile(r"^[ \t]*(?:@\w+[ \t]+)*((?:(?:public|package|internal|
                          re.MULTILINE)
 TOP_LEVEL = re.compile(r"^(?:@\w+(?:\([^)\n]*\))?[ \t]+)*((?:\w+[ \t]+)*)(?:\w+\(set\)[ \t]+)?(?:func|var|let)[ \t]", re.MULTILINE)
 IDENTIFIER = re.compile(r"\b[A-Z]\w+\b")
-LIVE = re.compile(r"^#if OMNIWM_LIVE_CHECKS\b", re.MULTILINE)
+LIVE = re.compile(r"^#if POMNI_LIVE_CHECKS\b", re.MULTILINE)
 SUITE_END = re.compile(r"Test Suite '(\w+)' (?:passed|failed) at")
 EXECUTED = re.compile(r"Executed \d+ tests?, .* in ([\d.]+) \(")
 

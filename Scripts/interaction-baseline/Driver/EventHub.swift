@@ -5,7 +5,7 @@ import CoreGraphics
 import Darwin
 import Dispatch
 import Foundation
-import OmniWMIPC
+import PomniIPC
 import Synchronization
 
 struct FixtureEvent: Codable, Sendable {

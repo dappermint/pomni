@@ -3,7 +3,7 @@
 
 import CryptoKit
 import Foundation
-import OmniWMIPC
+import PomniIPC
 
 struct RunOptions {
     var products: URL
@@ -16,11 +16,11 @@ struct RunOptions {
     var cadenceMs: Int?
     var bordersEnabled = true
     var cases = Case.all
-    var quitRunningOmniWM = false
+    var quitRunningPomni = false
 }
 
 struct Cadence {
-    private static let timers = DispatchQueue(label: "com.omniwm.interaction-baseline.cadence", qos: .userInteractive)
+    private static let timers = DispatchQueue(label: "com.pomni.interaction-baseline.cadence", qos: .userInteractive)
 
     let start: UInt64
     let interval: UInt64
@@ -90,16 +90,16 @@ final class Runner {
     }
 
     func run() throws {
-        let running = OmniWMProcess.running()
+        let running = PomniProcess.running()
         if !running.isEmpty {
-            guard options.quitRunningOmniWM else {
-                throw DriverError("OmniWM \(running) is running; quit it first or pass --quit-running-omniwm")
+            guard options.quitRunningPomni else {
+                throw DriverError("Pomni \(running) is running; quit it first or pass --quit-running-pomni")
             }
-            try running.forEach { try OmniWMProcess.quitGracefully($0) }
+            try running.forEach { try PomniProcess.quitGracefully($0) }
         }
         let paths = BenchPaths(run: options.output)
         _ = try UnixSocket.address(paths.socket)
-        let bench = try BenchOmniWM(
+        let bench = try BenchPomni(
             products: options.products,
             paths: paths,
             settings: BenchSeed.settings(bordersEnabled: options.bordersEnabled)
@@ -223,13 +223,13 @@ final class Runner {
         try trials.write(contentsOf: line)
     }
 
-    private func recordManifest(_ session: Session, bench: BenchOmniWM) throws {
+    private func recordManifest(_ session: Session, bench: BenchPomni) throws {
         let buildInfo = options.fixtures.appending(path: "build-info.json")
         if let data = try? Data(contentsOf: buildInfo) {
             manifest["build"] = try JSONSerialization.jsonObject(with: data)
         }
         if case let .version(version) = try session.link.result(Requests.plain(.version)) {
-            manifest["omniwm"] = [
+            manifest["pomni"] = [
                 "protocol": version.protocolVersion,
                 "app_version": version.appVersion ?? "",
                 "git_hash": version.gitHash ?? "",

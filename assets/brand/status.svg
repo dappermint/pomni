@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36">
+  <path d="M2 20Q4 6 9 5L18 6L27 5Q32 6 34 20L27 16Q23 9 18 10Q12 10 9 16Z"/>
+  <circle cx="2.5" cy="21.5" r="2.4"/>
+  <circle cx="33.5" cy="21.5" r="2.4"/>
+  <path fill-rule="evenodd" d="M6 30L8 21C8 9 28 9 28 21L30 30L25 28Q18 34 11 28Z
+    M10 21a3.5 3.9 0 1 0 7 0a3.5 3.9 0 1 0-7 0
+    M19 21a3.5 3.9 0 1 0 7 0a3.5 3.9 0 1 0-7 0
+    M16 28a2 1.5 0 1 1 4 0Z"/>
+  <circle cx="14" cy="21" r="1.45"/>
+  <circle cx="22" cy="21" r="1.45"/>
+</svg>

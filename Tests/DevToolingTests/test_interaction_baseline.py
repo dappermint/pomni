@@ -333,11 +333,11 @@ class InteractionBaselineTests(unittest.TestCase):
 
     def test_summary_reports_metrics_counts_and_missing_eligible_intervals(self):
         row = trial(pass_name="latency")
-        revision, product, settings = "baseline-revision", "omniwm-executable-hash", "bench-settings-hash"
+        revision, product, settings = "baseline-revision", "pomni-executable-hash", "bench-settings-hash"
         display = {"id": DISPLAY, "main": True}
         directory = self.write_run(
             "run", [row], **{"pass": row["pass"], "build": {"revision": revision, "product_sources_modified": []},
-                             "omniwm": {"executable_sha256": product}, "settings_sha256": settings,
+                             "pomni": {"executable_sha256": product}, "settings_sha256": settings,
                              "displays": [display]})
         (directory / "metrics").mkdir()
         before_ticks, observed_ticks = 41, 8
@@ -357,7 +357,7 @@ class InteractionBaselineTests(unittest.TestCase):
         report = output.getvalue()
         self.assertIn(f"revision: {revision}", report)
         self.assertIn("product_sources_modified: []", report)
-        self.assertIn(f"OmniWM executable hash: {product}", report)
+        self.assertIn(f"Pomni executable hash: {product}", report)
         self.assertIn(f"settings hash: {settings}", report)
         self.assertIn(f"displays: {json.dumps([display], sort_keys=True)}", report)
         self.assertIn(f"pass: {row['pass']}", report)
@@ -370,17 +370,17 @@ class InteractionBaselineTests(unittest.TestCase):
         added_ms = 2
         before = self.write_run("before", [trial()], settings="return {}", started_ns=SEND, finished_ns=COMPLETE,
                                 displays=[{"id": DISPLAY}], build={"toolchain": "first", "built_at": "earlier"},
-                                omniwm={"executable_sha256": "first-build"})
+                                pomni={"executable_sha256": "first-build"})
         after = self.write_run("after", [dict(trial(), t_reply_ns=REPLY + added_ms * NS_PER_MS)], started_ns=COMPLETE,
                                finished_ns=COMPLETE + NS_PER_MS, displays=[{"id": DISPLAY + 1}],
                                settings="return {general = {ipcEnabled = true}}",
                                build={"toolchain": "second", "built_at": "later"},
-                               omniwm={"executable_sha256": "second-build"})
+                               pomni={"executable_sha256": "second-build"})
         output = io.StringIO()
         with redirect_stdout(output):
             BASELINE.compare(before, after)
         self.assertIn("Manifest differences: displays, settings, toolchain\n", output.getvalue())
-        self.assertIn("Build differences: OmniWM executable hash\n", output.getvalue())
+        self.assertIn("Build differences: Pomni executable hash\n", output.getvalue())
         self.assertIn(f"reply: n=1→1 p50=+{added_ms:.3f}  p95=+{added_ms:.3f}  max=+{added_ms:.3f}",
                       output.getvalue())
 

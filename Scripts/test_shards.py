@@ -276,8 +276,8 @@ def run_shards(count, queue, xctest, bundles, environment, work):
     try:
         for signum in (signal.SIGINT, signal.SIGTERM):
             handlers[signum] = signal.signal(signum, interrupt)
-        with tempfile.TemporaryDirectory(prefix="omniwm-test-shell-") as fixture_root, concurrent.futures.ThreadPoolExecutor(count) as pool:
-            child_environment = dict(environment, OMNIWM_TEST_SHELL_FIXTURE_ROOT=fixture_root)
+        with tempfile.TemporaryDirectory(prefix="pomni-test-shell-") as fixture_root, concurrent.futures.ThreadPoolExecutor(count) as pool:
+            child_environment = dict(environment, POMNI_TEST_SHELL_FIXTURE_ROOT=fixture_root)
             try:
                 futures = {
                     pool.submit(run_shard, index + 1, queue, xctest, bundles, child_environment, work): index

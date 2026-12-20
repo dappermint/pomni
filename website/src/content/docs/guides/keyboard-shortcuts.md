@@ -1,31 +1,31 @@
 ---
 title: Keyboard Shortcuts
-description: Every default OmniWM hotkey, the layout legend, Hyper setup, and shortcut conflict troubleshooting.
+description: Every default Pomni hotkey, the layout legend, Hyper setup, and shortcut conflict troubleshooting.
 sidebar:
   order: 5
 ---
 
 ## Customization and the Hyper modifier
 
-All global shortcuts are customizable in **Settings > Keyboard Shortcuts**. A shortcut can also be an extra mouse button, alone or with modifiers: click the shortcut, then press the button over it. OmniWM consumes a bound press, so the app under the pointer does not also receive it, and a button used by the System Hyper Trigger or Overview must be unassigned there first. `Hyper` is the literal `Control + Option + Shift + Command` chord by default; which modifiers make up `Hyper` is configurable in Settings > Keyboard Shortcuts (for example, exclude `Shift` to keep `Hyper + Shift + …` free for extra bindings). Changing the combination retargets every shortcut that currently resolves to `Hyper` onto the new one, so the shortcut list updates in place as you toggle the modifiers.
+All global shortcuts are customizable in **Settings > Keyboard Shortcuts**. A shortcut can also be an extra mouse button, alone or with modifiers: click the shortcut, then press the button over it. Pomni consumes a bound press, so the app under the pointer does not also receive it, and a button used by the System Hyper Trigger or Overview must be unassigned there first. `Hyper` is the literal `Control + Option + Shift + Command` chord by default; which modifiers make up `Hyper` is configurable in Settings > Keyboard Shortcuts (for example, exclude `Shift` to keep `Hyper + Shift + …` free for extra bindings). Changing the combination retargets every shortcut that currently resolves to `Hyper` onto the new one, so the shortcut list updates in place as you toggle the modifiers.
 
 Optionally pick a **System Hyper Trigger** — a single key (Caps Lock, F13–F20, or a left- or right-side modifier) or an extra mouse button that acts as `Hyper` while held (this needs the Input Monitoring permission). Leave the trigger as `None` if you already produce `Hyper` another way, such as a Karabiner Elements remap.
 
 Settings > Keyboard Shortcuts lists all actions that can be assigned a shortcut, including advanced actions.
 
-Saved shortcuts keep their keys when OmniWM updates. macOS starts a diagnostic capture on Control + Option + Shift + Command + Comma (**Hyper + Comma** with the default Hyper). Clear or reassign **Open Settings** if it uses that chord.
+Saved shortcuts keep their keys when Pomni updates. macOS starts a diagnostic capture on Control + Option + Shift + Command + Comma (**Hyper + Comma** with the default Hyper). Clear or reassign **Open Settings** if it uses that chord.
 
 ## Keyboard modes
 
-Keyboard modes help when OmniWM shortcuts clash with app shortcuts. Their actions — **Pause or Resume Shortcuts**, **Begin Prefix**, **Enter or Leave Window Mode**, and **Leave Keyboard Mode** — are unassigned by default; assign them in Settings > Keyboard Shortcuts.
+Keyboard modes help when Pomni shortcuts clash with app shortcuts. Their actions — **Pause or Resume Shortcuts**, **Begin Prefix**, **Enter or Leave Window Mode**, and **Leave Keyboard Mode** — are unassigned by default; assign them in Settings > Keyboard Shortcuts.
 
-- **Pause** hands every OmniWM shortcut except Pause and Leave Keyboard Mode, when assigned, to the focused app, so `Option + 3` types `#` again. Press it again to resume, or set [`pauseTimeoutSeconds`](/config/settings-reference/#keyboardmodes) to resume automatically. Use it for Screen Sharing, remote desktops, and virtual machines.
-- **Prefix** works like tmux: press the prefix shortcut, then a *mode key*. The mode key runs its action and OmniWM returns to normal. Move and resize actions can be repeated by pressing their mode key again within half a second. Escape, or a key without an action, cancels the prefix; an OmniWM shortcut or a key with Command, Control, or Option ends it and follows normal shortcut routing.
-- **Window mode** keeps mode keys active until you press Escape. Keys without an action are ignored while it is on; OmniWM shortcuts and keys with Command, Control, or Option keep working.
+- **Pause** hands every Pomni shortcut except Pause and Leave Keyboard Mode, when assigned, to the focused app, so `Option + 3` types `#` again. Press it again to resume, or set [`pauseTimeoutSeconds`](/config/settings-reference/#keyboardmodes) to resume automatically. Use it for Screen Sharing, remote desktops, and virtual machines.
+- **Prefix** works like tmux: press the prefix shortcut, then a *mode key*. The mode key runs its action and Pomni returns to normal. Move and resize actions can be repeated by pressing their mode key again within half a second. Escape, or a key without an action, cancels the prefix; an Pomni shortcut or a key with Command, Control, or Option ends it and follows normal shortcut routing.
+- **Window mode** keeps mode keys active until you press Escape. Keys without an action are ignored while it is on; Pomni shortcuts and keys with Command, Control, or Option keep working.
 
 Mode keys are a single key, optionally with `Shift`, set per action with [`modeKey`](/config/settings-reference/#hotkeys). They act only after the prefix or inside Window mode, so a plain `H` still reaches your editor at all other times. To reach an action only through the prefix, clear its direct shortcut and keep its mode key. Prefix and Window mode need the Input Monitoring permission and stay off while Secure Input is on or the screen is locked.
 
-While a mode is on, a pill at the bottom of every display names it. In Prefix and Window mode, the display you were working on also lists the mode keys above the pill. The focused window's border turns amber for Pause and green for Prefix and Window mode, and the menu bar shows the mode's name. The OmniWM menu then offers **Resume Shortcuts**, **Cancel Prefix** or **Leave Window Mode**. Settings > Keyboard Shortcuts > Keyboard Modes sets the Pause timeout. Once Begin Prefix or Enter or Leave Window Mode has a shortcut, assignable global commands there get a **Mode Key** button, except for the keyboard-mode actions.
+While a mode is on, a pill at the bottom of every display names it. In Prefix and Window mode, the display you were working on also lists the mode keys above the pill. The focused window's border turns amber for Pause and green for Prefix and Window mode, and the menu bar shows the mode's name. The Pomni menu then offers **Resume Shortcuts**, **Cancel Prefix** or **Leave Window Mode**. Settings > Keyboard Shortcuts > Keyboard Modes sets the Pause timeout. Once Begin Prefix or Enter or Leave Window Mode has a shortcut, assignable global commands there get a **Mode Key** button, except for the keyboard-mode actions.
 
 ## When a shortcut does not fire
 
@@ -35,9 +35,9 @@ Confirm the binding and any registration warning in **Settings > Keyboard Shortc
 
 ### Secure Input
 
-When macOS Secure Input is active, some shortcuts and keyboard modes are paused. Choose **Secure Input is on** from the OmniWM status menu while the indicator is visible to open the explanation. See the [Secure Input settings](/config/settings-reference/#general) for the automatic explanation and clipboard paste controls.
+When macOS Secure Input is active, some shortcuts and keyboard modes are paused. Choose **Secure Input is on** from the Pomni status menu while the indicator is visible to open the explanation. See the [Secure Input settings](/config/settings-reference/#general) for the automatic explanation and clipboard paste controls.
 
-The explanation shows **App reported by macOS** or **unknown** when OmniWM cannot resolve a name. macOS may name the app that was in front when Secure Input started.
+The explanation shows **App reported by macOS** or **unknown** when Pomni cannot resolve a name. macOS may name the app that was in front when Secure Input started.
 
 ## Layout legend
 
@@ -137,7 +137,7 @@ The pull action treats the focused column as the destination and does nothing wh
 | Move Workspace to Monitor on Left / Right / Above / Below | `Unassigned` | `Shared` |
 | Move Focused Window to Monitor on Left / Right / Above / Below | `Unassigned` | `Shared` |
 
-The workspace-to-monitor actions target the active workspace and intentionally use the same temporary runtime override as `omniwmctl workspace move-to-monitor --force`. They do not rewrite the workspace's Home Monitor or swap workspaces, and unsafe fullscreen, hidden-app, scratchpad, or focus states still block the move.
+The workspace-to-monitor actions target the active workspace and intentionally use the same temporary runtime override as `pomnictl workspace move-to-monitor --force`. They do not rewrite the workspace's Home Monitor or swap workspaces, and unsafe fullscreen, hidden-app, scratchpad, or focus states still block the move.
 
 The window-to-monitor actions send the focused window directly to the current workspace on the adjacent routed display, independently of **Move Window Across Monitor at Edge**. They do not wrap when no monitor exists in that direction. **Follow Window to Monitor** controls whether focus follows the window; when it is off, you remain in the source workspace.
 
@@ -145,7 +145,7 @@ The window-to-monitor actions send the focused window directly to the current wo
 
 | Action | Default Shortcut | Layout |
 |--------|------------------|--------|
-| Toggle OmniWM Fullscreen | `Option + Return` | `Shared` |
+| Toggle Pomni Fullscreen | `Option + Return` | `Shared` |
 | Toggle Native Fullscreen | `Unassigned` | `Shared` |
 | Balance Sizes | `Option + Shift + B` | `Shared` |
 | Set Visible Containers to Off / 1-5 | `Unassigned` | `Shared` |
@@ -193,9 +193,9 @@ The Align Focused Column shortcuts move the selected column once. They work with
 
 The three mode shortcuts change the saved global Niri setting.
 
-Niri grow/shrink actions use a configurable increment, defaulting to 5% instead of 10%. Change **Resize Increment** in Niri settings or `niri.resizeStepPercent` in `settings.yaml` (1–100). Explicit `omniwmctl` size arguments keep their specified amounts.
+Niri grow/shrink actions use a configurable increment, defaulting to 5% instead of 10%. Change **Resize Increment** in Niri settings or `niri.resizeStepPercent` in `settings.yaml` (1–100). Explicit `pomnictl` size arguments keep their specified amounts.
 
-`Consume or Expel Window Left / Right` exist as automation-only actions. They are reachable from `omniwmctl` but never appear in Settings > Keyboard Shortcuts, because they intentionally cannot be bound to a shortcut.
+`Consume or Expel Window Left / Right` exist as automation-only actions. They are reachable from `pomnictl` but never appear in Settings > Keyboard Shortcuts, because they intentionally cannot be bound to a shortcut.
 
 The daily `Focus` and `Move` shortcuts adapt to the active layout and Niri orientation. In horizontal Niri orientation, `Move Left / Right` consumes or expels across columns while `Move Up / Down` reorders within a column. Vertical orientation rotates those roles: `Move Up / Down` consumes or expels across rows while `Move Left / Right` reorders within a row.
 
@@ -206,7 +206,7 @@ Dwindle groups use the existing Focus and Move bindings, so there are no separat
 | Goal | Default Shortcut | Behavior |
 |------|------------------|----------|
 | Focus another tile | `Option + Arrow Keys` | Left / Right are always spatial. Up / Down are spatial for a singleton tile. |
-| Select the next / previous tab | `Option + Down / Up Arrow` | Within a group, Down advances and Up goes back. At the group edge OmniWM tries a spatial tile, then the configured monitor transition, and wraps locally only when neither exit succeeds. |
+| Select the next / previous tab | `Option + Down / Up Arrow` | Within a group, Down advances and Up goes back. At the group edge Pomni tries a spatial tile, then the configured monitor transition, and wraps locally only when neither exit succeeds. |
 | Join a singleton into a tile or group | `Option + Shift + Arrow Keys` | Joins the focused singleton with the touching tile in that direction. With no tile on that side, moves the singleton to that edge of the workspace, where it takes half the space. |
 | Extract the active tab | `Option + Shift + Arrow Keys` | When the focused tile is grouped, extracts only its active tab onto the requested side. |
 | Move the complete tile or group | `Control + Option + Shift + Left / Right Arrow` | `Move Container` swaps the whole structure. Up / Down are advanced, unassigned Dwindle actions. |

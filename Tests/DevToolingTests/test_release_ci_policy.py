@@ -16,7 +16,7 @@ SPEC.loader.exec_module(POLICY)
 
 class ReleaseCIPolicyTests(unittest.TestCase):
     def setUp(self):
-        self.repository = "OmniNull/OmniWM"
+        self.repository = "dappermint/pomni"
         self.environment = {
             "can_admins_bypass": False,
             "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True},

@@ -9,8 +9,8 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-TOOLS = Path(os.environ.get("OMNIWM_DEV_TOOLS") or ROOT / ".cache/flake-tools")
-GOOD_SWIFT = (ROOT / "Sources/OmniWMIPC/IPCSocketPath.swift").read_text()
+TOOLS = Path(os.environ.get("POMNI_DEV_TOOLS") or ROOT / ".cache/flake-tools")
+GOOD_SWIFT = (ROOT / "Sources/PomniIPC/IPCSocketPath.swift").read_text()
 
 
 class MissingAsset(BaseHTTPRequestHandler):
@@ -42,9 +42,9 @@ class PreCommitHookTests(unittest.TestCase):
             (repo / ".cache").mkdir()
             (repo / ".cache/flake-tools").symlink_to(TOOLS.resolve())
         env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-        env.pop("OMNIWM_DEV_TOOLS", None)
+        env.pop("POMNI_DEV_TOOLS", None)
         if dev_tools is not None:
-            env["OMNIWM_DEV_TOOLS"] = dev_tools
+            env["POMNI_DEV_TOOLS"] = dev_tools
 
         def git(*args):
             return subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True, text=True, check=False)
@@ -64,7 +64,7 @@ class PreCommitHookTests(unittest.TestCase):
         repo, git = self.make_repo()
         for script in ("generate_ipc_wire.py", "ipc_wire_models.py", "dev-tools.env"):
             shutil.copy2(ROOT / "Scripts" / script, repo / "Scripts")
-        for module in ("OmniWMIPC", "OmniWMAutomation"):
+        for module in ("PomniIPC", "PomniAutomation"):
             shutil.copytree(ROOT / "Sources" / module, repo / "Sources" / module)
         git("add", "Scripts", "Sources")
         baseline = self.commit(git, "-c", "core.hooksPath=/dev/null")
@@ -98,15 +98,15 @@ class PreCommitHookTests(unittest.TestCase):
         self.addCleanup(server.shutdown)
         repo, git = self.make_repo()
         url = f"http://127.0.0.1:{server.server_port}/v9.9.9/GhosttyKit.zip"
-        (repo / "Scripts/dev-tools.env").write_text(f"OMNIWM_GHOSTTY_DOWNLOAD_URL={url}\n")
+        (repo / "Scripts/dev-tools.env").write_text(f"POMNI_GHOSTTY_DOWNLOAD_URL={url}\n")
         git("add", "Scripts/dev-tools.env")
 
         result = self.commit(git)
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("OMNIWM_GHOSTTY_DOWNLOAD_URL is not downloadable (HTTP 404)", result.stderr)
+        self.assertIn("POMNI_GHOSTTY_DOWNLOAD_URL is not downloadable (HTTP 404)", result.stderr)
         self.assertIn("pre-commit: warning", result.stderr)
-        self.assertEqual(git("show", "HEAD:Scripts/dev-tools.env").stdout, f"OMNIWM_GHOSTTY_DOWNLOAD_URL={url}\n")
+        self.assertEqual(git("show", "HEAD:Scripts/dev-tools.env").stdout, f"POMNI_GHOSTTY_DOWNLOAD_URL={url}\n")
 
     def test_swift_checks_read_the_staged_content(self):
         self.require_tools("swiftformat", "swiftlint")
@@ -144,7 +144,7 @@ class PreCommitHookTests(unittest.TestCase):
 
     def test_ipc_check_compares_the_staged_models_and_encoders(self):
         repo, git = self.make_ipc_repo()
-        generated = repo / "Sources/OmniWMIPC/IPCJSONWriter+Models01.swift"
+        generated = repo / "Sources/PomniIPC/IPCJSONWriter+Models01.swift"
         original = generated.read_text()
         outdated = original.replace(f"begin({ord('{')})", f"begin({ord('[')})", 1)
         self.assertNotEqual(original, outdated)
@@ -173,7 +173,7 @@ class PreCommitHookTests(unittest.TestCase):
     def test_ipc_check_runs_when_only_a_staged_automation_model_changes(self):
         repo, git = self.make_ipc_repo()
         model = next(
-            path for path in (repo / "Sources/OmniWMAutomation").glob("*.swift")
+            path for path in (repo / "Sources/PomniAutomation").glob("*.swift")
             if "public struct IPCSizeChange:" in path.read_text()
         )
         original = model.read_text()
@@ -191,7 +191,7 @@ class PreCommitHookTests(unittest.TestCase):
 
     def test_ipc_check_ignores_intent_to_add_encoders(self):
         repo, git = self.make_ipc_repo()
-        extra = "Sources/OmniWMIPC/IPCJSONWriter+Models99.swift"
+        extra = "Sources/PomniIPC/IPCJSONWriter+Models99.swift"
         (repo / extra).write_text("// in progress\n")
         intent = git("add", "-N", extra)
         self.assertEqual(intent.returncode, 0, intent.stderr)
@@ -211,8 +211,8 @@ class PreCommitHookTests(unittest.TestCase):
         result = self.commit(git)
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((repo / "Sources/OmniWMIPC").exists())
-        self.assertFalse((repo / "Sources/OmniWMAutomation").exists())
+        self.assertFalse((repo / "Sources/PomniIPC").exists())
+        self.assertFalse((repo / "Sources/PomniAutomation").exists())
 
     def test_ipc_check_rejects_a_formatter_that_differs_from_the_staged_pin(self):
         for stage_generator in (False, True):

@@ -5,11 +5,11 @@ sidebar:
   order: 4
 ---
 
-The OmniWM website: a landing page with animated feature demos and the knowledge base, built with [Astro](https://astro.build) + [Starlight](https://starlight.astro.build).
+The Pomni website: a landing page with animated feature demos and the knowledge base, built with [Astro](https://astro.build) + [Starlight](https://starlight.astro.build).
 
 ## Development
 
-From a clone of the OmniWM repository, enter the website directory:
+From a clone of the Pomni repository, enter the website directory:
 
 ```sh
 cd website
@@ -57,13 +57,13 @@ The documentation follows `main`, which can include features newer than the late
 
 ### Checking hand-written references
 
-- **Settings** — Compare keys and types with `Sources/OmniWM/Core/Config/SettingsFileModel.swift`. Check defaults in `Sources/OmniWM/Core/Config/SettingsExport.swift` and its `SettingsExport+*.swift` extensions. Use the settings UI for the labels people see.
-- **Keyboard shortcuts** — Start with `Sources/OmniWM/Core/Input/ActionCatalog.swift` and its `ActionCatalog+*.swift` extensions.
-- **CLI** — Compare the command reference with `omniwmctl --help` from your build. For command arguments and layout compatibility, check `Tests/OmniWMTests/Fixtures/IPCCommands/capability-command-descriptors.ndjson`.
+- **Settings** — Compare keys and types with `Sources/Pomni/Core/Config/SettingsFileModel.swift`. Check defaults in `Sources/Pomni/Core/Config/SettingsExport.swift` and its `SettingsExport+*.swift` extensions. Use the settings UI for the labels people see.
+- **Keyboard shortcuts** — Start with `Sources/Pomni/Core/Input/ActionCatalog.swift` and its `ActionCatalog+*.swift` extensions.
+- **CLI** — Compare the command reference with `pomnictl --help` from your build. For command arguments and layout compatibility, check `Tests/PomniTests/Fixtures/IPCCommands/capability-command-descriptors.ndjson`.
 
 ## Landing page
 
-`src/pages/index.astro` composes the sections in `src/components/landing/`: hero, the twelve feature sections (ordered most-important-first by the tag sequence in `index.astro`, layouts leading), CLI panel, testimonials, control-panel grid, trust, install, credits, sponsors, footer. The release version shown in the hero badge, the install section, and the JSON-LD structured data comes from the single constant in `src/data/site.ts`; the release helper updates that file together with `Info.plist` and refuses to prepare a release if they already differ. Credits wording stays honest: contributors *work at* the listed companies; the companies themselves don't endorse OmniWM. The animated feature mockups live in `src/components/demos/` — each demo is scene markup plus a cue table driven by the shared runner in `src/scripts/demo-timeline.js`, with all motion done by CSS transitions on the tokens in `src/styles/demo-tokens.css`. Demos start when scrolled into view, loop with a rest, and honor `prefers-reduced-motion` by showing a static frame.
+`src/pages/index.astro` composes the sections in `src/components/landing/`: hero, the twelve feature sections (ordered most-important-first by the tag sequence in `index.astro`, layouts leading), CLI panel, testimonials, control-panel grid, trust, install, credits, sponsors, footer. The release version shown in the hero badge, the install section, and the JSON-LD structured data comes from the single constant in `src/data/site.ts`; the release helper updates that file together with `Info.plist` and refuses to prepare a release if they already differ. Credits wording stays honest: contributors *work at* the listed companies; the companies themselves don't endorse Pomni. The animated feature mockups live in `src/components/demos/` — each demo is scene markup plus a cue table driven by the shared runner in `src/scripts/demo-timeline.js`, with all motion done by CSS transitions on the tokens in `src/styles/demo-tokens.css`. Demos start when scrolled into view, loop with a rest, and honor `prefers-reduced-motion` by showing a static frame.
 
 Check feature descriptions, demos and examples against the current build. The landing page links to the build instructions for this fork.
 
@@ -71,13 +71,13 @@ Check feature descriptions, demos and examples against the current build. The la
 
 - `src/data/maintainers.ts`, `employers.ts`, `education.ts`, `contributors.ts` mirror the machine-generated credits block in the repository README (`<!-- contributors:start -->` … `<!-- contributors:end -->`). When crediting someone new, update both.
 - `src/data/reporters.ts` lists people whose bug reports led to fixes. The README has no copy, so this is the only file to update.
-- `src/data/sponsors.ts` mirrors the rank-ordered list in `Sources/OmniWM/UI/SponsorsView.swift`; sponsor avatars in `public/credits/sponsors/` are copies of the app-bundled images in `Sources/OmniWM/Resources/`.
+- `src/data/sponsors.ts` mirrors the rank-ordered list in `Sources/Pomni/UI/SponsorsView.swift`; sponsor avatars in `public/credits/sponsors/` are copies of the app-bundled images in `Sources/Pomni/Resources/`.
 - Employer and education logos in `public/credits/` are self-hosted copies downloaded once from the README's logo URLs.
 
 ## Brand assets
 
-Everything in `public/` named `favicon*`, `apple-touch-icon.png`, `safari-pinned-tab.svg`, and the files in `src/assets/brand/` are verbatim copies from `assets/brand/web/` — that directory is canonical. Never redraw, recolor, or re-space them; re-copy when the brand package updates. Use `omniwm-logo.svg` at 180 CSS px or wider and `omniwm-mark.svg` below that; on dark backgrounds the site renders the same untouched SVGs as a warm-ivory silhouette via a CSS filter (`brightness(0) invert(1) sepia(0.06) saturate(0.8)`) so the background stays transparent. The macOS status-bar PDF assets are app-only and never appear on the website.
+The website uses the same still as the app. Run `Scripts/generate-brand-assets.sh` at the repository root to regenerate the artwork.
 
 ## Deployment
 
-The site deploys to DigitalOcean App Platform as a static site. The tracked `.do/app.yaml` selects the Node.js environment, uses `website` as the source directory and serves `dist` with `404.html` as the error document. `website/package.json` declares the Node.js version and the `npm run build` script. `www.omniwm.app` and DigitalOcean's `${STARTER_DOMAIN}` placeholder permanently redirect to `omniwm.app` while preserving paths. Bootstrap a fresh app with `doctl apps create --spec .do/app.yaml --wait`. Validate the tracked app spec before updates and sync back any deliberate control-panel changes. DigitalOcean's native GitHub integration redeploys the site after every push to `main`.
+Set `POMNI_SITE_URL` to the public site origin when building for deployment. The default is the local Astro development URL. The DigitalOcean example uses the provider's default domain.

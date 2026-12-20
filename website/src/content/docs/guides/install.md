@@ -11,7 +11,7 @@ sidebar:
 - Accessibility and Input Monitoring permissions (required at launch)
 - Screen Recording for Overview thumbnails, drag previews and captured Hidden Bar icons (optional)
 - Full Disk Access for Hidden Bar concealment (optional)
-- `Displays have separate Spaces` **ON** (the macOS default; OmniWM pauses window management until it is enabled)
+- `Displays have separate Spaces` **ON** (the macOS default; Pomni pauses window management until it is enabled)
 
 ## Build from source
 
@@ -23,11 +23,11 @@ make setup
 make build
 ```
 
-Setup fetches the pinned development tools and GhosttyKit. The build produces `.build/debug/OmniWM` and `.build/debug/omniwmctl`. The upstream Homebrew cask and release downloads follow upstream development.
+Setup fetches the pinned development tools and GhosttyKit. The build produces `.build/debug/Pomni` and `.build/debug/pomnictl`. The upstream Homebrew cask and release downloads follow upstream development.
 
 ## First launch
 
-Quit any other window manager. Run `.build/debug/OmniWM` for the normal settings directory, or follow the [OmniWM Dev instructions](/developers/contributing/#quick-start) to build a separate application with its own settings.
+Quit any other window manager. Run `.build/debug/Pomni` for the normal settings directory, or follow the [Pomni Dev instructions](/developers/contributing/#quick-start) to build a separate application with its own settings.
 
 Grant Accessibility and Input Monitoring in **System Settings → Privacy & Security**. If you had to enable **Displays have separate Spaces**, log out and back in. Continue to [Quick Start](/guides/quick-start/).
 

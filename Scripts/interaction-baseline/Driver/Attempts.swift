@@ -3,7 +3,7 @@
 
 import CoreGraphics
 import Foundation
-import OmniWMIPC
+import PomniIPC
 
 struct Trial: Encodable {
     struct Endpoint: Encodable {

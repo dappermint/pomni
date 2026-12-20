@@ -4,21 +4,21 @@ import PackageDescription
 
 let packageDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
 let ghosttyMacOSLibraryDirectory = "\(packageDirectory)/Frameworks/GhosttyKit.xcframework/macos-arm64"
-let liveChecks = ProcessInfo.processInfo.environment["OMNIWM_LIVE_CHECKS"] != nil
+let liveChecks = ProcessInfo.processInfo.environment["POMNI_LIVE_CHECKS"] != nil
 
 let package = Package(
-    name: "OmniWM",
+    name: "Pomni",
     platforms: [
         .macOS(.v26)
     ],
     products: [
         .executable(
-            name: "OmniWM",
-            targets: ["OmniWMApp"]
+            name: "Pomni",
+            targets: ["PomniApp"]
         ),
         .executable(
-            name: "omniwmctl",
-            targets: ["OmniWMCtl"]
+            name: "pomnictl",
+            targets: ["PomniCtl"]
         )
     ],
     dependencies: [
@@ -30,46 +30,46 @@ let package = Package(
             path: "Frameworks/GhosttyKit.xcframework"
         ),
         .target(
-            name: "OmniWMAutomation",
+            name: "PomniAutomation",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error)
             ]
         ),
         .target(
-            name: "OmniWMIPC",
-            dependencies: ["OmniWMAutomation"],
-            path: "Sources/OmniWMIPC",
+            name: "PomniIPC",
+            dependencies: ["PomniAutomation"],
+            path: "Sources/PomniIPC",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error)
             ]
         ),
         .target(
-            name: "OmniWMLayerCorners",
-            path: "Sources/OmniWMLayerCorners",
+            name: "PomniLayerCorners",
+            path: "Sources/PomniLayerCorners",
             cSettings: [
                 .treatAllWarnings(as: .error)
             ]
         ),
         .target(
-            name: "OmniWMLauncherSPI",
-            path: "Sources/OmniWMLauncherSPI",
+            name: "PomniLauncherSPI",
+            path: "Sources/PomniLauncherSPI",
             cSettings: [
                 .treatAllWarnings(as: .error)
             ]
         ),
         .target(
-            name: "OmniWM",
+            name: "Pomni",
             dependencies: [
                 "GhosttyKit",
-                "OmniWMAutomation",
-                "OmniWMIPC",
-                "OmniWMLayerCorners",
-                "OmniWMLauncherSPI",
+                "PomniAutomation",
+                "PomniIPC",
+                "PomniLayerCorners",
+                "PomniLauncherSPI",
                 .product(name: "Yams", package: "Yams")
             ],
-            path: "Sources/OmniWM",
+            path: "Sources/Pomni",
             resources: [
                 .process("Resources")
             ],
@@ -95,18 +95,18 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "OmniWMApp",
-            dependencies: ["OmniWM"],
-            path: "Sources/OmniWMApp",
+            name: "PomniApp",
+            dependencies: ["Pomni"],
+            path: "Sources/PomniApp",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error)
             ]
         ),
         .executableTarget(
-            name: "OmniWMCtl",
-            dependencies: ["OmniWMAutomation", "OmniWMIPC"],
-            path: "Sources/OmniWMCtl",
+            name: "PomniCtl",
+            dependencies: ["PomniAutomation", "PomniIPC"],
+            path: "Sources/PomniCtl",
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error)
@@ -121,19 +121,19 @@ let package = Package(
             ]
         ),
         .testTarget(
-            name: "OmniWMTests",
+            name: "PomniTests",
             dependencies: [
-                "OmniWM", "OmniWMAutomation", "OmniWMCtl", "OmniWMLayerCorners",
+                "Pomni", "PomniAutomation", "PomniCtl", "PomniLayerCorners",
                 "LauncherCaptureFixture"
             ],
-            path: "Tests/OmniWMTests",
+            path: "Tests/PomniTests",
             resources: [
                 .copy("Fixtures")
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
                 .treatAllWarnings(as: .error)
-            ] + (liveChecks ? [.define("OMNIWM_LIVE_CHECKS")] : [])
+            ] + (liveChecks ? [.define("POMNI_LIVE_CHECKS")] : [])
         )
     ]
 )

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1040" height="300" viewBox="0 0 1040 300">
+  <image xlink:href="pomni.png" width="300" height="300"/>
+  <g fill="none" stroke="#fff" stroke-width="37" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M367 222V76H410C474 76 474 162 410 162H367"/>
+    <circle cx="554" cy="170" r="52"/>
+    <path d="M656 222V120M656 163C656 103 741 103 741 163V222M741 163C741 103 826 103 826 163V222"/>
+    <path d="M879 222V120M879 163C879 103 965 103 965 163V222M1013 121V222"/>
+  </g>
+  <circle cx="1013" cy="70" r="21" fill="#ffce46"/>
+</svg>

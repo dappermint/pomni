@@ -3,8 +3,8 @@
 
 import Darwin
 import Foundation
-import OmniWMAutomation
-import OmniWMIPC
+import PomniAutomation
+import PomniIPC
 
 struct DriverError: Error, CustomStringConvertible {
     let description: String
@@ -96,7 +96,7 @@ final class IPCLink {
     func reply(to request: IPCRequest, sentAt: UInt64, until deadline: UInt64) throws -> Reply {
         while true {
             guard let line = try reader.next(until: deadline) else {
-                throw DriverError("OmniWM closed the IPC connection")
+                throw DriverError("Pomni closed the IPC connection")
             }
             let receivedAt = uptimeNs()
             let response = try IPCWire.decodeResponse(from: line)

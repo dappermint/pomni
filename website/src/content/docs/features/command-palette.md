@@ -1,11 +1,11 @@
 ---
 title: Command Palette
-description: Search windows, app menus, clipboard history, OmniWM commands, applications, and files from one keyboard-driven palette.
+description: Search windows, app menus, clipboard history, Pomni commands, applications, and files from one keyboard-driven palette.
 sidebar:
   order: 2
 ---
 
-Open the palette with `Control + Option + Space` (configurable with the other [keyboard shortcuts](/guides/keyboard-shortcuts/)) and search windows, app menus, clipboard history, OmniWM commands, applications, or files from one shared surface.
+Open the palette with `Control + Option + Space` (configurable with the other [keyboard shortcuts](/guides/keyboard-shortcuts/)) and search windows, app menus, clipboard history, Pomni commands, applications, or files from one shared surface.
 
 ## Modes
 
@@ -53,11 +53,11 @@ Windows from macOS-hidden apps remain searchable and carry a **Hidden** badge; s
 
 ## Window marks
 
-In Windows mode, **Mark selected window** (`Control + Option + Shift + M`) names the selected result, and **Remove mark** (`Control + Option + Shift + R`) removes one of its marks. Marks appear beside windows and match searches by name. Names are unique across windows and last until the window closes or OmniWM quits. Separate global set/remove actions default to **Unassigned** in [Settings > Keyboard Shortcuts](/guides/keyboard-shortcuts/#focus).
+In Windows mode, **Mark selected window** (`Control + Option + Shift + M`) names the selected result, and **Remove mark** (`Control + Option + Shift + R`) removes one of its marks. Marks appear beside windows and match searches by name. Names are unique across windows and last until the window closes or Pomni quits. Separate global set/remove actions default to **Unassigned** in [Settings > Keyboard Shortcuts](/guides/keyboard-shortcuts/#focus).
 
-## OmniWM commands
+## Pomni commands
 
-Commands mode lists OmniWM actions by category, including actions without a shortcut. Each row shows the layout it supports and its current shortcut, or **Unassigned** / **No shortcut** when none is available. Type to search across command names, related terms, and shortcuts; results then appear in relevance order without category headings.
+Commands mode lists Pomni actions by category, including actions without a shortcut. Each row shows the layout it supports and its current shortcut, or **Unassigned** / **No shortcut** when none is available. Type to search across command names, related terms, and shortcuts; results then appear in relevance order without category headings.
 
 **Unreleased** (available when building from `main`). You can skip letters or words in a command name. For example, `center column` finds **Center Focused Column**. These matches appear after direct matches for the text you typed.
 
@@ -77,7 +77,7 @@ Each entry can use the default terminal, the built-in Ghostty Quake Terminal, Te
 
 CLI discovers executable files from the selected shell's PATH, with standard Homebrew/Nix locations and configured extra folders included. Select a result to set arguments, directory, and terminal, then Run or Save Entry. Shell aliases and functions are not listed as CLI executables. Refresh Launcher after changing shell startup configuration or installing tools.
 
-App discovery combines macOS's registered app catalog with standard app folders, active Nix profile application directories, and folders added in Launcher settings. Default Homebrew cask, nix-darwin, and Home Manager app folders are covered, including symlinks and Finder aliases. Homebrew formula apps kept only inside a keg need an added app folder or saved app entry. OmniWM scans these selected locations rather than traversing the Nix store or Homebrew Cellar.
+App discovery combines macOS's registered app catalog with standard app folders, active Nix profile application directories, and folders added in Launcher settings. Default Homebrew cask, nix-darwin, and Home Manager app folders are covered, including symlinks and Finder aliases. Homebrew formula apps kept only inside a keg need an added app folder or saved app entry. Pomni scans these selected locations rather than traversing the Nix store or Homebrew Cellar.
 
 `Enter` opens an app or runs a saved entry. A running app focuses its recent managed window. Saved entries offer Edit and Remove in their context menu. The existing `applications` IPC mode name still opens Launcher.
 
@@ -103,7 +103,7 @@ History retains text, rich text, HTML, images, file references, and safe native 
 
 In Clipboard mode, `Enter` or a row click copies the selected entry. `Shift + Enter` and the row's **Paste** button paste into the previous app when that target is still available. The row menu offers **Paste Without Formatting** for text, Pin/Unpin, and Delete. The selected entry has a scrollable preview. Clear removes unpinned history; pinned entries remain until deleted.
 
-History is deduplicated — copying identical content again updates the existing entry and moves it to the top instead of creating a duplicate. Entries are written with owner-only file permissions to OmniWM's state directory (`${XDG_STATE_HOME:-$HOME/.local/state}/omniwm`), outside dotfile-oriented config storage.
+History is deduplicated — copying identical content again updates the existing entry and moves it to the top instead of creating a duplicate. Entries are written with owner-only file permissions to Pomni's state directory (`${XDG_STATE_HOME:-$HOME/.local/state}/pomni`), outside dotfile-oriented config storage.
 
 ## Menu Anywhere
 

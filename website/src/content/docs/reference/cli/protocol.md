@@ -185,7 +185,7 @@ All other window actions take no argument field.
 }
 ```
 
-Both fields are required. `from` is `workspace`, `monitor`, or `all`; `omniwmctl` sends `workspace` unless `--from` is given.
+Both fields are required. `from` is `workspace`, `monitor`, or `all`; `pomnictl` sends `workspace` unless `--from` is given.
 
 **Dwindle replace:**
 
@@ -204,7 +204,7 @@ Both fields are required. `from` is `workspace`, `monitor`, or `all`; `omniwmctl
 }
 ```
 
-`tree` has the same shape as the `tree` of the [`dwindle-tree` query](/reference/cli/queries/#dwindle-tree), and `preselect` is optional. There is no `omniwmctl` command for this request.
+`tree` has the same shape as the `tree` of the [`dwindle-tree` query](/reference/cli/queries/#dwindle-tree), and `preselect` is optional. There is no `pomnictl` command for this request.
 
 ### Response Format
 
@@ -231,16 +231,16 @@ still apply. The field is omitted when there are no layout suppressions.
 
 A `window mark list` response has `kind: "window-mark"` and `result.kind: "window-marks"`. Its `result.payload.marks` array contains each mark's `name`, `id` (session-scoped opaque window id), `workspace` (`id`, `rawName`, `displayName`, optional `number`), `app` (`name`, optional `bundleId`), and optional window `title`. Other mark actions return `status: "executed"` without a result payload.
 
-A `window-gather` response has `kind: "window-gather"` and, unless OmniWM is disabled or Overview is open, `result.kind: "window-gather"` with this payload:
+A `window-gather` response has `kind: "window-gather"` and, unless Pomni is disabled or Overview is open, `result.kind: "window-gather"` with this payload:
 
 - `outcome`: `gathered`, `unchanged`, or `refused`.
 - `workspace`: the destination, in the same shape as `window mark list` workspaces; omitted when there is no destination.
 - `reason`: why the request was refused: `no_windows`, `destination_unavailable`, `unsupported_layout`, `does_not_fit`, or `window_refused` when one of the windows caused the refusal.
 - `windows`: one entry per requested ID, in request order, with `windowId`, `status`, and an optional `reason`. The status is `moved` or `unchanged` after a gather, `unchanged` when nothing changed, and otherwise `blocked` (no problem was found with it before the request was refused), `refused`, or `unresolved` (the ID does not name a managed window). The per-window reasons are `invalid_window_id`, `stale_window_id`, `duplicate_window`, `not_found`, `outside_reach`, `scratchpad`, `native_fullscreen`, `app_hidden`, `minimized`, `native_withdrawn`, `floating`, `unsupported_layout`, `layout_conflict`, and `layout_fullscreen`.
 
-A gather returns `status: "executed"` once OmniWM has published the whole change in one model update and requested one relayout; window frames settle afterwards. An already satisfied request returns `no_change` with `status: "ignored"`. A refusal changes nothing and returns `status: "error"`; its `code` comes from the request-level reason, or for `window_refused` from the first refused window in request order: `invalid_arguments` for malformed or duplicate IDs and an empty list, `stale_window_id`, `not_found` for unknown windows or no destination, `unsupported_layout`, `ineligible_window`, `does_not_fit`, or `workspace_state_conflict` for `layout_conflict`. While OmniWM is disabled or Overview is open, the request returns `ignored_disabled` or `ignored_overview` with `status: "ignored"`.
+A gather returns `status: "executed"` once Pomni has published the whole change in one model update and requested one relayout; window frames settle afterwards. An already satisfied request returns `no_change` with `status: "ignored"`. A refusal changes nothing and returns `status: "error"`; its `code` comes from the request-level reason, or for `window_refused` from the first refused window in request order: `invalid_arguments` for malformed or duplicate IDs and an empty list, `stale_window_id`, `not_found` for unknown windows or no destination, `unsupported_layout`, `ineligible_window`, `does_not_fit`, or `workspace_state_conflict` for `layout_conflict`. While Pomni is disabled or Overview is open, the request returns `ignored_disabled` or `ignored_overview` with `status: "ignored"`.
 
-A `dwindle` response has no `result`. `status: "executed"` means OmniWM accepted the new tree and asked for a relayout. An unchanged tree returns `no_change` with `status: "ignored"`, and a refused one changes nothing. [Replace](/reference/cli/queries/#replace) lists the checks and their codes.
+A `dwindle` response has no `result`. `status: "executed"` means Pomni accepted the new tree and asked for a relayout. An unchanged tree returns `no_change` with `status: "ignored"`, and a refused one changes nothing. [Replace](/reference/cli/queries/#replace) lists the checks and their codes.
 
 Authorization, protocol, validation, and routing failures keep the originating response `kind`. For example:
 
@@ -280,7 +280,7 @@ The `result` type corresponds to the channel's result kind (see [Channels](/refe
 
 ### CLI-Local JSON Errors
 
-When JSON output is active and `omniwmctl` fails before or outside the IPC request/response path, it emits a client-side failure envelope instead of an `IPCResponse`. This is used for argument parsing failures, transport failures, and unexpected internal CLI errors. `query` and `subscribe` default to JSON output even without an explicit `--json` flag.
+When JSON output is active and `pomnictl` fails before or outside the IPC request/response path, it emits a client-side failure envelope instead of an `IPCResponse`. This is used for argument parsing failures, transport failures, and unexpected internal CLI errors. `query` and `subscribe` default to JSON output even without an explicit `--json` flag.
 
 ```json
 {
@@ -328,7 +328,7 @@ This envelope is produced locally by the CLI, so it does not include IPC fields 
 | `stale_revision` | The Dwindle tree changed since its `revision` was read |
 | `wrong_workspace` | A Dwindle tree's `workspaceId` is not the interaction workspace, or that workspace does not use Dwindle |
 | `membership_mismatch` | A Dwindle tree does not list each tiled window of its workspace exactly once |
-| `focus_conflict` | A Dwindle tree would hide the focused window, or one OmniWM is about to focus, behind another tab |
+| `focus_conflict` | A Dwindle tree would hide the focused window, or one Pomni is about to focus, behind another tab |
 | `busy` | Dwindle is in a mouse resize or move, or has not laid out the workspace's current windows yet; try again once it settles |
 | `internal_error` | Unexpected server-side error |
 
@@ -360,7 +360,7 @@ ow_…  5678   Safari    GitHub        web        Built-in  tiling   no       ye
 
 | Variable | Description |
 |----------|-------------|
-| `OMNIWM_SOCKET` | Override the default IPC socket path |
-| `OMNIWM_EVENT_CHANNEL` | (watch child) Subscription channel name |
-| `OMNIWM_EVENT_KIND` | (watch child) Event result kind |
-| `OMNIWM_EVENT_ID` | (watch child) Event ID |
+| `POMNI_SOCKET` | Override the default IPC socket path |
+| `POMNI_EVENT_CHANNEL` | (watch child) Subscription channel name |
+| `POMNI_EVENT_KIND` | (watch child) Event result kind |
+| `POMNI_EVENT_ID` | (watch child) Event ID |

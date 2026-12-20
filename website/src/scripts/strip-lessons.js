@@ -93,7 +93,7 @@ export const lessons = [
   },
   {
     title: 'Free play',
-    text: 'These are default bindings you can change in Settings › Keyboard Shortcuts. ⌥1 to ⌥9 switch workspaces. Swipe horizontally with two fingers to scroll this playground on a trackpad. In OmniWM, the default is three fingers.',
+    text: 'These are default bindings you can change in Settings › Keyboard Shortcuts. ⌥1 to ⌥9 switch workspaces. Swipe horizontally with two fingers to scroll this playground on a trackpad. In Pomni, the default is three fingers.',
     keys: null,
     columns: stacked,
     done: null,

@@ -1,4 +1,4 @@
-# OmniWM documentation
+# Pomni documentation
 
 - [Build and launch](../website/src/content/docs/guides/install.md)
 - [Configure with YAML or Nix](configuration.md)

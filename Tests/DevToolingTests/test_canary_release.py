@@ -258,8 +258,8 @@ class CanaryReleaseTests(unittest.TestCase):
     def test_notes_link_canary_guide_and_latest_stable_release(self):
         self.repo.commit("first")
         text = canary_release.notes(self.repo.path)
-        self.assertIn("(https://omniwm.app/guides/install/#canary-builds)", text)
-        self.assertIn("(https://github.com/OmniNull/OmniWM/releases/latest)", text)
+        self.assertIn("(https://github.com/dappermint/pomni/blob/HEAD/website/src/content/docs/guides/install.md)", text)
+        self.assertIn("(https://github.com/dappermint/pomni/releases/latest)", text)
 
     def test_non_commit_release_tag_fails_instead_of_looking_unreachable(self):
         self.seed_release()
@@ -312,7 +312,7 @@ class CanaryReleaseTests(unittest.TestCase):
 class CanaryCITests(unittest.TestCase):
     def setUp(self):
         self.head = "a" * 40
-        self.repository = "OmniNull/OmniWM"
+        self.repository = "dappermint/pomni"
         self.run = {
             "id": 100,
             "run_number": 10,
@@ -322,7 +322,7 @@ class CanaryCITests(unittest.TestCase):
             "path": ".github/workflows/ci.yml",
             "status": "completed",
             "conclusion": "success",
-            "html_url": "https://github.com/OmniNull/OmniWM/actions/runs/100",
+            "html_url": "https://github.com/dappermint/pomni/actions/runs/100",
         }
         self.jobs = [
             {"name": name, "status": "completed", "conclusion": "success"}
@@ -361,7 +361,7 @@ class CanaryCITests(unittest.TestCase):
 
     def test_missing_ci_is_rejected(self):
         self.responses[self.runs_path] = [{"workflow_runs": []}]
-        with self.assertRaisesRegex(canary_release.CanaryError, "No OmniWM CI push run"):
+        with self.assertRaisesRegex(canary_release.CanaryError, "No Pomni CI push run"):
             canary_release.verify_ci("checkout", self.repository)
 
     def test_success_for_another_commit_or_trigger_is_rejected(self):
@@ -503,7 +503,7 @@ class CanaryWorkflowTests(unittest.TestCase):
             root = Path(temporary)
             (root / "Scripts").mkdir()
             package = root / "Scripts/package-app.sh"
-            package.write_text('#!/bin/bash\nprintf "%s" "$OMNIWM_CANARY_TAG" > "$TAG_CAPTURE"\n')
+            package.write_text('#!/bin/bash\nprintf "%s" "$POMNI_CANARY_TAG" > "$TAG_CAPTURE"\n')
             package.chmod(0o755)
             output = root / "output"
             captured = root / "tag"
@@ -562,12 +562,12 @@ class CanaryWorkflowTests(unittest.TestCase):
                 "PUBLISHED_TAG": "",
                 "PUBLISHED_URL": "",
                 "GITHUB_SERVER_URL": "https://github.com",
-                "GITHUB_REPOSITORY": "OmniNull/OmniWM",
+                "GITHUB_REPOSITORY": "dappermint/pomni",
                 "GITHUB_RUN_ID": "100",
                 "GITHUB_STEP_SUMMARY": str(summary),
             })
             self.assertIn("Canary blocked", summary.read_text())
-            self.assertIn("https://github.com/OmniNull/OmniWM/actions/runs/100", summary.read_text())
+            self.assertIn("https://github.com/dappermint/pomni/actions/runs/100", summary.read_text())
 
 
 class CanaryCIAPITests(unittest.TestCase):

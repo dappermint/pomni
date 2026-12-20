@@ -18,7 +18,7 @@ def png():
 
 def main():
     provider = pathlib.Path(sys.argv[1]).resolve()
-    with tempfile.TemporaryDirectory(prefix='OmniWM converter ') as temporary:
+    with tempfile.TemporaryDirectory(prefix='Pomni converter ') as temporary:
         root = pathlib.Path(temporary)
         source = root / 'input image.png'
         source.write_bytes(png())

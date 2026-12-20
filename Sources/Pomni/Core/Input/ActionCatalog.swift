@@ -1,0 +1,373 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
+
+import Carbon
+import Foundation
+import PomniAutomation
+import PomniIPC
+
+enum HotkeyVisibility: String {
+    case normal
+    case advanced
+    case unassignable
+    case niriSettings
+}
+
+struct ActionSpec: Equatable {
+    let id: String
+    let command: HotkeyCommand
+    let title: String
+    let keywords: [String]
+    let category: HotkeyCategory
+    let visibility: HotkeyVisibility
+    let layoutCompatibility: LayoutCompatibility
+    let defaultBinding: KeyBinding
+    let ipcCommandName: IPCCommandName?
+
+    var ipcDescriptor: IPCCommandDescriptor? {
+        ipcCommandName.flatMap(IPCAutomationManifest.commandDescriptor(for:))
+    }
+
+    var searchTerms: [String] {
+        ActionCatalog.uniqueTerms(
+            [
+                title,
+                id,
+                layoutCompatibility.localizedDisplayName,
+                layoutCompatibility.rawValue,
+                category.localizedDisplayName,
+                category.rawValue
+            ]
+                + keywords
+                + (ipcDescriptor.map { [$0.path] + $0.commandWords } ?? [])
+        )
+    }
+}
+
+enum ActionCatalog {
+    private static let searchLocale = Locale(identifier: "en")
+    static let workspaceSlotRange = 1 ... 9
+
+    static let digitCodes: [UInt32] = [
+        UInt32(kVK_ANSI_1), UInt32(kVK_ANSI_2), UInt32(kVK_ANSI_3),
+        UInt32(kVK_ANSI_4), UInt32(kVK_ANSI_5), UInt32(kVK_ANSI_6),
+        UInt32(kVK_ANSI_7), UInt32(kVK_ANSI_8), UInt32(kVK_ANSI_9)
+    ]
+
+    private static let specs: [ActionSpec] = buildSpecs()
+    private static let specsByID = Dictionary(
+        uniqueKeysWithValues: specs.map { ($0.id, $0) }
+    )
+    private static let specsByCommand = Dictionary(
+        specs.map { ($0.command, $0) },
+        uniquingKeysWith: { first, _ in first }
+    )
+    private static let normalizedSearchTermsByID = Dictionary(
+        uniqueKeysWithValues: specs.map { ($0.id, $0.searchTerms.map(normalizedSearchTerm)) }
+    )
+
+    static func allSpecs() -> [ActionSpec] {
+        specs
+    }
+
+    static func spec(for id: String) -> ActionSpec? {
+        specsByID[id] ?? dynamicSpec(for: id)
+    }
+
+    static func spec(for command: HotkeyCommand) -> ActionSpec? {
+        switch command {
+        case let .openApp(bundleID): openAppSpec(bundleID: bundleID)
+        default: specsByCommand[command] ?? workspaceNumberSpec(for: command)
+        }
+    }
+
+    static func dynamicSpec(for id: String) -> ActionSpec? {
+        workspaceNumberSpec(for: id) ?? openAppSpec(for: id)
+    }
+
+    static func normalizedSearchTerms(for id: String) -> [String]? {
+        normalizedSearchTermsByID[id] ?? dynamicSpec(for: id)?.searchTerms.map(normalizedSearchTerm)
+    }
+
+    static func title(for command: HotkeyCommand) -> String? {
+        spec(for: command)?.title
+    }
+
+    static func layoutCompatibility(for command: HotkeyCommand) -> LayoutCompatibility? {
+        if case .openApp = command { return compatibility(for: command) }
+        return spec(for: command)?.layoutCompatibility
+    }
+
+    static func category(for id: String) -> HotkeyCategory? {
+        spec(for: id)?.category
+    }
+
+    static func visibility(for id: String) -> HotkeyVisibility? {
+        spec(for: id)?.visibility
+    }
+
+    static func defaultHotkeyBindings() -> [HotkeyBinding] {
+        specs.filter { $0.visibility != .unassignable }.map { spec in
+            HotkeyBinding(
+                id: spec.id,
+                command: spec.command,
+                trigger: spec.command.isPresentationLocal
+                    ? .presentationDefault : .chord(spec.defaultBinding)
+            )
+        }
+    }
+
+    static func uniqueTerms(_ values: [String]) -> [String] {
+        var seen: Set<String> = []
+        return values.compactMap { raw in
+            let normalized = normalizedSearchTerm(raw)
+            guard !normalized.isEmpty, seen.insert(normalized).inserted else {
+                return nil
+            }
+            return raw
+        }
+    }
+
+    static func normalizedSearchTerm(_ value: String) -> String {
+        value
+            .lowercased(with: searchLocale)
+            .folding(options: .diacriticInsensitive, locale: searchLocale)
+            .replacingOccurrences(of: ".", with: " ")
+            .replacingOccurrences(of: "-", with: " ")
+            .replacingOccurrences(of: "_", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func buildSpecs() -> [ActionSpec] {
+        var specs: [ActionSpec] = []
+
+        appendScratchpadBindings(&specs)
+        appendWorkspaceNumberBindings(&specs)
+        appendWorkspaceSlotBindings(&specs)
+        appendWorkspaceHistoryBinding(&specs)
+        appendWorkspaceCycleBindings(&specs)
+        appendDirectionalFocusBindings(&specs)
+        appendFocusHistoryBinding(&specs)
+        appendTraversalFocusBindings(&specs)
+        appendWindowFocusBindings(&specs)
+        appendWorkspaceEdgeFocusBindings(&specs)
+        appendCenteringBindings(&specs)
+        appendWorkspaceTransferBindings(&specs)
+        appendColumnWorkspaceBindings(&specs)
+        appendDirectionalMoveBindings(&specs)
+        appendWindowReorderBindings(&specs)
+        appendColumnMembershipBindings(&specs)
+        appendMonitorFocusBindings(&specs)
+        appendWorkspaceMonitorBindings(&specs)
+        appendWindowMonitorBindings(&specs)
+        appendFullscreenBindings(&specs)
+        appendDirectionalColumnBindings(&specs)
+        appendColumnOrderBindings(&specs)
+        appendColumnEdgeFocusBindings(&specs)
+        appendColumnIndexFocusBindings(&specs)
+        appendWindowIndexFocusBindings(&specs)
+        appendColumnIndexMoveBindings(&specs)
+        appendSizeCycleBindings(&specs)
+        appendWindowSpanCycleBindings(&specs)
+        appendContainerSpanBindings(&specs)
+        appendSpanAdjustmentBindings(&specs)
+        appendSplitStructureBindings(&specs)
+        appendVisibleContainerBindings(&specs)
+        appendCenterFocusedColumnBindings(&specs)
+        appendAxisResizeBindings(&specs)
+        appendFocusedResizeBindings(&specs)
+        appendDirectionalResizeBindings(&specs)
+        appendPreselectionBindings(&specs)
+        specs.append(contentsOf: IPCKeyboardModeCommand.allCases.map { $0.actionSpec() })
+        appendLayoutHistoryBindings(&specs)
+        appendLocalShortcutBindings(&specs)
+        appendPresentationBindings(&specs)
+
+        return specs
+    }
+
+    static func action(
+        id: String,
+        command: HotkeyCommand,
+        category: HotkeyCategory,
+        binding: KeyBinding,
+        visibility: HotkeyVisibility = .normal,
+        keywords: [String] = [],
+        title: String? = nil
+    ) -> ActionSpec {
+        let title = title ?? titleResource(for: command)
+        return ActionSpec(
+            id: id,
+            command: command,
+            title: title,
+            keywords: uniqueTerms(keywords + [title, id]),
+            category: category,
+            visibility: visibility,
+            layoutCompatibility: compatibility(for: command),
+            defaultBinding: binding,
+            ipcCommandName: ipcCommandName(for: command)
+        )
+    }
+
+    private static func compatibility(for command: HotkeyCommand) -> LayoutCompatibility {
+        switch command {
+        case .moveColumn(.up),
+             .moveColumn(.down):
+            .dwindle
+        case .namedKeyMode,
+             .focus,
+             .move,
+             .moveColumn(.left),
+             .moveColumn(.right),
+             .monitorFocus,
+             .fullscreen,
+             .openCommandPalette,
+             .openCommandPaletteMode,
+             .paletteShortcut,
+             .overviewShortcut,
+             .windowSwitcher,
+             .raiseAllFloatingWindows,
+             .toggleFloatingFocus,
+             .rescueOffscreenWindows,
+             .windowState,
+             .openMenuAnywhere,
+             .openSettings,
+             .openWelcome,
+             .windowMark,
+             .renameWorkspace,
+             .presentation,
+             .inactiveDimming,
+             .keyboardMode,
+             .openApp:
+            .shared
+        case let .focusNavigation(action): action.compatibility
+        case let .windowMovement(action): action.compatibility
+        case let .column(action): action.compatibility
+        case let .workspace(action): action.compatibility
+        case let .sizing(action): action.compatibility
+        case let .dwindle(action): action.compatibility
+        case let .scratchpad(action): action.compatibility
+        }
+    }
+
+    private static let openPaletteTitle = "Toggle Command Palette"
+
+    private static func floatingTitle(for command: HotkeyCommand) -> String {
+        switch command {
+        case .raiseAllFloatingWindows: "Raise All Floating Windows"
+        case .toggleFloatingFocus: "Toggle Floating/Tiled Focus"
+        default: "Rescue Off-Screen Floating Windows"
+        }
+    }
+
+    private static func titleResource(for command: HotkeyCommand) -> String {
+        switch command {
+        case .namedKeyMode: "Keyboard Mode"
+        case let .focus(direction): focusTitle(direction)
+        case let .move(direction): moveTitle(direction)
+        case let .monitorFocus(command): command.actionDisplayName()
+        case let .fullscreen(command): command.actionDisplayName()
+        case let .moveColumn(direction): moveContainerTitle(direction)
+        case .openCommandPalette: openPaletteTitle
+        case let .openCommandPaletteMode(mode): mode.actionDisplayName()
+        case let .paletteShortcut(shortcut): shortcut.title
+        case let .overviewShortcut(shortcut): shortcut.title
+        case .windowSwitcher: "Window Switcher"
+        case .raiseAllFloatingWindows,
+             .toggleFloatingFocus,
+             .rescueOffscreenWindows: floatingTitle(for: command)
+        case let .windowState(command): command.actionDisplayName()
+        case .openMenuAnywhere: openMenuAnywhereTitle
+        case .openWelcome: openWelcomeTitle
+        case .openSettings: openSettingsTitle
+        case let .windowMark(action): action.actionDisplayName()
+        case .renameWorkspace: renameWorkspaceTitle
+        case let .presentation(command): command.actionDisplayName()
+        case let .inactiveDimming(command): command.actionDisplayName()
+        case let .keyboardMode(command): command.actionDisplayName()
+        case let .openApp(bundleID): openAppTitle(bundleID: bundleID)
+        case let .focusNavigation(action): action.actionDisplayName()
+        case let .windowMovement(action): action.actionDisplayName()
+        case let .column(action): action.actionDisplayName()
+        case let .workspace(action): action.actionDisplayName()
+        case let .sizing(action): action.actionDisplayName()
+        case let .dwindle(action): action.actionDisplayName()
+        case let .scratchpad(action): action.actionDisplayName()
+        }
+    }
+}
+
+struct ActionSearchKeys {
+    let specTitle: String
+    let category: HotkeyCategory
+    let layoutCompatibility: LayoutCompatibility
+    let title: String
+    let terms: [String]
+    let categoryTerms: [String]
+    let layoutTerms: [String]
+
+    init(spec: ActionSpec, normalizedTerms: [String]) {
+        specTitle = spec.title
+        category = spec.category
+        layoutCompatibility = spec.layoutCompatibility
+        title = ActionCatalog.normalizedSearchTerm(spec.title)
+        categoryTerms = [spec.category.rawValue, spec.category.localizedDisplayName]
+            .map(ActionCatalog.normalizedSearchTerm)
+        layoutTerms = [spec.layoutCompatibility.rawValue, spec.layoutCompatibility.localizedDisplayName]
+            .map(ActionCatalog.normalizedSearchTerm)
+        let excludedTerms = [title] + categoryTerms + layoutTerms
+        terms = normalizedTerms.filter { !excludedTerms.contains($0) }
+    }
+
+    func matches(_ spec: ActionSpec) -> Bool {
+        spec.title == specTitle && spec.category == category
+            && spec.layoutCompatibility == layoutCompatibility
+    }
+}
+
+extension ActionCatalog {
+    private static let searchKeysByID = Dictionary(
+        uniqueKeysWithValues: specs.map { spec in
+            (spec.id, ActionSearchKeys(spec: spec, normalizedTerms: normalizedSearchTermsByID[spec.id] ?? []))
+        }
+    )
+
+    static func searchKeys(for spec: ActionSpec) -> ActionSearchKeys {
+        if let keys = searchKeysByID[spec.id], keys.matches(spec) {
+            return keys
+        }
+        return ActionSearchKeys(
+            spec: spec,
+            normalizedTerms: normalizedSearchTerms(for: spec.id) ?? spec.searchTerms.map(normalizedSearchTerm)
+        )
+    }
+}
+
+extension ActionCatalog {
+    private static func focusTitle(_ direction: Direction) -> String {
+        switch direction {
+        case .left: "Focus Left"
+        case .right: "Focus Right"
+        case .up: "Focus Up"
+        case .down: "Focus Down"
+        }
+    }
+
+    private static func moveTitle(_ direction: Direction) -> String {
+        switch direction {
+        case .left: "Move Left"
+        case .right: "Move Right"
+        case .up: "Move Up"
+        case .down: "Move Down"
+        }
+    }
+
+    private static func moveContainerTitle(_ direction: Direction) -> String {
+        switch direction {
+        case .left: "Move Container Left"
+        case .right: "Move Container Right"
+        case .up: "Move Container Up"
+        case .down: "Move Container Down"
+        }
+    }
+}

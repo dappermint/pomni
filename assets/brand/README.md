@@ -1,19 +1,9 @@
-# OmniWM brand assets
+# Pomni artwork
 
-The canonical geometry is the reference-faithful eight-ray mark in `source/omniwm-mark-color.svg`. Normal-size app, launch, and web assets use that geometry unchanged. The status and favicon silhouettes use the optical microcut in `source/omniwm-status-template.svg` so the center dot and all eight rays remain separate at 14 px.
+[The full-colour mark](pomni.png) uses Pomni's face from [The Amazing Digital Circus, pilot, 02:08](https://www.youtube.com/watch?v=HwAPLk_sQ3w&t=128s), created by Gooseworx and produced by GLITCH Productions. The source frame was captured at 128.400 seconds. The cutout in `pomni-face.png` keeps the original expression, hat and bells. The purple background and shadow are added separately.
 
-## Palette
+The name is a nod to the character. This is an independent project. The character and still belong to their respective owners and are separate from the code's GPL licence.
 
-| Role | Hex |
-| --- | --- |
-| Terracotta | `#A65136` |
-| Brown outline and wordmark | `#763424` |
-| Warm ivory | `#F8F4EC` |
+The macOS app uses the square artwork in `Resources/AppIcon.icns`. The launch panel uses [the wordmark](launch.svg). The [small template](status.svg) keeps the silhouette and eyes legible at 14 and 18 points, with macOS supplying the colour.
 
-Use the color artwork for the app and website. Use the template PDF for native macOS interface placement; AppKit supplies black in light mode and white in dark mode. Do not add a baked rounded mask, recolor individual rays, add text inside the mark, or alter the center-dot separation.
-
-Regenerate and validate every derivative from the repository root:
-
-```sh
-python3 Scripts/generate-brand-assets.py --check
-```
+Run `./Scripts/generate-brand-assets.sh` from the repository root on macOS with ImageMagick 7, librsvg and `iconutil` on your path. It rebuilds the application icon, bundled PDFs, website assets and social preview from these sources.

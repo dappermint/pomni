@@ -136,7 +136,7 @@ def latest_ci_run(repo, repository, head):
             break
     require(
         runs,
-        f"No OmniWM CI push run exists for main commit {head} or the app commit under its docs changes; "
+        f"No Pomni CI push run exists for main commit {head} or the app commit under its docs changes; "
         "wait for CI and retry the canary.",
     )
     latest = max(runs, key=lambda run: run["run_number"])
@@ -158,7 +158,7 @@ def verify_ci(repo, repository, *, wait=False):
     head = git(repo, "rev-parse", "HEAD")
     latest = latest_ci_run(repo, repository, head)
     if wait and latest["status"] != "completed":
-        print(f"Waiting for OmniWM CI: {latest['html_url']}", flush=True)
+        print(f"Waiting for Pomni CI: {latest['html_url']}", flush=True)
         watch = subprocess.run(
             ["gh", "run", "watch", str(latest["id"]), "--repo", repository,
              "--exit-status", "--interval", str(CI_WATCH_INTERVAL_SECONDS)],
@@ -173,7 +173,7 @@ def verify_ci(repo, repository, *, wait=False):
         )
     require(
         latest.get("status") == "completed" and latest.get("conclusion") == "success",
-        f"Latest OmniWM CI run for {latest['head_sha']} has not succeeded: {latest['html_url']} "
+        f"Latest Pomni CI run for {latest['head_sha']} has not succeeded: {latest['html_url']} "
         f"({latest.get('status')}/{latest.get('conclusion')}); wait for CI and retry the canary.",
     )
     pages = github_api(f"repos/{repository}/actions/runs/{latest['id']}/jobs?filter=latest&per_page=100")
@@ -211,9 +211,9 @@ def notes(repo):
         "Automated canary build of `main`. It is signed and notarized like a"
         " release but skips the owner review, so treat it as unstable.",
         "",
-        "See the [canary guide](https://omniwm.app/guides/install/#canary-builds)"
+        "See the [build guide](https://github.com/dappermint/pomni/blob/HEAD/website/src/content/docs/guides/install.md)"
         " to install, update, or return to stable. For everyday use, download the"
-        " [latest stable release](https://github.com/OmniNull/OmniWM/releases/latest).",
+        " [latest stable release](https://github.com/dappermint/pomni/releases/latest).",
         "",
         f"- Commit: `{head[:12]}`",
     ]
@@ -284,7 +284,7 @@ def main(argv=None):
                 print(values["skip_reason"], file=sys.stderr)
         elif args.command == "verify-ci":
             ci_run = verify_ci(args.repo, args.repository, wait=args.wait)
-            print(f"OmniWM CI passed for {ci_run['head_sha']}: {ci_run['html_url']}")
+            print(f"Pomni CI passed for {ci_run['head_sha']}: {ci_run['html_url']}")
         else:
             text = notes(args.repo)
             if args.output:

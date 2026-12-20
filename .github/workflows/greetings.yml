@@ -15,16 +15,16 @@ jobs:
       - uses: actions/first-interaction@1c4688942c71f71d4f5502a26ea67c331730fa4d
         with:
           issue_message: |
-            Thanks for opening your first OmniWM issue, and welcome.
+            Thanks for opening your first Pomni issue, and welcome.
 
-            Clear reproduction steps, OmniWM version, macOS version, and logs make reports much easier to investigate.
+            Clear reproduction steps, Pomni version, macOS version, and logs make reports much easier to investigate.
 
-            If this is a question rather than a bug, the OmniWM Discord (https://discord.gg/NzMFZ4peWY) is the quickest place to get help.
+            If this is a question rather than a bug, the upstream OmniWM Discord (https://discord.gg/NzMFZ4peWY) is the quickest place to get help.
 
-            OmniWM is free and open source. If you find it useful, starring the repo helps more people discover it. Totally optional; thanks either way.
+            Pomni is free and open source. If you find it useful, starring the repo helps more people discover it. Totally optional; thanks either way.
           pr_message: |
-            Thanks for opening your first OmniWM pull request, and welcome.
+            Thanks for opening your first Pomni pull request, and welcome.
 
             A short description of the problem, the resulting behavior, and how you verified the change makes review much easier.
 
-            OmniWM is free and open source. If you find it useful, starring the repo helps more people discover it. Totally optional; thanks either way.
+            Pomni is free and open source. If you find it useful, starring the repo helps more people discover it. Totally optional; thanks either way.

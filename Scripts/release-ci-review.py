@@ -26,7 +26,7 @@ def prepared_artifact(repository, run_id, version):
         raise ValueError("prepare_run_id must identify a successful release workflow on main")
     if run["repository"]["full_name"] != repository:
         raise ValueError("Prepare run repository mismatch")
-    result = api(f"repos/{repository}/actions/runs/{run_id}/artifacts?name=omniwm-release-v{version}")
+    result = api(f"repos/{repository}/actions/runs/{run_id}/artifacts?name=pomni-release-v{version}")
     artifacts = result["artifacts"]
     if len(artifacts) != 1 or artifacts[0]["expired"]:
         raise ValueError("The prepare run must have one unexpired release artifact")
@@ -46,7 +46,7 @@ def review_summary(root, version, source_commit, notes, artifact_id, run_url):
     if ghostty["zip_sha256"] != manifest["assets"]["ghostty"]["sha256"]:
         raise ValueError("Ghostty source provenance does not match the release asset")
     lines = [
-        f"## Approval requested: OmniWM v{version}",
+        f"## Approval requested: Pomni v{version}",
         "",
         "Only BarutSRB may approve the release-publish job. Review the downloaded app before approving.",
         "",
@@ -58,7 +58,7 @@ def review_summary(root, version, source_commit, notes, artifact_id, run_url):
         f"Release notes SHA-256: `{hashlib.sha256(notes.encode()).hexdigest()}`",
         "",
     ]
-    for name, filename in (("app", f"OmniWM-v{version}.zip"), ("ghostty", f"GhosttyKit.xcframework-v{version}.zip")):
+    for name, filename in (("app", f"Pomni-v{version}.zip"), ("ghostty", f"GhosttyKit.xcframework-v{version}.zip")):
         with (root / filename).open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
         if digest != manifest["assets"][name]["sha256"]:

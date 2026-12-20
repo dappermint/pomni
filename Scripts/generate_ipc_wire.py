@@ -7,8 +7,8 @@ import pathlib
 import re
 import subprocess
 root = pathlib.Path(__file__).resolve().parents[1]
-models = root / 'Sources/OmniWMIPC'
-schemas, automation_types = read_models(models, root / 'Sources/OmniWMAutomation')
+models = root / 'Sources/PomniIPC'
+schemas, automation_types = read_models(models, root / 'Sources/PomniAutomation')
 header = '// SPDX-License-Identifier: GPL-2.0-only\n// Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM\n\nimport Foundation\n'
 seen = set()
 output = []
@@ -165,7 +165,7 @@ def command():
     nested = {'focus': 'IPCFocusCommand', 'windowMovement': 'IPCWindowMovementCommand', 'workspace': 'IPCWorkspaceCommand', 'column': 'IPCColumnCommand', 'sizing': 'IPCSizingCommand', 'dwindle': 'IPCDwindleCommand', 'workspaceLayout': 'IPCWorkspaceLayoutCommand', 'inactiveDimming': 'IPCInactiveDimmingCommand', 'scratchpad': 'IPCScratchpadCommand'}
     for (case, typ) in nested.items():
         body += [f'        case let .{case}(command):', '            try arguments(command, &first)']
-        source = (root / 'Sources/OmniWMIPC' / f'{typ}.swift').read_text()
+        source = (root / 'Sources/PomniIPC' / f'{typ}.swift').read_text()
         start = source.index('    func encodeArguments(')
         lines = source[start:].split('        switch self {', 1)[1].rsplit('        }', 1)[0]
         lines = lines.strip('\n').splitlines()
@@ -227,9 +227,9 @@ def save_generated():
             name = f'IPCJSONWriter+Models{index:02}.swift'
             path = directory / name
             body = '\n\n'.join(functions)
-            imports = 'import OmniWMAutomation\n' if automation_types.intersection(re.findall(r'\w+', body)) else ''
+            imports = 'import PomniAutomation\n' if automation_types.intersection(re.findall(r'\w+', body)) else ''
             path.write_text(header + imports + '\nextension IPCJSONWriter {\n' + body + '\n}\n')
-        tools = pathlib.Path(os.environ.get('OMNIWM_DEV_TOOLS') or root / '.cache/flake-tools')
+        tools = pathlib.Path(os.environ.get('POMNI_DEV_TOOLS') or root / '.cache/flake-tools')
         subprocess.run([str(tools / 'bin/swiftformat'), str(directory), '--config', str(root / '.swiftformat')], cwd=root, check=True, capture_output=True)
         expected = {path.name: path.read_text() for path in sorted(directory.glob('*.swift'))}
     existing = {path.name: path for path in models.glob('IPCJSONWriter+Models*.swift')}

@@ -4,7 +4,7 @@ include Scripts/dev-tools.env
 
 NIX_BUILD := nix --extra-experimental-features "nix-command flakes" build
 GHOSTTYKIT := Frameworks/GhosttyKit.xcframework
-DEV_TOOLS := $(if $(OMNIWM_DEV_TOOLS),$(OMNIWM_DEV_TOOLS),$(CURDIR)/.cache/flake-tools)
+DEV_TOOLS := $(if $(POMNI_DEV_TOOLS),$(POMNI_DEV_TOOLS),$(CURDIR)/.cache/flake-tools)
 SWIFTFORMAT := $(DEV_TOOLS)/bin/swiftformat
 SWIFTLINT := $(DEV_TOOLS)/bin/swiftlint
 SWIFT_WITH_GHOSTTY = LIBRARY_PATH="$$(./Scripts/ghostty-preflight.sh print-library-dir)$${LIBRARY_PATH:+:$$LIBRARY_PATH}"
@@ -60,13 +60,13 @@ build:
 run: dev-install
 
 dev-install:
-	./Scripts/omniwm-dev.sh install
+	./Scripts/pomni-dev.sh install
 
 use-dev:
-	./Scripts/omniwm-dev.sh use dev
+	./Scripts/pomni-dev.sh use dev
 
 use-release:
-	./Scripts/omniwm-dev.sh use release
+	./Scripts/pomni-dev.sh use release
 
 test-dev-tools:
 	python3 -m unittest discover -s Tests/DevToolingTests
@@ -79,7 +79,7 @@ energy-profile:
 	./Scripts/energy-profile.sh
 
 test-skylight-live:
-	OMNIWM_LIVE_CHECKS=1 "$(SWIFT)" test --filter SkyLightNativeSpaceInventoryLiveTests/testLiveTransactionMoveIsObservedThroughWindowServerBounds
+	POMNI_LIVE_CHECKS=1 "$(SWIFT)" test --filter SkyLightNativeSpaceInventoryLiveTests/testLiveTransactionMoveIsObservedThroughWindowServerBounds
 
 release-check:
 	python3 Scripts/check-native-config.py

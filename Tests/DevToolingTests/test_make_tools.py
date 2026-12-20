@@ -10,7 +10,7 @@ class MakeToolTests(unittest.TestCase):
     def test_dev_tools_runs_both_python_suites_and_propagates_failures(self):
         source = Path(__file__).resolve().parents[2]
         for failed_suite in (None, "DevToolingTests", "KittyControlTests"):
-            with self.subTest(failed_suite=failed_suite), tempfile.TemporaryDirectory(prefix="omniwm make tests ") as temporary:
+            with self.subTest(failed_suite=failed_suite), tempfile.TemporaryDirectory(prefix="pomni make tests ") as temporary:
                 root = Path(temporary)
                 shutil.copy2(source / "Makefile", root / "Makefile")
                 (root / "Scripts").mkdir()
@@ -38,7 +38,7 @@ class MakeToolTests(unittest.TestCase):
 
     def test_format_and_lint_use_pinned_tools_independently_of_inherited_path(self):
         source = Path(__file__).resolve().parents[2]
-        with tempfile.TemporaryDirectory(prefix="omniwm make tools ") as temporary:
+        with tempfile.TemporaryDirectory(prefix="pomni make tools ") as temporary:
             root = Path(temporary).resolve()
             shutil.copy2(source / "Makefile", root / "Makefile")
             (root / "Scripts").mkdir()
@@ -70,7 +70,7 @@ class MakeToolTests(unittest.TestCase):
                     result = subprocess.run(
                         ["/usr/bin/make", "format", "format-check", "lint", "lint-fix"],
                         cwd=root,
-                        env={**os.environ, "PATH": inherited_path, "OMNIWM_DEV_TOOLS": ""},
+                        env={**os.environ, "PATH": inherited_path, "POMNI_DEV_TOOLS": ""},
                         text=True,
                         capture_output=True,
                         check=False,
@@ -90,7 +90,7 @@ class MakeToolTests(unittest.TestCase):
             result = subprocess.run(
                 ["/usr/bin/make", "format-check", "lint"],
                 cwd=root,
-                env={**os.environ, "PATH": "/usr/bin:/bin", "OMNIWM_DEV_TOOLS": str(shell_tools)},
+                env={**os.environ, "PATH": "/usr/bin:/bin", "POMNI_DEV_TOOLS": str(shell_tools)},
                 text=True,
                 capture_output=True,
                 check=False,
@@ -106,9 +106,9 @@ class MakeToolTests(unittest.TestCase):
                 command.chmod(0o755)
             doctor = subprocess.run(
                 ["/usr/bin/make", "doctor"], cwd=root, text=True, capture_output=True,
-                env={**os.environ, "PATH": f"{decoys}:/usr/bin:/bin", "OMNIWM_DEV_TOOLS": shell_tools.name},
+                env={**os.environ, "PATH": f"{decoys}:/usr/bin:/bin", "POMNI_DEV_TOOLS": shell_tools.name},
             )
             self.assertNotEqual(doctor.returncode, 0)
-            self.assertIn("Building OmniWM requires macOS", doctor.stderr)
+            self.assertIn("Building Pomni requires macOS", doctor.stderr)
             for name in ("swiftformat", "swiftlint"):
                 self.assertIn(f"{name}: {versions[name.upper() + '_VERSION']} ({shell_tools}/bin/{name})", doctor.stdout)

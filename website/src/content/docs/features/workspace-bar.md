@@ -32,11 +32,11 @@ workspaceBar:
       accent: "#B3A6BC"
 ```
 
-The available items are `omniwm`, `apple-menu`, `app-menu`, `workspaces`, `scratchpads`, `stats` and `launcher`. The launcher opens the Applications mode of the command palette. To open a specific app first, set `launcherBundleID` alongside `leading`, `center` and `trailing`. If macOS cannot open the app, OmniWM falls back to the palette.
+The available items are `pomni`, `apple-menu`, `app-menu`, `workspaces`, `scratchpads`, `stats` and `launcher`. The launcher opens the Applications mode of the command palette. To open a specific app first, set `launcherBundleID` alongside `leading`, `center` and `trailing`. If macOS cannot open the app, Pomni falls back to the palette.
 
 Quote the colours in `layout.palette`. The bar uses `background`, `foreground` and `accent`. Explicit text and accent colours take precedence over the palette.
 
-Omit `layout` to restore the default bar with its OmniWM menu, workspaces and scratchpads. In this layout you can toggle **System Stats Button** in Settings.
+Omit `layout` to restore the default bar with its Pomni menu, workspaces and scratchpads. In this layout you can toggle **System Stats Button** in Settings.
 
 ## Clicking the bar
 
@@ -49,7 +49,7 @@ Omit `layout` to restore the default bar with its OmniWM menu, workspaces and sc
 
 ## System Stats
 
-Place `stats` in the bar layout to open a popup with CPU, memory, GPU, disk and uptime readings. The `Toggle System Stats` shortcut and `omniwmctl command toggle-system-stats` use the same popup.
+Place `stats` in the bar layout to open a popup with CPU, memory, GPU, disk and uptime readings. The `Toggle System Stats` shortcut and `pomnictl command toggle-system-stats` use the same popup.
 
 ## Notification badges
 
@@ -92,7 +92,7 @@ workspaceBar:
 
 Placement follows the usable display edge, avoiding a visible Dock. X/Y offsets still apply (positive X moves right; positive Y moves upward). **Reserve layout space** reserves the configured bar thickness at the selected edge, including layout-fullscreen windows; offsets do not change that reservation.
 
-Side bars stack upright labels and icons and scroll vertically when needed. **Bar Thickness** (`height` in `settings.yaml`) controls their width. Drag-and-drop follows the bar's horizontal or vertical order. Stats, hover previews, workspace rename panels, hidden-icon panels, and the fallback OmniWM menu open inward from the displayed bar or icon.
+Side bars stack upright labels and icons and scroll vertically when needed. **Bar Thickness** (`height` in `settings.yaml`) controls their width. Drag-and-drop follows the bar's horizontal or vertical order. Stats, hover previews, workspace rename panels, hidden-icon panels, and the fallback Pomni menu open inward from the displayed bar or icon.
 
 Notch modes, including **Fill Left of Notch**, are ignored at bottom/left/right without changing your saved preference. Existing visibility settings still apply; automatically hidden bars remain overlay-only.
 
@@ -132,7 +132,7 @@ monitorBarOverrides:
 ### Additional appearance controls
 
 - **Fill Left of Notch** — cover the menu-bar area to the left of the notch, or the left half of the menu bar on a display without a notch. The bar hides while macOS expands its menu overflow.
-- **Menu bar appearance** — a bar placed over the menu bar (**Overlapping Menu Bar** without **Full Width**, including **Fill Left of Notch**) draws dark while the menu bar is dark, even when OmniWM is light. What counts is where the bar ends up: on a notched display, **Move Below Menu Bar** places it below the menu bar, so it follows the OmniWM appearance there while the same settings draw dark on a display without a notch. Bars in other positions, and full-width bars that hide the menu bar, follow the OmniWM appearance.
+- **Menu bar appearance** — a bar placed over the menu bar (**Overlapping Menu Bar** without **Full Width**, including **Fill Left of Notch**) draws dark while the menu bar is dark, even when Pomni is light. What counts is where the bar ends up: on a notched display, **Move Below Menu Bar** places it below the menu bar, so it follows the Pomni appearance there while the same settings draw dark on a display without a notch. Bars in other positions, and full-width bars that hide the menu bar, follow the Pomni appearance.
 - **Inactive Icon Opacity** — adjust unfocused app icons from 0–100%.
 - **Transparent Background** — hide the bar material, tint, and border while keeping its contents interactive.
 - **Solid Black Background** — use an opaque black bar; it takes precedence over **Transparent Background** when both are enabled.
@@ -167,5 +167,5 @@ workspaceBar:
 `bundle-resource:` loads a named image packaged inside the selected app. The Settings picker discovers likely app-icon resources on demand; runtime-generated or downloaded Dock icons may not be available. Absolute paths are used as written, `~` expands to your home directory, and relative paths are resolved from the directory containing `settings.yaml`.
 
 :::note
-Overrides affect only the workspace bar. A valid override takes precedence over the app's standard icon; an unavailable or invalid image falls back to the standard icon, then the dashed placeholder when no app icon is available. OmniWM does not watch image files; use Replace to reload a file changed in place.
+Overrides affect only the workspace bar. A valid override takes precedence over the app's standard icon; an unavailable or invalid image falls back to the standard icon, then the dashed placeholder when no app icon is available. Pomni does not watch image files; use Replace to reload a file changed in place.
 :::

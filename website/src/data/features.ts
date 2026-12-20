@@ -36,7 +36,7 @@ export const features: Feature[] = [
     title: 'Command palette',
     kicker: 'Windows · menus · apps · files',
     blurb:
-      'Search windows, accessible menu items, clipboard history, OmniWM commands, applications, and files behind one hotkey. Browse apps and recent files, narrow files by type, or type to search. In Windows mode, Enter focuses; Shift+Enter summons the window right next to you.',
+      'Search windows, accessible menu items, clipboard history, Pomni commands, applications, and files behind one hotkey. Browse apps and recent files, narrow files by type, or type to search. In Windows mode, Enter focuses; Shift+Enter summons the window right next to you.',
     kbHref: '/features/command-palette/',
   },
   {
@@ -84,7 +84,7 @@ export const features: Feature[] = [
     title: 'Hidden Bar',
     kicker: 'Ice-style, built in',
     blurb:
-      'On macOS 27 or later, grant Full Disk Access and choose which menu-bar icons to hide. Right-click or Option-click the OmniWM icon to reveal them in a floating panel. Click an icon to use its menu, then the icons hide again automatically.',
+      'On macOS 27 or later, grant Full Disk Access and choose which menu-bar icons to hide. Right-click or Option-click the Pomni icon to reveal them in a floating panel. Click an icon to use its menu, then the icons hide again automatically.',
     kbHref: '/features/hidden-bar/',
   },
   {
@@ -92,7 +92,7 @@ export const features: Feature[] = [
     title: 'System stats',
     kicker: 'CPU · GPU · memory · disk',
     blurb:
-      'A gauge on the workspace bar opens a live readout — CPU, GPU, memory, and disk each with its own meter, plus uptime, chip, and display info in one glass popup. Drive it from the bar, a hotkey, or omniwmctl on the command line — all three toggle the same popup.',
+      'A gauge on the workspace bar opens a live readout — CPU, GPU, memory, and disk each with its own meter, plus uptime, chip, and display info in one glass popup. Drive it from the bar, a hotkey, or pomnictl on the command line — all three toggle the same popup.',
     kbHref: '/features/workspace-bar/#system-stats',
   },
   {
@@ -139,5 +139,5 @@ export const extraFeatures: ExtraFeature[] = [
   { name: 'App rules', detail: 'Route apps to workspaces, float them, size them', href: '/features/app-rules/' },
   { name: 'Native tabs', detail: 'macOS window tabs, fully managed' },
   { name: 'Native workspace bar', detail: 'Arrange menus, workspaces and stats in YAML', href: '/features/workspace-bar/' },
-  { name: 'IPC & CLI', detail: 'Control windows and workspaces with omniwmctl', href: '/reference/cli/overview/' },
+  { name: 'IPC & CLI', detail: 'Control windows and workspaces with pomnictl', href: '/reference/cli/overview/' },
 ];

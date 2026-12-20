@@ -13,19 +13,19 @@ the initial default whenever the matching app currently has no tracked windows. 
 workspace active when creation began. Automatic reevaluation preserves existing managed windows' workspaces, while
 readmission, structural replacements, and unique persisted restore matches preserve placement continuity.
 With **Restore Windows of Reopened Apps** on, that includes
-windows reopened by a relaunched app. While OmniWM keeps running, it can use the departure for two minutes after
-the app quits. A departure saved during that period can still restore after OmniWM restarts, including after a
+windows reopened by a relaunched app. While Pomni keeps running, it can use the departure for two minutes after
+the app quits. A departure saved during that period can still restore after Pomni restarts, including after a
 reboot.
 `rule apply` is the explicit path that may move existing managed windows.
-With `--assign-to-workspace-for-all-windows`, the workspace assignment applies to every new matching window. `omniwmctl query rules --format json` shows the option
+With `--assign-to-workspace-for-all-windows`, the workspace assignment applies to every new matching window. `pomnictl query rules --format json` shows the option
 as `assignToWorkspaceForAllWindows`.
 The JSON output also includes `passThrough` for rules with a saved shortcut list.
 Initial container primary span is a one-shot Niri admission hint and never resizes an existing container.
-A scratchpad destination doesn't have the no-tracked-windows limit: it applies to every matching window when OmniWM
+A scratchpad destination doesn't have the no-tracked-windows limit: it applies to every matching window when Pomni
 starts managing it.
 
 ```
-omniwmctl rule <action> [arguments...] [options...]
+pomnictl rule <action> [arguments...] [options...]
 ```
 
 ## Rule Options
@@ -46,7 +46,7 @@ omniwmctl rule <action> [arguments...] [options...]
 | `--min-height` | `<points>` | Minimum window height in points |
 | `--border-placement` | `<above\|below>` | Draw the focus border above or below matching windows, overriding the global setting |
 | `--exempt-from-inactive-dimming` | — | Keep matching windows at full brightness while Dim Inactive Windows is on |
-| `--scratchpad` | `<1-10>` | Add every matching window to this scratchpad slot when OmniWM starts managing it. Cannot be combined with `--assign-to-workspace` or `--layout tile` |
+| `--scratchpad` | `<1-10>` | Add every matching window to this scratchpad slot when Pomni starts managing it. Cannot be combined with `--assign-to-workspace` or `--layout tile` |
 
 When supplied, bundle IDs must match the pattern: `^[a-zA-Z0-9]+([.-][a-zA-Z0-9]+)*$`. Every rule needs
 at least one identifier — a bundle ID, app-name substring, or title (substring/regex). The bundle ID is
@@ -59,7 +59,7 @@ a scratchpad slot, an initial container primary span, or a minimum width or heig
 `--assign-to-workspace` and `--scratchpad` set the same thing, the rule's destination, so a rule sets at most
 one of them. Of the matching rules that set a destination, the most specific wins, and list order breaks ties. If
 the winning workspace destination is skipped, the window gets default placement, not a losing scratchpad
-destination. `omniwmctl query rules` shows each rule's scratchpad slot. See
+destination. `pomnictl query rules` shows each rule's scratchpad slot. See
 [App Rules](/features/app-rules/#rule-destination) for the full behavior.
 
 ## Structural Admission
@@ -74,7 +74,7 @@ need a precise inclusion rule: an ordinary app/window identifier, both `--ax-rol
 shape, but only a user-authored rule can opt them in. A broad bundle/title rule or `--layout auto` does not cross
 either precise inclusion gate.
 
-`initialContainerPrimarySpan` is stored and returned over IPC as a proportion. `omniwmctl query rules` renders
+`initialContainerPrimarySpan` is stored and returned over IPC as a proportion. `pomnictl query rules` renders
 it as a percentage in human-readable table or text output. It applies only when a matching resizable window
 creates or claims a new Niri container, and the user can resize that container afterward.
 
@@ -87,7 +87,7 @@ the stored `initialContainerPrimarySpan` proportion.
 **Add a rule:**
 
 ```bash
-omniwmctl rule add [options...]
+pomnictl rule add [options...]
 ```
 
 Supply `--bundle-id` and/or at least one matcher (`--app-name-substring`, `--title-substring`, `--title-regex`).
@@ -97,7 +97,7 @@ Already managed windows stay in place.
 **Replace a rule:**
 
 ```bash
-omniwmctl rule replace <rule-id> [options...]
+pomnictl rule replace <rule-id> [options...]
 ```
 
 Replaces a rule in-place by its UUID (same identifier requirement as `add`). The rule ID is preserved. Already managed windows are not moved until rules are explicitly applied.
@@ -105,7 +105,7 @@ Replaces a rule in-place by its UUID (same identifier requirement as `add`). The
 **Remove a rule:**
 
 ```bash
-omniwmctl rule remove <rule-id>
+pomnictl rule remove <rule-id>
 ```
 
 Removes a rule by its UUID.
@@ -113,7 +113,7 @@ Removes a rule by its UUID.
 **Move a rule:**
 
 ```bash
-omniwmctl rule move <rule-id> <position>
+pomnictl rule move <rule-id> <position>
 ```
 
 Moves a rule to a new one-based position in the rule list. For each setting, the most specific matching rule that sets it wins; list order only breaks ties in specificity. See [App Rules](/features/app-rules/) for matching behavior.
@@ -121,7 +121,7 @@ Moves a rule to a new one-based position in the rule list. For each setting, the
 **Apply rules:**
 
 ```bash
-omniwmctl rule apply [--focused | --window <opaque-id> | --pid <pid>]
+pomnictl rule apply [--focused | --window <opaque-id> | --pid <pid>]
 ```
 
 Re-evaluates the current rule set against the target. Defaults to `--focused` if no target is specified. This is
@@ -133,7 +133,7 @@ its slot for that workspace.
 A manual Tile/Float override still wins over the rule's layout. When it suppresses a conflicting layout,
 `rule apply` succeeds and names the window and the winning override in text and table output.
 JSON and NDJSON include these diagnostics in `result.payload.suppressedLayouts`.
-`omniwmctl query windows` shows the override as `manualOverride`; `omniwmctl window toggle-floating <opaque-id>`
+`pomnictl query windows` shows the override as `manualOverride`; `pomnictl window toggle-floating <opaque-id>`
 removes it, and the window takes its layout from the rules again. Two cases around scratchpad membership are
 exceptions: joining a scratchpad slot floats the window and turns a `forceTile` override into `forceFloat`, and when
 a workspace destination wins, a scratchpad member's override is cleared during release before the rules are
@@ -149,32 +149,32 @@ re-evaluated.
 
 ```bash
 # Float all Finder windows
-omniwmctl rule add --bundle-id com.apple.finder --layout float
+pomnictl rule add --bundle-id com.apple.finder --layout float
 
 # Tile Safari's first newly admitted window on workspace 2 when Safari has no tracked windows
-omniwmctl rule add --bundle-id com.apple.Safari --layout tile --assign-to-workspace 2
+pomnictl rule add --bundle-id com.apple.Safari --layout tile --assign-to-workspace 2
 
 # Route every new VS Code window to workspace 32
-omniwmctl rule add --bundle-id com.microsoft.VSCode --assign-to-workspace 32 --assign-to-workspace-for-all-windows
+pomnictl rule add --bundle-id com.microsoft.VSCode --assign-to-workspace 32 --assign-to-workspace-for-all-windows
 
 # Start new Kitty containers at 50% of the primary axis in Niri
-omniwmctl rule add --bundle-id net.kovidgoyal.kitty --initial-container-primary-span 0.5
+pomnictl rule add --bundle-id net.kovidgoyal.kitty --initial-container-primary-span 0.5
 
 # Add every new TextEdit window to scratchpad 2
-omniwmctl rule add --bundle-id com.apple.TextEdit --scratchpad 2
+pomnictl rule add --bundle-id com.apple.TextEdit --scratchpad 2
 
 # Float windows with "Preferences" in the title
-omniwmctl rule add --bundle-id com.apple.Safari --title-substring Preferences --layout float
+pomnictl rule add --bundle-id com.apple.Safari --title-substring Preferences --layout float
 
 # Float an app that has no runtime bundle ID, matched by app name
-omniwmctl rule add --app-name-substring VMD --layout float
+pomnictl rule add --app-name-substring VMD --layout float
 
 # Opt a parentless, high-level standard root into ownership and float it
-omniwmctl rule add --bundle-id com.example.overlay --ax-role AXWindow --ax-subrole AXStandardWindow --layout float
+pomnictl rule add --bundle-id com.example.overlay --ax-role AXWindow --ax-subrole AXStandardWindow --layout float
 
 # Remove a rule
-omniwmctl rule remove 550e8400-e29b-41d4-a716-446655440000
+pomnictl rule remove 550e8400-e29b-41d4-a716-446655440000
 
 # Explicitly reapply rules to all windows of a specific app
-omniwmctl rule apply --pid 12345
+pomnictl rule apply --pid 12345
 ```

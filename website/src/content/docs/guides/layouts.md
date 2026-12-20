@@ -1,13 +1,13 @@
 ---
 title: Layout Modes
-description: OmniWM's Niri scrolling and Dwindle BSP layout engines, floating windows, and the two fullscreen modes.
+description: Pomni's Niri scrolling and Dwindle BSP layout engines, floating windows, and the two fullscreen modes.
 sidebar:
   order: 3
 ---
 
 ## Two engines, chosen per workspace
 
-OmniWM offers two layout engines, and each workspace picks its own. Switch the active workspace's layout with `Toggle Workspace Layout` (`Option + Shift + L` by default) or configure layouts per workspace in the GUI settings.
+Pomni offers two layout engines, and each workspace picks its own. Switch the active workspace's layout with `Toggle Workspace Layout` (`Option + Shift + L` by default) or configure layouts per workspace in the GUI settings.
 
 ## Niri (orientation-aware scrolling containers)
 
@@ -43,9 +43,9 @@ Windows can also float above the tiled layout in either engine:
 
 A floating window stays above a Niri tile when keyboard focus scrolls the tile underneath it. The tiled window can still receive keyboard input.
 
-## Fullscreen: OmniWM vs native
+## Fullscreen: Pomni vs native
 
-- **`Toggle OmniWM Fullscreen`** (`Option + Return`) is OmniWM's own fullscreen: the focused window fills the monitor while staying on its workspace, under OmniWM's management. Press it again to drop back into the layout. In Dwindle, a tiled window that opens on or moves to that workspace ends fullscreen first, so it splits the normal tile instead of covering the fullscreen window.
+- **`Toggle Pomni Fullscreen`** (`Option + Return`) is Pomni's own fullscreen: the focused window fills the monitor while staying on its workspace, under Pomni's management. Press it again to drop back into the layout. In Dwindle, a tiled window that opens on or moves to that workspace ends fullscreen first, so it splits the normal tile instead of covering the fullscreen window.
 - **`Toggle Native Fullscreen`** (unassigned by default) uses macOS's built-in fullscreen, which moves the window into its own native fullscreen Space outside the tiled layout.
 
 :::tip

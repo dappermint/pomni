@@ -21,7 +21,7 @@ CONFIG_FIELDS = (
     "override_exclusive_zone hide_on_focus_loss"
 )
 LayerShellConfig = namedtuple("LayerShellConfig", CONFIG_FIELDS)
-HELPER_PATH = pathlib.Path(__file__).resolve().parents[2] / "Sources/OmniWM/Resources/kitty-quake-control.py"
+HELPER_PATH = pathlib.Path(__file__).resolve().parents[2] / "Sources/Pomni/Resources/kitty-quake-control.py"
 
 
 class NativeError(Exception):
@@ -123,7 +123,7 @@ class NativeKitty:
 
     def load(self):
         with patch.dict(sys.modules, self.modules()):
-            spec = importlib.util.spec_from_file_location("omniwm_kitty_control", HELPER_PATH)
+            spec = importlib.util.spec_from_file_location("pomni_kitty_control", HELPER_PATH)
             module = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(module)
             return module
@@ -207,7 +207,7 @@ class KittyQuakeControlTests(unittest.TestCase):
         self.assertEqual(self.invoke(request(auto_hide=True, opacity=0.5)), {"opacityNeedsRestart": False})
         self.assertEqual(self.native.events, [("visibility", 9, False, False)])
         self.assertFalse(self.native.visibility[9])
-        self.assertFalse(hasattr(self.native.boss, "_omniwm_quake_settings"))
+        self.assertFalse(hasattr(self.native.boss, "_pomni_quake_settings"))
 
     def test_hidden_toggle_refreshes_using_native_scale_after_show(self):
         self.native.metrics[9].update(xscale=1.0, yscale=1.0)
@@ -230,7 +230,7 @@ class KittyQuakeControlTests(unittest.TestCase):
         self.assertEqual(changed["focus_policy"], 2)
         self.assertEqual(self.native.opacity[9], 0.6)
         self.assertFalse(any(event[0] == "visibility" for event in self.native.events))
-        self.assertNotIn("placement", self.native.boss._omniwm_quake_settings[9])
+        self.assertNotIn("placement", self.native.boss._pomni_quake_settings[9])
         self.assertEqual([event[0] for event in self.native.events], ["opacity", "config"])
 
     def test_deduplicates_native_config_and_float32_opacity(self):
@@ -251,13 +251,13 @@ class KittyQuakeControlTests(unittest.TestCase):
         self.assertEqual(self.native.outer_rectangle(value), (640, 111, 960, 361))
         self.assertTrue(self.native.configs[9]["hide_on_focus_loss"])
         self.assertEqual(self.native.opacity[9], 0.6)
-        self.assertEqual(self.native.boss._omniwm_quake_settings[9]["placement"]["position"], "right")
+        self.assertEqual(self.native.boss._pomni_quake_settings[9]["placement"]["position"], "right")
 
     def test_new_native_instance_has_no_acknowledged_overrides(self):
         self.invoke(request(auto_hide=True, opacity=0.5))
         self.setUp()
         self.invoke(request(position=None))
-        state = self.native.boss._omniwm_quake_settings[9]
+        state = self.native.boss._pomni_quake_settings[9]
         self.assertNotIn("placement", state)
         self.assertNotIn("autoHide", state)
         self.assertNotIn("opacity", state)
@@ -268,7 +268,7 @@ class KittyQuakeControlTests(unittest.TestCase):
         value.pop("barBottom")
         self.assertEqual(self.invoke(value), {"opacityNeedsRestart": False})
         self.assertEqual(self.native.configs[9]["requested_top_margin"], 8)
-        self.assertNotIn("placement", self.native.boss._omniwm_quake_settings[9])
+        self.assertNotIn("placement", self.native.boss._pomni_quake_settings[9])
         self.assertTrue(self.native.visibility[9])
 
     def test_native_mode_preserves_original_margin_without_accumulation(self):
@@ -306,7 +306,7 @@ class KittyQuakeControlTests(unittest.TestCase):
         with self.assertRaises(NativeError):
             self.invoke(request(auto_hide=True))
         self.assertFalse(self.native.visibility[9])
-        self.assertFalse(hasattr(self.native.boss, "_omniwm_quake_settings"))
+        self.assertFalse(hasattr(self.native.boss, "_pomni_quake_settings"))
         self.assertFalse(any(event[0] == "visibility" and event[2] for event in self.native.events))
 
     def test_rejected_final_refresh_hides_panel_and_reports_error(self):
@@ -333,7 +333,7 @@ class KittyQuakeControlTests(unittest.TestCase):
                 result = self.invoke(request(operation="apply", position=None, opacity=value))
                 self.assertEqual(result, {"opacityNeedsRestart": False})
                 self.assertEqual(self.native.effective_opacity(9), float32(value))
-                self.assertEqual(self.native.boss._omniwm_quake_settings[9]["opacity"], value)
+                self.assertEqual(self.native.boss._pomni_quake_settings[9]["opacity"], value)
                 self.assertEqual([event[0] for event in self.native.events], ["opacity", "config"])
                 self.assertEqual(self.native.events[1][3], float32(value))
                 self.assertTrue(self.native.visibility[9])
@@ -346,21 +346,21 @@ class KittyQuakeControlTests(unittest.TestCase):
         self.assertTrue(self.native.configs[9]["hide_on_focus_loss"])
         self.assertTrue(self.native.visibility[9])
         self.assertEqual(self.native.effective_opacity(9), 1)
-        self.assertNotIn("opacity", self.native.boss._omniwm_quake_settings[9])
-        self.assertTrue(self.native.boss._omniwm_quake_settings[9]["autoHide"])
+        self.assertNotIn("opacity", self.native.boss._pomni_quake_settings[9])
+        self.assertTrue(self.native.boss._pomni_quake_settings[9]["autoHide"])
 
     def test_os_forced_opacity_keeps_the_previous_acknowledged_value(self):
         self.invoke(request(operation="apply", position=None, opacity=0.6))
         self.native.os_forces_opaque[9] = True
         result = self.invoke(request(operation="apply", position=None, opacity=0.3))
         self.assertEqual(result, {"opacityNeedsRestart": True})
-        self.assertEqual(self.native.boss._omniwm_quake_settings[9]["opacity"], 0.6)
+        self.assertEqual(self.native.boss._pomni_quake_settings[9]["opacity"], 0.6)
 
     def test_rejected_native_opacity_is_an_error_without_acknowledgement(self):
         self.native.reject_opacity = True
         with self.assertRaises(NativeError):
             self.invoke(request(operation="apply", position=None, opacity=0.5))
-        state = getattr(self.native.boss, "_omniwm_quake_settings", {}).get(9, {})
+        state = getattr(self.native.boss, "_pomni_quake_settings", {}).get(9, {})
         self.assertNotIn("opacity", state)
         self.assertFalse(any(event[0] == "config" for event in self.native.events))
 

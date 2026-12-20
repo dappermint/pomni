@@ -1,4 +1,4 @@
-# Configure OmniWM
+# Configure Pomni
 
 The app reads YAML. You can write it by hand, generate it from Nix or keep Nix defaults and make local changes in Settings. All three routes use the same [settings reference](../website/src/content/docs/config/settings-reference.md).
 
@@ -10,10 +10,10 @@ On Apple Silicon with Xcode, Nix flakes and [Swiftly](https://www.swift.org/inst
 swiftly install
 nix run .#package
 example=$(nix build .#example-settings --no-link --print-out-paths)
-"dist/OmniWM Dev.app/Contents/MacOS/OmniWM" --check-config "$example"
+"dist/Pomni Dev.app/Contents/MacOS/Pomni" --check-config "$example"
 ```
 
-The package command uses the host Xcode toolchain and leaves a signed development bundle in `dist`. It does not install or open the app. Without a local **OmniWM Dev** certificate, the bundle is signed ad hoc. See the [contributor guide](../CONTRIBUTING.md#optional-signing-certificate) for a persistent identity.
+The package command uses the host Xcode toolchain and leaves a signed development bundle in `dist`. It does not install or open the app. Without a local **Pomni Dev** certificate, the bundle is signed ad hoc. See the [contributor guide](../CONTRIBUTING.md#optional-signing-certificate) for a persistent identity.
 
 Pass a file to `--check-config` to validate it without starting the window manager. The command also reads a sibling `defaults.yaml` if present. To check the app's usual settings file, omit the path. An invalid configuration produces a diagnostic and a non-zero exit status.
 
@@ -21,8 +21,8 @@ Pass a file to `--check-config` to validate it without starting the window manag
 
 | Build | Configuration directory |
 | --- | --- |
-| OmniWM | `~/.config/omniwm` |
-| OmniWM Dev | `~/.config/omniwm-dev` |
+| Pomni | `~/.config/pomni` |
+| Pomni Dev | `~/.config/pomni-dev` |
 
 An absolute `XDG_CONFIG_HOME` replaces `~/.config`. Quit the other window manager before launching either build.
 
@@ -43,18 +43,18 @@ workspaceBar:
       accent: "#B3A6BC"
 ```
 
-The native bar accepts `omniwm`, `apple-menu`, `app-menu`, `workspaces`, `scratchpads`, `stats` and `launcher`. Include at least one item and use each at most once. Omit `layout` for the built-in arrangement. The stats button opens a popup. The launcher opens the Applications palette, or tries to open the app named by `layout.launcherBundleID` first. Quote hex colours so YAML treats them as strings. See [Workspace Bar](../website/src/content/docs/features/workspace-bar.md) for display and appearance options.
+The native bar accepts `pomni`, `apple-menu`, `app-menu`, `workspaces`, `scratchpads`, `stats` and `launcher`. Include at least one item and use each at most once. Omit `layout` for the built-in arrangement. The stats button opens a popup. The launcher opens the Applications palette, or tries to open the app named by `layout.launcherBundleID` first. Quote hex colours so YAML treats them as strings. See [Workspace Bar](../website/src/content/docs/features/workspace-bar.md) for display and appearance options.
 
 ## Use Home Manager
 
-Add this checkout as a flake input named `omniwm` and pass `inputs` to your Home Manager modules. The module configures the app separately from installation. The option name keeps it distinct from Home Manager's upstream OmniWM module.
+Set `inputs.pomni.url = "github:dappermint/pomni/pomni";` in your flake and pass `inputs` to your Home Manager modules. The module configures the app separately from installation.
 
 ```nix
 { inputs, ... }:
 {
-  imports = [ inputs.omniwm.homeManagerModules.default ];
+  imports = [ inputs.pomni.homeManagerModules.default ];
 
-  programs.omniwmFork = {
+  programs.pomni = {
     enable = true;
     dev = true;
     editable = true;
@@ -81,4 +81,4 @@ Use `dev = false` (the default) for the normal build. You can also put the setti
 
 The app reads built-in settings, then `defaults.yaml`, then `settings.yaml`. Mappings merge by key. A list replaces the whole earlier list. Remove a local key to follow the Nix value again. Set a field to `null` to use its built-in default even when Nix supplies a value.
 
-Settings edits rewrite the local document atomically and may change comments, formatting and key order. The app watches both files. If a change fails validation, the last valid settings stay active until you fix the problem and save again. Automatic update checks are off by default because the update service points at upstream releases.
+Settings edits rewrite the local document atomically and may change comments, formatting and key order. The app watches both files. If a change fails validation, the last valid settings stay active until you fix the problem and save again. Automatic checks for Pomni releases are off by default.

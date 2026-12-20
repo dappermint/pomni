@@ -1,11 +1,11 @@
 ---
 title: Subscriptions & Events
-description: Subscribe to real-time OmniWM state changes and run a command per event with watch.
+description: Subscribe to real-time Pomni state changes and run a command per event with watch.
 sidebar:
   order: 6
 ---
 
-Subscribe to real-time state change events from OmniWM.
+Subscribe to real-time state change events from Pomni.
 
 ## Delivery Pipeline
 
@@ -35,8 +35,8 @@ core window relayout is not consumer-gated.
 Stream the subscribe response and subsequent events to stdout as JSON.
 
 ```
-omniwmctl subscribe <channels> [--no-send-initial] [--reconnect] [--format json|ndjson]
-omniwmctl subscribe --all [--no-send-initial] [--reconnect] [--format json|ndjson]
+pomnictl subscribe <channels> [--no-send-initial] [--reconnect] [--format json|ndjson]
+pomnictl subscribe --all [--no-send-initial] [--reconnect] [--format json|ndjson]
 ```
 
 Channels are specified as a comma-separated list or with `--all` for all channels.
@@ -45,31 +45,31 @@ Channels are specified as a comma-separated list or with `--all` for all channel
 |------|-------------|
 | `--all` | Subscribe to all channels |
 | `--no-send-initial` | Skip sending initial state snapshot |
-| `--reconnect` | Reconnect and resubscribe after the connection to OmniWM is lost (see below) |
+| `--reconnect` | Reconnect and resubscribe after the connection to Pomni is lost (see below) |
 | `--format json\|ndjson` | `json` (default) pretty-prints every envelope; `ndjson` writes one compact envelope per line. `table`, `tsv`, and `text` are rejected for subscriptions |
 
-Stdout begins with a single `IPCResponse` envelope with `kind: "subscribe"` and `status: "subscribed"`. After that, OmniWM emits a best-effort initial state snapshot for each subscribed channel unless `--no-send-initial` is used, followed by live `IPCEventEnvelope` updates as they occur. With `--format ndjson` every envelope, including the first response, is exactly one line, which is the shape `watch --exec` children already receive.
+Stdout begins with a single `IPCResponse` envelope with `kind: "subscribe"` and `status: "subscribed"`. After that, Pomni emits a best-effort initial state snapshot for each subscribed channel unless `--no-send-initial` is used, followed by live `IPCEventEnvelope` updates as they occur. With `--format ndjson` every envelope, including the first response, is exactly one line, which is the shape `watch --exec` children already receive.
 
-When OmniWM closes the connection, for example because it quit or relaunched, `subscribe` exits with code 2 (`transportFailure`), the same as `watch`.
+When Pomni closes the connection, for example because it quit or relaunched, `subscribe` exits with code 2 (`transportFailure`), the same as `watch`.
 
 ### Reconnecting
 
-With `--reconnect`, `subscribe` and `watch` survive an OmniWM relaunch. After the first successful subscribe handshake, a lost connection is reported on stderr and the client retries with a delay that starts at 0.5 s and doubles up to 5 s until OmniWM accepts the connection again. Every resubscribe requests initial snapshots, even with `--no-send-initial`, so the client catches up on the state it missed; the resynchronization is marked by `omniwmctl: reconnected` on stderr. Only the first handshake response is printed. A handshake that OmniWM rejects (for example `unauthorized` or `protocol_mismatch`) ends the stream with exit code 1, a failed initial connection exits 2 without retrying, and one-shot commands never retry.
+With `--reconnect`, `subscribe` and `watch` survive an Pomni relaunch. After the first successful subscribe handshake, a lost connection is reported on stderr and the client retries with a delay that starts at 0.5 s and doubles up to 5 s until Pomni accepts the connection again. Every resubscribe requests initial snapshots, even with `--no-send-initial`, so the client catches up on the state it missed; the resynchronization is marked by `pomnictl: reconnected` on stderr. Only the first handshake response is printed. A handshake that Pomni rejects (for example `unauthorized` or `protocol_mismatch`) ends the stream with exit code 1, a failed initial connection exits 2 without retrying, and one-shot commands never retry.
 
 **Examples:**
 
 ```bash
 # Watch focus changes
-omniwmctl subscribe focus
+pomnictl subscribe focus
 
-# Keep streaming across OmniWM relaunches, one JSON line per event
-omniwmctl subscribe --all --reconnect --format ndjson
+# Keep streaming across Pomni relaunches, one JSON line per event
+pomnictl subscribe --all --reconnect --format ndjson
 
 # Watch all events
-omniwmctl subscribe --all
+pomnictl subscribe --all
 
 # Watch workspace and window changes without initial state
-omniwmctl subscribe active-workspace,windows-changed --no-send-initial
+pomnictl subscribe active-workspace,windows-changed --no-send-initial
 ```
 
 ## watch
@@ -77,8 +77,8 @@ omniwmctl subscribe active-workspace,windows-changed --no-send-initial
 Subscribe to events and execute a command for each event received. The event data is passed to the child process on stdin.
 
 ```
-omniwmctl watch <channels> [--no-send-initial] [--reconnect] --exec <command> [args...]
-omniwmctl watch --all [--no-send-initial] [--reconnect] --exec <command> [args...]
+pomnictl watch <channels> [--no-send-initial] [--reconnect] --exec <command> [args...]
+pomnictl watch --all [--no-send-initial] [--reconnect] --exec <command> [args...]
 ```
 
 The `--exec` flag is required and marks the boundary between watch flags and the child command. Everything after `--exec` is the child command and its arguments.
@@ -89,34 +89,34 @@ The `--exec` flag is required and marks the boundary between watch flags and the
 
 | Variable | Description |
 |----------|-------------|
-| `OMNIWM_EVENT_CHANNEL` | Subscription channel name (e.g., `focus`) |
-| `OMNIWM_EVENT_KIND` | Event result kind |
-| `OMNIWM_EVENT_ID` | Event ID |
+| `POMNI_EVENT_CHANNEL` | Subscription channel name (e.g., `focus`) |
+| `POMNI_EVENT_KIND` | Event result kind |
+| `POMNI_EVENT_ID` | Event ID |
 
 The child process inherits the parent's stdout, stderr, and environment. Bare executable names are resolved through `PATH`; use an absolute executable path when you want a fixed command target. The event JSON is written to the child's stdin.
 
-If you persist event streams, prefer a per-user directory such as `~/Library/Logs/OmniWM/` and restrictive permissions such as `umask 077`.
+If you persist event streams, prefer a per-user directory such as `~/Library/Logs/Pomni/` and restrictive permissions such as `umask 077`.
 
 **Examples:**
 
 ```bash
 # Log focus changes to a file
-mkdir -p ~/Library/Logs/OmniWM
-umask 077 && omniwmctl watch focus --exec tee -a ~/Library/Logs/OmniWM/focus.ndjson
+mkdir -p ~/Library/Logs/Pomni
+umask 077 && pomnictl watch focus --exec tee -a ~/Library/Logs/Pomni/focus.ndjson
 
 # Run a program on workspace changes
-omniwmctl watch active-workspace --exec /path/to/workspace-handler
+pomnictl watch active-workspace --exec /path/to/workspace-handler
 
 # Process all events with jq
-omniwmctl watch --all --exec jq '.result'
+pomnictl watch --all --exec jq '.result'
 
 # Inspect workspace-bar changes and reconnect after a restart
-omniwmctl watch workspace-bar --reconnect --exec jq '.result.payload.monitors'
+pomnictl watch workspace-bar --reconnect --exec jq '.result.payload.monitors'
 ```
 
 ### Badging workspaces from events
 
-Use `omniwmctl watch workspace-bar --exec /path/to/your-program` to receive workspace-bar updates.
+Use `pomnictl watch workspace-bar --exec /path/to/your-program` to receive workspace-bar updates.
 Your program can read each workspace's window titles from the event on stdin and choose a label.
-Apply it with `omniwmctl workspace rename <rawName> <label>`, using the workspace's `rawName` from the event, because a label changes its display name; an empty label restores the raw ID.
+Apply it with `pomnictl workspace rename <rawName> <label>`, using the workspace's `rawName` from the event, because a label changes its display name; an empty label restores the raw ID.
 Only rename when the label changes, since renaming also publishes a workspace-bar update.

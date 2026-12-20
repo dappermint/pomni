@@ -12,14 +12,14 @@ import zipfile
 
 
 SOURCE = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("omniwm_release", SOURCE / "Scripts/omniwm_release.py")
+SPEC = importlib.util.spec_from_file_location("pomni_release", SOURCE / "Scripts/pomni_release.py")
 RELEASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RELEASE)
 
 
 class ReleaseConfigTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="omniwm-release-config-test-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="pomni-release-config-test-")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.version = "0.7.4"
@@ -36,21 +36,21 @@ class ReleaseConfigTests(unittest.TestCase):
         ):
             with self.subTest(case=label), patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}, clear=True):
                 if value is not None:
-                    os.environ["OMNIWM_RELEASE_MAIN_REPO"] = value
-                with self.assertRaisesRegex(RELEASE.ReleaseError, "OMNIWM_RELEASE_MAIN_REPO"):
+                    os.environ["POMNI_RELEASE_MAIN_REPO"] = value
+                with self.assertRaisesRegex(RELEASE.ReleaseError, "POMNI_RELEASE_MAIN_REPO"):
                     RELEASE.Config.from_environment()
 
     def test_config_accepts_explicit_ci_git_checkout(self):
         subprocess.run(["git", "init", self.root], check=True, capture_output=True)
-        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "OMNIWM_RELEASE_MAIN_REPO": str(self.root)}, clear=True):
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "POMNI_RELEASE_MAIN_REPO": str(self.root)}, clear=True):
             self.assertEqual(RELEASE.Config.from_environment().main_repo, self.root)
 
     def test_cli_reports_missing_ci_checkout_without_traceback(self):
         with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}, clear=True), patch.object(
-            RELEASE.sys, "argv", ["omniwm_release.py", "status", self.version]
+            RELEASE.sys, "argv", ["pomni_release.py", "status", self.version]
         ), patch.object(RELEASE.sys, "stderr") as stderr:
             self.assertEqual(RELEASE.main(), 1)
-        self.assertIn("OMNIWM_RELEASE_MAIN_REPO", "".join(call.args[0] for call in stderr.write.call_args_list))
+        self.assertIn("POMNI_RELEASE_MAIN_REPO", "".join(call.args[0] for call in stderr.write.call_args_list))
 
     def test_config_keeps_local_default_checkout(self):
         with patch.dict(os.environ, {}, clear=True):
@@ -58,7 +58,7 @@ class ReleaseConfigTests(unittest.TestCase):
 
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
-        self.temporary = tempfile.TemporaryDirectory(prefix="omniwm-release-test-")
+        self.temporary = tempfile.TemporaryDirectory(prefix="pomni-release-test-")
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name)
         self.version = "0.7.4"
@@ -73,7 +73,7 @@ class ReleaseTests(unittest.TestCase):
         self.commands = []
         self.runner = Mock()
         self.runner.run.side_effect = self.run_command
-        self.manager = RELEASE.ReleaseManager(RELEASE.Config(self.root, "OmniNull/OmniWM"), self.runner)
+        self.manager = RELEASE.ReleaseManager(RELEASE.Config(self.root, "dappermint/pomni"), self.runner)
         self.manager.git = Mock(side_effect=self.git)
         self.manager.fetch = Mock()
         self.manager.verify_destinations = Mock()
@@ -100,12 +100,12 @@ class ReleaseTests(unittest.TestCase):
                     zipped.write(path, path.relative_to(self.framework.parent))
         self.zip_sha = RELEASE.sha256_file(self.paths["ghostty"])
         (scripts / "dev-tools.env").write_text(
-            f"OMNIWM_GHOSTTY_DOWNLOAD_URL={self.manager.ghostty_release_url(self.version)}\n"
-            f"OMNIWM_GHOSTTY_ZIP_SHA256={self.zip_sha}\n"
+            f"POMNI_GHOSTTY_DOWNLOAD_URL={self.manager.ghostty_release_url(self.version)}\n"
+            f"POMNI_GHOSTTY_ZIP_SHA256={self.zip_sha}\n"
         )
         (scripts / "build-metadata.env").write_text(
-            "OMNIWM_GHOSTTY_ARCHIVE_RELATIVE_PATH=Frameworks/GhosttyKit.xcframework/macos-arm64/libghostty-internal.a\n"
-            f"OMNIWM_GHOSTTY_ARCHIVE_SHA256={RELEASE.sha256_file(archive)}\n"
+            "POMNI_GHOSTTY_ARCHIVE_RELATIVE_PATH=Frameworks/GhosttyKit.xcframework/macos-arm64/libghostty-internal.a\n"
+            f"POMNI_GHOSTTY_ARCHIVE_SHA256={RELEASE.sha256_file(archive)}\n"
         )
         self.paths["app"].write_bytes(b"signed app fixture")
         self.paths["notes"].write_text("release notes\n")
@@ -124,7 +124,7 @@ class ReleaseTests(unittest.TestCase):
             "signing_identity": RELEASE.SIGNING_IDENTITY,
             "notarize_profile": RELEASE.NOTARIZE_PROFILE,
             "notarization": {"status": "verified", "stapled": True},
-            "destinations": {"main_remote": "https://github.com/OmniNull/OmniWM.git", "github_repo": "OmniNull/OmniWM"},
+            "destinations": {"main_remote": "https://github.com/dappermint/pomni.git", "github_repo": "dappermint/pomni"},
             "assets": {
                 name: {"path": str(self.paths[name]), "sha256": RELEASE.sha256_file(self.paths[name])}
                 for name in ("app", "ghostty")
@@ -166,9 +166,9 @@ class ReleaseTests(unittest.TestCase):
         elif command[:3] == ["gh", "release", "create"]:
             self.release = {
                 "tagName": self.manifest["tag"],
-                "name": f"OmniWM v{self.version}",
+                "name": f"Pomni v{self.version}",
                 "body": self.paths["notes"].read_text(),
-                "url": f"https://github.com/OmniNull/OmniWM/releases/tag/{self.manifest['tag']}",
+                "url": f"https://github.com/dappermint/pomni/releases/tag/{self.manifest['tag']}",
                 "isDraft": False,
                 "isPrerelease": False,
                 "assets": [{"name": self.paths[name].name} for name in ("app", "ghostty")],
@@ -210,10 +210,10 @@ class ReleaseTests(unittest.TestCase):
         with patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
             self.manager.install_ghostty_build(self.version, directory)
         pins = self.manager.ghostty_pins()
-        self.assertEqual(pins["OMNIWM_GHOSTTY_SOURCE_COMMIT"], "c" * 40)
-        self.assertEqual(pins["OMNIWM_GHOSTTY_ZIG_VERSION"], "0.16.0")
-        self.assertEqual(pins["OMNIWM_GHOSTTY_ZIP_SHA256"], self.zip_sha)
-        self.assertEqual(pins["OMNIWM_GHOSTTY_DOWNLOAD_URL"], self.manager.ghostty_release_url(self.version))
+        self.assertEqual(pins["POMNI_GHOSTTY_SOURCE_COMMIT"], "c" * 40)
+        self.assertEqual(pins["POMNI_GHOSTTY_ZIG_VERSION"], "0.16.0")
+        self.assertEqual(pins["POMNI_GHOSTTY_ZIP_SHA256"], self.zip_sha)
+        self.assertEqual(pins["POMNI_GHOSTTY_DOWNLOAD_URL"], self.manager.ghostty_release_url(self.version))
         self.assertEqual((self.framework / "macos-arm64/libghostty-internal.a").read_bytes(), b"library")
         self.assertFalse(any(command[0] == "curl" for command in self.commands))
 
@@ -241,11 +241,11 @@ class ReleaseTests(unittest.TestCase):
     def test_github_write_access_accepts_reported_push_permission(self):
         self.runner.run.side_effect = None
         self.runner.run.return_value = subprocess.CompletedProcess([], 0, "true\n", "")
-        self.assertTrue(self.manager.github_write_access("OmniNull/OmniWM")["ok"])
+        self.assertTrue(self.manager.github_write_access("dappermint/pomni")["ok"])
         self.assertEqual(self.runner.run.call_count, 1)
 
     def test_github_write_access_probes_token_permissions_without_pushing(self):
-        self.manager.remote_url = Mock(return_value="https://github.com/OmniNull/OmniWM.git")
+        self.manager.remote_url = Mock(return_value="https://github.com/dappermint/pomni.git")
         for actions, permission in (("false", "unknown"), ("true", "false")):
             for code, detail in ((0, "Everything up-to-date"), (128, "Write access to repository not granted")):
                 with self.subTest(permission=permission, code=code), patch.dict(os.environ, {"GITHUB_ACTIONS": actions}):
@@ -254,7 +254,7 @@ class ReleaseTests(unittest.TestCase):
                         subprocess.CompletedProcess([], 0, permission + "\n", ""),
                         subprocess.CompletedProcess([], code, "", detail),
                     ]
-                    access = self.manager.github_write_access("OmniNull/OmniWM")
+                    access = self.manager.github_write_access("dappermint/pomni")
                     self.assertEqual(access["ok"], code == 0)
                     self.assertIn(detail, access["detail"])
                     if code != 0:
@@ -273,7 +273,7 @@ class ReleaseTests(unittest.TestCase):
                 self.runner.run.side_effect = None
                 self.runner.run.return_value = subprocess.CompletedProcess([], 0, output, "")
                 with self.assertRaisesRegex(RELEASE.ReleaseError, "does not match"):
-                    self.manager.github_write_access("OmniNull/OmniWM")
+                    self.manager.github_write_access("dappermint/pomni")
                 self.assertEqual(self.runner.run.call_count, 1)
 
     def test_github_write_access_rejects_user_denial_and_api_errors(self):
@@ -289,12 +289,12 @@ class ReleaseTests(unittest.TestCase):
                 self.runner.run.reset_mock()
                 self.runner.run.side_effect = None
                 self.runner.run.return_value = subprocess.CompletedProcess([], code, output, "")
-                self.assertFalse(self.manager.github_write_access("OmniNull/OmniWM")["ok"])
+                self.assertFalse(self.manager.github_write_access("dappermint/pomni")["ok"])
                 self.assertEqual(self.runner.run.call_count, 1)
 
     def smoke_test_app(self):
-        app = self.root / "OmniWM.app"
-        executable = app / "Contents/MacOS/OmniWM"
+        app = self.root / "Pomni.app"
+        executable = app / "Contents/MacOS/Pomni"
         executable.parent.mkdir(parents=True)
         executable.write_bytes(b"app executable")
         return app
@@ -326,18 +326,18 @@ class ReleaseTests(unittest.TestCase):
         process.terminate.assert_not_called()
 
     def test_smoke_test_requires_explicit_opt_out_and_logs_it(self):
-        with patch.dict(os.environ, {"OMNIWM_RELEASE_SKIP_APP_LAUNCH": "1"}), patch("builtins.print") as log:
+        with patch.dict(os.environ, {"POMNI_RELEASE_SKIP_APP_LAUNCH": "1"}), patch("builtins.print") as log:
             self.manager.smoke_test(self.smoke_test_app())
         self.runner.popen.assert_not_called()
         self.assertIn("WARNING: skipping app launch smoke test", log.call_args.args[0])
 
     def test_smoke_test_opt_out_still_requires_executable(self):
-        with patch.dict(os.environ, {"OMNIWM_RELEASE_SKIP_APP_LAUNCH": "1"}):
+        with patch.dict(os.environ, {"POMNI_RELEASE_SKIP_APP_LAUNCH": "1"}):
             with self.assertRaisesRegex(RELEASE.ReleaseError, "missing app executable"):
                 self.manager.smoke_test(self.root / "missing.app")
 
     def test_smoke_test_rejects_invalid_opt_out(self):
-        with patch.dict(os.environ, {"OMNIWM_RELEASE_SKIP_APP_LAUNCH": "true"}):
+        with patch.dict(os.environ, {"POMNI_RELEASE_SKIP_APP_LAUNCH": "true"}):
             with self.assertRaisesRegex(RELEASE.ReleaseError, "must be 0 or 1"):
                 self.manager.smoke_test(self.smoke_test_app())
         self.runner.popen.assert_not_called()
@@ -345,14 +345,14 @@ class ReleaseTests(unittest.TestCase):
     def app_zip_fixture(self):
         with zipfile.ZipFile(self.paths["app"], "w") as zipped:
             zipped.writestr(
-                "OmniWM.app/Contents/Info.plist",
+                "Pomni.app/Contents/Info.plist",
                 plistlib.dumps({
                     "CFBundleShortVersionString": self.version,
                     "CFBundleVersion": str(self.manifest["build"]),
-                    "OMNIWMGitHash": self.commit[:8],
+                    "POMNIGitHash": self.commit[:8],
                 }),
             )
-            zipped.writestr("OmniWM.app/Contents/MacOS/OmniWM", b"executable")
+            zipped.writestr("Pomni.app/Contents/MacOS/Pomni", b"executable")
         self.manager.check_distribution = Mock()
         run_command = self.run_command
 
@@ -366,7 +366,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_app_zip_opt_out_keeps_distribution_signature_and_quarantine_checks(self):
         self.app_zip_fixture()
-        with patch.dict(os.environ, {"OMNIWM_RELEASE_SKIP_APP_LAUNCH": "1"}):
+        with patch.dict(os.environ, {"POMNI_RELEASE_SKIP_APP_LAUNCH": "1"}):
             RELEASE.ReleaseManager.verify_app_zip(
                 self.manager, self.paths["app"], version=self.version,
                 build=self.manifest["build"], embedded_hash=self.commit[:8],
@@ -380,7 +380,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_app_zip_opt_out_still_rejects_signing_identity_mismatch(self):
         self.app_zip_fixture()
-        with patch.dict(os.environ, {"OMNIWM_RELEASE_SKIP_APP_LAUNCH": "1"}):
+        with patch.dict(os.environ, {"POMNI_RELEASE_SKIP_APP_LAUNCH": "1"}):
             with self.assertRaisesRegex(RELEASE.ReleaseError, "signing identity does not match"):
                 RELEASE.ReleaseManager.verify_app_zip(
                     self.manager, self.paths["app"], version=self.version,
@@ -558,7 +558,7 @@ class ReleaseTests(unittest.TestCase):
         self.manifest["schema"] = 3
         self.manifest["state"] = "published"
         self.manifest["published"] = {"main": True, "tag": True, "release": True}
-        self.manifest["release_url"] = "https://github.com/OmniNull/OmniWM/releases/tag/v0.7.4"
+        self.manifest["release_url"] = "https://github.com/dappermint/pomni/releases/tag/v0.7.4"
         self.manager.manifest_path(self.version).write_text(json.dumps(self.manifest))
         self.assertEqual(RELEASE.manifest_stages(self.manifest), ("main", "tag", "release"))
         self.assertTrue(self.manager.status(self.version))

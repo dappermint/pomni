@@ -22,7 +22,7 @@ def encoder_body(typ):
 
 class IPCWireGeneratorTests(unittest.TestCase):
     def test_command_encoder_covers_every_declared_command_case(self):
-        source = (generator.root / "Sources/OmniWMAutomation/IPCCommand.swift").read_text()
+        source = (generator.root / "Sources/PomniAutomation/IPCCommand.swift").read_text()
         declaration = re.search(
             r"public enum IPCCommand: [^{]+\{(.*?)\n    public var name:", source, re.S
         )

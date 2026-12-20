@@ -3,7 +3,7 @@
 
 import CoreGraphics
 import Foundation
-import OmniWMIPC
+import PomniIPC
 
 struct FixtureWindow {
     let label: String
@@ -81,7 +81,7 @@ final class Session {
         guard subscribed == true else {
             shutdown(connection.fileDescriptor, SHUT_RDWR)
             reader.wait()
-            throw DriverError("OmniWM refused or ignored the event subscription")
+            throw DriverError("Pomni refused or ignored the event subscription")
         }
         return reader
     }
@@ -145,7 +145,7 @@ final class Session {
             } else if section == OwnedSurfaces.section, line.contains(OwnedSurfaces.utilityKind),
                       let id = line.split(separator: " ").first
             {
-                utilities.append("OmniWM's own utility window \(id)")
+                utilities.append("Pomni's own utility window \(id)")
             }
         }
         return Array(Set(utilities)).sorted()
@@ -242,10 +242,10 @@ final class Session {
             : { SceneGeometry.rounded($0).description }
         return openWindows.map { window in
             let snapshot = snapshots.first { $0.windowId == window.number }
-            let omniwm = snapshot?.frame.map { format($0.rect) } ?? "none"
+            let pomni = snapshot?.frame.map { format($0.rect) } ?? "none"
             let reported = reportedFrame(of: window).map(format) ?? "none"
             let server = exact ? " ws=" + (Screen.windowServerFrame(window.number).map(format) ?? "none") : ""
-            return "\(window.label) omniwm=\(omniwm) app=\(reported)\(server) mode=\(snapshot?.mode?.rawValue ?? "unadmitted")"
+            return "\(window.label) pomni=\(pomni) app=\(reported)\(server) mode=\(snapshot?.mode?.rawValue ?? "unadmitted")"
                 + " column=\(snapshot?.columnIndex.map(String.init) ?? "none")"
                 + " workspace=\(snapshot?.workspace?.rawName ?? "none") visible=\(snapshot?.isVisible == true)"
         }.joined(separator: "; ")
@@ -340,7 +340,7 @@ final class Session {
                 if case .focus = stamped.observation { return true }
                 return nil
             }
-            guard changed != nil else { throw DriverError("OmniWM did not confirm focus on \(window.label) in time") }
+            guard changed != nil else { throw DriverError("Pomni did not confirm focus on \(window.label) in time") }
         }
     }
 

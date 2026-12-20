@@ -2,14 +2,14 @@
 set -euo pipefail
 
 # Imports the CI signing certificate and notarization key into a temporary
-# keychain so Scripts/package-app.sh and Scripts/omniwm_release.py work
-# unchanged via their --keychain-profile / OMNIWM_NOTARIZE_PROFILE plumbing.
+# keychain so Scripts/package-app.sh and Scripts/pomni_release.py work
+# unchanged via their --keychain-profile / POMNI_NOTARIZE_PROFILE plumbing.
 # Required inputs are supplied by the release workflow; run `cleanup` in an
 # always() step to delete the keychain afterwards.
 
 SCRIPT_NAME="release-ci-credentials"
-KEYCHAIN_PATH="${RUNNER_TEMP:-}/omniwm-release.keychain-db"
-STATE_FILE="${RUNNER_TEMP:-}/omniwm-release-keychain-state"
+KEYCHAIN_PATH="${RUNNER_TEMP:-}/pomni-release.keychain-db"
+STATE_FILE="${RUNNER_TEMP:-}/pomni-release-keychain-state"
 
 case "${1:-store}" in
   cleanup)
@@ -57,12 +57,12 @@ if [ "${#MISSING[@]}" -gt 0 ]; then
   exit 2
 fi
 
-IDENTITY="${OMNIWM_RELEASE_SIGNING_IDENTITY:-Developer ID Application: Oliver Nikolic (VF8LDJRGFM)}"
-NOTARIZE_PROFILE="${OMNIWM_RELEASE_NOTARIZE_PROFILE:-OmniWM-Notarize}"
+IDENTITY="${POMNI_RELEASE_SIGNING_IDENTITY:-Developer ID Application: Oliver Nikolic (VF8LDJRGFM)}"
+NOTARIZE_PROFILE="${POMNI_RELEASE_NOTARIZE_PROFILE:-Pomni-Notarize}"
 CERT_PATH="$RUNNER_TEMP/developer-id.p12"
 NOTARY_KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_NOTARY_KEY_ID}.p8"
-PROBE_PATH="$RUNNER_TEMP/omniwm-signing-probe"
-LEAF_PATH="$RUNNER_TEMP/omniwm-signing-leaf.pem"
+PROBE_PATH="$RUNNER_TEMP/pomni-signing-probe"
+LEAF_PATH="$RUNNER_TEMP/pomni-signing-leaf.pem"
 INTERMEDIATE="$(dirname "$0")/DeveloperIDG2CA.cer"
 SYSTEM_KEYCHAIN=/Library/Keychains/System.keychain
 
@@ -119,7 +119,7 @@ security set-key-partition-list \
 
 IDENTITIES="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH")"
 if ! grep -qF -- "$IDENTITY" <<<"$IDENTITIES"; then
-  echo "$SCRIPT_NAME: signing identity '$IDENTITY' not found in $KEYCHAIN_PATH; check OMNIWM_RELEASE_SIGNING_IDENTITY and the imported certificate" >&2
+  echo "$SCRIPT_NAME: signing identity '$IDENTITY' not found in $KEYCHAIN_PATH; check POMNI_RELEASE_SIGNING_IDENTITY and the imported certificate" >&2
   security find-identity -p codesigning "$KEYCHAIN_PATH" >&2
   exit 1
 fi

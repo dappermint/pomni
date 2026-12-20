@@ -3,7 +3,7 @@
 
 import CoreGraphics
 import Foundation
-import OmniWMIPC
+import PomniIPC
 
 enum FloatPlacement: String, CaseIterable {
     case none, beside, cover
@@ -192,7 +192,7 @@ extension Session {
     private func openFloat(on workspace: IPCWorkspaceQuerySnapshot, frame: CGRect) throws -> FixtureWindow {
         let window = try admitted([open("F", in: apps[1], frame: frame, floating: true)])[0]
         let snapshot = try windows(IPCQuerySelectors(window: window.id)).first
-        guard snapshot?.mode == .floating else { throw DriverError("OmniWM did not float \(window.label)") }
+        guard snapshot?.mode == .floating else { throw DriverError("Pomni did not float \(window.label)") }
         if snapshot?.workspace?.id != workspace.id || snapshot?.isVisible != true {
             try gather([window], on: workspace)
         }

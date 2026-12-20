@@ -7,7 +7,7 @@ sidebar:
 
 ## Edit settings.yaml
 
-OmniWM reads `~/.config/omniwm/settings.yaml`. If you set an absolute `XDG_CONFIG_HOME`, the file is `$XDG_CONFIG_HOME/omniwm/settings.yaml`. The Dev app uses `omniwm-dev` in place of `omniwm`.
+Pomni reads `~/.config/pomni/settings.yaml`. If you set an absolute `XDG_CONFIG_HOME`, the file is `$XDG_CONFIG_HOME/pomni/settings.yaml`. The Dev app uses `pomni-dev` in place of `pomni`.
 
 Start with the settings you want to change. Missing keys keep their defaults. Use one mapping at the top level. Put each section in the file once and combine its settings underneath it.
 
@@ -28,17 +28,17 @@ workspaceBar:
 
 Quote strings that might otherwise be numbers or booleans, such as a workspace named `"1"`. Indent nested settings with spaces. Lists replace the default list, so check the [hotkeys reference](/config/settings-reference/#hotkeys) before supplying your own bindings.
 
-Check a file with `OmniWM --check-config /path/to/settings.yaml`. It validates the file with any defaults in the same directory and exits without starting the window manager.
+Check a file with `Pomni --check-config /path/to/settings.yaml`. It validates the file with any defaults in the same directory and exits without starting the window manager.
 
 ## Generate settings with Nix
 
-Import the fork's Home Manager module to keep your Settings edits across rebuilds. This example assumes your flake input is called `omniwm` and you pass `inputs` to Home Manager.
+Import the fork's Home Manager module to keep your Settings edits across rebuilds. This example assumes your flake input is called `pomni` and you pass `inputs` to Home Manager.
 
 ```nix
 { inputs, ... }:
 {
-  imports = [ inputs.omniwm.homeManagerModules.default ];
-  programs.omniwmFork = {
+  imports = [ inputs.pomni.homeManagerModules.default ];
+  programs.pomni = {
     enable = true;
     dev = true;
     editable = true;
@@ -53,7 +53,7 @@ Set `editable = false` to have Home Manager own `settings.yaml` directly. You ca
 
 ```nix
 {
-  xdg.configFile."omniwm/settings.yaml".text = builtins.toJSON {
+  xdg.configFile."pomni/settings.yaml".text = builtins.toJSON {
     general.animationsEnabled = true;
     gaps.size = 8;
     niri.firstPairRatio = 0.666666667;
@@ -81,9 +81,9 @@ Saving either file with valid settings updates the running app. An unknown field
 
 ## Runtime state lives elsewhere
 
-Volatile runtime state is kept out of the config file so `settings.yaml` stays clean for dotfile management. Clipboard history, update-check timestamps, the persisted window restore catalog (including Niri column and Dwindle tree placements), the Quake terminal's custom frame, and the last palette mode live in `${XDG_STATE_HOME:-$HOME/.local/state}/omniwm`. `XDG_STATE_HOME` is honored only when it is an absolute path beginning with `/`; otherwise OmniWM uses `~/.local/state/omniwm`.
+Volatile runtime state is kept out of the config file so `settings.yaml` stays clean for dotfile management. Clipboard history, update-check timestamps, the persisted window restore catalog (including Niri column and Dwindle tree placements), the Quake terminal's custom frame, and the last palette mode live in `${XDG_STATE_HOME:-$HOME/.local/state}/pomni`. `XDG_STATE_HOME` is honored only when it is an absolute path beginning with `/`; otherwise Pomni uses `~/.local/state/pomni`.
 
-The separate **OmniWM Dev** app uses `omniwm-dev` instead of `omniwm` for both its config and state directories. See [Building from Source](/developers/building/) for the development build workflow.
+The separate **Pomni Dev** app uses `pomni-dev` instead of `pomni` for both its config and state directories. See [Building from Source](/developers/building/) for the development build workflow.
 
 ## What's in the file
 
@@ -113,7 +113,7 @@ The full schema is documented key by key in the [Settings Reference](/config/set
 | [`commandPalette`](/config/settings-reference/#commandpalette) | Unified search and the palette modes it covers |
 | [`quakeTerminal`](/config/settings-reference/#quaketerminal) | Drop-down terminal |
 | [`scratchpads`](/config/settings-reference/#scratchpads) | Scratchpad slot labels |
-| [`appearance`](/config/settings-reference/#appearance) | Light/dark appearance of OmniWM's own UI |
+| [`appearance`](/config/settings-reference/#appearance) | Light/dark appearance of Pomni's own UI |
 | [`hotkeys`](/config/settings-reference/#hotkeys) | One entry per assignable action |
 | [`workspaces`](/config/settings-reference/#workspaces) | Workspace definitions |
 | [`appRules`](/config/settings-reference/#apprules) | Per-app window rules |

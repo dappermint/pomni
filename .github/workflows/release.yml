@@ -1,4 +1,4 @@
-name: OmniWM release
+name: Pomni release
 
 on:
   workflow_dispatch:
@@ -35,14 +35,14 @@ concurrency:
 
 env:
   VERSION: ${{ inputs.version }}
-  OMNIWM_RELEASE_MAIN_REPO: ${{ github.workspace }}
-  OMNIWM_RELEASE_GITHUB_REPO: ${{ github.repository }}
-  OMNIWM_RELEASE_SIGNING_IDENTITY: "${{ vars.OMNIWM_RELEASE_SIGNING_IDENTITY || 'Developer ID Application: Oliver Nikolic (VF8LDJRGFM)' }}"
-  OMNIWM_RELEASE_NOTARIZE_PROFILE: ${{ vars.OMNIWM_RELEASE_NOTARIZE_PROFILE || 'OmniWM-Notarize' }}
+  POMNI_RELEASE_MAIN_REPO: ${{ github.workspace }}
+  POMNI_RELEASE_GITHUB_REPO: ${{ github.repository }}
+  POMNI_RELEASE_SIGNING_IDENTITY: "${{ vars.POMNI_RELEASE_SIGNING_IDENTITY || 'Developer ID Application: Oliver Nikolic (VF8LDJRGFM)' }}"
+  POMNI_RELEASE_NOTARIZE_PROFILE: ${{ vars.POMNI_RELEASE_NOTARIZE_PROFILE || 'Pomni-Notarize' }}
   # App launch may need desktop permissions unavailable on a hosted runner.
   # All signature, notarization, quarantine and integrity checks remain enabled.
-  OMNIWM_RELEASE_SKIP_APP_LAUNCH: ${{ inputs.skip_app_launch && '1' || '0' }}
-  OMNIWM_NOTARIZE_TIMEOUT: 30m
+  POMNI_RELEASE_SKIP_APP_LAUNCH: ${{ inputs.skip_app_launch && '1' || '0' }}
+  POMNI_NOTARIZE_TIMEOUT: 30m
 
 jobs:
   validate:
@@ -230,7 +230,7 @@ jobs:
           # The release script runs Swift tests directly, outside Makefile's linker env.
           LIBRARY_PATH="$GITHUB_WORKSPACE/Frameworks/GhosttyKit.xcframework/macos-arm64${LIBRARY_PATH:+:$LIBRARY_PATH}"
           export LIBRARY_PATH
-          python3 Scripts/omniwm_release.py prepare "$VERSION" --ghostty-build .build/release-ghostty
+          python3 Scripts/pomni_release.py prepare "$VERSION" --ghostty-build .build/release-ghostty
           cp .build/release-ghostty/provenance.json "dist/ghostty-provenance-v$VERSION.json"
           git bundle create "dist/release-v$VERSION.bundle" main "v$VERSION"
           git bundle verify "dist/release-v$VERSION.bundle"
@@ -240,10 +240,10 @@ jobs:
       - name: Upload prepared release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: omniwm-release-v${{ inputs.version }}
+          name: pomni-release-v${{ inputs.version }}
           path: |
             dist/release-v${{ inputs.version }}.json
-            dist/OmniWM-v${{ inputs.version }}.zip
+            dist/Pomni-v${{ inputs.version }}.zip
             dist/GhosttyKit.xcframework-v${{ inputs.version }}.zip
             dist/release-notes-v${{ inputs.version }}.md
             dist/release-source-v${{ inputs.version }}.txt
@@ -256,13 +256,13 @@ jobs:
         shell: bash
         run: |
           {
-            printf '## Prepared OmniWM v%s\n\n' "$VERSION"
+            printf '## Prepared Pomni v%s\n\n' "$VERSION"
             # shellcheck disable=SC2016
             printf 'Prepare run ID: `%s`\n\n' "$GITHUB_RUN_ID"
             # shellcheck disable=SC2016
             printf 'Review the draft below and download the source list from the artifact. Run this workflow again on main with mode `publish`, version `%s`, prepare_run_id `%s`, and your final Markdown in `notes`. Publish before the artifact expires in 30 days. If it expires before publication, re-run prepare; prepare creates no public state.\n\n' "$VERSION" "$GITHUB_RUN_ID"
             printf 'No remote refs or releases were created. If main moves to a commit other than the prepared release commit, prepare again. Retry a failed publish with this prepare_run_id and identical final notes. If a new prepare run is needed, paste the same final notes into its next publish. An already-published release commit on main is allowed; its main push is a no-op, but the tag and GitHub release are still verified.\n\n'
-            if [[ "$OMNIWM_RELEASE_SKIP_APP_LAUNCH" == 1 ]]; then
+            if [[ "$POMNI_RELEASE_SKIP_APP_LAUNCH" == 1 ]]; then
               printf 'The interactive launch smoke test was explicitly skipped. All other checks passed. Test the downloaded app on a desktop before publishing; use skip_app_launch again only if needed on the publish runner.\n\n'
             else
               printf 'The app launch smoke test and all other checks passed.\n\n'
@@ -329,7 +329,7 @@ jobs:
           import sys
 
           sys.path.insert(0, 'Scripts')
-          from omniwm_release import ReleaseManager, ReleaseError
+          from pomni_release import ReleaseManager, ReleaseError
 
           manager = ReleaseManager()
           version = os.environ['VERSION']
@@ -399,12 +399,12 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s' "$RELEASE_NOTES" > "dist/release-notes-v$VERSION.md"
-          python3 Scripts/omniwm_release.py verify "$VERSION"
+          python3 Scripts/pomni_release.py verify "$VERSION"
           python3 Scripts/release-ci-policy.py
-          python3 Scripts/omniwm_release.py publish "$VERSION" --yes
+          python3 Scripts/pomni_release.py publish "$VERSION" --yes
           {
-            printf '## Published OmniWM v%s\n\n' "$VERSION"
-            if [[ "$OMNIWM_RELEASE_SKIP_APP_LAUNCH" == 1 ]]; then
+            printf '## Published Pomni v%s\n\n' "$VERSION"
+            if [[ "$POMNI_RELEASE_SKIP_APP_LAUNCH" == 1 ]]; then
               printf 'The interactive launch smoke test was explicitly skipped. All other release checks remained enabled.\n'
             else
               printf 'The app launch smoke test and all other release checks passed.\n'

@@ -1,4 +1,4 @@
-name: OmniWM CI
+name: Pomni CI
 
 on:
   pull_request:
@@ -234,7 +234,7 @@ jobs:
           overwrite: true
       - name: Compile the live checks
         if: needs.changes.outputs.tests == 'true'
-        run: OMNIWM_LIVE_CHECKS=1 ./Scripts/ci-build-tests.sh
+        run: POMNI_LIVE_CHECKS=1 ./Scripts/ci-build-tests.sh
   test-group:
     name: Tests (${{ matrix.name }})
     needs: [changes, verify]

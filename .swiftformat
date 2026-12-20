@@ -1,4 +1,4 @@
-# SwiftFormat configuration for OmniWM
+# SwiftFormat configuration for Pomni
 # Visual formatting only. SwiftLint owns diagnostics and semantic style.
 
 --swiftversion 6.4

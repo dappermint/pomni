@@ -10,16 +10,16 @@ sidebar:
 Operate on specific windows by their session-scoped opaque ID.
 
 ```
-omniwmctl window <action> <opaque-id>
-omniwmctl window move-to-workspace <opaque-id> <workspace>
-omniwmctl window move-column-to-index <opaque-id> <number>
-omniwmctl window move-column <opaque-id> <left|right|up|down>
-omniwmctl window set-container-primary-span <opaque-id> <size-change>
-omniwmctl window set-window-primary-span <opaque-id> <size-change>
-omniwmctl window set-window-secondary-span <opaque-id> <size-change>
-omniwmctl window cycle-window-primary-span <opaque-id> <forward|backward>
-omniwmctl window cycle-window-secondary-span <opaque-id> <forward|backward>
-omniwmctl window assign-to-scratchpad <opaque-id> <number>
+pomnictl window <action> <opaque-id>
+pomnictl window move-to-workspace <opaque-id> <workspace>
+pomnictl window move-column-to-index <opaque-id> <number>
+pomnictl window move-column <opaque-id> <left|right|up|down>
+pomnictl window set-container-primary-span <opaque-id> <size-change>
+pomnictl window set-window-primary-span <opaque-id> <size-change>
+pomnictl window set-window-secondary-span <opaque-id> <size-change>
+pomnictl window cycle-window-primary-span <opaque-id> <forward|backward>
+pomnictl window cycle-window-secondary-span <opaque-id> <forward|backward>
+pomnictl window assign-to-scratchpad <opaque-id> <number>
 ```
 
 | Action | Description |
@@ -46,13 +46,13 @@ omniwmctl window assign-to-scratchpad <opaque-id> <number>
 
 The actions from `move-column-to-first` onward act on the given window or its column without changing focus or scrolling the viewport: the focused window keeps its on-screen position, except when the existing relayout clamps the view to the content edges (empty space would be exposed past the first or last column) or the workspace enters single-window layout. An action on a window in the focused window's own column behaves like the matching focused-column command for viewport purposes. `<size-change>` accepts fixed pixels (`100`), proportions (`50%`), fixed deltas (`+10`), or proportional deltas (`-10%`).
 
-Window IDs are session-scoped. They become stale after OmniWM restarts. Obtain IDs from query results (e.g., `omniwmctl query windows`).
+Window IDs are session-scoped. They become stale after Pomni restarts. Obtain IDs from query results (e.g., `pomnictl query windows`).
 
 ---
 
 ## Window Marks
 
-Marks give live managed windows unique names across workspaces. They last until the window closes or OmniWM quits; they are not saved in settings. Unlike window actions by opaque ID, mark actions use the name you choose:
+Marks give live managed windows unique names across workspaces. They last until the window closes or Pomni quits; they are not saved in settings. Unlike window actions by opaque ID, mark actions use the name you choose:
 
 | Action | Description |
 |--------|-------------|
@@ -62,7 +62,7 @@ Marks give live managed windows unique names across workspaces. They last until 
 | `window mark summon <name>` | Move a marked tiled window to the right of the focused window. Floating targets return `window_action_failed`; hidden targets return `hidden_window` |
 | `window mark remove <name>` | Remove a mark by name |
 
-`set` and `summon` need a focused managed window. Use `omniwmctl window mark list --json` for the `window-marks` result payload.
+`set` and `summon` need a focused managed window. Use `pomnictl window mark list --json` for the `window-marks` result payload.
 
 ---
 
@@ -71,14 +71,14 @@ Marks give live managed windows unique names across workspaces. They last until 
 Gather windows into one Niri column, in the order you list their opaque IDs.
 
 ```
-omniwmctl window gather [--from workspace|monitor|all] <window-id>...
+pomnictl window gather [--from workspace|monitor|all] <window-id>...
 ```
 
 ```bash
-omniwmctl window gather --from monitor ow_... ow_...
+pomnictl window gather --from monitor ow_... ow_...
 ```
 
-The destination is the active workspace on the monitor OmniWM's commands target, the one `query workspaces --current` reports. To gather somewhere else, switch to that workspace first. `--from` only checks where the listed windows are; it never adds other windows:
+The destination is the active workspace on the monitor Pomni's commands target, the one `query workspaces --current` reports. To gather somewhere else, switch to that workspace first. `--from` only checks where the listed windows are; it never adds other windows:
 
 | `--from` | The listed windows may be on |
 |----------|------------------------------|
@@ -95,7 +95,7 @@ The column goes where you are working, based on the destination's selected tiled
 
 A new column uses the workspace's default width. Other columns keep their order and sizes; only the gathered windows leave them.
 
-OmniWM checks every listed window before changing anything, so one bad ID refuses the whole request and nothing moves. This covers invalid, stale, duplicated, unknown, and out-of-reach IDs, and ineligible windows: scratchpad, native or layout fullscreen, app-hidden, minimized, natively withdrawn, floating, and non-Niri windows. Windows on inactive workspaces, inactive tabs, or scrolled out of view are eligible. The request is also refused when the destination is not a Niri workspace or the windows' minimum sizes do not fit one column. A request that is already satisfied changes nothing and returns `no_change`.
+Pomni checks every listed window before changing anything, so one bad ID refuses the whole request and nothing moves. This covers invalid, stale, duplicated, unknown, and out-of-reach IDs, and ineligible windows: scratchpad, native or layout fullscreen, app-hidden, minimized, natively withdrawn, floating, and non-Niri windows. Windows on inactive workspaces, inactive tabs, or scrolled out of view are eligible. The request is also refused when the destination is not a Niri workspace or the windows' minimum sizes do not fit one column. A request that is already satisfied changes nothing and returns `no_change`.
 
 A gather is one model update followed by one relayout; the windows' frames then settle through the normal layout pass. It does not switch workspaces or monitors and does not move native focus. A gathered focused window stays focused and becomes the column's active tab.
 
@@ -106,9 +106,9 @@ The output lists each ID with its status (`moved`, `unchanged`, `blocked`, `refu
 ## Workspace Actions
 
 ```
-omniwmctl workspace focus-name <name>
-omniwmctl workspace move-to-monitor <workspace> <left|right|up|down> [--force]
-omniwmctl workspace rename <workspace> <display-name>
+pomnictl workspace focus-name <name>
+pomnictl workspace move-to-monitor <workspace> <left|right|up|down> [--force]
+pomnictl workspace rename <workspace> <display-name>
 ```
 
 | Action | Arguments | Description |
@@ -121,6 +121,6 @@ Numeric inputs are resolved as raw workspace IDs first. Display-name lookup is a
 
 Monitor direction is resolved relative to the named workspace's current monitor. Moving a visible workspace transfers its visibility to the destination monitor, and the source monitor selects another eligible workspace. Moving an inactive workspace normally makes it visible on the destination while leaving the source monitor's visible workspace unchanged. If the destination's visible workspace is the current interaction workspace, the moved workspace is assigned there but remains inactive, preserving that interaction instead of replacing it. This action does not swap the two visible workspaces.
 
-If the moved workspace owns the exact focused managed-window token and no incompatible focus transition is pending, that token follows the workspace without a new AX focus request. Otherwise, OmniWM preserves the interaction monitor and any non-managed focus. OmniWM rejects the move when native-fullscreen, macOS-hidden app, scratchpad, or pending focus state cannot be transferred safely.
+If the moved workspace owns the exact focused managed-window token and no incompatible focus transition is pending, that token follows the workspace without a new AX focus request. Otherwise, Pomni preserves the interaction monitor and any non-managed focus. Pomni rejects the move when native-fullscreen, macOS-hidden app, scratchpad, or pending focus state cannot be transferred safely.
 
-Configured monitor assignment remains enforced unless `--force` is present. A forced move changes runtime placement without rewriting the workspace's persisted monitor configuration. The override lasts for the current OmniWM process and survives a transient disconnect and reconnect of the same output ID. It clears when the workspace returns to its configured home monitor, when configuration is reapplied, or when OmniWM restarts. If native fullscreen, a macOS-hidden app, a visible scratchpad, or an in-flight managed-focus transition makes rehoming unsafe, configuration reapply defers the clear until that state resolves. Configured workspace restore snapshots continue to prefer the Home Monitor. The flag may appear anywhere after `move-to-monitor`, although help and completion render the canonical trailing form.
+Configured monitor assignment remains enforced unless `--force` is present. A forced move changes runtime placement without rewriting the workspace's persisted monitor configuration. The override lasts for the current Pomni process and survives a transient disconnect and reconnect of the same output ID. It clears when the workspace returns to its configured home monitor, when configuration is reapplied, or when Pomni restarts. If native fullscreen, a macOS-hidden app, a visible scratchpad, or an in-flight managed-focus transition makes rehoming unsafe, configuration reapply defers the clear until that state resolves. Configured workspace restore snapshots continue to prefer the Home Monitor. The flag may appear anywhere after `move-to-monitor`, although help and completion render the canonical trailing form.

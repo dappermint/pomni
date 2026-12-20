@@ -2,22 +2,23 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
+const site = process.env.POMNI_SITE_URL || 'http://localhost:4321';
+
 export default defineConfig({
-  site: 'https://omniwm.app',
+  site,
   integrations: [
     starlight({
-      title: 'OmniWM',
+      title: 'Pomni',
       logo: {
-        src: './src/assets/brand/omniwm-logo.svg',
-        alt: 'OmniWM',
-        replacesTitle: true,
+        src: './src/assets/brand/pomni.png',
+        alt: '',
       },
-      favicon: '/favicon.svg',
+      favicon: '/favicon.ico',
       social: [
-        { icon: 'github', label: 'GitHub', href: 'https://github.com/OmniNull/OmniWM' },
-        { icon: 'discord', label: 'Discord', href: 'https://discord.gg/yzkXFKPYhR' },
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/dappermint/pomni' },
+        { icon: 'discord', label: 'Upstream Discord', href: 'https://discord.gg/yzkXFKPYhR' },
       ],
-      editLink: { baseUrl: 'https://github.com/OmniNull/OmniWM/edit/main/website/' },
+      editLink: { baseUrl: 'https://github.com/dappermint/pomni/edit/pomni/website/' },
       lastUpdated: true,
       customCss: ['./src/styles/theme.css'],
       head: [
@@ -25,10 +26,10 @@ export default defineConfig({
         { tag: 'link', attrs: { rel: 'icon', href: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' } },
         { tag: 'link', attrs: { rel: 'icon', href: '/favicon-16x16.png', sizes: '16x16', type: 'image/png' } },
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' } },
-        { tag: 'link', attrs: { rel: 'mask-icon', href: '/safari-pinned-tab.svg', color: '#763424' } },
-        { tag: 'meta', attrs: { name: 'theme-color', content: '#F8F4EC' } },
-        { tag: 'meta', attrs: { property: 'og:site_name', content: 'OmniWM' } },
-        { tag: 'meta', attrs: { property: 'og:image', content: 'https://omniwm.app/og.png' } },
+        { tag: 'link', attrs: { rel: 'mask-icon', href: '/safari-pinned-tab.svg', color: '#6c36ce' } },
+        { tag: 'meta', attrs: { name: 'theme-color', content: '#f9f6ff' } },
+        { tag: 'meta', attrs: { property: 'og:site_name', content: 'Pomni' } },
+        { tag: 'meta', attrs: { property: 'og:image', content: new URL('/og.png', site).href } },
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
         {
           tag: 'script',

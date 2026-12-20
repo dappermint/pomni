@@ -19,10 +19,10 @@ SPEC = importlib.util.spec_from_file_location("test_shards", ROOT / "Scripts/tes
 shards = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(shards)
 
-ALPHA_ONE = "OmniWMTests.AlphaTests/testOne"
-ALPHA_TWO = "OmniWMTests.AlphaTests/testTwo"
-BETA_SKIPPED = "OmniWMTests.BetaTests/testSkipped"
-GAMMA_NEVER = "OmniWMTests.GammaTests/testNever"
+ALPHA_ONE = "PomniTests.AlphaTests/testOne"
+ALPHA_TWO = "PomniTests.AlphaTests/testTwo"
+BETA_SKIPPED = "PomniTests.BetaTests/testSkipped"
+GAMMA_NEVER = "PomniTests.GammaTests/testNever"
 ALPHA_SUITE = ALPHA_ONE.partition("/")[0]
 BETA_SUITE = BETA_SKIPPED.partition("/")[0]
 GAMMA_SUITE = GAMMA_NEVER.partition("/")[0]
@@ -30,13 +30,13 @@ EXTRA_SUITE = "ExtraTests.AlphaTests"
 PROCESS_TIMEOUT_SECONDS = 10
 
 LOG = """Test Suite 'AlphaTests' started at 2026-11-29 15:00:00.000.
-Test Case '-[OmniWMTests.AlphaTests testOne]' started.
-Test Case '-[OmniWMTests.AlphaTests testOne]' passed (0.001 seconds).
-Test Case '-[OmniWMTests.AlphaTests testTwo]' started.
-/tmp/AlphaTests.swift:9: error: -[OmniWMTests.AlphaTests testTwo] : XCTAssertTrue failed
-Test Case '-[OmniWMTests.AlphaTests testTwo]' failed (0.002 seconds).
-Test Case '-[OmniWMTests.BetaTests testSkipped]' started.
-Test Case '-[OmniWMTests.BetaTests testSkipped]' skipped (0.000 seconds).
+Test Case '-[PomniTests.AlphaTests testOne]' started.
+Test Case '-[PomniTests.AlphaTests testOne]' passed (0.001 seconds).
+Test Case '-[PomniTests.AlphaTests testTwo]' started.
+/tmp/AlphaTests.swift:9: error: -[PomniTests.AlphaTests testTwo] : XCTAssertTrue failed
+Test Case '-[PomniTests.AlphaTests testTwo]' failed (0.002 seconds).
+Test Case '-[PomniTests.BetaTests testSkipped]' started.
+Test Case '-[PomniTests.BetaTests testSkipped]' skipped (0.000 seconds).
 """
 
 FAKE_XCTEST = """import json
@@ -58,7 +58,7 @@ import socket
 import subprocess
 import sys
 
-fixture_root = Path(os.environ.get("OMNIWM_TEST_SHELL_FIXTURE_ROOT", sys.argv[2]))
+fixture_root = Path(os.environ.get("POMNI_TEST_SHELL_FIXTURE_ROOT", sys.argv[2]))
 fixture_root.mkdir(exist_ok=True)
 (fixture_root / "copied-shell").mkdir()
 with socket.create_connection(("127.0.0.1", int(sys.argv[1]))) as connection:
@@ -84,7 +84,7 @@ shards.hold_build = lambda *_: contextlib.nullcontext()
 shards.discover = lambda *_: [case]
 shards.xctest_launch = lambda *_: (
     [sys.executable, "-c", fake, port, str(Path(scratch) / "unmanaged-fixture")],
-    {"OmniWMTests": Path(scratch) / "OmniWMTests.xctest"},
+    {"PomniTests": Path(scratch) / "PomniTests.xctest"},
     dict(os.environ),
 )
 sys.argv = [sys.argv[0], "--prebuilt", "--shards", "1", "--scratch-path", scratch]
@@ -136,10 +136,10 @@ class TestShardsTests(unittest.TestCase):
     def test_discovery_keeps_xctest_ids_and_refuses_any_it_cannot_run(self):
         self.assertEqual(shards.xctest_ids(f"{ALPHA_ONE}\n\n{BETA_SKIPPED}\n"), [ALPHA_ONE, BETA_SKIPPED])
         with self.assertRaises(SystemExit):
-            shards.xctest_ids(f"{ALPHA_ONE}\nOmniWMTests.SwiftTestingSuite/example()\n")
+            shards.xctest_ids(f"{ALPHA_ONE}\nPomniTests.SwiftTestingSuite/example()\n")
 
-    @patch.object(shards, "TEST_ID", re.compile(r"(?:OmniWMTests|ExtraTests)\.\w+/\w+"))
-    @patch.object(shards, "CASE", re.compile(r"Test Case '-\[((?:OmniWMTests|ExtraTests)\.\w+) (\w+)\]' (passed|failed|skipped)"))
+    @patch.object(shards, "TEST_ID", re.compile(r"(?:PomniTests|ExtraTests)\.\w+/\w+"))
+    @patch.object(shards, "CASE", re.compile(r"Test Case '-\[((?:PomniTests|ExtraTests)\.\w+) (\w+)\]' (passed|failed|skipped)"))
     def test_extra_and_app_suites_keep_distinct_ids_from_discovery_to_results(self):
         extra_test = EXTRA_SUITE + "/" + ALPHA_ONE.partition("/")[2]
         cases = [ALPHA_ONE, extra_test]
@@ -172,7 +172,7 @@ class TestShardsTests(unittest.TestCase):
         shard_count = 2
         expected_part_size = shards.MIN_TESTS_PER_PART
         test_count = shard_count * expected_part_size
-        heavy_name, light_name = "OmniWMTests.HeavyTests", "OmniWMTests.LightTests"
+        heavy_name, light_name = "PomniTests.HeavyTests", "PomniTests.LightTests"
         heavy = [f"{heavy_name}/test{index:02}" for index in range(test_count)]
         shell = sorted(shards.ci_test_plan.SHELL_SUITES)[0]
         shell_tests = [f"{shell}/test{index:02}" for index in range(test_count)]
@@ -187,7 +187,7 @@ class TestShardsTests(unittest.TestCase):
         ])
 
     def test_a_suite_never_splits_into_parts_smaller_than_the_minimum(self):
-        suite = "OmniWMTests.HeavyTests"
+        suite = "PomniTests.HeavyTests"
         suite_seconds = 100.0
         heavy = [f"{suite}/test{index:02}" for index in range(shards.MIN_TESTS_PER_PART * 2 - 1)]
         self.assertEqual(shards.units(heavy, shards.SHARDS, lambda _: suite_seconds), [([suite], suite_seconds)])
@@ -196,7 +196,7 @@ class TestShardsTests(unittest.TestCase):
         part_count = 3
         size = shards.MIN_TESTS_PER_PART
         remainder = 1
-        heavy = [f"OmniWMTests.HeavyTests/test{index:02}" for index in range(size * part_count + remainder)]
+        heavy = [f"PomniTests.HeavyTests/test{index:02}" for index in range(size * part_count + remainder)]
         parts = [part for part, _ in shards.units(heavy, part_count, lambda _: 100.0)]
         self.assertEqual([len(part) for part in parts], [size + remainder] + [size] * (part_count - 1))
         self.assertEqual([test for part in parts for test in part], heavy)
@@ -277,7 +277,7 @@ class TestShardsTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 shards.test_bundles(bin_path)
             bundles = {target: bin_path / f"{target}.xctest" for target in shards.ci_test_plan.TEST_TARGETS}
-            bundles["OmniWMTests"].mkdir()
+            bundles["PomniTests"].mkdir()
             self.assertEqual(shards.test_bundles(bin_path), bundles)
             (bin_path / "Other.xctest").mkdir()
             with self.assertRaises(SystemExit):
@@ -292,7 +292,7 @@ class TestShardsTests(unittest.TestCase):
             queue = shards.SuiteQueue([([suite], shards.MIN_BATCH_SECONDS) for suite in suite_exit_codes], len(suite_exit_codes))
             shard_index = 1
             command = [sys.executable, str(fake), json.dumps(suite_exit_codes)]
-            bundles = {"OmniWMTests": work / "OmniWMTests.xctest"}
+            bundles = {"PomniTests": work / "PomniTests.xctest"}
             runs = shards.run_shard(shard_index, queue, command, bundles, dict(os.environ), work)
             self.assertEqual([run.specifiers for run in runs], [[suite] for suite in suite_exit_codes])
             self.assertEqual([run.exit_code for run in runs], list(suite_exit_codes.values()))
@@ -310,7 +310,7 @@ class TestShardsTests(unittest.TestCase):
             )
             with patch.object(queue, "take", wraps=queue.take) as take_batch:
                 command = [sys.executable, "-c", FAKE_XCTEST, json.dumps(suite_exit_codes)]
-                bundles = {target: work / f"{target}.xctest" for target in ("OmniWMTests", "ExtraTests")}
+                bundles = {target: work / f"{target}.xctest" for target in ("PomniTests", "ExtraTests")}
                 runs = shards.run_shard(1, queue, command, bundles, dict(os.environ), work)
                 self.assertEqual(take_batch.call_count, 2)
             self.assertEqual([run.specifiers for run in runs], [[EXTRA_SUITE], [ALPHA_SUITE, BETA_SUITE]])
@@ -353,8 +353,8 @@ class TestShardsTests(unittest.TestCase):
             self.assertEqual(shards.recorded_seconds(path), {})
             path.write_text("{")
             self.assertEqual(shards.recorded_seconds(path), {})
-            suite = ALPHA_SUITE.removeprefix("OmniWMTests.")
-            other = BETA_SUITE.removeprefix("OmniWMTests.")
+            suite = ALPHA_SUITE.removeprefix("PomniTests.")
+            other = BETA_SUITE.removeprefix("PomniTests.")
             previous = {suite: 9.0, other: 2.0}
             seconds_per_part = 1.3
             log = (f"Test Suite '{suite}' passed at 2026-11-29 15:00:01.000.\n"

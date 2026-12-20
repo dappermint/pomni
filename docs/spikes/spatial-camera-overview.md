@@ -1,4 +1,4 @@
-# Spike: Camera-Based Spatial Overview for OmniWM
+# Spike: Camera-Based Spatial Overview for Pomni
 
 ## Executive Summary & Background
 
@@ -7,24 +7,24 @@ Modern window managers like Sunlight demonstrate an "infinite canvas" or camera-
 - Trackpad pinch-to-zoom and two-finger pan scale and translate a virtual 2D camera viewport at native display refresh rates (up to 120fps via Metal / CoreAnimation).
 - Zooming out transitions from a 1:1 focused window into a spatial birds-eye overview with window clusters; zooming in or clicking a target window springs smoothly back to 1:1 focus.
 
-In OmniWM, workspace transitions and layout recalculations currently trigger accessibility queries and mutations. The goal of this spike is to evaluate and design a camera-based overview architecture for OmniWM that guarantees **zero accessibility reflow during continuous gesture tracking**, maintaining 120fps fluid interaction.
+In Pomni, workspace transitions and layout recalculations currently trigger accessibility queries and mutations. The goal of this spike is to evaluate and design a camera-based overview architecture for Pomni that guarantees **zero accessibility reflow during continuous gesture tracking**, maintaining 120fps fluid interaction.
 
 ---
 
 ## 1. Audit: Window Rendering & Proxy Capture Hooks
 
 ### Existing Codebase Subsystems
-OmniWM already contains robust subsystems for window proxying and overlay composition:
+Pomni already contains robust subsystems for window proxying and overlay composition:
 
 1. **`OverviewThumbnailCapture` / `OverviewPreviewStream` / `PreviewCaptureCoordinator`**:
-   - Location: `Sources/OmniWM/Core/Overview/`
+   - Location: `Sources/Pomni/Core/Overview/`
    - Mechanism: Employs Apple's `ScreenCaptureKit` (`SCStream`) targeting individual `SCWindow` instances.
    - Pipeline: `SCStream` outputs `CMSampleBuffer`s; `CMSampleBufferGetImageBuffer` extracts the `CVPixelBuffer`; `CVPixelBufferGetIOSurface` extracts the hardware `IOSurface`.
    - Composition: The `IOSurface` is assigned directly to `CALayer.contents` (`thumbnail.contents = frame.surface`). This provides zero-copy, GPU-backed textures directly inside CoreAnimation without CPU pixel copying.
    - Resource Management: `PreviewCaptureCoordinator` enforces memory pressure limits (`DispatchSourceMemoryPressure`), LRU caching, and pinned preview lifecycles.
 
 2. **Live Wallpaper Capture**:
-   - Location: `Sources/OmniWM/Core/SkyLight/SkyLight+WallpaperCapture.swift`
+   - Location: `Sources/Pomni/Core/SkyLight/SkyLight+WallpaperCapture.swift`
    - Mechanism: Uses the private SkyLight function `SLSHWCaptureWindowList` with flags `(1 << 11) | (1 << 9) | (1 << 19)` to capture the exact rendered wallpaper window beneath desktop icons, cropping to the target display rect.
 
 3. **Overlay Presentation Panels**:
@@ -56,7 +56,7 @@ Direct SkyLight window transformation is rejected due to input hit-testing disso
 ## 2. Audit: Trackpad Pinch & Magnify Ingestion
 
 ### Current Ingestion Architecture
-OmniWM's input system currently ingests gestures through two layers:
+Pomni's input system currently ingests gestures through two layers:
 1. **Low-Level Multitouch**: `MultitouchGestureSource.swift` links `MultitouchSupport.framework` to register `MTRegisterContactFrameCallback`. It gathers raw finger contacts (`RawTouch`) into `GestureEventSnapshot` with normalized `(x, y)` positions and finger counts.
 2. **Recognition & Dispatch**: `MouseEventHandler+TrackpadRecognition.swift` evaluates multi-finger thresholds:
    - 2-finger scroll: `columnScroll`
@@ -71,14 +71,14 @@ Currently, pinch gestures (`NSEvent.EventType.magnify`) and two-finger double ta
 A spatial camera requires continuous tracking of both **scale** ($s$) and **focal center translation** $(dx, dy)$. Two complementary ingestion pipelines are used:
 
 #### Pipeline A: Global Multitouch Recognition (Pinch-In from 1:1 Desktop)
-When the user is in normal 1:1 window management (overview overlay not yet active), AppKit does not route `.magnify` events to OmniWM because OmniWM is not the key/active application.
+When the user is in normal 1:1 window management (overview overlay not yet active), AppKit does not route `.magnify` events to Pomni because Pomni is not the key/active application.
 - `MultitouchGestureSource` receives raw two-finger touch contacts:
   $$\vec{p}_1 = (x_1, y_1), \quad \vec{p}_2 = (x_2, y_2)$$
 - At gesture begin, when the active count reaches two from fewer (`previousActiveCount < 2`, `activeCount == 2`, so fingers landing in separate frames still start it):
   $$d_0 = \|\vec{p}_2 - \vec{p}_1\|, \quad \vec{c}_0 = \frac{\vec{p}_1 + \vec{p}_2}{2}$$
 - During continuous tracking:
   $$s_{\text{raw}} = \frac{d}{d_0}, \quad \Delta \vec{c} = \vec{c} - \vec{c}_0$$
-- When $s_{\text{raw}} < 0.98$ and fingers are moving inward (pinch-in gesture), OmniWM latches the spatial camera gesture, immediately revealing the overlay camera viewport.
+- When $s_{\text{raw}} < 0.98$ and fingers are moving inward (pinch-in gesture), Pomni latches the spatial camera gesture, immediately revealing the overlay camera viewport.
 
 #### Pipeline B: Active Overview View Ingestion (Pinch & Pan in Overview)
 Once the overview panel is active and tracking:
@@ -155,13 +155,13 @@ where $r \approx 0.35$ is the rubber-band resistance coefficient. The raw gestur
 ### Phase 1 Minimal Working Implementation (Spike)
 
 #### 1. Core Model (`SpatialCameraViewport`)
-- Implemented in `Sources/OmniWM/Core/Overview/SpatialCameraViewport.swift`.
+- Implemented in `Sources/Pomni/Core/Overview/SpatialCameraViewport.swift`.
 - Encapsulates:
   - `SpatialCameraTransform`: `scale`, `translation`, `anchor`, and computed `affineTransform` / `caTransform3D`.
   - `project(rect:)` / `unproject(point:)`: forward and inverse coordinate mapping for hit-testing and layout.
   - `applyRubberBanding`: rational resistance curves below $0.20$ and above $1.00$.
   - `endGesture(velocity:)`: resolves settlement destination (`.focusedWindow` vs. `.overviewGrid`).
-- Verified with unit tests in `Tests/OmniWMTests/SpatialCameraViewportTests.swift`.
+- Verified with unit tests in `Tests/PomniTests/SpatialCameraViewportTests.swift`.
 
 #### 2. Overlay Scene Setup
 - Instantiate a dedicated camera root layer `cameraLayer = CALayer()` hosted inside the overview panel.
@@ -196,7 +196,7 @@ where $r \approx 0.35$ is the rubber-band resistance coefficient. The raw gestur
 
 1. **Screen Recording Permission**:
    - `ScreenCaptureKit` requires screen recording authorization.
-   - *Mitigation*: OmniWM already monitors this via `ScreenCapturePermissionMonitor.shared`. When ungranted, fallback renders clean window wireframes/app icons with zero crash risk.
+   - *Mitigation*: Pomni already monitors this via `ScreenCapturePermissionMonitor.shared`. When ungranted, fallback renders clean window wireframes/app icons with zero crash risk.
 2. **GPU Memory Footprint**:
    - Holding full-resolution `IOSurface` textures for dozens of windows across spaces can consume GPU VRAM.
    - *Mitigation*: Reuses `PreviewCaptureCoordinator`, which subscribes to system memory pressure notifications (`DispatchSourceMemoryPressure`) to prune unpinned textures and caps retained bytes (default 128 MB).

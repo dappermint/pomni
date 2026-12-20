@@ -1,8 +1,7 @@
 ---
 import '../../styles/demo-tokens.css';
 import '../../styles/landing.css';
-import logoSvg from '../../assets/brand/omniwm-logo.svg';
-import markSvg from '../../assets/brand/omniwm-mark.svg';
+import mark from '../../assets/brand/pomni.png';
 import { version } from '../../data/site';
 
 interface Props {
@@ -15,18 +14,18 @@ const { title, description, structuredData } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 const applicationSchema = {
   '@type': 'SoftwareApplication',
-  '@id': 'https://omniwm.app/#software',
-  name: 'OmniWM',
-  url: 'https://omniwm.app/',
-  image: 'https://omniwm.app/og.png',
+  '@id': new URL('/#software', Astro.site).href,
+  name: 'Pomni',
+  url: Astro.site?.href,
+  image: new URL('/og.png', Astro.site).href,
   description,
   operatingSystem: 'macOS 26 or later',
   applicationCategory: 'UtilitiesApplication',
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   license: 'https://spdx.org/licenses/GPL-2.0-only.html',
   softwareVersion: version,
-  author: { '@type': 'Person', name: 'BarutSRB', url: 'https://github.com/BarutSRB' },
-  sameAs: ['https://github.com/OmniNull/OmniWM'],
+  isBasedOn: 'https://github.com/OmniNull/OmniWM',
+  sameAs: ['https://github.com/dappermint/pomni'],
 };
 const additionalSchemas = structuredData ? (Array.isArray(structuredData) ? structuredData : [structuredData]) : [];
 const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [applicationSchema, ...additionalSchemas] });
@@ -41,23 +40,22 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [app
     <link rel="canonical" href={canonical} />
     <link rel="sitemap" href="/sitemap-index.xml" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="OmniWM" />
+    <meta property="og:site_name" content="Pomni" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content="https://omniwm.app/og.png" />
-    <meta property="og:image:alt" content="OmniWM — a tiling window manager for macOS" />
+    <meta property="og:image" content={applicationSchema.image} />
+    <meta property="og:image:alt" content="Pomni — a tiling window manager for macOS" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <script is:inline type="application/ld+json" set:html={jsonLd} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" href="/favicon-32x32.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="/favicon-16x16.png" sizes="16x16" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
-    <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#763424" />
-    <meta name="theme-color" content="#F8F4EC" />
+    <link rel="mask-icon" href="/safari-pinned-tab.svg" color="#6c36ce" />
+    <meta name="theme-color" content="#f9f6ff" />
     <script is:inline>
       (() => {
         let stored;
@@ -77,15 +75,15 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [app
   <body>
     <header class="site-header">
       <div class="container header-inner">
-        <a href="/" class="brand">
-          <img class="logo wide-only" src={logoSvg.src} alt="OmniWM" width="190" height="61" />
-          <img class="logo narrow-only" src={markSvg.src} alt="OmniWM" width="40" height="40" />
+        <a href="/" class="brand" aria-label="Pomni">
+          <img src={mark.src} alt="" width="40" height="40" />
+          <span>Pomni</span>
         </a>
         <nav class="nav">
           <a href="/#features">Features</a>
           <a href="/#install">Install</a>
           <a href="/guides/quick-start/">Docs</a>
-          <a href="https://github.com/OmniNull/OmniWM">GitHub</a>
+          <a href="https://github.com/dappermint/pomni">GitHub</a>
           <button class="theme-toggle" type="button" aria-label="Toggle color theme">
             <span class="tt-sun">☀</span><span class="tt-moon">☾</span>
           </button>
@@ -119,29 +117,17 @@ const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': [app
   .brand {
     display: inline-flex;
     align-items: center;
-  }
-
-  .logo {
-    height: 44px;
-    width: auto;
-  }
-
-  .logo.narrow-only {
-    height: 36px;
-    display: none;
-  }
-
-  :root[data-theme='dark'] .logo {
-    filter: brightness(0) invert(1) sepia(0.06) saturate(0.8);
+    gap: 10px;
+    color: var(--page-fg);
+    font-size: 1.5rem;
+    font-weight: 750;
+    letter-spacing: -0.04em;
+    text-decoration: none;
   }
 
   @media (max-width: 560px) {
-    .logo.wide-only {
+    .brand span {
       display: none;
-    }
-
-    .logo.narrow-only {
-      display: block;
     }
   }
 

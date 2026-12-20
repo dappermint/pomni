@@ -1,13 +1,13 @@
 { config, lib, pkgs, ... }:
 let
-  cfg = config.programs.omniwmFork;
-  directory = if cfg.dev then "omniwm-dev" else "omniwm";
+  cfg = config.programs.pomni;
+  directory = if cfg.dev then "pomni-dev" else "pomni";
   file = if cfg.editable then "defaults.yaml" else "settings.yaml";
   json = pkgs.formats.json { };
 in
 {
-  options.programs.omniwmFork = {
-    enable = lib.mkEnableOption "declarative OmniWM settings";
+  options.programs.pomni = {
+    enable = lib.mkEnableOption "declarative Pomni settings";
 
     settings = lib.mkOption {
       type = lib.types.attrsOf json.type;
@@ -16,7 +16,7 @@ in
         general.ipcEnabled = true;
         workspaceBar.layout.leading = [ "workspaces" "stats" ];
       };
-      description = "OmniWM settings. Attribute names match the keys in the YAML document.";
+      description = "Pomni settings. Attribute names match the keys in the YAML document.";
     };
 
     editable = lib.mkOption {
@@ -31,7 +31,7 @@ in
     dev = lib.mkOption {
       type = lib.types.bool;
       default = false;
-      description = "Write configuration for the OmniWM Dev bundle.";
+      description = "Write configuration for the Pomni Dev bundle.";
     };
   };
 

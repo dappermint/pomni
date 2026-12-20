@@ -28,7 +28,7 @@ NOTARY_KEY_ID = "ABC123KEYID"
 NOTARY_ISSUER_ID = "issuer-uuid-1234"
 KEYCHAIN_PASSWORD = "keychain-password"
 SIGNING_IDENTITY = "Developer ID Application: Oliver Nikolic (VF8LDJRGFM)"
-NOTARIZE_PROFILE = "OmniWM-Notarize"
+NOTARIZE_PROFILE = "Pomni-Notarize"
 
 P8_BODY = (
     "-----BEGIN PRIVATE KEY-----\n"
@@ -46,18 +46,18 @@ set -eu
     for arg in "${@:2}"; do printf '\t%s' "$arg"; done
   fi
   printf '\n'
-} >> "$OMNIWM_TEST_CMDLOG"
-if [ "${1:-}" = "find-identity" ] && [ -n "${OMNIWM_TEST_FAKE_IDENTITY:-}" ]; then
-  printf '  1) 1234ABCDEF "%s"\n' "$OMNIWM_TEST_FAKE_IDENTITY"
-elif [ "${1:-}" = "find-certificate" ] && [ "${*: -1}" = "$OMNIWM_TEST_SYSTEM_KEYCHAIN" ]; then
-  for hash in $OMNIWM_TEST_SYSTEM_CERT_HASHES; do
+} >> "$POMNI_TEST_CMDLOG"
+if [ "${1:-}" = "find-identity" ] && [ -n "${POMNI_TEST_FAKE_IDENTITY:-}" ]; then
+  printf '  1) 1234ABCDEF "%s"\n' "$POMNI_TEST_FAKE_IDENTITY"
+elif [ "${1:-}" = "find-certificate" ] && [ "${*: -1}" = "$POMNI_TEST_SYSTEM_KEYCHAIN" ]; then
+  for hash in $POMNI_TEST_SYSTEM_CERT_HASHES; do
     printf 'SHA-256 hash: %s\n' "$hash"
   done
 elif [ "${1:-}" = "default-keychain" ] && [ "${2:-}" = "-d" ]; then
-  printf '    "%s"\n' "$OMNIWM_TEST_LOGIN_KEYCHAIN"
+  printf '    "%s"\n' "$POMNI_TEST_LOGIN_KEYCHAIN"
 elif [ "${1:-}" = "list-keychains" ] && [ "${2:-}" = "-d" ]; then
-  printf '    "%s"\n' "$OMNIWM_TEST_LOGIN_KEYCHAIN"
-  printf '    "%s"\n' "$OMNIWM_TEST_OTHER_KEYCHAIN"
+  printf '    "%s"\n' "$POMNI_TEST_LOGIN_KEYCHAIN"
+  printf '    "%s"\n' "$POMNI_TEST_OTHER_KEYCHAIN"
 fi
 if [ "${1:-}" = "delete-keychain" ]; then
   rm -f "${2:-}"
@@ -72,7 +72,7 @@ set -eu
     for arg in "${@:2}"; do printf '\t%s' "$arg"; done
   fi
   printf '\n'
-} >> "$OMNIWM_TEST_CMDLOG"
+} >> "$POMNI_TEST_CMDLOG"
 """
 
 SUDO_STUB = r"""#!/bin/bash
@@ -81,7 +81,7 @@ set -eu
   printf 'sudo'
   for arg in "$@"; do printf '\t%s' "$arg"; done
   printf '\n'
-} >> "$OMNIWM_TEST_CMDLOG"
+} >> "$POMNI_TEST_CMDLOG"
 """
 
 CODESIGN_STUB = r"""#!/bin/bash
@@ -90,8 +90,8 @@ set -eu
   printf 'codesign'
   for arg in "$@"; do printf '\t%s' "$arg"; done
   printf '\n'
-} >> "$OMNIWM_TEST_CMDLOG"
-if [ -n "${OMNIWM_TEST_CODESIGN_FAILS:-}" ]; then
+} >> "$POMNI_TEST_CMDLOG"
+if [ -n "${POMNI_TEST_CODESIGN_FAILS:-}" ]; then
   exit 1
 fi
 """
@@ -99,7 +99,7 @@ fi
 
 class ReleaseCICredentialsTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix="omniwm-release-ci-tests-")
+        temporary = tempfile.TemporaryDirectory(prefix="pomni-release-ci-tests-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         self.tools = self.root / "tools"
@@ -117,12 +117,12 @@ class ReleaseCICredentialsTests(unittest.TestCase):
         self.environment = {
             **clean,
             "PATH": f"{self.tools}:{clean['PATH']}",
-            "OMNIWM_TEST_CMDLOG": str(self.cmdlog),
-            "OMNIWM_TEST_FAKE_IDENTITY": SIGNING_IDENTITY,
-            "OMNIWM_TEST_LOGIN_KEYCHAIN": str(self.login_keychain),
-            "OMNIWM_TEST_OTHER_KEYCHAIN": str(self.other_keychain),
-            "OMNIWM_TEST_SYSTEM_KEYCHAIN": SYSTEM_KEYCHAIN,
-            "OMNIWM_TEST_SYSTEM_CERT_HASHES": OTHER_SYSTEM_CERT_SHA256,
+            "POMNI_TEST_CMDLOG": str(self.cmdlog),
+            "POMNI_TEST_FAKE_IDENTITY": SIGNING_IDENTITY,
+            "POMNI_TEST_LOGIN_KEYCHAIN": str(self.login_keychain),
+            "POMNI_TEST_OTHER_KEYCHAIN": str(self.other_keychain),
+            "POMNI_TEST_SYSTEM_KEYCHAIN": SYSTEM_KEYCHAIN,
+            "POMNI_TEST_SYSTEM_CERT_HASHES": OTHER_SYSTEM_CERT_SHA256,
             "RUNNER_TEMP": str(self.runner_temp),
             "APPLE_DEVELOPER_ID_CERT_P12_BASE64": CERT_P12_BASE64,
             "APPLE_DEVELOPER_ID_CERT_PASSWORD": CERT_PASSWORD,
@@ -136,9 +136,9 @@ class ReleaseCICredentialsTests(unittest.TestCase):
     def clean_environ():
         reserved = {
             *REQUIRED_VARS,
-            "OMNIWM_TEST_CMDLOG",
-            "OMNIWM_TEST_FAKE_IDENTITY",
-            "OMNIWM_TEST_CODESIGN_FAILS",
+            "POMNI_TEST_CMDLOG",
+            "POMNI_TEST_FAKE_IDENTITY",
+            "POMNI_TEST_CODESIGN_FAILS",
         }
         return {
             name: value
@@ -191,7 +191,7 @@ class ReleaseCICredentialsTests(unittest.TestCase):
             self.assertNotIn(secret, result.stderr)
 
     def keychain_path(self):
-        return str(self.runner_temp / "omniwm-release.keychain-db")
+        return str(self.runner_temp / "pomni-release.keychain-db")
 
     def test_missing_variables_exit_2_without_touching_tools(self):
         for label, omit, overrides, missing in (
@@ -240,7 +240,7 @@ class ReleaseCICredentialsTests(unittest.TestCase):
         self.assertEqual(tokens[-1], "notarytool", tokens)
         self.assertEqual(tokens[:2], ["default-keychain", "list-keychains"])
 
-        state = self.runner_temp / "omniwm-release-keychain-state"
+        state = self.runner_temp / "pomni-release-keychain-state"
         self.assertEqual(
             state.read_text(),
             f"{self.login_keychain}\n{self.login_keychain}\n{self.other_keychain}\n",
@@ -271,7 +271,7 @@ class ReleaseCICredentialsTests(unittest.TestCase):
                 "--sign",
                 SIGNING_IDENTITY,
                 "--timestamp=none",
-                str(self.runner_temp / "omniwm-signing-probe"),
+                str(self.runner_temp / "pomni-signing-probe"),
             ],
         )
         self.assertNotIn("verify-cert", tokens)
@@ -304,14 +304,14 @@ class ReleaseCICredentialsTests(unittest.TestCase):
 
         self.assertEqual(
             sorted(p.name for p in self.runner_temp.iterdir()),
-            ["omniwm-release-keychain-state"],
+            ["pomni-release-keychain-state"],
         )
         self.assert_no_secrets(result)
 
     def test_intermediate_already_in_system_keychain_is_not_added_again(self):
         result = self.run_script(
             overrides={
-                "OMNIWM_TEST_SYSTEM_CERT_HASHES": f"{OTHER_SYSTEM_CERT_SHA256} {INTERMEDIATE_SHA256}"
+                "POMNI_TEST_SYSTEM_CERT_HASHES": f"{OTHER_SYSTEM_CERT_SHA256} {INTERMEDIATE_SHA256}"
             }
         )
 
@@ -321,11 +321,11 @@ class ReleaseCICredentialsTests(unittest.TestCase):
         self.assertNotIn("add-certificates", self.first_tokens())
 
     def test_identity_that_cannot_sign_fails_with_chain_checks_before_storing_credentials(self):
-        result = self.run_script(overrides={"OMNIWM_TEST_CODESIGN_FAILS": "1"})
+        result = self.run_script(overrides={"POMNI_TEST_CODESIGN_FAILS": "1"})
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(SIGNING_IDENTITY, result.stderr)
-        leaf = str(self.runner_temp / "omniwm-signing-leaf.pem")
+        leaf = str(self.runner_temp / "pomni-signing-leaf.pem")
         commands = self.commands()
         self.assertIn(
             ["find-certificate", "-c", SIGNING_IDENTITY, "-p", self.keychain_path()], commands
@@ -340,15 +340,15 @@ class ReleaseCICredentialsTests(unittest.TestCase):
         self.assert_not_stored()
         self.assertEqual(
             sorted(p.name for p in self.runner_temp.iterdir()),
-            ["omniwm-release-keychain-state"],
+            ["pomni-release-keychain-state"],
         )
         self.assert_no_secrets(result)
 
     def test_absent_signing_identity_fails_before_storing_credentials(self):
-        result = self.run_script(overrides={"OMNIWM_TEST_FAKE_IDENTITY": ""})
+        result = self.run_script(overrides={"POMNI_TEST_FAKE_IDENTITY": ""})
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("OMNIWM_RELEASE_SIGNING_IDENTITY", result.stderr)
+        self.assertIn("POMNI_RELEASE_SIGNING_IDENTITY", result.stderr)
         self.assertIn(["find-identity", "-p", "codesigning", self.keychain_path()], self.commands())
         self.assertNotIn("codesign", self.first_tokens())
         self.assert_not_stored()
@@ -365,7 +365,7 @@ class ReleaseCICredentialsTests(unittest.TestCase):
                 self.assert_no_secrets(result)
 
     def test_cleanup_deletes_existing_keychain(self):
-        keychain = self.runner_temp / "omniwm-release.keychain-db"
+        keychain = self.runner_temp / "pomni-release.keychain-db"
         keychain.write_bytes(b"keychain")
 
         result = self.run_script("cleanup")
@@ -374,9 +374,9 @@ class ReleaseCICredentialsTests(unittest.TestCase):
         self.assertEqual(self.commands(), [["delete-keychain", str(keychain)]])
 
     def test_cleanup_restores_recorded_keychains_then_deletes_its_own(self):
-        keychain = self.runner_temp / "omniwm-release.keychain-db"
+        keychain = self.runner_temp / "pomni-release.keychain-db"
         keychain.write_bytes(b"keychain")
-        state = self.runner_temp / "omniwm-release-keychain-state"
+        state = self.runner_temp / "pomni-release-keychain-state"
         state.write_text(
             f"{self.login_keychain}\n{self.login_keychain}\n{self.other_keychain}\n"
         )
@@ -402,8 +402,8 @@ class ReleaseCICredentialsTests(unittest.TestCase):
         self.assertFalse(state.exists())
 
     def test_second_cleanup_run_is_a_noop(self):
-        (self.runner_temp / "omniwm-release.keychain-db").write_bytes(b"keychain")
-        state = self.runner_temp / "omniwm-release-keychain-state"
+        (self.runner_temp / "pomni-release.keychain-db").write_bytes(b"keychain")
+        state = self.runner_temp / "pomni-release-keychain-state"
         state.write_text(f"{self.login_keychain}\n")
         self.assertEqual(self.run_script("cleanup").returncode, 0)
 

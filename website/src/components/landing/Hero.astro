@@ -1,10 +1,10 @@
 ---
-import markSvg from '../../assets/brand/omniwm-mark.svg';
+import mark from '../../assets/brand/pomni.png';
 ---
 
 <section class="hero">
   <div class="container hero-inner">
-    <img class="mark" src={markSvg.src} alt="" width="96" height="96" />
+    <img class="mark" src={mark.src} alt="" width="96" height="96" />
     <h1>
       Do what you love
       <span class="tick" aria-label="easier, faster, better">
@@ -14,7 +14,7 @@ import markSvg from '../../assets/brand/omniwm-mark.svg';
       </span>
     </h1>
     <p class="sub">
-      This OmniWM fork brings the <b>Hyprland and Niri experience to macOS</b> — scrolling columns, BSP tiling, a built-in
+      Pomni brings the <b>Hyprland and Niri experience to macOS</b> — scrolling columns, BSP tiling, a built-in
       Ghostty quake terminal, a unified command palette, and full IPC/CLI automation, with display-synced animations
       and a native bar configured in YAML.
     </p>
@@ -49,11 +49,6 @@ import markSvg from '../../assets/brand/omniwm-mark.svg';
   .mark {
     width: 96px;
     height: 96px;
-    animation: rise 700ms var(--ease-settle) both;
-  }
-
-  :root[data-theme='dark'] .mark {
-    filter: brightness(0) invert(1) sepia(0.06) saturate(0.8);
   }
 
   h1 {

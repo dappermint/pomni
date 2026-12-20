@@ -39,8 +39,8 @@ SUITES = {
     "ThetaTests.swift": "internal final class ThetaTests: XCTestCase {}\nfinal class IotaTests: XCTestCase {}\n",
     "CounterSupport.swift": "struct CounterFixture {}\nprivate(set) var counter = 0\n",
     "CounterTests.swift": "final class CounterTests: XCTestCase {\n    let fixture = CounterFixture()\n}\n",
-    "LiveTests.swift": "#if OMNIWM_LIVE_CHECKS\nfinal class LiveTests: XCTestCase {}\n#endif\n",
-    "KappaTests.swift": "final class KappaTests: XCTestCase {\n    #if OMNIWM_LIVE_CHECKS\n    func testLive() {}\n    #endif\n}\n",
+    "LiveTests.swift": "#if POMNI_LIVE_CHECKS\nfinal class LiveTests: XCTestCase {}\n#endif\n",
+    "KappaTests.swift": "final class KappaTests: XCTestCase {\n    #if POMNI_LIVE_CHECKS\n    func testLive() {}\n    #endif\n}\n",
 }
 
 
@@ -49,7 +49,7 @@ class CITestPlanTests(unittest.TestCase):
         raw = tempfile.TemporaryDirectory()
         self.addCleanup(raw.cleanup)
         self.root = Path(raw.name)
-        tests = self.root / "Tests/OmniWMTests"
+        tests = self.root / "Tests/PomniTests"
         tests.mkdir(parents=True)
         for name, text in SUITES.items():
             (tests / name).write_text(text)
@@ -68,10 +68,10 @@ class CITestPlanTests(unittest.TestCase):
 
     def test_pushes_and_app_changes_run_every_group(self):
         self.assertEqual(self.plan("README.md", event="push"), plan_module.full(self.root))
-        self.assertEqual(self.plan("Sources/OmniWM/App/A.swift"), plan_module.full(self.root))
+        self.assertEqual(self.plan("Sources/Pomni/App/A.swift"), plan_module.full(self.root))
         self.assertEqual(self.plan("Scripts/lib/x.py"), plan_module.full(self.root))
-        self.assertEqual(self.plan("Tests/OmniWMTests/AlphaTests.swift", "Package.swift"), plan_module.full(self.root))
-        self.assertEqual(self.plan("Tests/OmniWMTests/Fixtures/a.json"), plan_module.full(self.root))
+        self.assertEqual(self.plan("Tests/PomniTests/AlphaTests.swift", "Package.swift"), plan_module.full(self.root))
+        self.assertEqual(self.plan("Tests/PomniTests/Fixtures/a.json"), plan_module.full(self.root))
 
     def test_push_keeps_every_shard_and_repeats_only_the_desktop_cases(self):
         result = subprocess.run(
@@ -90,10 +90,10 @@ class CITestPlanTests(unittest.TestCase):
             self.assertNotRegex(case.split("/")[0] + "/testUnrelated", desktop["pattern"])
 
     def test_only_relevant_selections_add_the_desktop_group(self):
-        for groups in ([], self.plan("Tests/OmniWMTests/AlphaTests.swift")):
+        for groups in ([], self.plan("Tests/PomniTests/AlphaTests.swift")):
             self.assertEqual(plan_module.with_unlocked_desktop(groups), groups)
         for suite in ("StatusMenuPanelTests",):
-            path = f"Tests/OmniWMTests/{suite}.swift"
+            path = f"Tests/PomniTests/{suite}.swift"
             (self.root / path).write_text(f"final class {suite}: XCTestCase {{}}\n")
             groups = self.plan(path)
             *regular, desktop = plan_module.with_unlocked_desktop(groups)
@@ -112,20 +112,20 @@ class CITestPlanTests(unittest.TestCase):
                 plan_module.verify_unlocked("\n".join([menu, *wrong]))
 
     def test_test_only_changes_run_the_suites_that_reach_them(self):
-        self.assertEqual(self.selected("Tests/OmniWMTests/AlphaTests.swift"), r"OmniWMTests\.(AlphaTests|BetaTests)/")
-        self.assertEqual(self.selected("Tests/OmniWMTests/GammaTests.swift"), r"OmniWMTests\.(GammaTests)/")
-        self.assertEqual(self.selected("Tests/OmniWMTests/EpsilonTests.swift"), r"OmniWMTests\.(EpsilonTests)/")
-        self.assertEqual(self.selected("Tests/OmniWMTests/DeltaTests.swift"), r"OmniWMTests\.(DeltaTests|GammaBase)/")
-        self.assertEqual(self.selected("Tests/OmniWMTests/ThetaTests.swift"), r"OmniWMTests\.(IotaTests|ThetaTests)/")
+        self.assertEqual(self.selected("Tests/PomniTests/AlphaTests.swift"), r"PomniTests\.(AlphaTests|BetaTests)/")
+        self.assertEqual(self.selected("Tests/PomniTests/GammaTests.swift"), r"PomniTests\.(GammaTests)/")
+        self.assertEqual(self.selected("Tests/PomniTests/EpsilonTests.swift"), r"PomniTests\.(EpsilonTests)/")
+        self.assertEqual(self.selected("Tests/PomniTests/DeltaTests.swift"), r"PomniTests\.(DeltaTests|GammaBase)/")
+        self.assertEqual(self.selected("Tests/PomniTests/ThetaTests.swift"), r"PomniTests\.(IotaTests|ThetaTests)/")
 
-    @mock.patch.object(plan_module, "TEST_TARGETS", ("OmniWMTests", "ExtraTests"))
+    @mock.patch.object(plan_module, "TEST_TARGETS", ("PomniTests", "ExtraTests"))
     def test_suite_selection_keeps_same_named_suites_in_separate_targets(self):
         path = "Tests/ExtraTests/AlphaTests.swift"
         local = self.root / path
         local.parent.mkdir()
         local.write_text("final class AlphaTests: XCTestCase {}\n")
         extra = "ExtraTests.AlphaTests/testExample"
-        app = "OmniWMTests.AlphaTests/testExample"
+        app = "PomniTests.AlphaTests/testExample"
         selection = self.selected(path)
         self.assertIsNotNone(re.search(selection, extra))
         self.assertIsNone(re.search(selection, app))
@@ -137,19 +137,19 @@ class CITestPlanTests(unittest.TestCase):
                 self.assertEqual(len(scheduled), 1)
 
     def test_extension_conformances_keep_the_test_case_superclass(self):
-        self.assertEqual(self.selected("Tests/OmniWMTests/ZetaTests.swift"), r"OmniWMTests\.(ZetaTests)/")
+        self.assertEqual(self.selected("Tests/PomniTests/ZetaTests.swift"), r"PomniTests\.(ZetaTests)/")
 
     def test_files_compiled_only_with_live_checks_run_every_group(self):
-        self.assertEqual(self.plan("Tests/OmniWMTests/LiveTests.swift"), plan_module.full(self.root))
-        self.assertEqual(self.selected("Tests/OmniWMTests/KappaTests.swift"), r"OmniWMTests\.(KappaTests)/")
+        self.assertEqual(self.plan("Tests/PomniTests/LiveTests.swift"), plan_module.full(self.root))
+        self.assertEqual(self.selected("Tests/PomniTests/KappaTests.swift"), r"PomniTests\.(KappaTests)/")
 
     def test_members_reached_without_a_type_name_run_every_group(self):
-        self.assertEqual(self.plan("Tests/OmniWMTests/PreviewSupport.swift"), plan_module.full(self.root))
-        self.assertEqual(self.plan("Tests/OmniWMTests/ProviderSupport.swift"), plan_module.full(self.root))
-        self.assertEqual(self.plan("Tests/OmniWMTests/CounterSupport.swift"), plan_module.full(self.root))
+        self.assertEqual(self.plan("Tests/PomniTests/PreviewSupport.swift"), plan_module.full(self.root))
+        self.assertEqual(self.plan("Tests/PomniTests/ProviderSupport.swift"), plan_module.full(self.root))
+        self.assertEqual(self.plan("Tests/PomniTests/CounterSupport.swift"), plan_module.full(self.root))
 
     def names(self, group):
-        return group["pattern"].removeprefix("OmniWMTests\\.(").removesuffix(")/").split("|")
+        return group["pattern"].removeprefix("PomniTests\\.(").removesuffix(")/").split("|")
 
     def test_full_suite_shards_filter_disjoint_suites_and_the_last_skips_them(self):
         groups = plan_module.full(self.root)
@@ -166,7 +166,7 @@ class CITestPlanTests(unittest.TestCase):
         self.assertIn(["BetaTests"], groups[:-1])
 
     def test_shell_suites_share_one_shard_that_installs_the_shells(self):
-        shells = {"OmniWMTests.AlphaTests", "OmniWMTests.BetaTests"}
+        shells = {"PomniTests.AlphaTests", "PomniTests.BetaTests"}
         with mock.patch.object(plan_module, "SHELL_SUITES", shells), \
                 mock.patch.dict(plan_module.SECONDS, {}, clear=True):
             groups = plan_module.full(self.root)
@@ -178,17 +178,17 @@ class CITestPlanTests(unittest.TestCase):
 
     def test_selected_suites_split_only_when_they_outweigh_one_shard(self):
         with mock.patch.dict(plan_module.SECONDS, {"GlassSceneTests": 30, "GlassRimTests": 30}, clear=True):
-            groups = [self.names(group) for group in self.plan("Tests/OmniWMTests/GlassSceneTests.swift")]
+            groups = [self.names(group) for group in self.plan("Tests/PomniTests/GlassSceneTests.swift")]
         self.assertGreater(len(groups), 1)
         self.assertFalse(any({"GlassSceneTests", "GlassRimTests"} <= set(group) for group in groups))
         self.assertEqual(sorted(name for group in groups for name in group),
                          ["GlassRimTests", "GlassSceneTests", "ThemeTests", "WorkspaceBarTests"])
 
     def test_unresolved_or_wide_test_changes_run_every_group(self):
-        self.assertEqual(self.plan("Tests/OmniWMTests/Helpers.swift"), plan_module.full(self.root))
-        self.assertEqual(self.plan("Tests/OmniWMTests/Helpers.swift", "Tests/OmniWMTests/AlphaTests.swift"), plan_module.full(self.root))
-        self.assertEqual(self.plan("Tests/OmniWMTests/RemovedTests.swift"), plan_module.full(self.root))
-        wide = [f"Tests/OmniWMTests/{name}" for name in SUITES if name != "Helpers.swift"]
+        self.assertEqual(self.plan("Tests/PomniTests/Helpers.swift"), plan_module.full(self.root))
+        self.assertEqual(self.plan("Tests/PomniTests/Helpers.swift", "Tests/PomniTests/AlphaTests.swift"), plan_module.full(self.root))
+        self.assertEqual(self.plan("Tests/PomniTests/RemovedTests.swift"), plan_module.full(self.root))
+        wide = [f"Tests/PomniTests/{name}" for name in SUITES if name != "Helpers.swift"]
         self.assertEqual(self.plan(*wide), plan_module.full(self.root))
 
     def test_seconds_come_from_each_suites_executed_line(self):
@@ -197,7 +197,7 @@ class CITestPlanTests(unittest.TestCase):
             "Tests (shard 1)\tRun\t2026Z \t Executed 6 tests, with 0 failures (0 unexpected) in 12.34 (12.4) seconds",
             "Tests (shard 1)\tRun\t2026Z Test Suite 'BetaTests' failed at 2026-11-01 14:21:39.",
             "Tests (shard 1)\tRun\t2026Z \t Executed 2 tests, with 1 failure (0 unexpected) in 0.2 (0.2) seconds",
-            "Tests (shard 1)\tRun\t2026Z Test Suite 'OmniWMPackageTests.xctest' passed at 2026-11-01 14:21:40.",
+            "Tests (shard 1)\tRun\t2026Z Test Suite 'PomniPackageTests.xctest' passed at 2026-11-01 14:21:40.",
             "Tests (shard 1)\tRun\t2026Z \t Executed 8 tests, with 1 failure (0 unexpected) in 12.54 (12.6) seconds",
             f"Tests ({plan_module.UNLOCKED_GROUP})\tRun\t2026Z Test Suite 'AlphaTests' passed at 2026-11-01 14:21:39.",
             f"Tests ({plan_module.UNLOCKED_GROUP})\tRun\t2026Z \t Executed 1 test, with 0 failures in 0.2 (0.2) seconds",

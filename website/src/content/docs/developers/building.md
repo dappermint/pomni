@@ -1,14 +1,14 @@
 ---
 title: Building from Source
-description: Set up dependencies, build OmniWM Dev, and switch between development and release apps.
+description: Set up dependencies, build Pomni Dev, and switch between development and release apps.
 sidebar:
   order: 2
 ---
 
 Follow the **[contributor quick start](/developers/contributing/#quick-start)** for the complete, current instructions.
 
-It covers the required Xcode toolchain, automatic GhosttyKit and tool downloads, optional local signing, and building **OmniWM Dev** with separate settings and saved state. You can rebuild your changes and switch back to your normal installation without replacing it.
+It covers the required Xcode toolchain, automatic GhosttyKit and tool downloads, optional local signing, and building **Pomni Dev** with separate settings and saved state. You can rebuild your changes and switch back to your normal installation without replacing it.
 
-The same guide includes [everyday commands](/developers/contributing/#everyday-commands), [verification](/developers/contributing/#verification), and [troubleshooting](/developers/contributing/#troubleshooting). Build requirements can be newer than OmniWM's runtime requirements; check the guide before installing Xcode.
+The same guide includes [everyday commands](/developers/contributing/#everyday-commands), [verification](/developers/contributing/#verification), and [troubleshooting](/developers/contributing/#troubleshooting). Build requirements can be newer than Pomni's runtime requirements; check the guide before installing Xcode.
 
 See [installation](/guides/install/) for the shortest build and launch sequence.

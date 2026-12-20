@@ -1,43 +1,43 @@
 ---
 title: CLI & IPC Overview
-description: How omniwmctl and the OmniWM IPC server fit together, how to install and enable them, and the protocol's security model.
+description: How pomnictl and the Pomni IPC server fit together, how to install and enable them, and the protocol's security model.
 sidebar:
   order: 1
 ---
 
-These pages cover the OmniWM automation surface. For internal architecture, see the [Architecture guide](/developers/architecture/). For contribution process, see the [Contribution Guide](/developers/contributing/).
+These pages cover the Pomni automation surface. For internal architecture, see the [Architecture guide](/developers/architecture/). For contribution process, see the [Contribution Guide](/developers/contributing/).
 
 ## Architecture
 
-OmniWM's IPC system is split across three Swift modules:
+Pomni's IPC system is split across three Swift modules:
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  OmniWMCtl (CLI binary)                                                  │
+│  PomniCtl (CLI binary)                                                  │
 │  CLIEntry → CLIRuntime → CLIParser → IPCClient                           │
 │  CLIRenderer, CLICompletionGenerator                                     │
-│  Depends on: OmniWMIPC only                                             │
+│  Depends on: PomniIPC only                                             │
 └────────────────────────────┬─────────────────────────────────────────────┘
                              │ Unix domain socket (NDJSON)
 ┌────────────────────────────┴─────────────────────────────────────────────┐
-│  OmniWMIPC (shared library)                                              │
+│  PomniIPC (shared library)                                              │
 │  IPCModels, IPCWire, IPCSocketPath, IPCAutomationManifest                │
 │  IPCRuleValidator, ScratchpadSlots, WorkspaceAddressing                  │
 │  No dependencies                                                         │
 └────────────────────────────┬─────────────────────────────────────────────┘
                              │
 ┌────────────────────────────┴─────────────────────────────────────────────┐
-│  OmniWM (app)                                                            │
+│  Pomni (app)                                                            │
 │  IPCServer → IPCConnection → IPCApplicationBridge                        │
 │  IPCCommandRouter, IPCQueryRouter, IPCRuleRouter, IPCEventBroker         │
-│  Depends on: OmniWMIPC, AppKit, SkyLight, etc.                          │
+│  Depends on: PomniIPC, AppKit, SkyLight, etc.                          │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
 **Request flow:**
 
 ```
-omniwmctl command focus left
+pomnictl command focus left
     │
     ▼
 CLIEntry.main()
@@ -86,20 +86,20 @@ Local commands such as `help`, `--help`, `-h`, and `completion` never open the I
 
 ### CLI Binary Location
 
-The `omniwmctl` binary is bundled inside the OmniWM app at:
+The `pomnictl` binary is bundled inside the Pomni app at:
 
 ```
-OmniWM.app/Contents/MacOS/omniwmctl
+Pomni.app/Contents/MacOS/pomnictl
 ```
 
 ### Installing to PATH
 
-Use the OmniWM status bar menu: **Install CLI to PATH**. OmniWM chooses the first writable directory already on `PATH` inside your home directory. If none is available, it falls back to `~/.local/bin`, then `~/bin`.
+Use the Pomni status bar menu: **Install CLI to PATH**. Pomni chooses the first writable directory already on `PATH` inside your home directory. If none is available, it falls back to `~/.local/bin`, then `~/bin`.
 
 The menu also shows current CLI status:
-- **Homebrew-managed** — CLI is already available from a Homebrew path, and OmniWM leaves it alone
-- **App-managed** — symlink created by OmniWM, removable via menu
-- **Not installed** — no OmniWM-managed CLI link is present yet
+- **Homebrew-managed** — CLI is already available from a Homebrew path, and Pomni leaves it alone
+- **App-managed** — symlink created by Pomni, removable via menu
+- **Not installed** — no Pomni-managed CLI link is present yet
 - **Conflict** — another file exists at the target path
 
 ### Enabling IPC
@@ -112,8 +112,7 @@ Turning **Enable IPC** on starts the server immediately and creates the Unix soc
 
 ## Community Integrations
 
-- **[omacosy](https://github.com/paulsp94/omacosy)** is an Omarchy-inspired macOS desktop setup that supports OmniWM through its IPC interface for workspace and window navigation.
-- **[OmniWM Computer Use](https://github.com/nick-s5/omniwm-computer-use)** is a community-maintained Codex skill that uses `omniwmctl` to preserve and restore the active window while Computer Use, browser automation, and app testing operate across OmniWM workspaces and displays. Installation, verification, requirements, and support are maintained in its repository.
+See [upstream integrations](/help/community/#community-integrations). Tools that invoke `omniwmctl` need to use `pomnictl` and Pomni’s IPC socket to work with this fork.
 
 ---
 
@@ -127,10 +126,10 @@ The client and server versions must match exactly. A mismatched client can still
 
 | Item | Path |
 |------|------|
-| Socket | `~/Library/Application Support/com.barut.OmniWM/ipc.sock` |
-| Secret | `~/Library/Application Support/com.barut.OmniWM/ipc.sock.secret` |
+| Socket | `~/Library/Application Support/io.github.dappermint.Pomni/ipc.sock` |
+| Secret | `~/Library/Application Support/io.github.dappermint.Pomni/ipc.sock.secret` |
 
-The socket path can be overridden with the `OMNIWM_SOCKET` environment variable. The secret file path is always `<socket-path>.secret`. For custom socket paths, prefer a private same-user directory such as `$TMPDIR/omniwm/ipc.sock` after creating the parent directory with mode `0700`. Avoid shared directories such as `/tmp`.
+The socket path can be overridden with the `POMNI_SOCKET` environment variable. The secret file path is always `<socket-path>.secret`. For custom socket paths, prefer a private same-user directory such as `$TMPDIR/pomni/ipc.sock` after creating the parent directory with mode `0700`. Avoid shared directories such as `/tmp`.
 
 The authorization token is a random UUID generated each time the IPC server starts. Clients must include this token in every request. The CLI reads it automatically from the secret file.
 
@@ -158,18 +157,18 @@ Examples in these pages are pretty-printed for readability. The actual wire form
 
 The trust boundary is the local macOS user account, not individual client processes. Any process running as the same user can read the secret file and use the IPC API once IPC is enabled.
 
-If `OMNIWM_SOCKET` points into an existing directory, OmniWM reuses that directory as-is instead of re-permissioning it. For custom socket paths, prefer a private directory owned by the same user and avoid shared locations such as `/tmp`.
+If `POMNI_SOCKET` points into an existing directory, Pomni reuses that directory as-is instead of re-permissioning it. For custom socket paths, prefer a private directory owned by the same user and avoid shared locations such as `/tmp`.
 
 ---
 
 ## Shell Completion
 
-Generate the shell registration for native `omniwmctl` completion.
+Generate the shell registration for native `pomnictl` completion.
 
-`omniwmctl` must be on `PATH` when you press Tab. Fish requires version 4.0 or newer; Nushell requires version 0.116.0 or newer.
+`pomnictl` must be on `PATH` when you press Tab. Fish requires version 4.0 or newer; Nushell requires version 0.116.0 or newer.
 
 ```
-omniwmctl completion <zsh|bash|fish|nu>
+pomnictl completion <zsh|bash|fish|nu>
 ```
 
 **Setup:**
@@ -177,13 +176,13 @@ omniwmctl completion <zsh|bash|fish|nu>
 ```bash
 # Zsh — add to ~/.zshrc (skip the compinit line if your framework already runs it)
 autoload -Uz compinit && compinit
-eval "$(omniwmctl completion zsh)"
+eval "$(pomnictl completion zsh)"
 
 # Bash — add to ~/.bashrc
-eval "$(omniwmctl completion bash)"
+eval "$(pomnictl completion bash)"
 
 # Fish — add to ~/.config/fish/config.fish
-omniwmctl completion fish | source
+pomnictl completion fish | source
 ```
 
 ### Nushell
@@ -192,23 +191,23 @@ Nushell completions use the record-based completer API in Nushell 0.116.0 or new
 
 ```nu
 mkdir ($nu.default-config-dir | path join completions)
-omniwmctl completion nu | save --force ($nu.default-config-dir | path join completions omniwmctl-completions.nu)
+pomnictl completion nu | save --force ($nu.default-config-dir | path join completions pomnictl-completions.nu)
 ```
 
 Then add this line to `config.nu` (open it with `config nu`):
 
 ```nu
-use ($nu.default-config-dir | path join completions omniwmctl-completions.nu) omniwmctl
+use ($nu.default-config-dir | path join completions pomnictl-completions.nu) pomnictl
 ```
 
-Start a new Nushell session, or run the `use` line at the prompt after generating the file. Suggestions come from the installed `omniwmctl`, so catalog updates do not require regenerating the registration.
+Start a new Nushell session, or run the `use` line at the prompt after generating the file. Suggestions come from the installed `pomnictl`, so catalog updates do not require regenerating the registration.
 
 Type one of these prefixes and press Tab:
 
 | Prefix | Suggested completion |
 |--------|----------------------|
-| `omniwmctl que` | `query` |
-| `omniwmctl completion n` | `nu` |
-| `omniwmctl capture start perf` | `performance` |
+| `pomnictl que` | `query` |
+| `pomnictl completion n` | `nu` |
+| `pomnictl capture start perf` | `performance` |
 
-Completions are context-aware: query names, selectors, field names, command paths, capture actions and profiles, channel names, rule actions, and fixed argument values come from the shared automation catalog. Each Tab request runs native selection in `omniwmctl`; the generated shell text only registers that command. Generating and using completions does not connect to IPC; live workspace names and window IDs are not suggested.
+Completions are context-aware: query names, selectors, field names, command paths, capture actions and profiles, channel names, rule actions, and fixed argument values come from the shared automation catalog. Each Tab request runs native selection in `pomnictl`; the generated shell text only registers that command. Generating and using completions does not connect to IPC; live workspace names and window IDs are not suggested.

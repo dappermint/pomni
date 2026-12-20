@@ -15,8 +15,8 @@ test('llms.txt links point to docs or published files', () => {
   assert.ok(links.length > 0, 'llms.txt must link to documentation');
 
   for (const [, href] of links) {
-    const url = new URL(href);
-    if (url.origin === 'https://omniwm.app') {
+    const url = new URL(href, 'https://example.org');
+    if (url.origin === 'https://example.org') {
       const path = url.pathname.slice(1).replace(/\/$/, '');
       const docs = ['.md', '.mdx'].some((extension) =>
         isFile(website, `src/content/docs/${path}${extension}`)
@@ -27,9 +27,9 @@ test('llms.txt links point to docs or published files', () => {
         `Missing website page or file: ${href}`,
       );
     } else {
-      const prefix = '/OmniNull/OmniWM/main/';
+      const prefix = '/dappermint/pomni/pomni/';
       assert.equal(url.origin, 'https://raw.githubusercontent.com', `Unexpected origin: ${href}`);
-      assert.ok(url.pathname.startsWith(prefix), `Expected a raw OmniWM main link: ${href}`);
+      assert.ok(url.pathname.startsWith(prefix), `Expected a raw Pomni branch link: ${href}`);
       assert.ok(isFile(repo, url.pathname.slice(prefix.length)), `Missing repository file: ${href}`);
     }
   }

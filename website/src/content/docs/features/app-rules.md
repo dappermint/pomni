@@ -1,11 +1,11 @@
 ---
 title: App Rules
-description: Match windows by app, title, or role and control how OmniWM tiles, places, and sizes them.
+description: Match windows by app, title, or role and control how Pomni tiles, places, and sizes them.
 sidebar:
   order: 7
 ---
 
-Open **App Rules** from OmniWM's status-bar menu to configure window-matching behavior. Rules can match by bundle ID, app-name substring, title substring or regex, and AX role/subrole. When several rules match a window, each setting (layout, destination (workspace or scratchpad), minimum width, minimum height, initial container span, and border placement) comes from the most specific matching rule that sets it; ties follow list order. A setting left on Automatic, No Override, or turned off adds nothing, so it never erases another rule's value.
+Open **App Rules** from Pomni's status-bar menu to configure window-matching behavior. Rules can match by bundle ID, app-name substring, title substring or regex, and AX role/subrole. When several rules match a window, each setting (layout, destination (workspace or scratchpad), minimum width, minimum height, initial container span, and border placement) comes from the most specific matching rule that sets it; ties follow list order. A setting left on Automatic, No Override, or turned off adds nothing, so it never erases another rule's value.
 
 ## Create a rule from a window
 
@@ -22,7 +22,7 @@ For the observed AX values and classification details, expand **Advanced / Troub
 
 ## Structural admission
 
-Rules do not turn every macOS surface into a window OmniWM owns. Structural admission runs first: help tags,
+Rules do not turn every macOS surface into a window Pomni owns. Structural admission runs first: help tags,
 input-method surfaces, and WindowServer children of another window stay unmanaged and cannot be opted in by a
 rule. At ordinary WindowServer levels, a closeable, parentless accessory-app `AXWindow` proceeds through normal
 classification.
@@ -47,7 +47,7 @@ macOS keeps focus control of modal dialogs from the Automator workflow runner, i
 ### Wine and CrossOver programs
 
 Windows programs running under Wine or CrossOver often report buttonless `AXWindow` / `AXUnknown` windows, which
-OmniWM leaves unmanaged by default. A fullscreen game can also sit above the status-window level. To manage such a
+Pomni leaves unmanaged by default. A fullscreen game can also sit above the status-window level. To manage such a
 program's windows, add a precise rule that matches the program's app name:
 
 ```yaml
@@ -72,21 +72,21 @@ the match.
 ## Rule actions
 
 - **Layout (Automatic / Tile / Float)** — leave classification automatic, or request tiling or floating.
-  When admitting a window or promoting it from Float to Tile, OmniWM uses Float
+  When admitting a window or promoting it from Float to Tile, Pomni uses Float
   if the window has a usable frame and its `AXSize` is read-only or unsupported. A tiling request can wait for another
   read when writability is unknown.
   A manual Tile/Float override wins over the rule's layout. Toggling a window's floating state, for example with
-  **Toggle Focused Window Floating** or `omniwmctl window toggle-floating <opaque-id>`, sets one, and
-  `omniwmctl query windows` shows it as `manualOverride`. `omniwmctl rule apply` keeps the override, with two
+  **Toggle Focused Window Floating** or `pomnictl window toggle-floating <opaque-id>`, sets one, and
+  `pomnictl query windows` shows it as `manualOverride`. `pomnictl rule apply` keeps the override, with two
   exceptions around scratchpad membership: a window that joins a scratchpad slot is floated and a `forceTile`
   override becomes `forceFloat`; and when the winning rule assigns a workspace, a scratchpad member leaving its
   slot can lose its override before the rules are re-evaluated. When an override wins over a conflicting layout,
-  `omniwmctl rule apply` identifies the window and override and continues applying the rule's other effects.
+  `pomnictl rule apply` identifies the window and override and continues applying the rule's other effects.
   Toggling a window that has an override removes it, and the window takes its layout from the rules again.
-- **Assign to Workspace** — use a valid workspace assignment as the initial default whenever the matching app currently has no tracked windows. Additional windows open on the workspace active when creation began. Automatic rule reevaluation leaves managed windows in place, while explicit rule application can move them. Readmission, structural replacements, and unique persisted restore matches preserve their existing placement continuity. With **Restore Windows of Reopened Apps** on (Settings > Workspaces > Reopened Apps, off by default), a window reopened by a relaunched app returns to its saved workspace and Niri column width if its title matches or it is the only saved window of its kind, and no other running process of the app already has a window of that kind. While OmniWM keeps running, it can use the departure for two minutes after the app quits. A departure saved during that period can still restore after OmniWM restarts, including after a reboot. This restore takes precedence over the workspace assignment, and the saved width over **App’s Own Size** and **Keep Existing Window Sizes**. Enable **Apply to Every New Matching Window** to route later
-  matching windows to the same workspace when OmniWM starts managing them. Child windows eligible to inherit
+- **Assign to Workspace** — use a valid workspace assignment as the initial default whenever the matching app currently has no tracked windows. Additional windows open on the workspace active when creation began. Automatic rule reevaluation leaves managed windows in place, while explicit rule application can move them. Readmission, structural replacements, and unique persisted restore matches preserve their existing placement continuity. With **Restore Windows of Reopened Apps** on (Settings > Workspaces > Reopened Apps, off by default), a window reopened by a relaunched app returns to its saved workspace and Niri column width if its title matches or it is the only saved window of its kind, and no other running process of the app already has a window of that kind. While Pomni keeps running, it can use the departure for two minutes after the app quits. A departure saved during that period can still restore after Pomni restarts, including after a reboot. This restore takes precedence over the workspace assignment, and the saved width over **App’s Own Size** and **Keep Existing Window Sizes**. Enable **Apply to Every New Matching Window** to route later
+  matching windows to the same workspace when Pomni starts managing them. Child windows eligible to inherit
   placement from a tracked parent still open on the parent's workspace.
-- **Assign to Scratchpad** — Add each matching window to a [scratchpad](/features/scratchpads/#joining-by-app-rule) slot, 1–10, when OmniWM starts managing it. The picker shows slot labels, but the rule stores the slot number. See [Rule destination](#rule-destination).
+- **Assign to Scratchpad** — Add each matching window to a [scratchpad](/features/scratchpads/#joining-by-app-rule) slot, 1–10, when Pomni starts managing it. The picker shows slot labels, but the rule stores the slot number. See [Rule destination](#rule-destination).
 - **Initial Container Primary Span (Niri)** — start matching resizable windows at 5–100% when they create or claim a new container; the container remains freely resizable afterward.
 - **Minimum Size** — prevent the layout engine from sizing windows below a threshold.
 - **Keep Matching Windows Bright** — Keep matching windows at full brightness while [Dim Inactive Windows](/features/dim-inactive-windows/) is on. Any matching rule with it turned on exempts the window.
@@ -103,12 +103,12 @@ Assign to Workspace and Assign to Scratchpad are one setting, the rule's destina
 
 A scratchpad destination works differently from a workspace destination:
 
-- It applies to every matching window when OmniWM starts managing it, including windows already open at startup.
-- Joining the slot floats the window, as assigning it by hand does. The rule never floats a window that doesn't join. Adding or editing a scratchpad rule, or a title change, leaves windows OmniWM already manages as they are. A member stays floating and stays in its slot after its title stops matching or the rule is removed.
-- Scratchpad can't be combined with Assign to Workspace or with Layout set to Tile. The App Rules window, `omniwmctl`, and IPC refuse such a rule. In `settings.yaml` the rule still loads, but its scratchpad is ignored and the rule list shows a validation message. `omniwmctl` and IPC also refuse a slot outside 1–10, and `settings.yaml` ignores one the same way.
+- It applies to every matching window when Pomni starts managing it, including windows already open at startup.
+- Joining the slot floats the window, as assigning it by hand does. The rule never floats a window that doesn't join. Adding or editing a scratchpad rule, or a title change, leaves windows Pomni already manages as they are. A member stays floating and stays in its slot after its title stops matching or the rule is removed.
+- Scratchpad can't be combined with Assign to Workspace or with Layout set to Tile. The App Rules window, `pomnictl`, and IPC refuse such a rule. In `settings.yaml` the rule still loads, but its scratchpad is ignored and the rule list shows a validation message. `pomnictl` and IPC also refuse a slot outside 1–10, and `settings.yaml` ignores one the same way.
 - Scratchpad alone doesn't admit a surface that needs a precise inclusion rule (see [Structural admission](#structural-admission)). For such a surface, also set Layout to Float and set `axRole` and `axSubrole`.
 
-`omniwmctl rule apply` is the only way to apply a scratchpad destination to a window OmniWM already manages. When the winning destination is a scratchpad:
+`pomnictl rule apply` is the only way to apply a scratchpad destination to a window Pomni already manages. When the winning destination is a scratchpad:
 
 - A window already in that slot is left as it is, whether it's parked or visible, so applying twice changes nothing.
 - A window in another slot, or in none, joins that slot.
@@ -138,4 +138,4 @@ appRules:
 
 ## Default rules
 
-OmniWM ships 13 default rules — minimum-size rules for apps whose windows misbehave when squeezed too small — covering browsers (Chrome, Safari, Zen, Firefox, Dia), Ghostty, Spotify, Discord, Outlook, Messages, and more. A new rule inherits each default minimum-size value it leaves unset. To change or remove a default minimum, edit or remove the default rule.
+Pomni ships 13 default rules — minimum-size rules for apps whose windows misbehave when squeezed too small — covering browsers (Chrome, Safari, Zen, Firefox, Dia), Ghostty, Spotify, Discord, Outlook, Messages, and more. A new rule inherits each default minimum-size value it leaves unset. To change or remove a default minimum, edit or remove the default rule.

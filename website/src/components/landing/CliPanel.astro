@@ -1,10 +1,10 @@
 ---
 const lines = [
-  ['omniwmctl query windows --workspace 1', ''],
-  ['omniwmctl command focus right', ''],
-  ['omniwmctl command scratchpad toggle 2', ''],
+  ['pomnictl query windows --workspace 1', ''],
+  ['pomnictl command focus right', ''],
+  ['pomnictl command scratchpad toggle 2', ''],
   [
-    'omniwmctl subscribe focus --format ndjson',
+    'pomnictl subscribe focus --format ndjson',
     '{"channel":"focus","id":"9F2C…","kind":"event","ok":true,"result":{"kind":"focused-window","payload":{"window":{"id":"ow_h3k…","pid":1234,"title":"Ghostty"}}},"status":"success","version":25}',
   ],
 ];
@@ -15,11 +15,11 @@ const lines = [
     <div class="section-head">
       <h2>Script every move</h2>
       <p>
-        Enable IPC in OmniWM to use the bundled <span class="mono">omniwmctl</span>. Query state, control windows
+        Enable IPC in Pomni to use the bundled <span class="mono">pomnictl</span>. Query state, control windows
         and workspaces, and subscribe to live events over a local socket.
       </p>
     </div>
-    <div class="term mono" role="region" tabindex="0" aria-label="omniwmctl example commands">
+    <div class="term mono" role="region" tabindex="0" aria-label="pomnictl example commands">
       {
         lines.map(([cmd, out]) => (
           <>

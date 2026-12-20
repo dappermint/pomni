@@ -26,7 +26,7 @@ class ReleaseCIReviewTests(unittest.TestCase):
             "release_commit": "b" * 40,
             "assets": {},
         }
-        for name, filename in (("app", "OmniWM-v0.7.5.zip"), ("ghostty", "GhosttyKit.xcframework-v0.7.5.zip")):
+        for name, filename in (("app", "Pomni-v0.7.5.zip"), ("ghostty", "GhosttyKit.xcframework-v0.7.5.zip")):
             (self.root / filename).write_bytes(name.encode())
             self.manifest["assets"][name] = {"sha256": hashlib.sha256(name.encode()).hexdigest()}
         (self.root / "release-v0.7.5.json").write_text(json.dumps(self.manifest))
@@ -51,7 +51,7 @@ class ReleaseCIReviewTests(unittest.TestCase):
         self.assertIn(hashlib.sha256(b"Reviewed notes\nSecond line").hexdigest(), summary)
 
     def test_changed_asset_cannot_be_presented_for_approval(self):
-        (self.root / "OmniWM-v0.7.5.zip").write_bytes(b"changed")
+        (self.root / "Pomni-v0.7.5.zip").write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "app asset hash mismatch"):
             self.summarize()
 
@@ -63,16 +63,16 @@ class ReleaseCIReviewTests(unittest.TestCase):
         run = {
             "path": ".github/workflows/release.yml", "event": "workflow_dispatch",
             "head_branch": "main", "status": "completed", "conclusion": "success",
-            "repository": {"full_name": "OmniNull/OmniWM"},
+            "repository": {"full_name": "dappermint/pomni"},
         }
         artifact = {"id": 123, "expired": False}
         with patch.object(review, "api", side_effect=[run, {"artifacts": [artifact]}]):
-            self.assertEqual(review.prepared_artifact("OmniNull/OmniWM", "1", "0.7.5"), (run, artifact))
+            self.assertEqual(review.prepared_artifact("dappermint/pomni", "1", "0.7.5"), (run, artifact))
         for key, value in (("head_branch", "unreviewed"), ("conclusion", "failure"), ("path", ".github/workflows/other.yml")):
             with self.subTest(key=key), patch.object(review, "api", return_value={**run, key: value}):
                 with self.assertRaisesRegex(ValueError, "successful release workflow"):
-                    review.prepared_artifact("OmniNull/OmniWM", "1", "0.7.5")
+                    review.prepared_artifact("dappermint/pomni", "1", "0.7.5")
         for artifacts in ([], [artifact, artifact], [{**artifact, "expired": True}]):
             with self.subTest(artifacts=artifacts), patch.object(review, "api", side_effect=[run, {"artifacts": artifacts}]):
                 with self.assertRaisesRegex(ValueError, "one unexpired"):
-                    review.prepared_artifact("OmniNull/OmniWM", "1", "0.7.5")
+                    review.prepared_artifact("dappermint/pomni", "1", "0.7.5")

@@ -1,6 +1,6 @@
 ---
 title: Tips
-description: Mouse, trackpad, and workspace tricks that make OmniWM faster to drive.
+description: Mouse, trackpad, and workspace tricks that make Pomni faster to drive.
 sidebar:
   order: 6
 ---
@@ -54,7 +54,7 @@ If a workspace swipe needs too much finger travel, expand **Switch workspaces** 
 
 Enable **Move windows** or **Resize windows** in **Settings → Mouse & Trackpad → Trackpad Gestures** to drag the tiled window under the pointer without clicking. Both layouts rearrange as you move. Lift to settle. Resize adjusts the nearest movable edges. The pointer stays in place.
 
-Choose two, three, or four fingers for each action. Defaults are four fingers to move and three to resize, with both actions disabled. Column scrolling is on by default with three fingers, so the Resize row first offers **Set Up…**; pick another finger count (two fingers can intercept normal scrolling in apps) or turn off **Scroll columns**. A window gesture needs a finger count unused by other enabled OmniWM gestures, including column scrolling, workspace switching, and Overview. **Set Up…** previews which conflicting gestures would turn off and lets you choose before applying the assignment. You can also reassign or disable those gestures yourself. Adjust **Move speed** and **Resize speed** independently. At the default Move speed of **2.0x**, half a trackpad sweep travels one starting-screen width. Resize starts at **1.0x**.
+Choose two, three, or four fingers for each action. Defaults are four fingers to move and three to resize, with both actions disabled. Column scrolling is on by default with three fingers, so the Resize row first offers **Set Up…**; pick another finger count (two fingers can intercept normal scrolling in apps) or turn off **Scroll columns**. A window gesture needs a finger count unused by other enabled Pomni gestures, including column scrolling, workspace switching, and Overview. **Set Up…** previews which conflicting gestures would turn off and lets you choose before applying the assignment. You can also reassign or disable those gestures yourself. Adjust **Move speed** and **Resize speed** independently. At the default Move speed of **2.0x**, half a trackpad sweep travels one starting-screen width. Resize starts at **1.0x**.
 
 Turn off matching macOS gestures in **System Settings → Trackpad → More Gestures** to prevent Mission Control, App Exposé, or full-screen app switching from firing alongside window gestures.
 
@@ -68,6 +68,6 @@ For vertical swipes with three or four fingers, first turn off Mission Control i
 
 ## Animate workspace switches from the keyboard
 
-Turn on **Slide Workspace Switches** in **Settings → Appearance → App & Motion** to animate workspace changes from shortcuts, the command palette and `omniwmctl`. This requires animations and Screen Recording permission. If the switch is unavailable, check whether macOS Reduce Motion is on.
+Turn on **Slide Workspace Switches** in **Settings → Appearance → App & Motion** to animate workspace changes from shortcuts, the command palette and `pomnictl`. This requires animations and Screen Recording permission. If the switch is unavailable, check whether macOS Reduce Motion is on.
 
 **Unreleased** (available when building from `main`). **Slide Direction** defaults to **Match Trackpad Swipe**. Choose **Horizontal** or **Vertical** to set a fixed direction for these switches. Trackpad swipes still follow your fingers.

@@ -1,6 +1,6 @@
 ---
 title: Hidden Bar & Status Menu
-description: Conceal menu-bar icons behind a panel, and flip OmniWM's key behaviors from the status-menu toggle tiles.
+description: Conceal menu-bar icons behind a panel, and flip Pomni's key behaviors from the status-menu toggle tiles.
 sidebar:
   order: 5
 ---
@@ -11,8 +11,8 @@ Hidden Bar conceals selected menu-bar icons and lets you reach them from a panel
 
 - Pick the apps to hide in **Settings → Menu Bar → Hidden Bar**.
 - Hidden Bar runs while the workspace bar is on; turning the bar off shows the hidden icons again.
-- Right-click or Option-click the OmniWM menu bar icon to open the Hidden Icons Bar.
-- **OmniWM Menu** is the default for left clicks. The menu opens below the app’s icon and the strip stays open. If the app doesn’t expose its menu, you’ll see **Unavailable**.
+- Right-click or Option-click the Pomni menu bar icon to open the Hidden Icons Bar.
+- **Pomni Menu** is the default for left clicks. The menu opens below the app’s icon and the strip stays open. If the app doesn’t expose its menu, you’ll see **Unavailable**.
 - To open an app’s own menu or popover every time, choose **Native Menu** under **Left Click** for that app in **Settings → Menu Bar → Hidden Bar**.
 - Menu checkmarks, shortcuts, disabled commands and submenus are preserved. Click a submenu to enter it and **Back** to return. Click outside or press Escape to dismiss the strip and menu.
 - Revealed icons re-hide automatically after a configurable interval — 5 seconds by default.
@@ -20,14 +20,14 @@ Hidden Bar conceals selected menu-bar icons and lets you reach them from a panel
 - Secondary-click a revealed icon to forward a right-click to the native status item. The app determines what opens.
 
 :::caution
-Concealment requires macOS 27 or later and Full Disk Access; core window management supports macOS 26. Turn on OmniWM in System Settings → Privacy & Security → Full Disk Access, then quit and reopen OmniWM.
+Concealment requires macOS 27 or later and Full Disk Access; core window management supports macOS 26. Turn on Pomni in System Settings → Privacy & Security → Full Disk Access, then quit and reopen Pomni.
 :::
 
-If you need more features for hiding status bar icons, we recommend [Thaw](https://github.com/thaw-app/Thaw). It also supports macOS 26, where OmniWM's built-in Hidden Bar is unavailable.
+If you need more features for hiding status bar icons, we recommend [Thaw](https://github.com/thaw-app/Thaw). It also supports macOS 26, where Pomni's built-in Hidden Bar is unavailable.
 
 ## The status-bar menu
 
-Clicking OmniWM's status bar icon opens a menu of toggle tiles for the behaviors you flip most often. To hide the icon, turn off **Show OmniWM in Menu Bar** in **Settings → Menu Bar**; the OmniWM button on the workspace bar opens the same menu, and opening OmniWM again brings up Settings.
+Clicking Pomni's status bar icon opens a menu of toggle tiles for the behaviors you flip most often. To hide the icon, turn off **Show Pomni in Menu Bar** in **Settings → Menu Bar**; the Pomni button on the workspace bar opens the same menu, and opening Pomni again brings up Settings.
 
 To see the active workspace beside the icon, turn on **Show Workspace** in **Settings → Menu Bar → macOS Status Item**. Choose **Use Workspace Number** to display its number in place of its name.
 
@@ -43,11 +43,11 @@ The menu opens with nothing selected. Down or Tab selects the first item, Up or 
 | **Workspace Bar** | Shows the clickable [workspace bar](/features/workspace-bar/) on each display. |
 | **Keep Awake** | Prevents idle display sleep while your user session is active; manual sleep and closing the laptop lid still work. |
 | **Focus Mouse** | Focus follows mouse — a managed window gains focus when the pointer enters it, no click needed. |
-| **Focus Edge** | At the last window in any direction, focus continues onto the adjacent display in OmniWM's Routing Arrangement. |
-| **Mouse to Focused** | Moves the pointer into a window after OmniWM navigation changes focus; it stays put if already inside or if the pointer caused the focus. |
+| **Focus Edge** | At the last window in any direction, focus continues onto the adjacent display in Pomni's Routing Arrangement. |
+| **Mouse to Focused** | Moves the pointer into a window after Pomni navigation changes focus; it stays put if already inside or if the pointer caused the focus. |
 | **Follow Monitor** | After moving a window or column to another workspace, switches there and keeps it focused. |
 | **Move Edge** | At a workspace edge, Move Window sends the focused window to the adjacent routed display and follows it. |
-| **Mouse Warp** | Moves the pointer across matching display edges using OmniWM's Routing Arrangement. On by default; available only with multiple displays. |
+| **Mouse Warp** | Moves the pointer across matching display edges using Pomni's Routing Arrangement. On by default; available only with multiple displays. |
 | **Hide Menu Icons** | Hides the menu-bar items selected in Settings (shown only where Hidden Bar concealment is available). |
 | **Dim Inactive** | Turns [Dim Inactive Windows](/features/dim-inactive-windows/) on or off. |
 

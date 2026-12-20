@@ -8,7 +8,7 @@ enum Usage {
     usage:
       interaction-baseline run [--pass latency|attribution] [--blocks N] [--attempts N] [--seed N] [--cadence-ms N]
                                [--borders on|off] [--cases NAME,...] [--out DIR] [--products DIR] [--fixtures DIR]
-                               [--quit-running-omniwm]
+                               [--quit-running-pomni]
       interaction-baseline check-encoding [--ctl PATH]
     cases: \(Case.all.map(\.name).joined(separator: ", "))
     defaults: products, fixtures and runs live next to this binary's build folder (see build.sh)
@@ -59,7 +59,7 @@ func positive(_ text: String?, default value: Int) throws -> Int {
 }
 
 func runOptions(_ arguments: ArraySlice<String>) throws -> RunOptions {
-    let (values, set) = try flags(arguments, switches: ["quit-running-omniwm"])
+    let (values, set) = try flags(arguments, switches: ["quit-running-pomni"])
     let allowed: Set = [
         "pass", "blocks", "attempts", "seed", "cadence-ms", "borders", "cases", "out", "products", "fixtures"
     ]
@@ -78,7 +78,7 @@ func runOptions(_ arguments: ArraySlice<String>) throws -> RunOptions {
     options.attempts = try positive(values["attempts"], default: options.attempts)
     options.cadenceMs = try values["cadence-ms"].map { try positive($0, default: 0) }
     options.bordersEnabled = borders == "on"
-    options.quitRunningOmniWM = set.contains("quit-running-omniwm")
+    options.quitRunningPomni = set.contains("quit-running-pomni")
     if let seed = values["seed"] {
         guard let value = UInt64(seed) else { throw Usage.fail() }
         options.seed = value
@@ -101,7 +101,7 @@ do {
     case "check-encoding":
         let (values, _) = try flags(arguments.dropFirst(), switches: [])
         guard Set(values.keys).isSubset(of: ["ctl"]) else { throw Usage.fail() }
-        let ctl = values["ctl"].map { URL(fileURLWithPath: $0) } ?? Layout.products.appending(path: "omniwmctl")
+        let ctl = values["ctl"].map { URL(fileURLWithPath: $0) } ?? Layout.products.appending(path: "pomnictl")
         try EncodingCheck.run(ctl: ctl)
     default:
         throw Usage.fail()

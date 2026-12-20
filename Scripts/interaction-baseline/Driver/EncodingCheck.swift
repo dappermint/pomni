@@ -3,7 +3,7 @@
 
 import Darwin
 import Foundation
-import OmniWMIPC
+import PomniIPC
 
 enum EncodingCheck {
     typealias Form = (words: [String], request: @Sendable (String) throws -> IPCRequest)
@@ -82,12 +82,12 @@ enum EncodingCheck {
                 print("match   \(label)")
             } else {
                 differing.append(label)
-                print("DIFFERS \(label)\n  omniwmctl: \(String(decoding: line, as: UTF8.self))")
+                print("DIFFERS \(label)\n  pomnictl: \(String(decoding: line, as: UTF8.self))")
                 print("  driver:    \(String(decoding: ours, as: UTF8.self))")
             }
         }
-        guard differing.isEmpty else { throw DriverError("\(differing.count) request forms differ from omniwmctl") }
-        print("all \(forms.count) request forms match omniwmctl byte for byte")
+        guard differing.isEmpty else { throw DriverError("\(differing.count) request forms differ from pomnictl") }
+        print("all \(forms.count) request forms match pomnictl byte for byte")
     }
 
     private static func listen(at path: String) throws -> Int32 {
@@ -117,14 +117,14 @@ enum EncodingCheck {
         var ready = pollfd(fd: listener, events: Int16(POLLIN), revents: 0)
         guard poll(&ready, 1, connectTimeoutMs) == 1 else {
             process.terminate()
-            throw DriverError("omniwmctl \(words.joined(separator: " ")) did not connect")
+            throw DriverError("pomnictl \(words.joined(separator: " ")) did not connect")
         }
         let connection = accept(listener, nil, nil)
         guard connection >= 0 else { throw DriverError("accept failed: errno \(errno)") }
         defer { close(connection) }
         var reader = LineReader(fileDescriptor: connection)
         guard let line = try reader.next(until: Deadline.after(Deadline.setupNs)) else {
-            throw DriverError("omniwmctl \(words.joined(separator: " ")) sent nothing")
+            throw DriverError("pomnictl \(words.joined(separator: " ")) sent nothing")
         }
         return line
     }

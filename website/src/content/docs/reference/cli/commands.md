@@ -1,6 +1,6 @@
 ---
 title: Command Reference
-description: omniwmctl top-level commands, global flags, exit codes, the full command action surface, and capture control.
+description: pomnictl top-level commands, global flags, exit codes, the full command action surface, and capture control.
 sidebar:
   order: 2
 ---
@@ -8,7 +8,7 @@ sidebar:
 ## CLI Reference
 
 ```
-omniwmctl <command> [arguments...] [--format json|ndjson|table|tsv|text] [--json]
+pomnictl <command> [arguments...] [--format json|ndjson|table|tsv|text] [--json]
 ```
 
 ### Top-Level Commands
@@ -19,7 +19,7 @@ omniwmctl <command> [arguments...] [--format json|ndjson|table|tsv|text] [--json
 | `version`, `--version`, `-V` | remote | Return app and IPC protocol versions plus available build fingerprint fields |
 | `command` | remote | Execute window manager commands through the IPC command surface |
 | `capture` | remote | Start, stop, or inspect a diagnostics trace or performance capture |
-| `query` | remote | Query OmniWM state, registries, and protocol capabilities |
+| `query` | remote | Query Pomni state, registries, and protocol capabilities |
 | `rule` | remote | Manage persisted window rules and reapply them to windows |
 | `workspace` | remote | Perform workspace actions such as focusing, moving, or renaming by workspace name |
 | `window` | remote | Perform window actions using session-scoped opaque IDs; it also supports [window marks](/reference/cli/actions/#window-marks) and [window gather](/reference/cli/actions/#window-gather) |
@@ -30,9 +30,9 @@ omniwmctl <command> [arguments...] [--format json|ndjson|table|tsv|text] [--json
 
 Remote commands require IPC to be enabled. Local commands work even when the IPC server is disabled.
 
-Shell completion requires `omniwmctl` on `PATH` when you press Tab. Fish requires version 4.0 or newer, and Nushell requires version 0.116.0 or newer. `omniwmctl completion nu` emits a registration module that delegates Tab suggestions to the installed native CLI. Save it as `omniwmctl-completions.nu` and import its `omniwmctl` definition from `config.nu`; see [shell completion setup](/reference/cli/overview/#nushell) for the commands.
+Shell completion requires `pomnictl` on `PATH` when you press Tab. Fish requires version 4.0 or newer, and Nushell requires version 0.116.0 or newer. `pomnictl completion nu` emits a registration module that delegates Tab suggestions to the installed native CLI. Save it as `pomnictl-completions.nu` and import its `pomnictl` definition from `config.nu`; see [shell completion setup](/reference/cli/overview/#nushell) for the commands.
 
-`omniwmctl version --json` returns `protocolVersion` and the available `appVersion`, `gitHash`, `buildConfiguration`, and `executableSHA256` fields in `result.payload`. Optional fields are omitted when unavailable; the fingerprint identifies the running app build and executable.
+`pomnictl version --json` returns `protocolVersion` and the available `appVersion`, `gitHash`, `buildConfiguration`, and `executableSHA256` fields in `result.payload`. Optional fields are omitted when unavailable; the fingerprint identifies the running app build and executable.
 
 ### Global Flags
 
@@ -49,7 +49,7 @@ Global flags must appear before `--exec` in watch commands.
 |------|------|---------|
 | 0 | success | Command completed successfully |
 | 1 | rejected | Server rejected the request |
-| 2 | transportFailure | Could not connect to the IPC socket, or a `subscribe`/`watch` stream ended because OmniWM closed the connection (use `--reconnect` to keep streaming) |
+| 2 | transportFailure | Could not connect to the IPC socket, or a `subscribe`/`watch` stream ended because Pomni closed the connection (use `--reconnect` to keep streaming) |
 | 3 | invalidArguments | CLI argument parsing failed |
 | 4 | internalError | Unexpected internal error |
 
@@ -60,7 +60,7 @@ Global flags must appear before `--exec` in watch commands.
 Execute window manager commands. While Overview is closed, these use the same semantic command path as hotkey-bound commands, without `PhysicalHotkeyTrigger` metadata.
 
 ```
-omniwmctl command <command-path> [arguments...]
+pomnictl command <command-path> [arguments...]
 ```
 
 ### Focus
@@ -174,7 +174,7 @@ Workspace IDs are global, so `switch-workspace 3` targets workspace `3` wherever
 
 `command align-column` moves the viewport once and leaves focus, widths and settings alone. It works with **Center Focused Column** set to **Always**, and the next focus move follows that setting. Left and right use the effective working-area gaps and make room for edge peeks when enabled. The viewport can stop at a strip end. A fullscreen or oversized column uses its usual fit behavior. Left and right leave a lone window using **Fill** or **Custom** fit, or a strip centered by **Always Center Single Column**, in place. Use `command align-column center` in place of `command center-column`.
 
-**Unreleased** (available when building from `main`). Use `omniwmctl command set-center-focused-column on-overflow` to keep neighboring columns together when they fit. Use `always` to center each column you focus or `never` to scroll only as needed. The setting is saved in [`settings.yaml`](/config/settings-reference/#niri) and survives a restart. The file spells `on-overflow` as `onOverflow`. Displays with their own override keep it. Selecting the current global value returns `no_change`.
+**Unreleased** (available when building from `main`). Use `pomnictl command set-center-focused-column on-overflow` to keep neighboring columns together when they fit. Use `always` to center each column you focus or `never` to scroll only as needed. The setting is saved in [`settings.yaml`](/config/settings-reference/#niri) and survives a restart. The file spells `on-overflow` as `onOverflow`. Displays with their own override keep it. Selecting the current global value returns `no_change`.
 
 ### Dwindle Operations
 
@@ -198,7 +198,7 @@ Workspace IDs are global, so `switch-workspace 3` targets workspace `3` wherever
 | `command cycle-size backward` | — | shared | Cycle layout sizing presets backward (in Dwindle the focused window takes 70, 50, or 30 % of its split) |
 | `command toggle-workspace-layout` | — | shared | Toggle the workspace between Niri and Dwindle |
 | `command set-workspace-layout` | `<default\|niri\|dwindle>` | shared | Set the workspace layout explicitly |
-| `command toggle-fullscreen` | — | shared | Toggle OmniWM-managed fullscreen |
+| `command toggle-fullscreen` | — | shared | Toggle Pomni-managed fullscreen |
 | `command toggle-native-fullscreen` | — | shared | Toggle native macOS fullscreen |
 
 See [cycling widths](/features/macos-fusion/#resizing) for how `cycle-size` and `cycle-window-primary-span` handle Niri size presets.
@@ -224,7 +224,7 @@ See [cycling widths](/features/macos-fusion/#resizing) for how `cycle-size` and 
 | `command window-switcher` | `<next\|previous>` | shared | Open the window switcher in the remembered scope, or move its selection if open; releasing the held modifiers focuses the selection |
 | `command window-switcher` | `<next\|previous> <active-workspace\|visible-workspaces\|all-workspaces>` | shared | Open the window switcher in a scope, or move its selection if open; releasing the held modifiers focuses the selection |
 | `command open-menu-anywhere` | — | shared | Open the menu surface |
-| `command open-settings` | — | shared | Open OmniWM Settings, or bring it forward if it's open |
+| `command open-settings` | — | shared | Open Pomni Settings, or bring it forward if it's open |
 | `command toggle-workspace-bar` | — | shared | Toggle workspace bar visibility |
 | `command hidden-bar panel` | — | shared | Toggle the panel containing configured hidden menu-bar items |
 | `command toggle-quake-terminal` | — | shared | Toggle the configured Quake terminal |
@@ -235,7 +235,7 @@ See [cycling widths](/features/macos-fusion/#resizing) for how `cycle-size` and 
 | `command set-inactive-dimming direction` | `<dark\|light>` | shared | Dim inactive windows toward dark or light and save the setting |
 | `command set-inactive-dimming strength` | `<0-1>` | shared | Set how far inactive windows move, from `0` to `1` (`0.05` is 5%), and save the setting |
 
-For example, run `omniwmctl command hidden-bar panel` to show or dismiss the Hidden Bar panel.
+For example, run `pomnictl command hidden-bar panel` to show or dismiss the Hidden Bar panel.
 
 ### Keyboard Modes
 
@@ -243,12 +243,12 @@ See [keyboard modes](/guides/keyboard-shortcuts/#keyboard-modes).
 
 | Command | Arguments | Layout | Description |
 |---------|-----------|--------|-------------|
-| `command toggle-shortcut-pause` | — | shared | Pause OmniWM shortcuts so their keys reach the focused app, or resume them |
-| `command begin-prefix` | — | shared | Arm the prefix: the next mode key runs its command; returns `no_change` when no mode key is assigned, Secure Input is on, the screen is locked, or OmniWM cannot capture keys |
+| `command toggle-shortcut-pause` | — | shared | Pause Pomni shortcuts so their keys reach the focused app, or resume them |
+| `command begin-prefix` | — | shared | Arm the prefix: the next mode key runs its command; returns `no_change` when no mode key is assigned, Secure Input is on, the screen is locked, or Pomni cannot capture keys |
 | `command toggle-window-mode` | — | shared | Enter Window mode, where mode keys run their commands until Escape, or leave it; refused for the same reasons as `begin-prefix` |
 | `command exit-keyboard-mode` | — | shared | Leave Pause, Prefix, or Window mode |
 
-Overview is modal with respect to external commands. While it is open every IPC/external command except `toggle-overview` returns `ignored_overview`; `omniwmctl command toggle-overview` closes it onto the current selection, exactly like Escape, Enter, backdrop dismissal, or the configured physical Overview toggle.
+Overview is modal with respect to external commands. While it is open every IPC/external command except `toggle-overview` returns `ignored_overview`; `pomnictl command toggle-overview` closes it onto the current selection, exactly like Escape, Enter, backdrop dismissal, or the configured physical Overview toggle.
 
 **Layout compatibility:**
 - `shared` — works with any active layout
@@ -264,10 +264,10 @@ Commands sent to an incompatible layout return `layout_mismatch`.
 Capture control is independent of the window-manager enabled state, active layout, and Overview. IPC must still be enabled and the request must be authenticated.
 
 ```bash
-omniwmctl capture start trace
-omniwmctl capture start performance
-omniwmctl capture stop
-omniwmctl capture status
+pomnictl capture start trace
+pomnictl capture start performance
+pomnictl capture stop
+pomnictl capture status
 ```
 
 Only one capture can be active. `capture stop` stops whichever profile is recording and waits for finalization before returning. Starting while a capture is active, or stopping while the coordinator is idle, starting, or finalizing, returns `capture_state_conflict` with the current capture snapshot.
@@ -281,7 +281,7 @@ A trace capture writes an atomic partial immediately, refreshes it periodically,
   "phase": "idle",
   "lastArtifact": {
     "profile": "trace",
-    "path": "/Users/example/.local/state/omniwm/diagnostics/omniwm-trace-....log",
+    "path": "/Users/example/.local/state/pomni/diagnostics/pomni-trace-....log",
     "startedAt": "2026-08-25T21:00:00Z",
     "endedAt": "2026-08-25T21:01:00Z"
   }
@@ -292,4 +292,4 @@ A trace capture writes an atomic partial immediately, refreshes it periodically,
 
 If a successful stop response is lost, status can discover the result before another successful finalization or successful new trace start clears or replaces it. Wait for `phase` to become `idle` and compare the artifact metadata before starting another capture. Status does not recover failed responses, persist across app restarts, or provide capture history.
 
-Disconnecting the client or disabling and restarting IPC while OmniWM remains alive does not stop an armed capture or roll back an accepted finalization, although the response can be lost. App termination does not finalize an active capture: a trace retains its latest completed partial, while an unfinished performance capture produces no artifact.
+Disconnecting the client or disabling and restarting IPC while Pomni remains alive does not stop an armed capture or roll back an accepted finalization, although the response can be lost. App termination does not finalize an active capture: a trace retains its latest completed partial, while an unfinished performance capture produces no artifact.

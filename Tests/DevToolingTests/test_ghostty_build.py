@@ -18,7 +18,7 @@ SPEC.loader.exec_module(BUILDER)
 
 class GhosttyBuildTests(unittest.TestCase):
     def setUp(self):
-        temporary = tempfile.TemporaryDirectory(prefix="omniwm-ghostty-build-")
+        temporary = tempfile.TemporaryDirectory(prefix="pomni-ghostty-build-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
 

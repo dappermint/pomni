@@ -1,6 +1,6 @@
 ---
 title: Settings Reference
-description: YAML settings, allowed values and defaults for OmniWM.
+description: YAML settings, allowed values and defaults for Pomni.
 sidebar:
   order: 3
 ---
@@ -30,24 +30,24 @@ Global switches: hotkeys, Hyper key, default layout, sleep, updates, IPC, animat
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `hotkeysEnabled` | boolean | `true` | Master switch for all global hotkeys. |
-| `systemHyperTrigger` | string | `"None"` | Physical trigger for Hyper: `None`, a key name (`CapsLock`, `F13`–`F20`, `LeftControl`/`RightControl`, `LeftOption`/`RightOption`, `LeftShift`/`RightShift`, `LeftCommand`/`RightCommand`; OmniWM writes these with a space, for example `"Left Control"` and `"Caps Lock"`, and accepts both spellings), or `MouseButton3`/`MouseButton4`/`MouseButton5`. |
+| `systemHyperTrigger` | string | `"None"` | Physical trigger for Hyper: `None`, a key name (`CapsLock`, `F13`–`F20`, `LeftControl`/`RightControl`, `LeftOption`/`RightOption`, `LeftShift`/`RightShift`, `LeftCommand`/`RightCommand`; Pomni writes these with a space, for example `"Left Control"` and `"Caps Lock"`, and accepts both spellings), or `MouseButton3`/`MouseButton4`/`MouseButton5`. |
 | `hyperKeyModifiers` | string | `"Control+Option+Shift+Command"` | Modifier set Hyper expands to: `+`-joined names, at least two of Control/Option/Shift/Command. |
 | `defaultLayoutType` | string | `"niri"` | Layout used by workspaces whose own `layoutType` is `default`: `niri` or `dwindle`. |
 | `preventSleepEnabled` | boolean | `false` | Prevents idle display sleep while your user session is active. |
-| `updateChecksEnabled` | boolean | `false` | Check automatically for releases of upstream OmniWM. |
+| `updateChecksEnabled` | boolean | `false` | Check automatically for Pomni releases. |
 | `tileSettingsWindow` *(optional)* | boolean | `false` | **Unreleased** (available when building from `main`). Tile the Settings window on the active workspace the next time it opens. Settings > General > Settings Window. |
-| `ipcEnabled` | boolean | `false` | Enables the IPC server used by `omniwmctl`. |
-| `animationsEnabled` | boolean | `true` | Animates window layout changes and other OmniWM-authored motion. macOS Reduce Motion turns them off regardless of this key. |
+| `ipcEnabled` | boolean | `false` | Enables the IPC server used by `pomnictl`. |
+| `animationsEnabled` | boolean | `true` | Animates window layout changes and other Pomni-authored motion. macOS Reduce Motion turns them off regardless of this key. |
 | `animationSpeed` *(optional)* | float | `1.0` | Tiling animation speed multiplier: `2.0` is twice as fast, `0.5` is half as fast. Applies to Niri focus, window/column movement and resizing, Dwindle layout changes, workspace swipe settling, and workspace switch slides. Values are clamped to `0.25`–`4.0`; nonfinite values use `1.0`. Changes apply to newly started transitions. Direct gesture tracking, inertial scrolling, Overview, and Quake terminal animations keep their own behavior. |
-| `slideWorkspaceSwitches` *(optional)* | boolean | `false` | Workspace switches from shortcuts, the command palette and `omniwmctl` slide between workspaces like a workspace swipe, in the direction set by `workspaceSlideDirection`, whether or not `workspaceSwipeEnabled` is on. Needs `animationsEnabled` and Screen Recording; without them, or while the destination workspace has no captured preview yet, the switch is instant. While on, OmniWM keeps previews of the neighboring workspaces captured in the background. Settings > Appearance > App & Motion. |
+| `slideWorkspaceSwitches` *(optional)* | boolean | `false` | Workspace switches from shortcuts, the command palette and `pomnictl` slide between workspaces like a workspace swipe, in the direction set by `workspaceSlideDirection`, whether or not `workspaceSwipeEnabled` is on. Needs `animationsEnabled` and Screen Recording; without them, or while the destination workspace has no captured preview yet, the switch is instant. While on, Pomni keeps previews of the neighboring workspaces captured in the background. Settings > Appearance > App & Motion. |
 | `workspaceSlideDirection` *(optional)* | string | `"swipe"` | **Unreleased** (available when building from `main`). Direction of the `slideWorkspaceSwitches` slide: `swipe` (the same direction as a workspace swipe), `horizontal` or `vertical`. Trackpad swipes are unaffected. Settings > Appearance > App & Motion. |
 | `focusBorderFadeIn` *(optional)* | boolean | `false` | Briefly fades in the destination window's focus border after an animated workspace switch or swipe. Enable Animations must be on and macOS Reduce Motion must be off. Settings > Appearance > Window Borders. |
 | `focusBorderFadeInDuration` *(optional)* | float | `0.12` | Seconds the `focusBorderFadeIn` fade takes. Values are clamped to `0.1`–`1.0`; nonfinite values use the default. Settings > Appearance > Window Borders. |
 | `pausePalettePasteDuringSecureInput` *(optional)* | boolean | `true` | While macOS Secure Input is on, command palette clipboard entries don't paste. Set to `false` when an app holds Secure Input in the background and you still want to paste from the palette. Keyboard modes don't start during Secure Input either way, and macOS still pauses Hyper and left/right-specific shortcuts, and those on letter, number or symbol keys without Control or Command. Settings > Keyboard Shortcuts > Controls. |
-| `showSecureInputExplanation` *(optional)* | boolean | `true` | Automatically opens the explanation after Secure Input has been on for 10 seconds. While Secure Input is indicated, you can also open the explanation from the OmniWM status menu. See [Secure Input](/guides/keyboard-shortcuts/#secure-input). Settings > Keyboard Shortcuts > Controls. |
-| `workspaceAutoBackAndForth` *(optional)* | boolean | `false` | When a workspace shortcut or command palette entry targets the workspace you are already on, switch to the previously active workspace instead, like i3's `workspace_auto_back_and_forth`. `omniwmctl` workspace commands are unaffected. Settings > Workspaces > Workspace Switching. |
-| `restoreReopenedAppWindows` *(optional)* | boolean | `false` | When an app quits and opens again, its windows go back to their workspace and Niri column width, even when an app rule names another workspace. While OmniWM keeps running, this works for two minutes after the app quits; a departure saved during that time can still restore after OmniWM or your Mac restarts. After a restart, an app's only window also comes back when its title changed. Settings > Workspaces > Reopened Apps. |
-| `workspaceSwitchWrapAround` *(optional)* | boolean | `true` | Set to `false` to stop Next and Previous Workspace commands at the ends of the current monitor's workspace order. Applies to shortcuts, the command palette, and `omniwmctl`. Settings > Workspaces > Workspace Switching. |
+| `showSecureInputExplanation` *(optional)* | boolean | `true` | Automatically opens the explanation after Secure Input has been on for 10 seconds. While Secure Input is indicated, you can also open the explanation from the Pomni status menu. See [Secure Input](/guides/keyboard-shortcuts/#secure-input). Settings > Keyboard Shortcuts > Controls. |
+| `workspaceAutoBackAndForth` *(optional)* | boolean | `false` | When a workspace shortcut or command palette entry targets the workspace you are already on, switch to the previously active workspace instead, like i3's `workspace_auto_back_and_forth`. `pomnictl` workspace commands are unaffected. Settings > Workspaces > Workspace Switching. |
+| `restoreReopenedAppWindows` *(optional)* | boolean | `false` | When an app quits and opens again, its windows go back to their workspace and Niri column width, even when an app rule names another workspace. While Pomni keeps running, this works for two minutes after the app quits; a departure saved during that time can still restore after Pomni or your Mac restarts. After a restart, an app's only window also comes back when its title changed. Settings > Workspaces > Reopened Apps. |
+| `workspaceSwitchWrapAround` *(optional)* | boolean | `true` | Set to `false` to stop Next and Previous Workspace commands at the ends of the current monitor's workspace order. Applies to shortcuts, the command palette, and `pomnictl`. Settings > Workspaces > Workspace Switching. |
 
 ## focus
 
@@ -90,7 +90,7 @@ How monitors are arranged for cross-monitor focus, move, and warp.
 
 Each arrangement has a required `id` UUID and a required `monitors` array. Each monitor row requires `monitorName`, `gridColumn`, and `gridRow`; `monitorDisplayUUID` and `monitorDisplayId` are optional identity fields. Grid coordinates are integers. Settings records display UUIDs automatically; matching uses UUID first and the existing display-ID/name fallback for displays without UUIDs.
 
-OmniWM selects the first exact connected-set match. Otherwise, it selects the arrangement with the fewest total rows that contains every connected display; the first arrangement wins ties. It then uses only the connected displays' grid positions. An uncovered set or an invalid selected grid follows macOS. Resolution, enumeration order, and macOS placement do not affect selection.
+Pomni selects the first exact connected-set match. Otherwise, it selects the arrangement with the fewest total rows that contains every connected display; the first arrangement wins ties. It then uses only the connected displays' grid positions. An uncovered set or an invalid selected grid follows macOS. Resolution, enumeration order, and macOS placement do not affect selection.
 
 Editing, resetting, or finishing Monitor Setup saves exactly the connected set and retains an existing exact arrangement's ID. An edit to an inherited grid creates a separate arrangement without changing its larger source. Connecting displays or opening Settings does not create arrangements. Keep arrangement IDs stable when editing by hand so the same arrangement is recognized after a change.
 
@@ -114,7 +114,7 @@ For no saved arrangements, use `arrangements: []` inside `routing`. The example 
 
 ## monitors
 
-Optional table that ranks displays for OmniWM's monitor roles. Omit it to keep the default roles: **Main** is the display with the macOS menu bar, and **Secondary** and **Tertiary** are the next displays in arrangement order.
+Optional table that ranks displays for Pomni's monitor roles. Omit it to keep the default roles: **Main** is the display with the macOS menu bar, and **Secondary** and **Tertiary** are the next displays in arrangement order.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -131,7 +131,7 @@ monitors:
       name: Built-in Retina Display
 ```
 
-Workspaces whose home is Main, Secondary, or Tertiary follow this ranking, and so does the Quake terminal's `mainMonitor` mode. The `is-main` field and selector in `omniwmctl` keep reporting the macOS main display.
+Workspaces whose home is Main, Secondary, or Tertiary follow this ranking, and so does the Quake terminal's `mainMonitor` mode. The `is-main` field and selector in `pomnictl` keep reporting the macOS main display.
 
 ## gaps
 
@@ -167,7 +167,7 @@ Options for the scrolling (Niri) layout.
 | `singleWindowFit` | string | `"fill"` | Size of a lone window: `fill` (the "Full Screen" fit, which uses the fullscreen layout frame and honors `fullscreenUsesOuterGaps`), `container_primary_span`, or `WIDTHxHEIGHT`. |
 | `containerPrimarySpanPresets` *(optional)* | float array | `{ 1/3, 1/2, 2/3 }` | Span fractions the span-cycling actions step through. See [cycling widths](/features/macos-fusion/#resizing). |
 | `defaultContainerPrimarySpan` *(optional)* | float or string | `0.5` | Primary-axis span fraction for new containers. Set it to `"auto"` to divide the primary axis by Visible Containers, or use Preset 1 when Visible Containers is Off. `"app"` opens a new window at its app’s width in a horizontal strip or height in a vertical strip. A window with an opening-size rule keeps its rule. |
-| `keepExistingWindowWidth` *(optional)* | boolean | `false` | A window already open when OmniWM first tiles it keeps its width in a horizontal strip or height in a vertical strip. Settings calls this **Keep Existing Window Sizes**. |
+| `keepExistingWindowWidth` *(optional)* | boolean | `false` | A window already open when Pomni first tiles it keeps its width in a horizontal strip or height in a vertical strip. Settings calls this **Keep Existing Window Sizes**. |
 | `keepSizeOnUnstack` *(optional)* | boolean | `false` | A window moved out of a stack into a column of its own, or gathered into a new column, takes the size of the column it came from instead of the default span. |
 | `keepSizesOnDisplayMove` *(optional)* | boolean | `false` | A workspace moved to another display keeps its automatically sized columns as they are instead of resizing them for that display. |
 | `keepSizesOnSettingsChange` *(optional)* | boolean | `false` | Changing Visible Containers or the default span in Settings leaves open columns as they are. |
@@ -217,9 +217,9 @@ Border drawn around the focused window. Finder's Quick Look previews get no bord
 | `glow.opacity` | float | `0.6` | Glow opacity from `0` through `1`. |
 | `glow.color` | optional color table | absent | Overrides the glow color in light appearance. When absent, the glow inherits the border's solid color or gradient endpoints. |
 | `glow.darkColor` | optional color table | absent | Glow color used in dark appearance. Falls back to `glow.color`, then to the border colors. |
-| `inactiveWindowDimming.enabled` | boolean | `false` | Dims every managed tiled and floating window except the focused one, on all displays. Unmanaged windows, OmniWM's own windows, utility and Picture-in-Picture windows and native fullscreen windows keep their normal brightness. Dimming pauses while an unmanaged app or nothing has focus and while Overview is open, and waits for workspace slides to finish. Keep one display bright with [`monitorBorderOverrides`](#per-monitor-overrides), or one app with the [`exemptFromInactiveDimming`](#apprules) rule effect. See [Dim Inactive Windows](/features/dim-inactive-windows/). |
+| `inactiveWindowDimming.enabled` | boolean | `false` | Dims every managed tiled and floating window except the focused one, on all displays. Unmanaged windows, Pomni's own windows, utility and Picture-in-Picture windows and native fullscreen windows keep their normal brightness. Dimming pauses while an unmanaged app or nothing has focus and while Overview is open, and waits for workspace slides to finish. Keep one display bright with [`monitorBorderOverrides`](#per-monitor-overrides), or one app with the [`exemptFromInactiveDimming`](#apprules) rule effect. See [Dim Inactive Windows](/features/dim-inactive-windows/). |
 | `inactiveWindowDimming.direction` | string | `"dark"` | `dark` moves inactive windows toward black; `light` moves them toward white. |
-| `inactiveWindowDimming.strength` | float | `0.05` | How far inactive windows move, from `0` to `1` (0–100%). Values outside that range are clamped. If OmniWM quits unexpectedly, the next launch restores any window it left dimmed. |
+| `inactiveWindowDimming.strength` | float | `0.05` | How far inactive windows move, from `0` to `1` (0–100%). Values outside that range are clamped. If Pomni quits unexpectedly, the next launch restores any window it left dimmed. |
 
 Gradient and glow are composable. A missing table preserves solid rendering. Non-finite or structurally invalid values preserve the previous valid appearance; finite gradient color components are clamped to `0...1`, while glow radius and opacity must remain within their documented ranges. Glow reuses the border's solid color or gradient endpoints unless `glow.color` or `glow.darkColor` overrides it, so a gradient border produces a spatially matching gradient glow by default.
 
@@ -248,7 +248,7 @@ The [window switcher](/features/window-switcher/). The table is optional; when a
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `enabled` | boolean | `false` | Takes over Command-Tab and Option-Tab, as assigned below, through OmniWM's input event tap. |
+| `enabled` | boolean | `false` | Takes over Command-Tab and Option-Tab, as assigned below, through Pomni's input event tap. |
 | `commandTab` | string | `"activeWorkspace"` | Scope Command-Tab opens: `activeWorkspace`, `visibleWorkspaces` (the workspace shown on each monitor), `allWorkspaces`, `remembered` (the last scope chosen with S), or `disabled` (leaves the macOS app switcher). |
 | `optionTab` | string | `"allWorkspaces"` | Scope Option-Tab opens. Same values as `commandTab`. |
 | `scope` | string | `"allWorkspaces"` | The remembered scope, saved when you press S or click the scope button: `allWorkspaces`, `visibleWorkspaces`, or `activeWorkspace`. |
@@ -309,7 +309,7 @@ The per-monitor workspace bar. Set display exceptions in [monitorBarOverrides](#
 | `accentColor` *(optional)* | color table | unset | Accent color override; unset uses the built-in accent. |
 | `textColor` *(optional)* | color table | unset | Text color override; unset uses the built-in text color. |
 
-`iconOverrides` maps a bundle ID to either an image file path — absolute, `~/`-relative, or relative to the `omniwm` config directory — or `bundle-resource:NAME` for an image resource inside that app's own bundle:
+`iconOverrides` maps a bundle ID to either an image file path — absolute, `~/`-relative, or relative to the `pomni` config directory — or `bundle-resource:NAME` for an image resource inside that app's own bundle:
 
 ```yaml
 workspaceBar:
@@ -361,7 +361,7 @@ Extra readouts beside the menu bar icon.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `enabled` | boolean | `true` | Show OmniWM's item in the macOS menu bar. The Settings window is also available from the command palette and `omniwmctl command open-settings`. |
+| `enabled` | boolean | `true` | Show Pomni's item in the macOS menu bar. The Settings window is also available from the command palette and `pomnictl command open-settings`. |
 | `showWorkspaceName` | boolean | `false` | Shows the active workspace as text beside the menu bar icon with the standard style. |
 | `pillStyle` | boolean | `false` | Shows the active workspace as an accent-colored pill. |
 | `showAllMonitors` | boolean | `false` | With workspace pills enabled, shows the active workspace on every display and highlights the focused display. |
@@ -369,23 +369,23 @@ Extra readouts beside the menu bar icon.
 | `showLayout` | boolean | `false` | Show the active workspace’s Niri or Dwindle layout independently of `showWorkspaceName`. |
 | `showAppNames` | boolean | `false` | Also shows the focused app's name. |
 | `useWorkspaceId` | boolean | `false` | Shows the workspace number instead of its name. |
-| `showIcon` | boolean | `true` | Shows the OmniWM icon beside the workspace or layout. When off, state icons still appear for diagnostics, Secure Input, and keyboard modes. Has no effect when the menu bar item shows neither a workspace nor a layout. |
+| `showIcon` | boolean | `true` | Shows the Pomni icon beside the workspace or layout. When off, state icons still appear for diagnostics, Secure Input, and keyboard modes. Has no effect when the menu bar item shows neither a workspace nor a layout. |
 
 Enable **Workspace Pills** in **Settings → Menu Bar → macOS Status Item** to use this style.
 
-If workspace information is unavailable, the item falls back to the OmniWM icon; state icons retain precedence.
+If workspace information is unavailable, the item falls back to the Pomni icon; state icons retain precedence.
 
 ## statusMenu
 
-Contents of the OmniWM status menu panel (the dropdown on OmniWM's menu bar item). All keys are optional.
+Contents of the Pomni status menu panel (the dropdown on Pomni's menu bar item). All keys are optional.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `showControls` | boolean | `true` | Master switch for the CONTROLS grid and its help card. |
 | `showControlHelp` | boolean | `true` | Shows the description card under the controls grid. Has no effect while `showControls` is off. |
-| `showMenuItems` | boolean | `true` | Master switch for OmniWM's own rows: Show Hidden Icons, Settings, App Rules, Check for Updates…, Advanced, Diagnostics, Help & Links, Omni Sponsors. Quit OmniWM always stays. |
+| `showMenuItems` | boolean | `true` | Master switch for Pomni's own rows: Show Hidden Icons, Settings, App Rules, Check for Updates…, Advanced, Diagnostics, Help & Links, Omni Sponsors. Quit Pomni always stays. |
 | `hiddenControls` | string array | `[]` | Control tiles to hide individually: `bordersEnabled`, `workspaceBarEnabled`, `preventSleepEnabled`, `focusFollowsMouse`, `focusCrossesMonitorAtEdge`, `moveMouseToFocusedWindow`, `focusFollowsWindowToMonitor`, `moveCrossesMonitorAtEdge`, `mouseWarpEnabled`, `hiddenBarEnabled`, `inactiveDimmingEnabled`. |
-| `hiddenMenuItems` | string array | `[]` | OmniWM rows to hide individually: `hiddenIcons`, `settings`, `appRules`, `checkForUpdates`, `advanced`, `diagnostics`, `helpLinks`, `sponsors`. |
+| `hiddenMenuItems` | string array | `[]` | Pomni rows to hide individually: `hiddenIcons`, `settings`, `appRules`, `checkForUpdates`, `advanced`, `diagnostics`, `helpLinks`, `sponsors`. |
 
 The master switches and the per-item arrays are independent: turning a master off hides the group without changing the individual choices, so turning it back on restores exactly the previous selection. Unknown ids are ignored.
 
@@ -397,7 +397,7 @@ Menu-bar icon concealment (requires macOS 27+ and Full Disk Access).
 | --- | --- | --- | --- |
 | `enabled` | boolean | `true` | Enables the Hidden Bar feature while the workspace bar is on. |
 | `hiddenBundleIDs` | string array | `[]` | Bundle IDs of menu-bar apps whose icons are concealed. |
-| `nativeMenuBundleIDs` | string array | `[]` | Bundle IDs of hidden apps whose left click opens the app's own menu instead of OmniWM's menu. Settings > Menu Bar > Hidden Bar. |
+| `nativeMenuBundleIDs` | string array | `[]` | Bundle IDs of hidden apps whose left click opens the app's own menu instead of Pomni's menu. Settings > Menu Bar > Hidden Bar. |
 | `rehideIntervalSeconds` | float | `5.0` | Seconds before revealed icons re-hide automatically. |
 
 ## clipboard
@@ -503,18 +503,18 @@ The drop-down (Quake) terminal. `enabled` and `provider` apply to every provider
 
 ### quakeTerminal.kitty
 
-Optional overrides for OmniWM's Kitty Quake panel. When a new Kitty quick-access process starts, omitted keys use `quick-access-terminal.conf`. Removing an override keeps its last applied value in the running process; Kitty's configured value takes effect when a new quick-access process starts. Hiding and showing the panel reuses the current process. Ghostty's values above are not used for Kitty.
+Optional overrides for Pomni's Kitty Quake panel. When a new Kitty quick-access process starts, omitted keys use `quick-access-terminal.conf`. Removing an override keeps its last applied value in the running process; Kitty's configured value takes effect when a new quick-access process starts. Hiding and showing the panel reuses the current process. Ghostty's values above are not used for Kitty.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `autoHide` *(optional)* | boolean | Kitty config | Hides the Kitty panel when it loses focus. |
 | `opacity` *(optional)* | float | Kitty config | Kitty background opacity (`0.0`–`1.0`). Turning on **Override Kitty Opacity** in Settings initializes the override to `0.85`. |
 
-Opacity changes apply live to the running Kitty panel. If Kitty created the panel without transparency support, OmniWM reports that limitation in Settings. Such a panel may need to be closed and reopened once; shell sessions are never restarted automatically.
+Opacity changes apply live to the running Kitty panel. If Kitty created the panel without transparency support, Pomni reports that limitation in Settings. Such a panel may need to be closed and reopened once; shell sessions are never restarted automatically.
 
 ### quakeTerminal.kitty.placement
 
-Optional. When present, OmniWM positions and sizes the Kitty panel below the workspace bar; all three keys are required. The defaults below are the initial values when **Override Kitty Placement** is enabled in Settings. Placement changes apply the next time the panel is shown.
+Optional. When present, Pomni positions and sizes the Kitty panel below the workspace bar; all three keys are required. The defaults below are the initial values when **Override Kitty Placement** is enabled in Settings. Placement changes apply the next time the panel is shown.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -524,7 +524,7 @@ Optional. When present, OmniWM positions and sizes the Kitty panel below the wor
 
 ### quakeTerminal.foot
 
-Optional overrides for OmniWM's foot Quake panel, sent each time OmniWM shows or hides it; changes apply the next time it is shown. Omitted optional keys use `foot.ini` as loaded when OmniWM started its dedicated foot server. OmniWM always sends `dim`, the `animationDuration` above (`0` while global animations are disabled), and the panel's area: the visible screen area of the monitor under the pointer, below the top workspace bar. Ghostty's and Kitty's values above are not used for foot.
+Optional overrides for Pomni's foot Quake panel, sent each time Pomni shows or hides it; changes apply the next time it is shown. Omitted optional keys use `foot.ini` as loaded when Pomni started its dedicated foot server. Pomni always sends `dim`, the `animationDuration` above (`0` while global animations are disabled), and the panel's area: the visible screen area of the monitor under the pointer, below the top workspace bar. Ghostty's and Kitty's values above are not used for foot.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -534,7 +534,7 @@ Optional overrides for OmniWM's foot Quake panel, sent each time OmniWM shows or
 
 ### quakeTerminal.foot.placement
 
-Optional. When present, OmniWM sends the position and an explicit width and height; all three keys are required. The defaults below are the initial values when **Override foot Placement** is enabled in Settings.
+Optional. When present, Pomni sends the position and an explicit width and height; all three keys are required. The defaults below are the initial values when **Override foot Placement** is enabled in Settings.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -549,9 +549,9 @@ Optional. When present, OmniWM sends the position and an explicit width and heig
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `terminalColors` | string | `"palette"` | How terminal colors 1 to 6 and 9 to 14 are made: `palette` follows an accent-only palette such as the wallpaper's (a theme with its own hues keeps them), `standard` keeps standard hues tinted toward the accent. See [terminal colors](/features/app-theming/#terminal-colors). |
-| `ghostty.enabled` | boolean | `false` | Writes `omniwm-light` and `omniwm-dark` to `ghostty/themes/` in your config folder and reloads Ghostty when the palette changes. |
+| `ghostty.enabled` | boolean | `false` | Writes `pomni-light` and `pomni-dark` to `ghostty/themes/` in your config folder and reloads Ghostty when the palette changes. |
 | `kitty.enabled` | boolean | `false` | Writes kitty's `light-theme.auto.conf` and `dark-theme.auto.conf` and reloads kitty with `SIGUSR1`. |
-| `neovim.enabled` | boolean | `false` | Writes the `omniwm.lua` base16 module, with light and dark palettes chosen by Neovim's `background`, to `nvim/lua/` in your config folder, plus `nvim/colors/omniwm.lua`, and reloads running Neovim with `SIGUSR1`. See [Neovim](/features/app-theming/#neovim). |
+| `neovim.enabled` | boolean | `false` | Writes the `pomni.lua` base16 module, with light and dark palettes chosen by Neovim's `background`, to `nvim/lua/` in your config folder, plus `nvim/colors/pomni.lua`, and reloads running Neovim with `SIGUSR1`. See [Neovim](/features/app-theming/#neovim). |
 
 ### appTheming.custom
 
@@ -569,7 +569,7 @@ An array of tables, one per custom template.
 
 ## scratchpads
 
-Optional labels for the ten scratchpad slots. A label replaces the slot number in the workspace bar and in `omniwmctl` output.
+Optional labels for the ten scratchpad slots. A label replaces the slot number in the workspace bar and in `pomnictl` output.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -584,12 +584,12 @@ scratchpads:
 
 ## appearance
 
-Appearance of OmniWM's own UI.
+Appearance of Pomni's own UI.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `tabRailAppIcons` *(optional)* | boolean | `false` | Replaces compact tab markers with app icons in Niri and Dwindle. The rail is 28 points wide instead of 10, which each tab group reserves in `"reserved"` mode; crowded rails scroll vertically. |
-| `tabRailMode` *(optional)* | string | `"reserved"` | How tab rails use the screen in Niri and Dwindle. `"reserved"` gives the rail its own strip beside the windows. `"overlay"` reserves no width and draws the rail over the windows' leading edge, where it takes clicks and hover in its first 10 points and up to 12 points to the left of the window, which can cover a neighbouring window when gaps are zero (with `tabRailAppIcons`, 28 points over the window and none beside it). Clicking the grouped window can briefly raise it above the rail until OmniWM puts the rail back on top. `"hidden"` reserves no width and draws no rail; tabs switch with the keyboard, a shell bar can still show tabbed Niri columns, and clicking a tab, pulling a tab out by its rail entry and dropping a window onto a Dwindle group aren't available. |
+| `tabRailMode` *(optional)* | string | `"reserved"` | How tab rails use the screen in Niri and Dwindle. `"reserved"` gives the rail its own strip beside the windows. `"overlay"` reserves no width and draws the rail over the windows' leading edge, where it takes clicks and hover in its first 10 points and up to 12 points to the left of the window, which can cover a neighbouring window when gaps are zero (with `tabRailAppIcons`, 28 points over the window and none beside it). Clicking the grouped window can briefly raise it above the rail until Pomni puts the rail back on top. `"hidden"` reserves no width and draws no rail; tabs switch with the keyboard, a shell bar can still show tabbed Niri columns, and clicking a tab, pulling a tab out by its rail entry and dropping a window onto a Dwindle group aren't available. |
 
 The **Tab Rails** picker and the **Show app icons in tab rails** toggle in **Settings → Appearance → App & Motion** control the same options. Changes apply live without restarting.
 
@@ -671,7 +671,7 @@ Array of per-app window rules, editable in the **App Rules** window. Matchers se
 | `borderPlacement` *(optional)* | string | `above` or `below`: draws the focus border above or just under matching windows. The most specific matching rule that sets it wins, ties follow list order, and `borders.aboveWindows` applies when none does. Below: the window's shadow can dim the border; this keeps the border from triggering Webex's floating mini window. Above: the settled border draws above the window's shadow; Webex may switch to its floating mini window while the meeting is focused. |
 | `exemptFromInactiveDimming` *(optional)* | boolean | `true` keeps matching windows at full brightness while [Dim Inactive Windows](/features/dim-inactive-windows/) is on. Any matching rule with it set exempts the window; `false` or leaving it out adds nothing. |
 | `passThrough` *(optional)* | string array | Up to 64 global shortcuts to pass to the focused app, such as `["Option+H", "Option+L"]`. Multiple matches combine their shortcuts. |
-| `scratchpad` *(optional)* | integer | [Scratchpad](/features/scratchpads/#joining-by-app-rule) slot (`1`–`10`) that matching windows join when OmniWM starts managing them. Forms one [destination](/features/app-rules/#rule-destination) with `assignToWorkspace`, so a rule can't set both; it also can't be combined with `layout: "tile"`. Such a rule, or a slot outside `1`–`10`, loads with a validation message and its `scratchpad` is ignored. |
+| `scratchpad` *(optional)* | integer | [Scratchpad](/features/scratchpads/#joining-by-app-rule) slot (`1`–`10`) that matching windows join when Pomni starts managing them. Forms one [destination](/features/app-rules/#rule-destination) with `assignToWorkspace`, so a rule can't set both; it also can't be combined with `layout: "tile"`. Such a rule, or a slot outside `1`–`10`, loads with a validation message and its `scratchpad` is ignored. |
 
 The defaults ship 13 rules that set minimum sizes for apps with known resize floors (Codex, Commander One, Chrome, Zed, Safari, Zen, Firefox, Dia, Spotify, Discord, Ghostty, Outlook, Messages).
 
