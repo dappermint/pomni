@@ -615,7 +615,7 @@ final class AppThemeEngineTests: XCTestCase {
             "~/.zshrc",
             "~/.config/../.zshrc",
             "/tmp/evil",
-            "~/.config/omniwm/settings.luau",
+            "~/.config/omniwm/settings.yaml",
             "~/Library/LaunchAgents/evil.plist"
         ]
         for output in outputs {
@@ -659,18 +659,18 @@ final class AppThemeEngineTests: XCTestCase {
     func testAnUnknownReloadOptionNeverRunsAProgram() throws {
         let marker = sandbox.root.appendingPathComponent("ran")
         try sandbox.write("{{mode}}\n", to: "templates/app.conf")
-        let entry: [String: SettingsLuauValue] = [
+        let entry: [String: SettingsValue] = [
             "name": .string("Old"), "enabled": .boolean(true),
             "template": .string(sandbox.path("templates/app.conf").path), "output": .string("~/.config/old/mode"),
             "reload": .string("command")
         ]
-        func source(_ entry: [String: SettingsLuauValue]) -> Data {
-            SettingsLuauFixture.source(["appTheming": .record(["custom": .list([.record(entry)])])])
+        func source(_ entry: [String: SettingsValue]) -> Data {
+            SettingsYAMLFixture.source(["appTheming": .record(["custom": .list([.record(entry)])])])
         }
         var withCommand = entry
         withCommand["reloadCommand"] = .list([.string("/usr/bin/touch"), .string(marker.path)])
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(source(withCommand)))
-        let custom = try XCTUnwrap(SettingsLuauFixture.decode(source(entry)).appTheming.custom.first)
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(source(withCommand)))
+        let custom = try XCTUnwrap(SettingsYAMLFixture.decode(source(entry)).appTheming.custom.first)
         XCTAssertEqual(custom.name, "Old")
         XCTAssertEqual(custom.reload, AppThemeCustomReload.none)
         XCTAssertNil(custom.target.reload)

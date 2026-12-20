@@ -4,12 +4,6 @@
 import Foundation
 import OmniWMIPC
 
-extension SettingsExport.Island {
-    static func defaults() -> Self {
-        Self(enabled: false)
-    }
-}
-
 extension SettingsExport {
     static func defaults() -> SettingsExport {
         SettingsExport(
@@ -28,7 +22,6 @@ extension SettingsExport {
             systemHyperTrigger: .default,
             hyperKeyModifiers: .default,
             workspaceBar: WorkspaceBar.defaults(),
-            island: Island.defaults(),
             scratchpads: Scratchpads(labels: [:]),
             monitorBarSettings: [],
             appRules: BuiltInSettingsDefaults.appRules,
@@ -38,7 +31,7 @@ extension SettingsExport {
             monitorDwindleSettings: [],
             monitorGapSettings: [],
             preventSleepEnabled: false,
-            updateChecksEnabled: true,
+            updateChecksEnabled: false,
             ipcEnabled: false,
             gestures: Gestures.defaults(),
             statusBar: StatusBar.defaults(),

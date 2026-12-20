@@ -1,12 +1,13 @@
 {
-  "originHash" : "7d09c66903d7e704dab847af01908bb7f8afc7d47c890cd0fb59d3e6806ec387",
+  "originHash" : "551023910d58df610bc8ccfa7b204852acbbf015323c528ca87cfd21abc09527",
   "pins" : [
     {
-      "identity" : "swift-toml",
+      "identity" : "yams",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/mattt/swift-toml.git",
+      "location" : "https://github.com/jpsim/Yams.git",
       "state" : {
-        "revision" : "827506c90475e82d5a7f191f950fb3025cbdc0d6"
+        "revision" : "ec58c1dfc0eed69642d2a68458449e72edcdcabf",
+        "version" : "6.4.1"
       }
     }
   ],

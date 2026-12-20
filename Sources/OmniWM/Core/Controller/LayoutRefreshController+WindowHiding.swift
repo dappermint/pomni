@@ -402,13 +402,13 @@ extension LayoutRefreshController {
         _ entry: WindowState, monitor: Monitor, side: HideSide, reason: HideReason,
         preserveWorkspaceInactive: Bool
     ) -> Bool {
-        guard let controller, let frame = controller.shellAppWindowManager.frame(for: entry.token) else { return false }
+        guard let controller, let frame = controller.hostedWindowManager.frame(for: entry.token) else { return false }
         let state = updatedHiddenState(
             for: entry, frame: frame, monitor: monitor,
             policy: .init(side: side, reason: reason, preserveWorkspaceInactive: preserveWorkspaceInactive)
         )
         controller.workspaceManager.setHiddenState(state, for: entry.token)
-        return controller.shellAppWindowManager.setHidden(true, for: entry.token)
+        return controller.hostedWindowManager.setHidden(true, for: entry.token)
     }
 
     func liveFrameHideOrigin(

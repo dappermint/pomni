@@ -118,9 +118,7 @@ final class AXManager {
                 .terminated(
                     pid: pid,
                     frontmostPID: NSWorkspace.shared.frontmostApplication?.processIdentifier
-                ),
-                bundleId: app.bundleIdentifier,
-                name: app.localizedName
+                )
             )
             Task { @MainActor in
                 AppAXContextRegistry.clearNativeSuppressedWindows(for: pid)
@@ -150,9 +148,7 @@ final class AXManager {
                     )
                 )
             }
-            let intake = EventIntake.observeApplication(
-                .launched(pid: app.processIdentifier), bundleId: app.bundleIdentifier, name: app.localizedName
-            )
+            let intake = IntakeEvent.application(.launched(pid: app.processIdentifier))
             Task { @MainActor in
                 self?.onAppLaunched?(app, intake)
             }

@@ -3,9 +3,6 @@
 
 import AppKit
 import Foundation
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 extension AXEventHandler {
     private struct InitialPlacementAdmission {
@@ -17,13 +14,7 @@ extension AXEventHandler {
         defer { releasePreparedWindowSubscription(candidate.windowId) }
         guard let controller else { return }
         discardCreatePlacementContext(windowId: candidate.windowId)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_begin(3)
-        #endif
         let axPid = AXWindowService.processIdentifier(candidate.axRef)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_end()
-        #endif
         var placement = InitialPlacementAdmission()
         if let context = candidate.initialPlacementContext {
             placement.decision = controller.initialPlacement(
@@ -152,9 +143,6 @@ extension AXEventHandler {
     }
 
     private func scheduleAXContextWarmup(for pid: pid_t) {
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_warmup()
-        #endif
         Task { @MainActor [weak self] in
             await self?.warmAXContextIfNeeded(for: pid)
         }

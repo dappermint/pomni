@@ -79,14 +79,14 @@ final class ScratchpadCommandTests: XCTestCase {
         XCTAssertEqual(router.handle(.init(.scratchpad(.assign(index: 0)))), .invalidArguments)
     }
 
-    func testLabelsRoundTripThroughLuau() throws {
+    func testLabelsRoundTripThroughYAML() throws {
         XCTAssertTrue(SettingsExport.defaults().scratchpads.labels.isEmpty)
 
         var export = SettingsExport.defaults()
         export.scratchpads.labels = ["3": "COMMS"]
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("COMMS"))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).scratchpads.labels, ["3": "COMMS"])
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).scratchpads.labels, ["3": "COMMS"])
     }
 
     @MainActor

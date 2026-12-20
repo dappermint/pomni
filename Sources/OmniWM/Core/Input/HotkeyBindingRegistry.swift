@@ -48,9 +48,7 @@ enum HotkeyBindingRegistry {
                 existing[spec.id] ?? HotkeyBinding(id: spec.id, command: spec.command, binding: spec.defaultBinding)
             }
         var result = bindings.filter {
-            bindingsByID[$0.id] != nil || ActionCatalog.shellToggleSpec(for: $0.id) != nil
-                || ActionCatalog.openAppBundleID(for: $0.id) != nil
-                || ActionCatalog.shellAppSpec(for: $0.id) != nil
+            bindingsByID[$0.id] != nil || ActionCatalog.openAppBundleID(for: $0.id) != nil
         }
         let groups = Dictionary(grouping: workspaceBindings) { rowGroup(of: $0.id) }
         let insertions = groups.map { group, rows in
@@ -60,14 +58,6 @@ enum HotkeyBindingRegistry {
             result.insert(contentsOf: insertion.rows, at: insertion.index)
         }
         return result
-    }
-
-    static func reconcilingShellToggleBindings(_ bindings: [HotkeyBinding], names: [String]) -> [HotkeyBinding] {
-        reconcilingDynamicBindings(
-            bindings,
-            specs: names.compactMap(ActionCatalog.shellToggleSpec(name:)),
-            isMember: { ActionCatalog.shellToggleSpec(for: $0) != nil }
-        )
     }
 
     static func reconcilingOpenAppBindings(_ bindings: [HotkeyBinding], bundleIDs: [String]) -> [HotkeyBinding] {

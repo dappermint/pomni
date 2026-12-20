@@ -25,7 +25,6 @@ public enum IPCResultKind: String, Codable, Equatable, Sendable {
     case windowMarks = "window-marks"
     case windowGather = "window-gather"
     case metrics
-    case shellWidgets = "shell-widgets"
     case dwindleTree = "dwindle-tree"
     case inactiveDimming = "inactive-dimming"
 }
@@ -83,7 +82,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         case windowMarks(IPCWindowMarksResult)
         case windowGather(IPCWindowGatherResult)
         case metrics(IPCMetricsQueryResult)
-        case shellWidgets(IPCShellWidgetsQueryResult)
         case dwindleTree(IPCDwindleTreeQueryResult)
         case inactiveDimming(IPCInactiveDimmingQueryResult)
     }
@@ -106,10 +104,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
 
     public init(capture: IPCCaptureResult) {
         self.init(kind: .capture, payload: .capture(capture))
-    }
-
-    public init(shellWidgets: IPCShellWidgetsQueryResult) {
-        self.init(kind: .shellWidgets, payload: .shellWidgets(shellWidgets))
     }
 
     public init(workspaceBar: IPCWorkspaceBarQueryResult) {
@@ -209,7 +203,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         case .version: payload = try .version(decoded())
         case .capture: payload = try .capture(decoded())
         case .workspaceBar: payload = try .workspaceBar(decoded())
-        case .shellWidgets: payload = try .shellWidgets(decoded())
         case .activeWorkspace: payload = try .activeWorkspace(decoded())
         case .focusedMonitor: payload = try .focusedMonitor(decoded())
         case .apps: payload = try .apps(decoded())
@@ -241,7 +234,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         case let .version(payload): try container.encode(payload, forKey: .payload)
         case let .capture(payload): try container.encode(payload, forKey: .payload)
         case let .workspaceBar(payload): try container.encode(payload, forKey: .payload)
-        case let .shellWidgets(payload): try container.encode(payload, forKey: .payload)
         case let .activeWorkspace(payload): try container.encode(payload, forKey: .payload)
         case let .focusedMonitor(payload): try container.encode(payload, forKey: .payload)
         case let .apps(payload): try container.encode(payload, forKey: .payload)

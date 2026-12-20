@@ -132,7 +132,7 @@ extension CommandPaletteController {
         case .reveal:
             selectCurrent(trigger: .reveal)
         case .quickLook:
-            openLauncherQuickLook()
+            isLauncherPreviewVisible = true
         case .dontSuggest:
             guard selectedMode == .applications,
                   selection.sectionID == .suggestions,

@@ -23,7 +23,6 @@ omniwmctl <command> [arguments...] [--format json|ndjson|table|tsv|text] [--json
 | `rule` | remote | Manage persisted window rules and reapply them to windows |
 | `workspace` | remote | Perform workspace actions such as focusing, moving, or renaming by workspace name |
 | `window` | remote | Perform window actions using session-scoped opaque IDs; it also supports [window marks](/reference/cli/actions/#window-marks) and [window gather](/reference/cli/actions/#window-gather) |
-| `shell` | remote | Control [widgets and drawers](/reference/cli/actions/#shell-widgets), change profiles and themes, or copy a widget or library for editing |
 | `subscribe` | remote | Stream the subscribe handshake plus live event envelopes as JSON |
 | `watch` | remote | Consume subscription events and run a child command once per event |
 | `help`, `--help`, `-h` | local | Print CLI usage text without connecting to IPC |
@@ -175,7 +174,7 @@ Workspace IDs are global, so `switch-workspace 3` targets workspace `3` wherever
 
 `command align-column` moves the viewport once and leaves focus, widths and settings alone. It works with **Center Focused Column** set to **Always**, and the next focus move follows that setting. Left and right use the effective working-area gaps and make room for edge peeks when enabled. The viewport can stop at a strip end. A fullscreen or oversized column uses its usual fit behavior. Left and right leave a lone window using **Fill** or **Custom** fit, or a strip centered by **Always Center Single Column**, in place. Use `command align-column center` in place of `command center-column`.
 
-**Unreleased** (available when building from `main`). Use `omniwmctl command set-center-focused-column on-overflow` to keep neighboring columns together when they fit. Use `always` to center each column you focus or `never` to scroll only as needed. The setting is saved in [`settings.luau`](/config/settings-reference/#niri) and survives a restart. The file spells `on-overflow` as `onOverflow`. Displays with their own override keep it. Selecting the current global value returns `no_change`.
+**Unreleased** (available when building from `main`). Use `omniwmctl command set-center-focused-column on-overflow` to keep neighboring columns together when they fit. Use `always` to center each column you focus or `never` to scroll only as needed. The setting is saved in [`settings.yaml`](/config/settings-reference/#niri) and survives a restart. The file spells `on-overflow` as `onOverflow`. Displays with their own override keep it. Selecting the current global value returns `no_change`.
 
 ### Dwindle Operations
 
@@ -216,15 +215,6 @@ See [cycling widths](/features/macos-fusion/#resizing) for how `cycle-size` and 
 | `command scratchpad assign <number>` | — | shared | Assign the focused window to scratchpad 1-10, or remove it when already there |
 | `command scratchpad toggle <number>` | — | shared | Show or hide the windows in scratchpad 1-10 |
 
-### OmniShell Apps
-
-For an [OmniShell app](/omnishell/guides/apps/), use its folder name under `~/.config/omniwm/apps/` as `<app-id>`. These commands only work with apps hosted by OmniWM.
-
-| Command | Arguments | Layout | Description |
-|---------|-----------|--------|-------------|
-| `command app-open` | `<app-id>` | shared | Focus the app’s most recently used window, or open one if none exists |
-| `command app-new-window` | `<app-id>` | shared | Open a new window even if the app is already open |
-
 ### UI Toggles
 
 | Command | Arguments | Layout | Description |
@@ -257,19 +247,6 @@ See [keyboard modes](/guides/keyboard-shortcuts/#keyboard-modes).
 | `command begin-prefix` | — | shared | Arm the prefix: the next mode key runs its command; returns `no_change` when no mode key is assigned, Secure Input is on, the screen is locked, or OmniWM cannot capture keys |
 | `command toggle-window-mode` | — | shared | Enter Window mode, where mode keys run their commands until Escape, or leave it; refused for the same reasons as `begin-prefix` |
 | `command exit-keyboard-mode` | — | shared | Leave Pause, Prefix, or Window mode |
-
-### Volume and Media
-
-| Command | Arguments | Layout | Description |
-|---------|-----------|--------|-------------|
-| `command volume-up` | — | shared | Raise the output volume by one step |
-| `command volume-down` | — | shared | Lower the output volume by one step |
-| `command volume-mute` | — | shared | Mute or unmute the output |
-| `command media-play-pause` | — | shared | Play or pause what is playing |
-| `command media-next` | — | shared | Skip to the next track |
-| `command media-previous` | — | shared | Go back to the previous track |
-
-These are also available as hotkey actions in Settings.
 
 Overview is modal with respect to external commands. While it is open every IPC/external command except `toggle-overview` returns `ignored_overview`; `omniwmctl command toggle-overview` closes it onto the current selection, exactly like Escape, Enter, backdrop dismissal, or the configured physical Overview toggle.
 

@@ -11,7 +11,6 @@ struct CommandPaletteSettingsTab: View {
         Form {
             Section("Opening") {
                 Toggle("Show Results on Open", isOn: Bindable(settings.commandPalette).openExpanded)
-                    .settingsField(.commandPaletteOpenExpanded)
                 SettingsCaption(
                     "The palette opens with its results showing, so you can pick one with the arrow keys without typing first."
                 )
@@ -29,13 +28,11 @@ struct CommandPaletteSettingsTab: View {
                             }
                         }
                     ))
-                    .settingsField(.commandPaletteDisabledModes, row: mode.rawValue)
                 }
             }
 
             Section("Unified Search") {
                 Toggle("Enable Unified Search", isOn: Bindable(settings.commandPalette).unifiedSearch)
-                    .settingsField(.commandPaletteUnifiedSearch)
                 SettingsCaption(
                     "Open Command Palette searches several palette modes at once and shows up to three top hits above the results. Each mode’s own Command Palette shortcut still opens just that mode."
                 )
@@ -45,7 +42,6 @@ struct CommandPaletteSettingsTab: View {
                 ForEach(orderedModes, id: \.self) { mode in
                     modeRow(mode)
                         .disabled(settings.commandPalette.disabledModes.contains(mode))
-                        .settingsField(.commandPaletteSearchedModes, row: mode.rawValue)
                 }
                 SettingsCaption(
                     "Results are grouped in this order. Menu reads the frontmost app’s menus each time the palette opens. Clipboard needs clipboard history."
@@ -113,22 +109,6 @@ struct CommandPaletteSettingsTab: View {
         .dropDestination(for: String.self) { items, _ in
             guard let dragged = items.first.flatMap(CommandPaletteMode.init(rawValue:)) else { return false }
             return settings.commandPalette.moveSearchedMode(dragged, toPositionOf: mode)
-        }
-    }
-}
-
-private struct CommandPaletteModeIcon: View {
-    @MainActor private static let applicationImage = omniwm_launcher_private_symbol("appstore")
-
-    let mode: CommandPaletteMode
-    let pointSize: CGFloat
-
-    var body: some View {
-        if mode == .applications, let image = Self.applicationImage {
-            Image(nsImage: image.withSymbolConfiguration(.init(pointSize: pointSize, weight: .medium)) ?? image)
-                .renderingMode(.template)
-        } else {
-            Image(systemName: mode.symbolName)
         }
     }
 }

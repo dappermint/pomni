@@ -11,8 +11,8 @@ final class SettingsFileModelTests: XCTestCase {
         var export = SettingsExport.defaults()
         XCTAssertFalse(export.tileSettingsWindow)
         export.tileSettingsWindow = true
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
     }
 
     func testScrollModifierChoicesRoundTripWithOptionShiftDefault() throws {
@@ -20,11 +20,11 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertEqual(export.gestures.scrollModifierKey, .optionShift)
         for modifier in ScrollModifierKey.allCases {
             export.gestures.scrollModifierKey = modifier
-            let data = try SettingsLuauDocument.initialSource(export)
+            let data = try SettingsYAMLFixture.initialSource(export)
             XCTAssertTrue(String(decoding: data, as: UTF8.self).contains(
-                "scrollModifierKey = \"\(modifier.rawValue)\""
+                "scrollModifierKey: \(modifier.rawValue)"
             ))
-            let result = try SettingsLuauDocument(data)
+            let result = try SettingsDocument(data)
             XCTAssertEqual(result.export, export)
         }
     }
@@ -34,26 +34,26 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertEqual(export.animationSpeed, 1)
         for speed in [0.25, 1, 1.75, 2, 4] {
             export.animationSpeed = speed
-            let data = try SettingsLuauDocument.initialSource(export)
-            XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         }
     }
 
     func testOmittedAnimationSpeedUsesDefault() throws {
         XCTAssertEqual(
-            try SettingsLuauFixture.decode(Data("return {}".utf8)).animationSpeed,
+            try SettingsYAMLFixture.decode(Data("{}".utf8)).animationSpeed,
             SettingsExport.defaults().animationSpeed
         )
     }
 
     func testAnimationSpeedNormalizesOutOfRangeAndRejectsNonfiniteInput() throws {
         for (literal, expected) in [("0", 0.25), ("-2.0", 0.25), ("10.0", 4)] {
-            let source = Data("return { general = { animationSpeed = \(literal) } }".utf8)
-            XCTAssertEqual(try SettingsLuauFixture.decode(source).animationSpeed, expected)
+            let source = Data("{ general: { animationSpeed: \(literal) } }".utf8)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(source).animationSpeed, expected)
         }
-        for literal in ["math.huge", "(0 / 0)"] {
-            XCTAssertThrowsError(try SettingsLuauDocument(Data(
-                "return { general = { animationSpeed = \(literal) } }"
+        for literal in [".inf", ".nan"] {
+            XCTAssertThrowsError(try SettingsDocument(Data(
+                "{ general: { animationSpeed: \(literal) } }"
                     .utf8
             )))
         }
@@ -64,18 +64,18 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertFalse(export.workspaceAutoBackAndForth)
         for enabled in [false, true] {
             export.workspaceAutoBackAndForth = enabled
-            let data = try SettingsLuauDocument.initialSource(export)
-            XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         }
 
         let omitted = try canonicalDefaultLines { lines in
             let index = try XCTUnwrap(
                 lines
-                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("workspaceAutoBackAndForth = ") }
+                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("workspaceAutoBackAndForth: ") }
             )
             lines.remove(at: index)
         }
-        let result = try SettingsLuauDocument(omitted)
+        let result = try SettingsDocument(omitted)
         XCTAssertFalse(result.export.workspaceAutoBackAndForth)
     }
 
@@ -85,22 +85,22 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertTrue(settings.workspaces.switchWrapAround)
         settings.workspaces.switchWrapAround = false
 
-        let data = try SettingsLuauDocument.initialSource(settings.toExport())
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("workspaceSwitchWrapAround = false"))
+        let data = try SettingsYAMLFixture.initialSource(settings.toExport())
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("workspaceSwitchWrapAround: false"))
 
         settings.workspaces.switchWrapAround = true
-        settings.applyExport(try SettingsLuauDocument(data).export)
+        settings.applyExport(try SettingsDocument(data).export)
         XCTAssertFalse(settings.workspaces.switchWrapAround)
         XCTAssertFalse(settings.toExport().workspaceSwitchWrapAround)
 
         let omitted = try canonicalDefaultLines { lines in
             let index = try XCTUnwrap(
                 lines
-                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("workspaceSwitchWrapAround = ") }
+                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("workspaceSwitchWrapAround: ") }
             )
             lines.remove(at: index)
         }
-        let result = try SettingsLuauDocument(omitted)
+        let result = try SettingsDocument(omitted)
         settings.applyExport(result.export)
         XCTAssertTrue(settings.workspaces.switchWrapAround)
     }
@@ -111,22 +111,22 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertFalse(settings.workspaces.restoreReopenedAppWindows)
         settings.workspaces.restoreReopenedAppWindows = true
 
-        let data = try SettingsLuauDocument.initialSource(settings.toExport())
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("restoreReopenedAppWindows = true"))
+        let data = try SettingsYAMLFixture.initialSource(settings.toExport())
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("restoreReopenedAppWindows: true"))
 
         settings.workspaces.restoreReopenedAppWindows = false
-        settings.applyExport(try SettingsLuauDocument(data).export)
+        settings.applyExport(try SettingsDocument(data).export)
         XCTAssertTrue(settings.workspaces.restoreReopenedAppWindows)
         XCTAssertTrue(settings.toExport().restoreReopenedAppWindows)
 
         let omitted = try canonicalDefaultLines { lines in
             let index = try XCTUnwrap(
                 lines
-                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("restoreReopenedAppWindows = ") }
+                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("restoreReopenedAppWindows: ") }
             )
             lines.remove(at: index)
         }
-        settings.applyExport(try SettingsLuauDocument(omitted).export)
+        settings.applyExport(try SettingsDocument(omitted).export)
         XCTAssertFalse(settings.workspaces.restoreReopenedAppWindows)
     }
 
@@ -135,20 +135,20 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertTrue(export.pausePalettePasteDuringSecureInput)
         for enabled in [false, true] {
             export.pausePalettePasteDuringSecureInput = enabled
-            let data = try SettingsLuauDocument.initialSource(export)
-            XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         }
 
         let omitted = try canonicalDefaultLines { lines in
             let index = try XCTUnwrap(
                 lines
                     .firstIndex {
-                        $0.trimmingCharacters(in: .whitespaces).hasPrefix("pausePalettePasteDuringSecureInput = ")
+                        $0.trimmingCharacters(in: .whitespaces).hasPrefix("pausePalettePasteDuringSecureInput: ")
                     }
             )
             lines.remove(at: index)
         }
-        let result = try SettingsLuauDocument(omitted)
+        let result = try SettingsDocument(omitted)
         XCTAssertTrue(result.export.pausePalettePasteDuringSecureInput)
     }
 
@@ -158,15 +158,15 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertTrue(settings.showSecureInputExplanation)
 
         settings.showSecureInputExplanation = false
-        let data = try SettingsLuauDocument.initialSource(settings.toExport())
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("showSecureInputExplanation = false"))
+        let data = try SettingsYAMLFixture.initialSource(settings.toExport())
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("showSecureInputExplanation: false"))
 
         settings.showSecureInputExplanation = true
-        settings.applyExport(try SettingsLuauDocument(data).export)
+        settings.applyExport(try SettingsDocument(data).export)
         XCTAssertFalse(settings.showSecureInputExplanation)
         XCTAssertFalse(settings.toExport().showSecureInputExplanation)
 
-        let omitted = try SettingsLuauDocument(Data("return {}".utf8))
+        let omitted = try SettingsDocument(Data("{}".utf8))
         settings.applyExport(omitted.export)
         XCTAssertTrue(settings.showSecureInputExplanation)
     }
@@ -176,18 +176,18 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertFalse(export.slideWorkspaceSwitches)
         for enabled in [false, true] {
             export.slideWorkspaceSwitches = enabled
-            let data = try SettingsLuauDocument.initialSource(export)
-            XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         }
 
         let omitted = try canonicalDefaultLines { lines in
             let index = try XCTUnwrap(
                 lines
-                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("slideWorkspaceSwitches = ") }
+                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("slideWorkspaceSwitches: ") }
             )
             lines.remove(at: index)
         }
-        let result = try SettingsLuauDocument(omitted)
+        let result = try SettingsDocument(omitted)
         XCTAssertFalse(result.export.slideWorkspaceSwitches)
     }
 
@@ -196,8 +196,8 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertEqual(export.workspaceSlideDirection, .swipe)
         for direction in WorkspaceSlideDirection.allCases {
             export.workspaceSlideDirection = direction
-            let data = try SettingsLuauDocument.initialSource(export)
-            XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         }
     }
 
@@ -206,18 +206,18 @@ final class SettingsFileModelTests: XCTestCase {
         let settings = makeSettingsStore()
         XCTAssertFalse(settings.workspaces.focusBorderFadeIn)
         settings.workspaces.focusBorderFadeIn = true
-        let data = try SettingsLuauDocument.initialSource(settings.toExport())
+        let data = try SettingsYAMLFixture.initialSource(settings.toExport())
         settings.workspaces.focusBorderFadeIn = false
-        settings.applyExport(try SettingsLuauDocument(data).export)
+        settings.applyExport(try SettingsDocument(data).export)
         XCTAssertTrue(settings.workspaces.focusBorderFadeIn)
         let omitted = try canonicalDefaultLines { lines in
             let index = try XCTUnwrap(
                 lines
-                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("focusBorderFadeIn = ") }
+                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("focusBorderFadeIn: ") }
             )
             lines.remove(at: index)
         }
-        settings.applyExport(try SettingsLuauDocument(omitted).export)
+        settings.applyExport(try SettingsDocument(omitted).export)
         XCTAssertFalse(settings.workspaces.focusBorderFadeIn)
     }
 
@@ -227,30 +227,30 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertEqual(settings.workspaces.focusBorderFadeInDuration, FocusBorderFadeDuration.defaultValue)
         let chosen = FocusBorderFadeDuration.range.upperBound
         settings.workspaces.focusBorderFadeInDuration = chosen
-        let data = try SettingsLuauDocument.initialSource(settings.toExport())
+        let data = try SettingsYAMLFixture.initialSource(settings.toExport())
         settings.workspaces.focusBorderFadeInDuration = FocusBorderFadeDuration.defaultValue
-        settings.applyExport(try SettingsLuauDocument(data).export)
+        settings.applyExport(try SettingsDocument(data).export)
         XCTAssertEqual(settings.workspaces.focusBorderFadeInDuration, chosen)
 
         func durationLine(_ lines: [String]) throws -> Int {
             try XCTUnwrap(
                 lines
-                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("focusBorderFadeInDuration = ") }
+                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("focusBorderFadeInDuration: ") }
             )
         }
         let beyondRange = FocusBorderFadeDuration.range.upperBound * 2
         let tooLong = try canonicalDefaultLines { lines in
-            lines[try durationLine(lines)] = "focusBorderFadeInDuration = \(beyondRange),"
+            lines[try durationLine(lines)] = "  focusBorderFadeInDuration: \(beyondRange)"
         }
         XCTAssertEqual(
-            try SettingsLuauDocument(tooLong).export.focusBorderFadeInDuration,
+            try SettingsDocument(tooLong).export.focusBorderFadeInDuration,
             FocusBorderFadeDuration.range.upperBound
         )
         let omitted = try canonicalDefaultLines { lines in
             lines.remove(at: try durationLine(lines))
         }
         XCTAssertEqual(
-            try SettingsLuauDocument(omitted).export.focusBorderFadeInDuration,
+            try SettingsDocument(omitted).export.focusBorderFadeInDuration,
             FocusBorderFadeDuration.defaultValue
         )
     }
@@ -261,22 +261,22 @@ final class SettingsFileModelTests: XCTestCase {
 
         for enabled in [false, true] {
             export.tabRailAppIcons = enabled
-            let data = try SettingsLuauDocument.initialSource(export)
+            let data = try SettingsYAMLFixture.initialSource(export)
             XCTAssertEqual(
-                try SettingsLuauFixture.fields(in: data)["appearance"]?["tabRailAppIcons"],
+                try SettingsYAMLFixture.fields(in: data)["appearance"]?["tabRailAppIcons"],
                 .boolean(enabled)
             )
-            XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         }
     }
 
     func testMissingTabRailAppIconsDefaultsToCompact() throws {
         let withoutKey = try canonicalDefaultLines { lines in
-            let index = try XCTUnwrap(lines.firstIndex { $0.contains("tabRailAppIcons = false") })
+            let index = try XCTUnwrap(lines.firstIndex { $0.contains("tabRailAppIcons: false") })
             lines.remove(at: index)
         }
 
-        let result = try SettingsLuauDocument(withoutKey)
+        let result = try SettingsDocument(withoutKey)
 
         XCTAssertFalse(result.export.tabRailAppIcons)
     }
@@ -287,52 +287,52 @@ final class SettingsFileModelTests: XCTestCase {
 
         for mode in TabRailMode.allCases {
             export.tabRailMode = mode
-            let data = try SettingsLuauDocument.initialSource(export)
+            let data = try SettingsYAMLFixture.initialSource(export)
             XCTAssertEqual(
-                try SettingsLuauFixture.fields(in: data)["appearance"]?["tabRailMode"],
+                try SettingsYAMLFixture.fields(in: data)["appearance"]?["tabRailMode"],
                 .string(mode.rawValue)
             )
-            XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         }
     }
 
     func testMissingTabRailModeDefaultsToReserved() throws {
         let withoutKey = try canonicalDefaultLines { lines in
-            let index = try XCTUnwrap(lines.firstIndex { $0.contains("tabRailMode = \"reserved\"") })
+            let index = try XCTUnwrap(lines.firstIndex { $0.contains("tabRailMode: reserved") })
             lines.remove(at: index)
         }
 
-        let result = try SettingsLuauDocument(withoutKey)
+        let result = try SettingsDocument(withoutKey)
 
         XCTAssertEqual(result.export.tabRailMode, .reserved)
     }
 
     func testUnknownTabRailModeIsRejectedWithItsChoices() throws {
-        let source = ["return { appearance = {", "tabRailMode = 'overlayy'", "} }"]
-        XCTAssertThrowsError(try SettingsLuauDocument(Data(source.joined(separator: "\n").utf8))) {
+        let source = ["{ appearance: {", "tabRailMode: 'overlayy'", "} }"]
+        XCTAssertThrowsError(try SettingsDocument(Data(source.joined(separator: "\n").utf8))) {
             XCTAssertEqual(
                 $0.localizedDescription,
-                #"settings.luau:2: appearance.tabRailMode: Unsupported choice "overlayy". "#
+                #"settings.yaml:2: appearance.tabRailMode: Unsupported choice "overlayy". "#
                     + #"Expected one of "reserved", "overlay", "hidden"."#
             )
         }
     }
 
-    func testDefaultLuauOmitsUnassignableHotkeyActions() throws {
+    func testDefaultYAMLOmitsUnassignableHotkeyActions() throws {
         let source = String(
-            decoding: try SettingsLuauDocument.initialSource(.defaults()),
+            decoding: try SettingsYAMLFixture.initialSource(.defaults()),
             as: UTF8.self
         )
 
         for id in ["consumeOrExpelWindowLeft", "consumeOrExpelWindowRight"] {
-            XCTAssertFalse(source.contains(#"id = "\#(id)""#))
+            XCTAssertFalse(source.contains(#"id: \#(id)"#))
         }
     }
 
-    func testLuauRejectsUnassignableHotkeyActions() throws {
+    func testYAMLRejectsUnassignableHotkeyActions() throws {
         for id in ["consumeOrExpelWindowLeft", "consumeOrExpelWindowRight"] {
-            let source = Data("return { hotkeys = { { id = '\(id)', binding = 'Option+H' } } }".utf8)
-            XCTAssertThrowsError(try SettingsLuauFixture.decode(source)) { error in
+            let source = Data("{ hotkeys: [{ id: '\(id)', binding: 'Option+H' }] }".utf8)
+            XCTAssertThrowsError(try SettingsYAMLFixture.decode(source)) { error in
                 XCTAssertTrue(
                     error.localizedDescription
                         .contains(HotkeyBindingResolutionError.unassignableActionID(id).localizedDescription)
@@ -341,11 +341,11 @@ final class SettingsFileModelTests: XCTestCase {
         }
     }
 
-    func testLuauTreatsAMissingKnownHotkeyActionAsUnassigned() throws {
+    func testYAMLTreatsAMissingKnownHotkeyActionAsUnassigned() throws {
         let firstID = try XCTUnwrap(HotkeyBindingRegistry.defaults().first?.id)
         var export = SettingsExport.defaults()
         export.hotkeyBindings.removeAll { $0.id == firstID }
-        let result = try SettingsLuauDocument(SettingsLuauDocument.initialSource(export))
+        let result = try SettingsDocument(SettingsYAMLFixture.initialSource(export))
         let bindings = result.export.hotkeyBindings
         XCTAssertEqual(bindings.first { $0.id == firstID }?.binding, .unassigned)
         XCTAssertEqual(
@@ -358,16 +358,16 @@ final class SettingsFileModelTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.hotkeyBindings.removeAll { $0.id == "toggleFloatingFocus" }
         XCTAssertEqual(
-            try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export)).hotkeyBindings,
+            try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export)).hotkeyBindings,
             SettingsExport.defaults().hotkeyBindings
         )
     }
 
-    func testLuauRejectsDuplicateHotkeyAction() throws {
+    func testYAMLRejectsDuplicateHotkeyAction() throws {
         let firstID = try XCTUnwrap(HotkeyBindingRegistry.defaults().first?.id)
-        let row = "{ id = '\(firstID)', binding = 'Option+H' }"
-        let source = Data("return { hotkeys = { \(row), \(row) } }".utf8)
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(source)) { error in
+        let row = "{ id: '\(firstID)', binding: 'Option+H' }"
+        let source = Data("{ hotkeys: [\(row), \(row)] }".utf8)
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(source)) { error in
             XCTAssertTrue(
                 error.localizedDescription
                     .contains(HotkeyBindingResolutionError.duplicateActionID(firstID).localizedDescription)
@@ -381,14 +381,11 @@ final class SettingsFileModelTests: XCTestCase {
         let savedChord = "Option+H"
         let savedModeKey = "Y"
         let source = Data("""
-        return {
-            hotkeys = {
-                { id = "\(savedID)", binding = "\(savedChord)", modeKey = "\(savedModeKey)" },
-            },
-        }
+        hotkeys:
+          - {id: "\(savedID)", binding: "\(savedChord)", modeKey: "\(savedModeKey)"}
         """.utf8)
 
-        let document = try SettingsLuauDocument(source)
+        let document = try SettingsDocument(source)
         var desired = document.export
         let index = try XCTUnwrap(desired.hotkeyBindings.firstIndex { $0.id == canonicalID })
         let loaded = desired.hotkeyBindings[index]
@@ -397,23 +394,22 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertEqual(loaded.command, .focusNavigation(.alignColumn(.center)))
         XCTAssertFalse(desired.hotkeyBindings.contains { $0.id == savedID })
 
-        let regenerated = String(decoding: try SettingsLuauDocument.initialSource(desired), as: UTF8.self)
-        XCTAssertTrue(regenerated.contains(#"id = "\#(canonicalID)""#))
-        XCTAssertFalse(regenerated.contains(#"id = "\#(savedID)""#))
+        let regenerated = String(decoding: try SettingsYAMLFixture.initialSource(desired), as: UTF8.self)
+        XCTAssertTrue(regenerated.contains(#"id: \#(canonicalID)"#))
+        XCTAssertFalse(regenerated.contains(#"id: \#(savedID)"#))
 
         desired.hotkeyBindings[index].binding = try XCTUnwrap(HotkeyTrigger.fromHumanReadable("Control+H"))
-        let edit = try document.edit(from: document.export, to: desired)
-        XCTAssertNil(edit.question)
-        XCTAssertEqual(try SettingsLuauDocument(edit.source).export, desired)
+        let edit = try document.updating(from: document.export, to: desired)
+        XCTAssertEqual(try SettingsDocument(edit.data).export, desired)
     }
 
-    func testLuauRejectsDuplicateCenterAlignmentAfterRenamingSavedID() throws {
+    func testYAMLRejectsDuplicateCenterAlignmentAfterRenamingSavedID() throws {
         let canonicalID = "alignColumn.center"
         let source = Data("""
-        return { hotkeys = { { id = "centerColumn" }, { id = "\(canonicalID)" } } }
+        hotkeys: [{id: "centerColumn"}, {id: "\(canonicalID)"}]
         """.utf8)
 
-        XCTAssertThrowsError(try SettingsLuauDocument(source)) { error in
+        XCTAssertThrowsError(try SettingsDocument(source)) { error in
             XCTAssertTrue(
                 error.localizedDescription
                     .contains(HotkeyBindingResolutionError.duplicateActionID(canonicalID).localizedDescription)
@@ -432,7 +428,7 @@ final class SettingsFileModelTests: XCTestCase {
     }
 
     func testMissingFieldsUseNativeDefaults() throws {
-        let result = try SettingsLuauFixture.decode(Data("return { focus = {}, gaps = {} }".utf8))
+        let result = try SettingsYAMLFixture.decode(Data("{ focus: {}, gaps: {} }".utf8))
         let defaults = SettingsExport.defaults()
         XCTAssertEqual(result.focus.followsMouse, defaults.focus.followsMouse)
         XCTAssertEqual(result.focus.raiseOnMouseFocus, defaults.focus.raiseOnMouseFocus)
@@ -444,21 +440,21 @@ final class SettingsFileModelTests: XCTestCase {
 
         XCTAssertFalse(export.focus.raiseOnMouseFocus)
         XCTAssertTrue(
-            String(decoding: try SettingsLuauDocument.initialSource(export), as: UTF8.self)
-                .contains("raiseOnMouseFocus = false")
+            String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
+                .contains("raiseOnMouseFocus: false")
         )
 
         export.focus.raiseOnMouseFocus = true
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("raiseOnMouseFocus = true"))
-        XCTAssertTrue(try SettingsLuauFixture.decode(data).focus.raiseOnMouseFocus)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("raiseOnMouseFocus: true"))
+        XCTAssertTrue(try SettingsYAMLFixture.decode(data).focus.raiseOnMouseFocus)
     }
 
-    func testLuauRejectsCorruptHyperSettings() throws {
+    func testYAMLRejectsCorruptHyperSettings() throws {
         for (key, value) in [("systemHyperTrigger", "NotAKey"), ("hyperKeyModifiers", "Control")] {
-            let source = Data("return { general = { \(key) = '\(value)' } }".utf8)
-            XCTAssertThrowsError(try SettingsLuauFixture.decode(source)) { error in
+            let source = Data("{ general: { \(key): '\(value)' } }".utf8)
+            XCTAssertThrowsError(try SettingsYAMLFixture.decode(source)) { error in
                 XCTAssertTrue(error.localizedDescription.contains("general.\(key)"), error.localizedDescription)
             }
         }
@@ -518,8 +514,8 @@ final class SettingsFileModelTests: XCTestCase {
             PersistedHotkeyBinding(id: cleared.id, trigger: .unassigned),
             PersistedHotkeyBinding(id: recorded.id, binding: spec.defaultBinding)
         ]
-        let encoded = try SettingsLuauValue.fields(of: SettingsExport.defaults())
-        let rebuilt = try SettingsFileModel(from: SettingsLuauDecoder(value: encoded))
+        let encoded = try SettingsValue.fields(of: SettingsExport.defaults())
+        let rebuilt = try SettingsFileModel(from: SettingsDecoder(value: encoded))
         XCTAssertEqual(rebuilt.hotkeys.filter { $0.command.isPresentationLocal }, local)
         let resolved = try HotkeyBindingRegistry.resolve(older + overrides)
         XCTAssertEqual(resolved.first { $0.id == cleared.id }?.binding, .unassigned)
@@ -582,7 +578,7 @@ final class SettingsFileModelTests: XCTestCase {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             defer { try? FileManager.default.removeItem(at: directory) }
 
-            let source = "return { hotkeys = { { binding = 'Option+H', id = '\(id)' } } }"
+            let source = "{ hotkeys: [{ binding: 'Option+H', id: '\(id)' }] }"
             try Data(source.utf8).write(to: directory.appendingPathComponent(SettingsFilePersistence.fileName))
 
             LogErrorTap.shared.reset()
@@ -598,7 +594,7 @@ final class SettingsFileModelTests: XCTestCase {
     }
 
     private func canonicalDefaultLines(_ mutate: (inout [String]) throws -> Void) throws -> Data {
-        let canonical = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let canonical = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         var lines = canonical.components(separatedBy: "\n")
         let original = lines
         try mutate(&lines)
@@ -620,22 +616,22 @@ final class SettingsFileModelTests: XCTestCase {
             )
         ]
 
-        let data = try SettingsLuauDocument.initialSource(export)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let decoded = try SettingsYAMLFixture.decode(data)
 
         XCTAssertTrue(decoded.gaps.fullscreenUsesOuterGaps)
         XCTAssertEqual(decoded.monitorGapSettings, export.monitorGapSettings)
         let source = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(source.contains("innerGap = 6,"))
-        XCTAssertTrue(source.contains("fullscreenUsesOuterGaps = true"))
-        XCTAssertTrue(source.contains("fullscreenUsesOuterGaps = false"))
+        XCTAssertTrue(source.contains("innerGap: 6"))
+        XCTAssertTrue(source.contains("fullscreenUsesOuterGaps: true"))
+        XCTAssertTrue(source.contains("fullscreenUsesOuterGaps: false"))
     }
 
     func testMonitorRankingRoundTripsInOrderAndTableIsOmittedWhenEmpty() throws {
-        let defaults = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
-        XCTAssertFalse(defaults.contains("monitors = {"))
+        let defaults = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
+        XCTAssertFalse(defaults.contains("monitors:"))
         XCTAssertFalse(defaults.contains("ranking"))
-        XCTAssertEqual(try SettingsLuauFixture.decode(Data(defaults.utf8)).monitorRanking, [])
+        XCTAssertEqual(try SettingsYAMLFixture.decode(Data(defaults.utf8)).monitorRanking, [])
 
         var export = SettingsExport.defaults()
         export.monitorRanking = [
@@ -644,12 +640,12 @@ final class SettingsFileModelTests: XCTestCase {
             OutputId(name: "Built-in Retina Display")
         ]
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let source = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(source.contains("ranking = {"), source)
-        XCTAssertTrue(source.contains("displayUUID = \"22222222-2222-2222-2222-222222222222\""), source)
+        XCTAssertTrue(source.contains("ranking:"), source)
+        XCTAssertTrue(source.contains("displayUUID: 22222222-2222-2222-2222-222222222222"), source)
 
-        let decoded = try SettingsLuauFixture.decode(data)
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertEqual(decoded.monitorRanking.map(\.name), ["DELL U3423WE", "LG HDR 4K", "Built-in Retina Display"])
         XCTAssertEqual(decoded.monitorRanking[0].displayUUID, "22222222-2222-2222-2222-222222222222")
         XCTAssertEqual(decoded.monitorRanking[1].displayId, 7)
@@ -666,7 +662,7 @@ final class SettingsFileModelTests: XCTestCase {
         }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
-        let input = Data("return { general = { futureSetting = 'keep-me' } }".utf8)
+        let input = Data("{ general: { futureSetting: 'keep-me' } }".utf8)
         let fileURL = directory.appendingPathComponent(SettingsFilePersistence.fileName)
         try input.write(to: fileURL)
         let persistence = SettingsFilePersistence(directory: directory, startWatching: false, deferSaves: false)
@@ -682,10 +678,10 @@ final class SettingsFileModelTests: XCTestCase {
 
         var export = SettingsExport.defaults()
         export.gestures.trackpadScrollStyle = .momentum
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("trackpadScrollStyle = \"momentum\""))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).gestures.trackpadScrollStyle, .momentum)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("trackpadScrollStyle: momentum"))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).gestures.trackpadScrollStyle, .momentum)
     }
 
     @MainActor
@@ -706,8 +702,8 @@ final class SettingsFileModelTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.gestures.overviewGestureEnabled = true
         export.gestures.overviewGestureFingerCount = .three
-        let encoded = try SettingsLuauDocument.initialSource(export)
-        let decoded = try SettingsLuauFixture.decode(encoded)
+        let encoded = try SettingsYAMLFixture.initialSource(export)
+        let decoded = try SettingsYAMLFixture.decode(encoded)
         XCTAssertEqual(decoded.gestures.overviewGestureEnabled, true)
         XCTAssertEqual(decoded.gestures.overviewGestureFingerCount, .three)
 
@@ -715,7 +711,7 @@ final class SettingsFileModelTests: XCTestCase {
             .split(separator: "\n")
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("overviewGesture") }
             .joined(separator: "\n")
-        let defaults = try SettingsLuauFixture.decode(Data(oldConfig.utf8))
+        let defaults = try SettingsYAMLFixture.decode(Data(oldConfig.utf8))
         XCTAssertEqual(defaults.gestures.overviewGestureEnabled, false)
         XCTAssertEqual(defaults.gestures.overviewGestureFingerCount, .four)
     }
@@ -744,14 +740,14 @@ final class SettingsFileModelTests: XCTestCase {
         export.gestures.workspaceSwipeEnabled = true
         export.gestures.workspaceSwipeFingerCount = .four
         export.gestures.workspaceSwipeAxis = .horizontal
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let encoded = String(decoding: data, as: UTF8.self)
 
-        XCTAssertTrue(encoded.contains("workspaceSwipeEnabled = true"))
-        XCTAssertTrue(encoded.contains("workspaceSwipeFingerCount = 4"))
-        XCTAssertTrue(encoded.contains("workspaceSwipeAxis = \"horizontal\""))
+        XCTAssertTrue(encoded.contains("workspaceSwipeEnabled: true"))
+        XCTAssertTrue(encoded.contains("workspaceSwipeFingerCount: 4"))
+        XCTAssertTrue(encoded.contains("workspaceSwipeAxis: horizontal"))
 
-        let decoded = try SettingsLuauFixture.decode(data)
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertTrue(decoded.gestures.workspaceSwipeEnabled)
         XCTAssertEqual(decoded.gestures.workspaceSwipeFingerCount, .four)
         XCTAssertEqual(decoded.gestures.workspaceSwipeAxis, .horizontal)
@@ -759,9 +755,9 @@ final class SettingsFileModelTests: XCTestCase {
 
     @MainActor
     func testNonfiniteScrollSensitivityIsRejectedOnLoad() throws {
-        for literal in ["math.huge", "-math.huge", "(0 / 0)"] {
-            let source = Data("return { gestures = { scrollSensitivity = \(literal) } }".utf8)
-            XCTAssertThrowsError(try SettingsLuauDocument(source))
+        for literal in [".inf", "-.inf", ".nan"] {
+            let source = Data("{ gestures: { scrollSensitivity: \(literal) } }".utf8)
+            XCTAssertThrowsError(try SettingsDocument(source))
         }
     }
 
@@ -785,13 +781,13 @@ final class SettingsFileModelTests: XCTestCase {
         var export = SettingsExport.defaults()
         XCTAssertEqual(export.gestures.workspaceSwipeEdgeBehavior, .cycle)
         export.gestures.workspaceSwipeEdgeBehavior = .onePast
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let encoded = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(encoded.contains("workspaceSwipeEdgeBehavior = \"onePast\""))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).gestures.workspaceSwipeEdgeBehavior, .onePast)
+        XCTAssertTrue(encoded.contains("workspaceSwipeEdgeBehavior: onePast"))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).gestures.workspaceSwipeEdgeBehavior, .onePast)
 
-        let omitted = encoded.replacingOccurrences(of: "workspaceSwipeEdgeBehavior = \"onePast\",\n", with: "")
-        let decoded = try SettingsLuauFixture.decode(Data(omitted.utf8))
+        let omitted = encoded.replacingOccurrences(of: "  workspaceSwipeEdgeBehavior: onePast\n", with: "")
+        let decoded = try SettingsYAMLFixture.decode(Data(omitted.utf8))
         let settings = makeSettingsStore()
         settings.gestures.apply(decoded.gestures)
         XCTAssertEqual(settings.gestures.workspaceSwipeEdgeBehavior, .cycle)
@@ -808,8 +804,8 @@ final class SettingsFileModelTests: XCTestCase {
             let settings = makeSettingsStore()
             settings.gestures.workspaceSwipeSensitivity = value
             XCTAssertEqual(settings.gestures.workspaceSwipeSensitivity, expected)
-            let data = try SettingsLuauDocument.initialSource(settings.toExport())
-            let decoded = try SettingsLuauFixture.decode(data)
+            let data = try SettingsYAMLFixture.initialSource(settings.toExport())
+            let decoded = try SettingsYAMLFixture.decode(data)
             XCTAssertEqual(decoded.gestures.workspaceSwipeSensitivity, expected)
             settings.gestures.workspaceSwipeSensitivity = 3
             settings.gestures.apply(decoded.gestures)
@@ -828,14 +824,14 @@ final class SettingsFileModelTests: XCTestCase {
     func testWorkspaceSwipeSensitivityFromTheFileIsClamped() throws {
         var export = SettingsExport.defaults()
         export.gestures.workspaceSwipeSensitivity = 2.5
-        let encoded = try String(decoding: SettingsLuauDocument.initialSource(export), as: UTF8.self)
-        XCTAssertTrue(encoded.contains("workspaceSwipeSensitivity = 2.5,\n"))
+        let encoded = try String(decoding: SettingsYAMLFixture.initialSource(export), as: UTF8.self)
+        XCTAssertTrue(encoded.contains("workspaceSwipeSensitivity: 2.5\n"))
         let range = GestureSettings.workspaceSwipeSensitivityRange
         for (text, expected) in [("99", range.upperBound), ("0.1", range.lowerBound)] {
             let edited = encoded.replacingOccurrences(
-                of: "workspaceSwipeSensitivity = 2.5,\n", with: "workspaceSwipeSensitivity = \(text),\n"
+                of: "workspaceSwipeSensitivity: 2.5\n", with: "workspaceSwipeSensitivity: \(text)\n"
             )
-            let decoded = try SettingsLuauFixture.decode(Data(edited.utf8))
+            let decoded = try SettingsYAMLFixture.decode(Data(edited.utf8))
             let settings = makeSettingsStore()
             settings.gestures.apply(decoded.gestures)
             XCTAssertEqual(settings.gestures.workspaceSwipeSensitivity, expected, text)
@@ -867,16 +863,16 @@ final class SettingsFileModelTests: XCTestCase {
 
     func testMalformedOrUnsupportedSettingValuesRejectDecode() throws {
         let replacements = [
-            ("workspaceSwipeEnabled = false,\n", "workspaceSwipeEnabled = \"false\",\n"),
-            ("workspaceSwipeFingerCount = 3,\n", "workspaceSwipeFingerCount = \"three\",\n"),
-            ("workspaceSwipeAxis = \"vertical\",\n", "workspaceSwipeAxis = 3,\n"),
-            ("overviewGestureFingerCount = 4", "overviewGestureFingerCount = 2"),
-            ("fingerCount = 3", "fingerCount = 2")
+            ("workspaceSwipeEnabled: false\n", "workspaceSwipeEnabled: \"false\"\n"),
+            ("workspaceSwipeFingerCount: 3\n", "workspaceSwipeFingerCount: three\n"),
+            ("workspaceSwipeAxis: vertical\n", "workspaceSwipeAxis: 3\n"),
+            ("overviewGestureFingerCount: 4", "overviewGestureFingerCount: 2"),
+            ("fingerCount: 3", "fingerCount: 2")
         ]
 
         for (target, replacement) in replacements {
             let malformed = try defaultsWithReplacements((target, replacement))
-            XCTAssertThrowsError(try SettingsLuauFixture.decode(malformed), replacement)
+            XCTAssertThrowsError(try SettingsYAMLFixture.decode(malformed), replacement)
         }
     }
 
@@ -904,7 +900,7 @@ final class SettingsFileModelTests: XCTestCase {
         working.gestures.workspaceSwipeEnabled = true
         working.gestures.workspaceSwipeFingerCount = .four
         working.gestures.workspaceSwipeAxis = .horizontal
-        try SettingsLuauDocument.initialSource(working).write(to: persistence.fileURL, options: .atomic)
+        try SettingsYAMLFixture.initialSource(working).write(to: persistence.fileURL, options: .atomic)
         persistence.handlePossibleSettingsFileChange()
         var noticeChangeCount = 0
         settings.onConfigNoticeChanged = {
@@ -915,7 +911,7 @@ final class SettingsFileModelTests: XCTestCase {
             externalReloadCount += 1
         }
 
-        let malformed = Data("return {gestures = { workspaceSwipeAxis = 3 }}".utf8)
+        let malformed = Data("{gestures: { workspaceSwipeAxis: 3 }}".utf8)
         try malformed.write(to: persistence.fileURL, options: .atomic)
         persistence.handlePossibleSettingsFileChange()
 
@@ -932,7 +928,7 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertEqual(settings.gestures.workspaceSwipeFingerCount, .four)
         XCTAssertEqual(settings.gestures.workspaceSwipeAxis, .horizontal)
 
-        let valid = try SettingsLuauDocument.initialSource(.defaults())
+        let valid = try SettingsYAMLFixture.initialSource(.defaults())
         try valid.write(to: persistence.fileURL, options: .atomic)
         persistence.handlePossibleSettingsFileChange()
 
@@ -947,16 +943,16 @@ final class SettingsFileModelTests: XCTestCase {
     func testFocusLockModifierRoundTrips() throws {
         XCTAssertEqual(SettingsExport.defaults().focus.lockModifier, .off)
         XCTAssertTrue(
-            String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
-                .contains("lockModifier = \"off\"")
+            String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
+                .contains("lockModifier: \"off\"")
         )
 
         var export = SettingsExport.defaults()
         export.focus.lockModifier = .leftOption
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("lockModifier = \"leftOption\""))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).focus.lockModifier, .leftOption)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("lockModifier: leftOption"))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).focus.lockModifier, .leftOption)
     }
 
     func testBooleanSettingsRoundTrip() throws {
@@ -970,108 +966,108 @@ final class SettingsFileModelTests: XCTestCase {
 
             var export = SettingsExport.defaults()
             export[keyPath: path] = true
-            let data = try SettingsLuauDocument.initialSource(export)
+            let data = try SettingsYAMLFixture.initialSource(export)
 
-            XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("\(key) = true"), key)
-            XCTAssertTrue(try SettingsLuauFixture.decode(data)[keyPath: path], key)
+            XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("\(key): true"), key)
+            XCTAssertTrue(try SettingsYAMLFixture.decode(data)[keyPath: path], key)
         }
     }
 
     func testUnknownEnumValueRejectsWholeFile() throws {
         let cases: [(line: String, invalid: String, key: String)] = [
-            ("defaultLayoutType = \"\(LayoutType.niri.rawValue)\"", "defaultLayoutType = \"bsp\"", "defaultLayoutType"),
-            ("lockModifier = \"\(FocusLockModifier.off.rawValue)\"", "lockModifier = \"hyper\"", "lockModifier"),
-            ("mode = \"\(MonitorRoutingMode.macOS.rawValue)\"", "mode = \"sideways\"", "routing.mode"),
+            ("defaultLayoutType: \(LayoutType.niri.rawValue)", "defaultLayoutType: bsp", "defaultLayoutType"),
+            ("lockModifier: \"\(FocusLockModifier.off.rawValue)\"", "lockModifier: hyper", "lockModifier"),
+            ("mode: \(MonitorRoutingMode.macOS.rawValue)", "mode: sideways", "routing.mode"),
             (
-                "centerFocusedColumn = \"\(CenterFocusedColumn.never.rawValue)\"",
-                "centerFocusedColumn = \"sometimes\"",
+                "centerFocusedColumn: \(CenterFocusedColumn.never.rawValue)",
+                "centerFocusedColumn: sometimes",
                 "centerFocusedColumn"
             ),
-            ("singleWindowFit = \"fill\"", "singleWindowFit = \"stretch\"", "singleWindowFit"),
+            ("singleWindowFit: fill", "singleWindowFit: stretch", "singleWindowFit"),
             (
-                "windowLevel = \"\(WorkspaceBarWindowLevel.popup.rawValue)\"",
-                "windowLevel = \"basement\"",
+                "windowLevel: \(WorkspaceBarWindowLevel.popup.rawValue)",
+                "windowLevel: basement",
                 "windowLevel"
             ),
             (
-                "position = \"\(WorkspaceBarPosition.overlappingMenuBar.rawValue)\"",
-                "position = \"sideways\"",
+                "position: \(WorkspaceBarPosition.overlappingMenuBar.rawValue)",
+                "position: sideways",
                 "workspaceBar.position"
             ),
             (
-                "notchMode = \"\(WorkspaceBarNotchMode.moveBelowMenuBar.rawValue)\"",
-                "notchMode = \"ignoreNotch\"",
+                "notchMode: \(WorkspaceBarNotchMode.moveBelowMenuBar.rawValue)",
+                "notchMode: ignoreNotch",
                 "notchMode"
             ),
             (
-                "revealModifier = \"\(ModifierChord.off.rawValue)\"",
-                "revealModifier = \"fn\"",
+                "revealModifier: \"\(ModifierChord.off.rawValue)\"",
+                "revealModifier: fn",
                 "revealModifier"
             ),
             (
-                "scrollModifierKey = \"\(ScrollModifierKey.optionShift.rawValue)\"",
-                "scrollModifierKey = \"fn\"",
+                "scrollModifierKey: \(ScrollModifierKey.optionShift.rawValue)",
+                "scrollModifierKey: fn",
                 "scrollModifierKey"
             ),
-            ("fingerCount = \(GestureFingerCount.three.rawValue),\n", "fingerCount = 7,\n", "fingerCount"),
+            ("fingerCount: \(GestureFingerCount.three.rawValue)\n", "fingerCount: 7\n", "fingerCount"),
             (
-                "trackpadScrollStyle = \"\(TrackpadScrollStyle.snap.rawValue)\"",
-                "trackpadScrollStyle = \"drift\"",
+                "trackpadScrollStyle: \(TrackpadScrollStyle.snap.rawValue)",
+                "trackpadScrollStyle: drift",
                 "trackpadScrollStyle"
             ),
             (
-                "workspaceSwipeFingerCount = \(GestureFingerCount.three.rawValue),\n",
-                "workspaceSwipeFingerCount = 7,\n",
+                "workspaceSwipeFingerCount: \(GestureFingerCount.three.rawValue)\n",
+                "workspaceSwipeFingerCount: 7\n",
                 "workspaceSwipeFingerCount"
             ),
             (
-                "workspaceSwipeAxis = \"\(WorkspaceSwipeAxis.vertical.rawValue)\"",
-                "workspaceSwipeAxis = \"diagonal\"",
+                "workspaceSwipeAxis: \(WorkspaceSwipeAxis.vertical.rawValue)",
+                "workspaceSwipeAxis: diagonal",
                 "gestures.workspaceSwipeAxis"
             ),
             (
-                "workspaceSwipeEdgeBehavior = \"\(WorkspaceSwipeEdgeBehavior.cycle.rawValue)\"",
-                "workspaceSwipeEdgeBehavior = \"bounce\"",
+                "workspaceSwipeEdgeBehavior: \(WorkspaceSwipeEdgeBehavior.cycle.rawValue)",
+                "workspaceSwipeEdgeBehavior: bounce",
                 "gestures.workspaceSwipeEdgeBehavior"
             ),
             (
-                "position = \"\(QuakeTerminalPosition.center.rawValue)\"",
-                "position = \"corner\"",
+                "position: \(QuakeTerminalPosition.center.rawValue)",
+                "position: corner",
                 "quakeTerminal.position"
             ),
             (
-                "backgroundEffect = \"\(QuakeTerminalBackgroundEffect.standardBlur.rawValue)\"",
-                "backgroundEffect = \"futureGlass\"",
+                "backgroundEffect: \(QuakeTerminalBackgroundEffect.standardBlur.rawValue)",
+                "backgroundEffect: futureGlass",
                 "backgroundEffect"
             ),
             (
-                "monitorMode = \"\(QuakeTerminalMonitorMode.focusedWindow.rawValue)\"",
-                "monitorMode = \"everywhere\"",
+                "monitorMode: \(QuakeTerminalMonitorMode.focusedWindow.rawValue)",
+                "monitorMode: everywhere",
                 "monitorMode"
             ),
             (
-                "workspaceSwipeFingerCount = 3,\n",
-                "workspaceSwipeFingerCount = 5,\n",
+                "workspaceSwipeFingerCount: 3\n",
+                "workspaceSwipeFingerCount: 5\n",
                 "gestures.workspaceSwipeFingerCount"
             ),
-            ("revealModifier = \"off\"", "revealModifier = \"garbage\"", "workspaceBar.revealModifier")
+            ("revealModifier: \"off\"", "revealModifier: garbage", "workspaceBar.revealModifier")
         ]
-        let defaults = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
-        XCTAssertNoThrow(try SettingsLuauFixture.decode(Data(defaults.utf8)))
+        let defaults = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
+        XCTAssertNoThrow(try SettingsYAMLFixture.decode(Data(defaults.utf8)))
 
         for testCase in cases {
             XCTAssertTrue(defaults.contains(testCase.line), testCase.key)
             let data = Data(defaults.replacingOccurrences(of: testCase.line, with: testCase.invalid).utf8)
-            XCTAssertThrowsError(try SettingsLuauFixture.decode(data), testCase.key) { error in
+            XCTAssertThrowsError(try SettingsYAMLFixture.decode(data), testCase.key) { error in
                 XCTAssertTrue(
-                    SettingsLuauError.diagnosticDescription(for: error).contains(testCase.key),
-                    "\(testCase.key): \(SettingsLuauError.diagnosticDescription(for: error))"
+                    SettingsFileError.diagnosticDescription(for: error).contains(testCase.key),
+                    "\(testCase.key): \(SettingsFileError.diagnosticDescription(for: error))"
                 )
             }
         }
     }
 
-    func testUnknownStringAndIntegerChoicesShowTheirLuauValues() throws {
+    func testUnknownStringAndIntegerChoicesShowTheirYAMLValues() throws {
         let cases = [
             (
                 "workspaceSwipeAxis",
@@ -1081,10 +1077,10 @@ final class SettingsFileModelTests: XCTestCase {
             ("workspaceSwipeFingerCount", "7", "Unsupported choice 7. Expected one of 2, 3, 4.")
         ]
         for (field, invalid, reason) in cases {
-            let source = ["return { gestures = {", "\(field) = \(invalid)", "} }"]
-            let fieldLine = try XCTUnwrap(source.firstIndex { $0.hasPrefix(field) }) + 1
-            XCTAssertThrowsError(try SettingsLuauDocument(Data(source.joined(separator: "\n").utf8))) {
-                XCTAssertEqual($0.localizedDescription, "settings.luau:\(fieldLine): gestures.\(field): \(reason)")
+            let source = ["gestures:", "  \(field): \(invalid)"]
+            let fieldLine = try XCTUnwrap(source.firstIndex { $0.contains(field) }) + 1
+            XCTAssertThrowsError(try SettingsDocument(Data(source.joined(separator: "\n").utf8))) {
+                XCTAssertEqual($0.localizedDescription, "settings.yaml:\(fieldLine): gestures.\(field): \(reason)")
             }
         }
     }
@@ -1100,18 +1096,18 @@ final class SettingsFileModelTests: XCTestCase {
                 singleWindowFit: SingleWindowFit(mode: .containerPrimarySpan)
             )
         ]
-        let source = String(decoding: try SettingsLuauDocument.initialSource(export), as: UTF8.self)
-        XCTAssertEqual(source.components(separatedBy: "singleWindowFit = \"container_primary_span\"").count, 3)
-        XCTAssertNoThrow(try SettingsLuauFixture.decode(Data(source.utf8)))
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
+        XCTAssertEqual(source.components(separatedBy: "singleWindowFit: container_primary_span").count, 3)
+        XCTAssertNoThrow(try SettingsYAMLFixture.decode(Data(source.utf8)))
         for table in ["monitorNiriOverrides", "monitorDwindleOverrides"] {
             var lines = source.components(separatedBy: "\n")
-            let header = try XCTUnwrap(lines.firstIndex { $0.contains("\(table) = {") })
+            let header = try XCTUnwrap(lines.firstIndex { $0.contains("\(table):") })
             let value = try XCTUnwrap(lines.indices.dropFirst(header + 1).first {
-                lines[$0].contains("singleWindowFit = \"container_primary_span\"")
+                lines[$0].contains("singleWindowFit: container_primary_span")
             })
-            lines[value] = "singleWindowFit = \"stretch\","
+            lines[value] = lines[value].replacingOccurrences(of: "container_primary_span", with: "stretch")
             let invalid = Data(lines.joined(separator: "\n").utf8)
-            XCTAssertThrowsError(try SettingsLuauFixture.decode(invalid), table) { error in
+            XCTAssertThrowsError(try SettingsYAMLFixture.decode(invalid), table) { error in
                 XCTAssertTrue(
                     error.localizedDescription.contains("\(table)[0].singleWindowFit"),
                     error.localizedDescription
@@ -1121,15 +1117,15 @@ final class SettingsFileModelTests: XCTestCase {
     }
 
     func testEmptySingleWindowFitRejectsDecode() throws {
-        let data = try defaultsWithReplacements(("singleWindowFit = \"fill\"", "singleWindowFit = \"\""))
+        let data = try defaultsWithReplacements(("singleWindowFit: fill", "singleWindowFit: \"\""))
 
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(data)) { error in
-            XCTAssertTrue(SettingsLuauError.diagnosticDescription(for: error).contains("singleWindowFit"))
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(data)) { error in
+            XCTAssertTrue(SettingsFileError.diagnosticDescription(for: error).contains("singleWindowFit"))
         }
     }
 
     private func defaultsWithReplacements(_ replacements: (String, String)...) throws -> Data {
-        var source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        var source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         for (target, replacement) in replacements {
             source = source.replacingOccurrences(of: target, with: replacement)
         }

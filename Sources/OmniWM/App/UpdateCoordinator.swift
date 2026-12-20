@@ -213,17 +213,11 @@ final class UpdateCoordinator: AppUpdateCoordinating {
     }
 
     @discardableResult
-    func startAutomaticChecks(
-        alongside check: @escaping @MainActor (RuntimeStateStore) async -> Void
-    ) -> Task<Void, Never>? {
+    func startAutomaticChecks() -> Task<Void, Never>? {
         guard !automaticChecksStarted else { return nil }
         automaticChecksStarted = true
-        let runtimeState = runtimeState
-
         return Task { @MainActor [weak self] in
-            async let other: Void = check(runtimeState)
             await self?.performCheck(source: .automatic)
-            await other
         }
     }
 

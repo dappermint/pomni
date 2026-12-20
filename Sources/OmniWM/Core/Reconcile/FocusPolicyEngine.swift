@@ -12,7 +12,6 @@ enum FocusPolicyLeaseOwner: String, Equatable {
     case commandPalette = "command_palette"
     case windowSwitcher = "window_switcher"
     case workspaceBarRename = "workspace_bar_rename"
-    case shellIsland = "shell_island"
     case windowCloseFocusRecovery = "window_close_focus_recovery"
     case nativeAppSwitch = "native_app_switch"
 }
@@ -51,7 +50,6 @@ final class FocusPolicyEngine {
         .commandPalette,
         .windowSwitcher,
         .workspaceBarRename,
-        .shellIsland,
         .windowCloseFocusRecovery,
         .nativeAppSwitch
     ]

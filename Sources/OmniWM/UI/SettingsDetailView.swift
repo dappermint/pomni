@@ -50,12 +50,10 @@ struct SettingsDetailView: View {
             )
         case .appTheming:
             AppThemingSettingsPage(settings: settings, controller: controller)
-        case .styles:
-            ShellDesktopEditorPage(settings: settings, controller: controller)
+        case .bar:
+            WorkspaceBarSettingsTab(settings: settings, controller: controller)
         case .menuBar:
             MenuBarSettingsPage(settings: settings, controller: controller)
-        case .network:
-            NetworkPermissionsSettingsPage(settings: settings, controller: controller)
         case .workspaces:
             WorkspacesSettingsTab(settings: settings, controller: controller)
         case .layouts:

@@ -8,8 +8,8 @@ import XCTest
 final class LayoutSectionsSettingsExportTests: XCTestCase {
     func testDefaultSectionsKeepCanonicalTableShapeAndValues() throws {
         let defaults = SettingsExport.defaults()
-        let data = try SettingsLuauDocument.initialSource(defaults)
-        let tree = try SettingsLuauFixture.fields(in: data)
+        let data = try SettingsYAMLFixture.initialSource(defaults)
+        let tree = try SettingsYAMLFixture.fields(in: data)
 
         XCTAssertEqual(tree["gaps"], .record([
             "size": .integer(16),
@@ -30,7 +30,7 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "allowOverscroll": .boolean(false),
             "overscrollVisibleStripPercent": .integer(5),
             "shrinkToFit": .boolean(false),
-            "edgePeekPercent": SettingsLuauFixture.number(BuiltInSettingsDefaults.niriEdgePeekPercent),
+            "edgePeekPercent": SettingsYAMLFixture.number(BuiltInSettingsDefaults.niriEdgePeekPercent),
             "fitToVisibleContainerCount": .boolean(false),
             "keepExistingWindowWidth": .boolean(false),
             "keepSizeOnUnstack": .boolean(false),
@@ -47,7 +47,7 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "useGlobalGaps": .boolean(true),
             "moveToRootStable": .boolean(true)
         ]))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), defaults)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), defaults)
     }
 
     func testNonoptionalSectionFieldsRemainRequired() throws {
@@ -64,7 +64,7 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             ]
         ]
         for (section, keys) in sections {
-            try SettingsLuauFixture.assertRequiredFields(keys, in: section)
+            try SettingsYAMLFixture.assertRequiredFields(keys, in: section)
         }
     }
 
@@ -72,21 +72,21 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.niri.containerPrimarySpanPresets = nil
         export.niri.defaultContainerPrimarySpan = nil
-        let data = try SettingsLuauDocument.initialSource(export)
-        let tree = try SettingsLuauFixture.fields(in: data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let tree = try SettingsYAMLFixture.fields(in: data)
         let niriNode = try XCTUnwrap(tree["niri"])
         guard case let .record(niri) = niriNode else { return XCTFail("Expected niri table") }
 
         XCTAssertNil(niri["containerPrimarySpanPresets"])
         XCTAssertNil(niri["defaultContainerPrimarySpan"])
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), SettingsExport.defaults())
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), SettingsExport.defaults())
     }
 
     @MainActor
     func testResizeIncrementDefaultsWhenOmittedAndClampsInSettings() throws {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         let omitted = try removing(key: "resizeStepPercent", from: "niri", in: source)
-        let decoded = try SettingsLuauFixture.decode(Data(omitted.utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data(omitted.utf8))
         XCTAssertEqual(decoded.niri.resizeStepPercent, SettingsExport.Niri.defaults().resizeStepPercent)
         let settings = NiriSettings()
         XCTAssertEqual(settings.resizeStepPercent, 5)
@@ -127,7 +127,7 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             ))
         }
 
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         let restored = NiriSettings()
         restored.apply(decoded.niri, baseline: .defaults())
         XCTAssertEqual(restored.resizeStepPercent, 7)
@@ -150,24 +150,24 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             ("keepStripEndsOnScreen", \.keepStripEndsOnScreen, \.keepStripEndsOnScreen),
             ("showSharedEdgePreviews", \.showSharedEdgePreviews, \.showSharedEdgePreviews)
         ]
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         for control in controls {
             XCTAssertEqual(SettingsExport.defaults().niri[keyPath: control.export], false, control.key)
             XCTAssertFalse(NiriSettings()[keyPath: control.setting], control.key)
 
             var export = SettingsExport.defaults()
             export.niri[keyPath: control.export] = true
-            let encoded = try SettingsLuauDocument.initialSource(export)
-            XCTAssertTrue(String(decoding: encoded, as: UTF8.self).contains("\(control.key) = true"), control.key)
-            XCTAssertEqual(try SettingsLuauFixture.decode(encoded), export, control.key)
-            XCTAssertNoThrow(try SettingsLuauFixture.decode(encoded), control.key)
+            let encoded = try SettingsYAMLFixture.initialSource(export)
+            XCTAssertTrue(String(decoding: encoded, as: UTF8.self).contains("\(control.key): true"), control.key)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(encoded), export, control.key)
+            XCTAssertNoThrow(try SettingsYAMLFixture.decode(encoded), control.key)
             let settings = NiriSettings()
             settings.apply(export.niri, baseline: .defaults())
             XCTAssertTrue(settings[keyPath: control.setting], control.key)
             XCTAssertEqual(settings.export()[keyPath: control.export], true, control.key)
 
             let omitted = try removing(key: control.key, from: "niri", in: source)
-            let result = try SettingsLuauDocument(Data(omitted.utf8))
+            let result = try SettingsDocument(Data(omitted.utf8))
             XCTAssertEqual(
                 result.export.niri[keyPath: control.export],
                 SettingsExport.Niri.defaults()[keyPath: control.export],
@@ -180,37 +180,37 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
 
     @MainActor
     func testDefaultSpanRoundTripsAsAutoAppWidthOrAClampedCustomSpan() throws {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
-        let defaultLine = "defaultContainerPrimarySpan = 0.5,\n"
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
+        let defaultLine = "defaultContainerPrimarySpan: 0.5\n"
         XCTAssertTrue(source.contains(defaultLine))
         func loaded(_ line: String) throws -> NiriSettings {
             let settings = NiriSettings()
             let edited = source.replacingOccurrences(of: defaultLine, with: line)
-            settings.apply(try SettingsLuauDocument(Data(edited.utf8)).export.niri, baseline: .defaults())
+            settings.apply(try SettingsDocument(Data(edited.utf8)).export.niri, baseline: .defaults())
             return settings
         }
 
-        let app = try loaded("defaultContainerPrimarySpan = \"app\",\n")
+        let app = try loaded("defaultContainerPrimarySpan: app\n")
         XCTAssertTrue(app.opensNewWindowsAtAppWidth)
         XCTAssertNil(app.defaultContainerPrimarySpan)
         XCTAssertEqual(app.export().defaultContainerPrimarySpan, .app)
         var export = SettingsExport.defaults()
         export.niri.defaultContainerPrimarySpan = .app
-        let encoded = try SettingsLuauDocument.initialSource(export)
-        XCTAssertTrue(String(decoding: encoded, as: UTF8.self).contains("defaultContainerPrimarySpan = \"app\""))
-        XCTAssertEqual(try SettingsLuauFixture.decode(encoded), export)
+        let encoded = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertTrue(String(decoding: encoded, as: UTF8.self).contains("defaultContainerPrimarySpan: app"))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(encoded), export)
 
-        let auto = try loaded("defaultContainerPrimarySpan = \"auto\",\n")
+        let auto = try loaded("defaultContainerPrimarySpan: auto\n")
         XCTAssertFalse(auto.opensNewWindowsAtAppWidth)
         XCTAssertNil(auto.defaultContainerPrimarySpan)
         XCTAssertEqual(auto.export().defaultContainerPrimarySpan, .auto)
 
-        let custom = try loaded("defaultContainerPrimarySpan = 0.6,\n")
+        let custom = try loaded("defaultContainerPrimarySpan: 0.6\n")
         XCTAssertFalse(custom.opensNewWindowsAtAppWidth)
         XCTAssertEqual(custom.defaultContainerPrimarySpan, 0.6)
         XCTAssertEqual(custom.export().defaultContainerPrimarySpan, .custom(0.6))
 
-        let tooWide = try loaded("defaultContainerPrimarySpan = 1.5,\n")
+        let tooWide = try loaded("defaultContainerPrimarySpan: 1.5\n")
         XCTAssertEqual(tooWide.defaultContainerPrimarySpan, NiriSettings.validatedDefaultContainerPrimarySpan(1.5))
     }
 
@@ -221,13 +221,13 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
         XCTAssertEqual(NiriSettings().edgePeekPercent, BuiltInSettingsDefaults.niriEdgePeekPercent)
         var export = SettingsExport.defaults()
         export.niri.edgePeekPercent = 5
-        let encoded = try SettingsLuauDocument.initialSource(export)
-        XCTAssertTrue(String(decoding: encoded, as: UTF8.self).contains("edgePeekPercent = 5"))
-        XCTAssertEqual(try SettingsLuauFixture.decode(encoded), export)
+        let encoded = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertTrue(String(decoding: encoded, as: UTF8.self).contains("edgePeekPercent: 5"))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(encoded), export)
 
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         let omitted = try removing(key: "edgePeekPercent", from: "niri", in: source)
-        let decoded = try SettingsLuauDocument(Data(omitted.utf8)).export
+        let decoded = try SettingsDocument(Data(omitted.utf8)).export
         XCTAssertEqual(decoded.niri.edgePeekPercent, BuiltInSettingsDefaults.niriEdgePeekPercent)
         let settings = NiriSettings()
         settings.apply(decoded.niri, baseline: .defaults())
@@ -241,18 +241,18 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
     @MainActor
     func testRemovedSwitchAndDropModifierAreRejected() throws {
         for key in ["macOSFusion", "macOSFusionModifier"] {
-            let source = Data("return { niri = { \(key) = true } }".utf8)
-            XCTAssertThrowsError(try SettingsLuauDocument(source)) { error in
+            let source = Data("{ niri: { \(key): true } }".utf8)
+            XCTAssertThrowsError(try SettingsDocument(source)) { error in
                 XCTAssertTrue(error.localizedDescription.contains("niri.\(key)"), error.localizedDescription)
             }
         }
     }
 
     private func removing(key: String, from section: String, in source: String) throws -> String {
-        var tree = SettingsLuauValue.record(try SettingsLuauFixture.fields(in: Data(source.utf8)))
+        var tree = SettingsValue.record(try SettingsYAMLFixture.fields(in: Data(source.utf8)))
         let parts = section.split(separator: ".").map(String.init) + [key]
         XCTAssertNotNil(parts.reduce(Optional(tree)) { $0?[$1] })
         tree.set(nil, at: parts[...])
-        return "return " + tree.literal()
+        return tree.text
     }
 }

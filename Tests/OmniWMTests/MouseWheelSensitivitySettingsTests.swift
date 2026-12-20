@@ -7,12 +7,12 @@ import XCTest
 
 @MainActor
 final class MouseWheelSensitivitySettingsTests: XCTestCase {
-    func testMouseWheelSensitivityRoundTripsThroughLuau() throws {
+    func testMouseWheelSensitivityRoundTripsThroughYAML() throws {
         let sensitivity = 8.0
         var export = SettingsExport.defaults()
         export.gestures.mouseWheelSensitivity = sensitivity
 
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         let settings = GestureSettings()
         settings.apply(decoded.gestures)
 
@@ -25,7 +25,7 @@ final class MouseWheelSensitivitySettingsTests: XCTestCase {
         let defaultSensitivity = try XCTUnwrap(SettingsExport.Gestures.defaults().mouseWheelSensitivity)
         var export = SettingsExport.defaults()
         export.gestures.mouseWheelSensitivity = nil
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         let settings = GestureSettings()
         settings.mouseWheelSensitivity = 8
 

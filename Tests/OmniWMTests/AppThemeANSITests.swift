@@ -72,7 +72,7 @@ final class AppThemeANSITests: XCTestCase {
     func testMidGrayBackgroundFallsBackWithoutFailing() {
         for gray in ["#767676", "#777777", "#7a7a7a", "#808080"] {
             let gray = AppThemeColor(hex: gray)!
-            let roles: [ShellRole: AppThemeColor] = [
+            let roles: [ThemeRole: AppThemeColor] = [
                 .background: gray, .surface: gray, .foreground: gray, .secondaryForeground: gray,
                 .mutedForeground: gray, .red: gray, .green: gray, .yellow: gray, .blue: gray, .purple: gray, .cyan: gray
             ]
@@ -84,7 +84,7 @@ final class AppThemeANSITests: XCTestCase {
 
     func testMidGrayBackgroundWithAVividAccentStillFallsBackWithoutFailing() {
         let gray = AppThemeColor(hex: "#777777")!
-        let roles: [ShellRole: AppThemeColor] = [
+        let roles: [ThemeRole: AppThemeColor] = [
             .background: gray, .surface: gray, .foreground: gray, .accent: AppThemeColor(hex: "#00C2A8")!,
             .red: gray, .green: gray, .yellow: gray, .blue: gray, .purple: gray, .cyan: gray
         ]
@@ -122,82 +122,6 @@ final class AppThemeANSITests: XCTestCase {
     private func tintedHue(_ hue: Double, toward accent: Double) -> Double {
         let difference = signedTurn(from: hue, to: accent)
         return hue + min(max(difference / 2, -AppThemeANSI.maximumHueShift), AppThemeANSI.maximumHueShift)
-    }
-
-    @MainActor
-    private func wallpaperPalette(
-        _ pixel: UInt32,
-        terminalColors: AppThemeTerminalColors = .palette
-    ) throws -> AppThemePalette {
-        let text = ShellWallpaperPalette.theme(pixels: Array(repeating: pixel, count: 64), scheme: .tonalSpot)
-        let palette = try ShellLuauFixture.table(text)
-        var problems: [String] = []
-        let theme = ShellTheme(values: palette, name: ShellWallpaperPalette.themeName, problems: &problems)
-        XCTAssertTrue(problems.isEmpty, problems.joined(separator: "; "))
-        return AppThemePalette(theme: theme, terminalColors: terminalColors)
-    }
-
-    @MainActor
-    func testWallpaperPalettesTintTerminalHuesTowardTheAccent() throws {
-        let system = AppThemePalette(theme: .native)
-        for pixel: UInt32 in [0xFF2A_9D8F, 0xFF8E_3B9F, 0xFFD9_8C1F] {
-            let wallpaper = try wallpaperPalette(pixel, terminalColors: .standard)
-            for (tinted, plain) in [(wallpaper.light, system.light), (wallpaper.dark, system.dark)] {
-                let background = try XCTUnwrap(tinted.roles[.background])
-                let accent = try XCTUnwrap(tinted.roles[.accent]).hsl.hue
-                assertReadable(tinted.ansi, on: background)
-                let slots = Array(tinted.ansi[AppThemeANSI.normalHueSlots]) +
-                    Array(tinted.ansi[AppThemeANSI.brightHueSlots])
-                XCTAssertEqual(Set(slots).count, slots.count, slots.map(\.hex).joined(separator: " "))
-                for (offset, role) in AppThemeANSI.hueRoles.enumerated() {
-                    let system = try XCTUnwrap(plain.roles[role])
-                    let slot = tinted.ansi[AppThemeANSI.normalHueSlots.lowerBound + offset]
-                    XCTAssertLessThanOrEqual(
-                        hueDistance(slot.hsl.hue, tintedHue(system.hsl.hue, toward: accent)),
-                        hueRounding(system, slot),
-                        "\(role) \(slot.hex) should turn from \(system.hex) toward the accent hue \(accent)"
-                    )
-                }
-            }
-        }
-    }
-
-    @MainActor
-    func testFollowingTheWallpaperPaletteUsesNoctaliasAccentMapping() throws {
-        for pixel: UInt32 in [0xFF2A_9D8F, 0xFF8E_3B9F, 0xFFD9_8C1F, 0xFF3A_5BD9] {
-            let wallpaper = try wallpaperPalette(pixel)
-            for scheme in [wallpaper.light, wallpaper.dark] {
-                let background = try XCTUnwrap(scheme.roles[.background])
-                assertReadable(scheme.ansi, on: background)
-                let sources: [ShellRole] = [
-                    .error,
-                    .accent,
-                    .secondaryAccent,
-                    .tertiaryAccent,
-                    .accent,
-                    .secondaryAccent
-                ]
-                for (offset, role) in sources.enumerated() {
-                    let source = try XCTUnwrap(scheme.roles[role])
-                    var dimmed = source.hsl
-                    dimmed.lightness = AppThemeANSI.fixedDimLightness
-                    for slot in [
-                        AppThemeANSI.normalHueSlots.lowerBound + offset,
-                        AppThemeANSI.brightHueSlots.lowerBound + offset
-                    ] {
-                        let color = scheme.ansi[slot]
-                        XCTAssertLessThanOrEqual(
-                            hueDistance(color.hsl.hue, source.hsl.hue),
-                            AppThemeANSI.maximumHueNudge + hueRounding(source, AppThemeColor(hsl: dimmed), color),
-                            "ansi\(slot) \(color.hex) should follow \(role) \(source.hex)"
-                        )
-                    }
-                }
-                let slots = Array(scheme.ansi[AppThemeANSI.normalHueSlots]) +
-                    Array(scheme.ansi[AppThemeANSI.brightHueSlots])
-                XCTAssertEqual(Set(slots).count, slots.count, slots.map(\.hex).joined(separator: " "))
-            }
-        }
     }
 
     func testThemesWithTheirOwnHuesKeepThemUntinted() {
@@ -270,7 +194,7 @@ final class AppThemeANSITests: XCTestCase {
     }
 
     @MainActor
-    func testNativeAndBundledThemesResolveReadableTerminalColors() throws {
+    func testNativeThemeResolvesReadableTerminalColors() throws {
         let palette = AppThemePalette(theme: .native)
         for scheme in [palette.light, palette.dark] {
             let background = try XCTUnwrap(scheme.roles[.background])

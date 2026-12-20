@@ -73,7 +73,7 @@ extension WMController {
             return
         }
         guard let axRef = sourceEntry.axRef else {
-            _ = shellAppWindowManager.focus(sourceToken)
+            _ = hostedWindowManager.focus(sourceToken)
             return
         }
         axEventHandler.noteMouseFocusIntent(token: sourceToken)

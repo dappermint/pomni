@@ -29,34 +29,13 @@ final class WMController {
     let windowMarkRegistry = WindowMarkRegistry()
     let hotkeys = HotkeyCenter()
     let presentationShortcutCache: PresentationShortcutCache
-    @ObservationIgnored
-    var scriptSession = ConfigScriptSessionToken() {
-        didSet { registeredEventInput?.session = scriptSession }
-    }
 
-    @ObservationIgnored weak var registeredEventInput: ConfigScriptEventInput?
     @ObservationIgnored var initialPlacementPolicies = ConfigPlacementPolicies()
-    var configScript: ConfigScriptController?
-    let configScriptLoader = ConfigScriptLoader()
-    @ObservationIgnored lazy var flexRecipeStore = FlexRecipeStore.shared(for: settings)
-    func enqueueConfigFunction(_ function: Int) -> ExternalCommandResult {
-        do {
-            return try ConfigScriptController.enqueue(function, from: &_configScript, controller: self)
-        } catch {
-            _configScript?.publishEnqueueRefusal(error)
-            return .windowActionFailed
-        }
-    }
 
-    var configScriptDiagnostic: String?
     private(set) var hotkeyRegistrationFailures: [HotkeyCommand: HotkeyRegistrationFailureReason] = [:]
     private(set) var systemHyperTriggerFailure: SystemHyperTriggerFailure?
     private(set) var windowSwitcherInputAvailable = false
     var keyboardModeKind = KeyboardModeKind.normal
-    @ObservationIgnored var scriptFocusObservers = ConfigScriptFocusObservers()
-    @ObservationIgnored var scriptLifecycleObservers = ConfigScriptLifecycleObservers()
-    @ObservationIgnored var scriptModeObserver: ConfigScriptEventObservers?
-    @ObservationIgnored var scriptLayoutObserver: ConfigScriptEventObservers?
     @ObservationIgnored
     var userActionCount: UInt64 = 0
     let secureInputMonitor = SecureInputMonitor()
@@ -66,7 +45,6 @@ final class WMController {
     var isLockScreenActive: Bool = false {
         didSet {
             guard oldValue != isLockScreenActive else { return }
-            workspaceBarManager.setShellLocked(isLockScreenActive)
             publishPointerEdgeTopology()
             if isLockScreenActive {
                 deferredNativeFullscreenFocus = nil
@@ -83,11 +61,7 @@ final class WMController {
 
     let axManager = AXManager()
     @ObservationIgnored
-    private(set) lazy var shellAppWindowManager = ShellAppWindowManager(controller: self)
-    @ObservationIgnored
-    private(set) lazy var shellAppCatalog = ShellAppCatalog(
-        configDirectory: settings.settingsFileURL.deletingLastPathComponent()
-    )
+    private(set) lazy var hostedWindowManager = HostedWindowManager(controller: self)
     let traceCaptureCoordinator: RuntimeTraceCaptureCoordinator
     let appInfoCache = AppInfoCache()
     @ObservationIgnored
@@ -131,10 +105,7 @@ final class WMController {
     private(set) lazy var surfaceReconciler = SurfaceReconciler(controller: self)
     @ObservationIgnored var borderLiveBoundsProviderForTesting: ((Int) -> CGRect?)?
     @ObservationIgnored
-    private(set) lazy var workspaceBarManager: WorkspaceBarManager = .init(
-        configDirectory: settings.settingsFileURL.deletingLastPathComponent(),
-        motionPolicy: motionPolicy
-    )
+    private(set) lazy var workspaceBarManager: WorkspaceBarManager = .init(motionPolicy: motionPolicy)
     @ObservationIgnored
     private var runtimeFrameJobCancellationSuppressionDepth: Int = 0
     @ObservationIgnored
@@ -160,11 +131,14 @@ final class WMController {
     @ObservationIgnored
     let hiddenBarController: HiddenBarController
     @ObservationIgnored
-    let appVolumeMixer: AppVolumeMixer
-    @ObservationIgnored
-    let mediaController = MediaController()
-    @ObservationIgnored
-    let calendarController = CalendarController()
+    private(set) lazy var systemStatsPopupController: SystemStatsPopupController = {
+        let controller = SystemStatsPopupController()
+        controller.isToggleSourceWindow = { [weak self] window in
+            self?.workspaceBarManager.isWorkspaceBarWindow(window) ?? false
+        }
+        return controller
+    }()
+
     @ObservationIgnored
     private(set) lazy var quakeTerminalController: QuakeTerminalController = .init(
         settings: settings,
@@ -305,7 +279,6 @@ final class WMController {
             animationSpeed: settings.animationSpeed
         )
         self.hiddenBarController = hiddenBarController ?? HiddenBarController(settings: settings)
-        appVolumeMixer = AppVolumeMixer(settings: settings)
         self.clipboardHistoryDirectory = clipboardHistoryDirectory
         self.diagnosticsDirectory = diagnosticsDirectory
         traceCaptureCoordinator = RuntimeTraceCaptureCoordinator(diagnosticsDirectory: diagnosticsDirectory)

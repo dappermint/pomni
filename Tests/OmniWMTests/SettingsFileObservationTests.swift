@@ -104,13 +104,13 @@ final class SettingsFileObservationTests: XCTestCase {
         try writeSettings(23, in: second)
         let directoryLink = root.appendingPathComponent("directory-link")
         try FileManager.default.createSymbolicLink(at: directoryLink, withDestinationURL: nested)
-        let intermediate = aliases.appendingPathComponent("current.luau")
+        let intermediate = aliases.appendingPathComponent("current.yaml")
         try FileManager.default.createSymbolicLink(
             atPath: intermediate.path, withDestinationPath: "../first/\(SettingsFilePersistence.fileName)"
         )
         let settings = config.appendingPathComponent(SettingsFilePersistence.fileName)
         try FileManager.default.createSymbolicLink(
-            atPath: settings.path, withDestinationPath: "../aliases/current.luau"
+            atPath: settings.path, withDestinationPath: "../aliases/current.yaml"
         )
         let persistence = SettingsFilePersistence(directory: config, deferSaves: false)
         XCTAssertEqual(persistence.load().gaps.size, 17)
@@ -208,13 +208,13 @@ final class SettingsFileObservationTests: XCTestCase {
 
         export.gaps.size = savedSize
         try await expectObservation(from: persistence, watching: [persistence.fileURL, config]) {
-            (try? SettingsLuauDocument(Data(contentsOf: persistence.fileURL)).export.gaps.size) == savedSize
+            (try? SettingsDocument(Data(contentsOf: persistence.fileURL)).export.gaps.size) == savedSize
         } edit: {
             try persistence.saveImmediately(export)
         }
         persistence.handlePossibleSettingsFileChange()
         XCTAssertTrue(reloads.isEmpty)
-        XCTAssertEqual(try SettingsLuauDocument(Data(contentsOf: persistence.fileURL)).export.gaps.size, savedSize)
+        XCTAssertEqual(try SettingsDocument(Data(contentsOf: persistence.fileURL)).export.gaps.size, savedSize)
 
         let reloaded = expectation(description: "External settings reload after filtered native events")
         reloaded.assertForOverFulfill = false
@@ -243,7 +243,7 @@ final class SettingsFileObservationTests: XCTestCase {
     private func writeSettings(_ size: Double, in directory: URL, atomic: Bool = false) throws {
         var export = SettingsExport.defaults()
         export.gaps.size = size
-        try SettingsLuauDocument.initialSource(export).write(
+        try SettingsYAMLFixture.initialSource(export).write(
             to: directory.appendingPathComponent(SettingsFilePersistence.fileName),
             options: atomic ? .atomic : []
         )

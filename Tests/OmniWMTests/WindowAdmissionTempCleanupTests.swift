@@ -62,13 +62,4 @@ final class WindowAdmissionTempCleanupTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: perTestDirectory.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: processScopedDirectory.path))
     }
-
-    func testShellFontFixtureLayerLivesInsideManagedTemporaryRoot() throws {
-        let layer = try XCTUnwrap(ShellFontFixture.layer)
-        let topLevelTemp = FileManager.default.temporaryDirectory.standardizedFileURL
-        let layerParent = layer.deletingLastPathComponent().standardizedFileURL
-
-        XCTAssertTrue(FileManager.default.fileExists(atPath: layer.path))
-        XCTAssertNotEqual(layerParent, topLevelTemp)
-    }
 }

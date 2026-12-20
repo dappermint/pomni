@@ -11,6 +11,7 @@ struct CommandPaletteWindowItem: Identifiable {
     let handle: WindowHandle
     let title: String
     let appName: String
+    let appIcon: NSImage?
     let workspaceName: String
     let isAppHidden: Bool
     let markNames: [String]

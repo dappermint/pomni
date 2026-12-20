@@ -72,8 +72,8 @@ extension LayoutRefreshController {
                 controller.workspaceManager.setHiddenState(nil, for: entry.token)
                 restoredCount += 1
                 guard let axRef = entry.axRef else {
-                    controller.shellAppWindowManager.setFrame(frame, for: entry.token)
-                    controller.shellAppWindowManager.setHidden(false, for: entry.token)
+                    controller.hostedWindowManager.setFrame(frame, for: entry.token)
+                    controller.hostedWindowManager.setHidden(false, for: entry.token)
                     continue
                 }
                 visibleJobs.append((entry.pid, entry.windowId))

@@ -155,13 +155,13 @@ final class MonitorRankingTests: XCTestCase {
         XCTAssertNil(MonitorDescription.tertiary.resolveMonitor(sortedMonitors: twoDisplays))
     }
 
-    func testTertiaryWorkspaceAssignmentRoundTripsThroughLuau() throws {
+    func testTertiaryWorkspaceAssignmentRoundTripsThroughYAML() throws {
         var export = SettingsExport.defaults()
         export.workspaceConfigurations[0].monitorAssignment = .tertiary
 
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("type = \"tertiary\""))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).workspaceConfigurations[0].monitorAssignment, .tertiary)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("type: tertiary"))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).workspaceConfigurations[0].monitorAssignment, .tertiary)
         XCTAssertEqual(MonitorAssignment.tertiary.toMonitorDescription(), .tertiary)
         XCTAssertEqual(MonitorAssignment.tertiary.displayName, "Tertiary")
     }

@@ -15,7 +15,7 @@ This guide is for contributors who want to understand OmniWM's internals. It is 
 
 ### SwiftPM Targets
 
-OmniWM is built with Swift Package Manager (the pinned Swift 6.6-dev snapshot, strict concurrency, language mode v6). The diagram shows how the default targets depend on one another. The script ARC audit also enables `ScriptARCRunner` and `ScriptARCCounters` through `OMNIWM_SCRIPT_ARC_DIRECTORY`.
+OmniWM is built with Swift Package Manager (the pinned Swift 6.6-dev snapshot, strict concurrency, language mode v6). The diagram shows how the default targets depend on one another.
 
 ```
 OmniWMApp                          (@main entry point)
@@ -25,44 +25,20 @@ OmniWMApp                          (@main entry point)
     │   └── OmniWMAutomation
     ├── OmniWMLayerCorners         (Objective-C native border-layer bridge)
     ├── OmniWMLauncherSPI          (Objective-C launcher integration bridge)
-    ├── OmniWMWiFiSPI              (Objective-C saved Wi-Fi network join bridge)
-    ├── OmniWMAudioTap             (C gain renderer for per-app volume taps)
-    ├── OmniWMScriptHost           (C++ Luau shell host)
-    │   └── OmniWMLuau             (vendored Luau VM and compiler, MIT)
-    ├── OmniWMMaterialColor        (C++ Material Color Utilities bridge for wallpaper palettes)
-    ├── OmniWMShellCore            (noncopyable shell layout and diff core)
-    ├── OmniWMCatalog              (Community package formats and verification)
-    ├── OmniWMMetadata             (literal Luau metadata reader)
-    │   └── OmniWMScriptHost
-    ├── TOML                       (swift-toml, read only by the one-time TOML import)
+    ├── Yams                       (YAML parser and serializer)
     └── GhosttyKit                 (binary xcframework)
 
-OmniWMNowPlaying                   (dynamic library loaded by the Now Playing adapter)
 
 OmniWMCtl                          (omniwmctl CLI)
 ├── OmniWMAutomation
 └── OmniWMIPC
 
-OmniWMCatalogTool                  (omniwm-catalog CLI)
-├── OmniWMCatalog
-└── OmniWMMetadata
-
-OmniWMCatalogTests                 (Community catalog tests)
-├── OmniWM
-├── OmniWMCatalog
-└── OmniWMCatalogTool
-
 OmniWMTests                        (test target)
 ├── LauncherCaptureFixture
 ├── OmniWM
-├── OmniWMAudioTap
 ├── OmniWMAutomation
-├── OmniWMCatalog
 ├── OmniWMCtl
 ├── OmniWMLayerCorners
-├── OmniWMMaterialColor
-├── OmniWMScriptHost
-└── OmniWMShellCore
 ```
 
 | Target | Purpose | Dependencies |
@@ -72,22 +48,11 @@ OmniWMTests                        (test target)
 | `OmniWMIPC` | Shared IPC data models and wire format | OmniWMAutomation |
 | `OmniWMLayerCorners` | Objective-C bridge for native CALayer corner radii and rim properties | None |
 | `OmniWMLauncherSPI` | Objective-C bridge for launcher integration | None |
-| `OmniWMWiFiSPI` | Objective-C bridge that joins a saved personal Wi-Fi network without reading its password | None |
-| `OmniWMAudioTap` | C gain renderer for per-app volume process taps | None |
-| `OmniWMNowPlaying` | Objective-C dynamic library the Now Playing adapter loads to read and control media | None |
-| `OmniWMLuau` | Vendored Luau VM and compiler (MIT) | None |
-| `OmniWMScriptHost` | C++ Luau shell host: VM containment, CPU and memory budgets, the `ui` prelude, rendering and the wire format | OmniWMLuau |
-| `OmniWMMetadata` | Reads literal Luau manifests, form schemas and palettes | OmniWMScriptHost |
-| `OmniWMMaterialColor` | C++ Material Color Utilities bridge for wallpaper palettes | None |
-| `OmniWMShellCore` | Noncopyable layout and diff core for shell widget trees | None |
 | `OmniWMCtl` | CLI tool (`omniwmctl`) | OmniWMAutomation, OmniWMIPC |
-| `OmniWMCatalog` | Community index, package formats and payload verification | None |
-| `OmniWMCatalogTool` | Builds, discovers and recovers Community catalogs (`omniwm-catalog`) | OmniWMCatalog, OmniWMMetadata |
-| `OmniWMCatalogTests` | Catalog integration and tooling tests | OmniWM, OmniWMCatalog, OmniWMCatalogTool |
 | `LauncherCaptureFixture` | Executable fixture for launcher tests | None |
-| `OmniWM` | Core window manager library | OmniWMAutomation, OmniWMIPC, OmniWMLayerCorners, OmniWMLauncherSPI, OmniWMWiFiSPI, OmniWMAudioTap, OmniWMMaterialColor, OmniWMScriptHost, OmniWMShellCore, GhosttyKit, OmniWMCatalog, OmniWMMetadata, TOML (swift-toml), system frameworks |
+| `OmniWM` | Core window manager library | OmniWMAutomation, OmniWMIPC, OmniWMLayerCorners, OmniWMLauncherSPI, GhosttyKit, Yams |
 | `OmniWMApp` | Executable wrapper with SwiftUI scene | OmniWM |
-| `OmniWMTests` | Test target (fixtures copied as a resource bundle) | OmniWM, OmniWMAudioTap, OmniWMAutomation, OmniWMCatalog, LauncherCaptureFixture, OmniWMCtl, OmniWMLayerCorners, OmniWMMaterialColor, OmniWMScriptHost, OmniWMShellCore |
+| `OmniWMTests` | Test target (fixtures copied as a resource bundle) | OmniWM, OmniWMAutomation, LauncherCaptureFixture, OmniWMCtl, OmniWMLayerCorners |
 
 ### Source Directory Map
 
@@ -111,7 +76,6 @@ Sources/
 │   │   ├── Ax/                      AXManager, per-app threads, frame ledger
 │   │   ├── Surface/                 STAGE 4 — SurfaceReconciler, WorldView, SurfaceScene
 │   │   ├── Border/                  Border config, applier, layered border panel
-│   │   ├── Shell/                   Luau shell host, widget packages, data feed, popouts, drawers, shaders
 │   │   ├── Spaces/                  SpaceTracker, SpaceTopology
 │   │   ├── Layout/
 │   │   │   ├── DNode.swift          WindowToken, WindowHandle identity types
@@ -121,7 +85,7 @@ Sources/
 │   │   │   ├── Niri/                Orientation-aware scrolling-container engine
 │   │   │   └── Dwindle/             Binary-partition layout engine
 │   │   ├── Animation/               Springs, cubic easing, deceleration, viewport motion, policy
-│   │   ├── Config/                  SettingsStore, Luau document reader and writer, runtime state, per-monitor settings
+│   │   ├── Config/                  SettingsStore, YAML document reader and writer, runtime state, per-monitor settings
 │   │   ├── Rules/                   Window rule engine and structural lookup tables
 │   │   ├── Input/                   Action catalog, bindings, Carbon hotkeys
 │   │   ├── Multitouch/              Raw multitouch frame source + gesture bindings
@@ -141,29 +105,20 @@ Sources/
 │   ├── QuakeTerminal/               Drop-down terminal, Ghostty, Kitty and foot integration
 │   └── UI/                          SwiftUI/AppKit settings, bars, palette, status, stats
 ├── OmniWMApp/                       @main entry + settings redirect
-├── OmniWMCatalog/                   Community package formats and verification
-├── OmniWMMetadata/                  Literal Luau manifests, forms and palettes
 ├── OmniWMCtl/                       CLI parser, IPC client, renderer, completion
 ├── OmniWMAutomation/                Typed commands, argument values, command and window-action forms
 ├── OmniWMIPC/                       models, wire format, socket path, automation manifest
 ├── OmniWMLayerCorners/              Objective-C native border-layer bridge (1 .m + 1 header)
-├── OmniWMLauncherSPI/               Objective-C launcher integration bridge
-├── OmniWMWiFiSPI/                   Objective-C saved Wi-Fi network join bridge
-├── OmniWMAudioTap/                  C per-app volume gain renderer
-├── OmniWMNowPlaying/                Objective-C Now Playing library
-├── OmniWMLuau/                      Vendored Luau VM and compiler
-├── OmniWMMaterialColor/             C++ Material Color Utilities bridge
-├── OmniWMScriptHost/                C++ Luau shell host
-└── OmniWMShellCore/                 Shell layout and diff core
+└── OmniWMLauncherSPI/               Objective-C launcher integration bridge
 ```
 
 ### External Dependencies
 
-OmniWM uses vendored Luau and Material Color Utilities sources, the local GhosttyKit framework, one Swift package, and system frameworks:
+OmniWM links the local GhosttyKit framework, Yams, vendored Material Color Utilities sources and system frameworks.
 
-- **swift-toml**: pinned to the revision the TOML builds used (it bundles the C++ toml++ library). Only the one-time conversion of `settings.toml` and `shell/shell.toml` to Luau in `Core/Config/TOMLImport/` imports it.
+- **Yams** parses and emits the settings document. SwiftPM pins its version in `Package.resolved`.
 
-- **Key system frameworks**: AppKit/SwiftUI, Accessibility/ApplicationServices, Carbon/CoreHID, Core Graphics/Core Text/QuartzCore/ScreenCaptureKit, IOKit (including `hidsystem` and `pwr_mgt`), ServiceManagement, and os. The Luau shell's `ui.shader` compiles and draws Metal fragment shaders (`Core/Shell/ShellShader.swift`, `ShellShaderDrawer.swift`); MetalKit is link-time only, and the Ghostty surface reaches Metal through a `CAMetalLayer`.
+- **System frameworks** include AppKit, SwiftUI, Accessibility, Carbon, CoreHID, Core Graphics, Core Text, QuartzCore, ScreenCaptureKit, IOKit and ServiceManagement.
 - **SkyLight**: a private Apple framework for low-latency window-server access, linked via `-framework SkyLight` and additionally `dlopen`/`dlsym`-loaded for SLS* symbols.
 - **CFPreferences**: Hidden Bar reads and updates the native per-app visibility data in the Control Center group preferences. The API is public; the stored data format is private to macOS.
 - **GhosttyKit**: a local binary xcframework at `Frameworks/GhosttyKit.xcframework` (prepared outside git) providing the Quake Terminal.
@@ -197,9 +152,7 @@ ghostty_library_dir="$(./Scripts/ghostty-preflight.sh print-library-dir)" &&
   OMNIWM_LIVE_CHECKS=1 "${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin/swift" test --arch arm64 --filter TabRailWindowServerLiveTests
 ```
 
-They cover private SkyLight integration, the native border compositor, Finder Quick Look placement (with a Quick Look window open), surface presentation measurements, live Overview previews, read-only WindowServer metadata, AX write metric latency, shell render speed, installed applications and shells, native Terminal and iTerm2 Launcher sessions, and rendered Settings captures. A few need an input and fail without it: `OMNIWM_TEST_NIX_APP` for the Nix app case, `OMNI_PROBE_OUT` for `ShellGlassProbeTests`, and `OMNIWM_STEP_RENDERS` or `OMNIWM_STEP_DASHBOARD_RENDERS` for the render exports.
-
-The three slowest glass renderer sweeps (composition, premultiplication and rim band) render a reduced grid that still covers every case, opacity, scale and rim value, and the frame coverage probe renders its 1920-wide frames at 1x only. This is the default everywhere, including a plain `swift test`; `OMNIWM_GLASS_EVIDENCE` or `OMNI_F1_FRAME_PROBE_OUT` enable the whole grid.
+They cover private SkyLight integration, the native border compositor, Finder Quick Look placement (with a Quick Look window open), surface presentation measurements, live Overview previews, read-only WindowServer metadata, AX write metric latency, installed applications and shells, native Terminal and iTerm2 Launcher sessions, and rendered Settings captures. A few need an input and fail without it: `OMNIWM_TEST_NIX_APP` for the Nix app case and `OMNIWM_STEP_RENDERS` or `OMNIWM_STEP_DASHBOARD_RENDERS` for the render exports.
 
 `make test-skylight-live` runs the focused SkyLight transaction test.
 
@@ -213,7 +166,7 @@ optional local signing, and switching between copies. `swift run OmniWM` starts 
 Hidden Bar uses macOS per-app menu-bar visibility preferences. OmniWM keeps its native status item and a leading
 workspace-bar button available. Left-click either for OmniWM controls; right-click or Option-click to reveal hidden
 icons. The workspace-bar button follows the bar's orientation and opens controls on that display. When the workspace
-bar is visible, hidden icons appear in the `hidden-bar` shell widget. Icons come from the native menu-hosting window, including MenuBarAgent-hosted items. The app’s Hidden Bar setting determines how a left click opens it. OmniWM temporarily reveals the selected item, reads its menu and renders it in `hidden-bar-menu` beneath the icon. A missing menu releases the reveal and shows a disabled **Unavailable** row. Native left clicks and right clicks go directly to the item.
+bar is visible, hidden icons appear in a native panel. Icons come from the native menu-hosting window, including MenuBarAgent-hosted items. The app’s Hidden Bar setting determines how a left click opens it. OmniWM temporarily reveals the selected item, reads its menu and renders it in `hidden-bar-menu` beneath the icon. A missing menu releases the reveal and shows a disabled **Unavailable** row. Native left clicks and right clicks go directly to the item.
 
 ---
 
@@ -265,8 +218,8 @@ snapshot are outside scope.
    `XDG_STATE_HOME` overrides, falling back to `~/.config/omniwm` and `~/.local/state/omniwm`. The fixed Dev bundle
    identity `com.barut.OmniWM.dev` selects `omniwm-dev` beneath the same base directories.
 2. **`RuntimeStateStore`** — JSON store for non-settings runtime state (`runtime-state.json`).
-3. **`TOMLImportLaunch`** converts a TOML-era `settings.toml` and `shell/shell.toml` to Luau once, when no Luau file exists yet, then creates the settings store. A failed settings conversion leaves the TOML file for the next launch and blocks settings writes until then.
-4. **`SettingsStore`** owns main-actor settings. `SettingsLuauDocument` evaluates `settings.luau` and its local helper files before bootstrap, including the language choice. `SettingsFilePersistence` observes those files. Valid external edits update the running settings. A failed reload keeps the last working values and reports the error. A Settings window edit patches the source in place, with confirmation before replacing a formula.
+3. **`SettingsFilePersistence`** reads `settings.yaml` using `SettingsDocument` and validates it before applying it. It watches the settings file and its target for changes.
+4. **`SettingsStore`** owns settings on the main actor. A rejected reload keeps the last working values. Settings edits patch changed fields into the saved document before an atomic write.
 5. **`HiddenBarController`** — per-app native menu-bar visibility and the hidden-icons panel.
 6. **`WMController`** — central coordinator (see [4.1](#41-wmcontroller--the-coordinator)); passed the clipboard-history directory.
 7. **`AppCLIManager`** and **`UpdateCoordinator`** — CLI exposure plus GitHub release polling/popup.
@@ -555,9 +508,6 @@ There is one deliberate exception to "all mutation goes through commit": **per-f
 - **The intake buffer.** `EventIntake` holds its buffer in a `nonisolated OSAllocatedUnfairLock`, so `EventIntake.post(...)` is callable from any transport thread; the drain re-enters the main actor via `CFRunLoopPerformBlock` + `MainActor.assumeIsolated`.
 - **IPC actors.** `IPCApplicationBridge`, `IPCConnection`, `IPCEventBroker`, and `IPCConnectionRegistry` are Swift actors; they hop to `@MainActor` for any window-management work.
 - **Clipboard store.** `ClipboardHistoryStore` is a Swift actor; pasteboard reads happen on a utility `DispatchQueue`.
-- **OmniShell.** Source/catalog loading, Luau packages, durable storage, resources and native providers have actor
-  owners with serial executors. `ShellLayerScene.engineQueue` handles retained layer-scene work; the main-actor
-  `ShellWidgetHost` owns AppKit surfaces and routes input. See [OmniShell](#416-omnishell) for the boundaries.
 - **Launcher.** `LauncherEnvironmentCache` shares asynchronous shell-environment resolution. `LauncherProcess`
   collects bounded child output using dispatch sources; the main-actor `LauncherExecution` publishes outcomes
   and opens the selected terminal. See [Launcher](#415-launcher).
@@ -957,7 +907,7 @@ Optional gradients replace the visible solid rim with an even-odd ring mask, the
 
 **`SurfaceCoordinator`** (a `.shared` singleton) is the registry of OmniWM-owned surfaces, backed by `SurfaceScene`. Beyond "exclude from tiling" it answers hit-testing (`containsInteractive`), ScreenCaptureKit capture-eligibility (`isCaptureEligible`), and focus-recovery suppression (`hasFrontmostSuppressingWindow`). The vocabulary lives in `SurfaceScene.swift`: `SurfaceKind` (`border`, `parkingEdgeMask`, `workspaceBar`, `overview`, `nativeFullscreenPlaceholder`, `tabRail`, `dragGhost`, `utility`, `quake`, `launchOverlay`, `secureInputIndicator`, `hiddenBarPanel`), `HitTestPolicy`, `CapturePolicy`, and `SurfacePolicy` (which bundles them plus `suppressesManagedFocusRecovery`). `OwnedWindowRegistry` (in `App/`) is now a thin facade over `SurfaceCoordinator.shared`.
 
-Owned surfaces stay outside window management: the AX admission path refuses any window in the registry (`.ownedWindow`). The one exception is the Settings window. `ShellAppWindowManager.showSettingsWindow` admits it as a hosted `.main` window on the active workspace under OmniWM's own bundle identifier. Settings floats by default. With `general.tileSettingsWindow` enabled (**Unreleased**, available when building from `main`), admission skips floating placement and geometry registration. It stays registered as an owned surface, but with `suppressesManagedFocusRecovery` turned off, and own-process activations while it is the focus target are left to `ShellAppWindowManager.windowDidBecomeKey`. If Settings opens before services start, it stays unmanaged until `startServices` admits it on the workspace that was active when it was shown, switching to that workspace when Settings is the key window. Every other OmniWM window (palette, Welcome, Sponsors, updates, panels) remains unmanaged.
+Owned surfaces stay outside window management: the AX admission path refuses any window in the registry (`.ownedWindow`). The one exception is the Settings window. `HostedWindowManager.showSettingsWindow` admits it as a hosted `.main` window on the active workspace under OmniWM's own bundle identifier. Settings floats by default. With `general.tileSettingsWindow` enabled (**Unreleased**, available when building from `main`), admission skips floating placement and geometry registration. It stays registered as an owned surface, but with `suppressesManagedFocusRecovery` turned off, and own-process activations while it is the focus target are left to `HostedWindowManager.windowDidBecomeKey`. If Settings opens before services start, it stays unmanaged until `startServices` admits it on the workspace that was active when it was shown, switching to that workspace when Settings is the key window. Every other OmniWM window (palette, Welcome, Sponsors, updates, panels) remains unmanaged.
 
 ### 4.12 Animation System
 
@@ -990,12 +940,12 @@ The per-frame **display link** is owned by `LayoutRefreshController` (not by `An
 | **Command Palette** | `UI/CommandPalette/CommandPaletteController.swift`, `Core/Launcher/` | Six modes: windows, application menus, clipboard, commands, Launcher and Files. The original four use substring search with tiered ranking; apps/files use Spotlight ranking, while saved entries match their own names, keywords, paths and command text. |
 | **Menu Anywhere** | `UI/MenuAnywhere/MenuAnywhereController.swift` | Pops the frontmost app's menu bar as a native `NSMenu` at the cursor, via `MenuExtractor` (ObjC runtime AX-tree walk). |
 | **Workspace Bar** | `UI/WorkspaceBar/WorkspaceBarManager.swift` | Per-monitor workspace bars — now **driven by `SurfaceReconciler`** via `apply([DesiredBarSurface])`, not self-polling. |
-| **Hidden Bar** | `UI/HiddenBar/HiddenBarController.swift`, `Core/Shell/ShellWidgetHost+Interaction.swift` | Per-app concealment through macOS menu-bar visibility preferences, AX item discovery and icon capture. Original visibility choices are journaled before changes and restored when released or on recovery after an interrupted session. The shell's `hidden-bar` widget draws the icon strip; `HiddenBarMenuSession` acquires native menu pages and `hidden-bar-menu` renders them while the strip remains open. Native activation remains the fallback for items without menus. |
+| **Hidden Bar** | `UI/HiddenBar/HiddenBarController.swift`, `UI/HiddenBar/HiddenBarPanelController.swift` | Uses macOS visibility preferences, AX discovery and icon capture. A native panel presents hidden items and their menus. |
 | **Status Bar** | `UI/StatusBar/StatusBarController.swift` | Menu-bar icon, settings access, manual update checks. |
 | **Scratchpad** | `Core/World/ScratchpadState.swift`, `Core/Controller/WMController+Scratchpad*.swift` | Ten slots of floating windows (`membersBySlot` / `revealedIndex` in `WorldStore.scratchpads`); at most one slot revealed, show/hide coordinated by `WMController`. |
 | **Monitors** | `Core/Monitor/` | Display detection (`Monitor.current()`), UUID-first durable identity (`OutputId`), and `resolveWorkspaceRestoreAssignments` in `MonitorRestoreAssignments.swift` (re-maps saved per-monitor workspaces by unique display UUID, then uses runtime ID/name only for UUID-less displays before geometry/name best-match; `MonitorRestoreKey` is the data-only identity it matches on). Duplicate live UUID claims fail closed to session-only runtime identity. Orientation reported over IPC is the **effective** orientation (`settings.effectiveOrientation` — override or auto). |
 | **Sleep / Lock** | `Core/Sleep/`, `Core/LockScreen/` | `SleepPreventionManager` (IOPM assertion), `LockScreenObserver` (DistributedNotificationCenter lock/unlock). |
-| **System Stats** | `Core/Shell/SystemStatsSampler.swift` | CPU, memory-pressure, GPU, disk, uptime, host, and display readings that shell widgets read as `ctx.data`; the bundled `system-stats` widget draws the button and popout. |
+| **System Stats** | `UI/SystemStats/SystemStatsSampler.swift`, `SystemStatsPopupController.swift` | Native workspace bar control and popup for CPU, memory pressure, GPU, disk and uptime readings. |
 | **Diagnostics & Trace Capture** | `Core/Diagnostics/RuntimeTraceCaptureCoordinator.swift` | Bounded ring recorders per domain plus the single capture owner for the `problem` (wire name `trace`) and `performance` profiles. Both auto-finalize after 600s; the UI, the status bar, and IPC all drive the same coordinator. |
 | **Release Updater** | `App/UpdateCoordinator.swift` | Polls the latest GitHub release once per day, supports manual checks, shows a release-notes popup. |
 
@@ -1031,44 +981,8 @@ LauncherExecution.run(entry)
 
 Command text uses the selected shell's syntax. Script/executable arguments remain separate array elements.
 The built-in route requires the Ghostty Quake provider; external Terminal/iTerm2 control may require Automation
-permission. These user-started native commands are outside OmniShell widget HTTP consent and provider trust.
-Saved entries/defaults belong to `launcher` in `settings.luau`; see the [settings reference](/config/settings-reference/#launcher).
-
-### 4.16 OmniShell
-
-**Directory:** `Core/Shell/`, with `OmniWMScriptHost` hosting Luau and `OmniWMShellCore` handling layout/diff data.
-
-`ShellConfigurationCoordinator` resolves the selected profile and overrides, observes source/configuration inputs,
-and publishes configuration and source generations. `ShellWidgetSourceLoader` loads effective package sources.
-The main-actor `ShellWidgetHost` owns bar, island and popout instances; each `ShellWidgetPackage` actor owns its
-Luau VM, component lifecycle and service ledger. A root's configured components share its VM while retaining
-separate service owners, stores and instance state. View data subscriptions determine which feeds and views update.
-
-```text
-configuration/source observation
-  → ShellConfigurationCoordinator / ShellWidgetSourceLoader
-  → ShellWidgetHost → ShellWidgetPackage (Luau and retained component views)
-  → widget tree → OmniWMShellCore layout/diff → ShellLayerScene
-
-input or service completion
-  → owning package callback → changed state/dependencies → affected views
-```
-
-Package work uses its serial executor; `ShellLayerScene.engineQueue` handles scene work separately from the
-main-actor AppKit host. Native animation and gesture tracking do not require a Luau render for every sample.
-Source replacement retires the affected package or component generation, cancels its services and rejects late
-completions. Durable data lives in `ShellStore` and `ShellResourceStore`, outside the editable configuration.
-
-Declarations and approval have separate owners. A root/bar `settings.luau` or component manifest declares hosts;
-`ShellNetworkPermissions` applies user decisions and managed policy to HTTP requests and redirects.
-`ShellWidgetHost+Permissions` collects package approval requests and prunes them against current declarations.
-`ShellPermissionPrompts` observes that host, queues native prompts and passes choices to `ShellPermissionSettings`
-for persistence in `shellPermissions`. `ShellProvider` supervises native component programs only after source/command/digest
-trust, independently of HTTP host consent. Weather/Lyrics have their own service switches under the same effective
-organization policy. See [HTTP consent](/omnishell/reference/services/#consent-and-policy),
-[providers](/omnishell/reference/providers/) and [managed preferences](/config/managed-preferences/).
-
----
+permission.
+Saved entries/defaults belong to `launcher` in `settings.yaml`; see the [settings reference](/config/settings-reference/#launcher).
 
 ## 5. Data Flow Diagrams
 
@@ -1183,7 +1097,7 @@ ExternalCommandResult → IPCResponse { ok: true } → NDJSON → client
 CLIRenderer displays the result
 ```
 
-`OmniWMAutomation` owns the command forms and typed commands, the window-action names and forms, and workspace addressing. The Flex parser builds commands from it directly, Core lowers them to hotkey actions, and the `init.luau` definitions are generated from its forms. `OmniWMIPC` wraps the same values in the request envelope and owns the wire keys, the CLI descriptions and the JSON form of a workspace target.
+`OmniWMAutomation` owns typed command forms, window actions and workspace addressing. `OmniWMIPC` encodes these values for the local socket, and the command handler routes them to native actions.
 
 ---
 
@@ -1208,7 +1122,7 @@ CLIRenderer displays the result
 1. Add the property to its `Core/Config/` domain owner, such as `FocusSettings` or `NiriSettings`, with defaults, `onChange`, and export/apply mapping. `SettingsStore` owns these domains and connects their changes to `scheduleSave()`; add a direct store property only for settings owned there.
 2. Wire runtime behavior in `WMController.applyPersistedSettings()` or the consuming handler.
 3. Add UI under `Sources/OmniWM/UI/`.
-4. Map it in the settings export, file model, controls and generated settings definitions. Verify loading and saving through `SettingsLuauDocument`. `SettingsFilePersistence` owns file access, observation and save notices. Operational state, including updater status, restore catalogs, palette mode and the Quake custom frame, belongs in `RuntimeStateStore` (`runtime-state.json`).
+4. Map the field in the settings export, file model and controls. Verify loading and saving through `SettingsDocument`, then update the [settings reference](/config/settings-reference/).
 
 ### 6.4 Modifying Layout Behavior
 

@@ -77,7 +77,6 @@ extension MouseEventHandler {
         button: MouseButton = .left,
         windowIdUnderPointer: Int? = nil,
         windowServerFramesAtMouseDown: [WindowToken: CGRect]? = nil,
-        scriptGeometryPress: ScriptGeometryPressCapture? = nil,
         strip: PressedStrip? = nil
     ) -> Bool {
         guard !isInputSuppressed else {
@@ -87,7 +86,6 @@ extension MouseEventHandler {
         guard controller != nil, !isCarryingWindowByGesture else { return false }
         controller?.noteUserAction()
         if button == .left {
-            cancelScriptGeometryPress()
             state.leftPressLocation = location
             state.leftPressModifiers = modifiers
             state.leftPressWasDragged = false
@@ -118,9 +116,6 @@ extension MouseEventHandler {
             windowServerFramesAtMouseDown: windowServerFramesAtMouseDown,
             strip: strip
         )
-        if button == .left, let scriptGeometryPress {
-            beginScriptGeometryPress(scriptGeometryPress, windowServerFrames: windowServerFramesAtMouseDown)
-        }
         return suppress
     }
 
@@ -154,7 +149,6 @@ extension MouseEventHandler {
         guard !isCarryingWindowByGesture else { return }
         if button == .left {
             state.leftReleaseLocation = location
-            releaseScriptGeometryPressIfNeeded()
         }
         markNativeTitleBarDragFallbackReleased(button: button, at: location)
         finishNativeTitleBarDragIfNeeded(button: button)
@@ -261,24 +255,11 @@ extension MouseEventHandler {
         {
             return true
         }
-        let scriptGeometryPress: ScriptGeometryPressCapture? = if let press = queuedLeftPress,
-                                                                  press.scriptGeometryGeneration != 0
-        {
-            .init(
-                generation: press.scriptGeometryGeneration,
-                timestamp: press.timestamp,
-                windowID: press.scriptGeometryWindowID == 0 ? nil : Int(press.scriptGeometryWindowID),
-                annotatedWindowID: press.dragTarget?.windowId
-            )
-        } else {
-            nil
-        }
         let suppress = dispatchMouseDown(
             at: location,
             modifiers: modifiers,
             button: button,
             windowServerFramesAtMouseDown: queuedLeftPress?.windowServerFrames,
-            scriptGeometryPress: scriptGeometryPress,
             strip: strip
         )
         if !blocked, let queuedLeftPress, state.awaitsNativeTitleBarDragTarget {
@@ -317,12 +298,7 @@ extension MouseEventHandler {
         EventIntake.post(.mouseDragged(button: button, location: location))
     }
 
-    func dispatchAnnotatedLeftMouseDragged(
-        at location: CGPoint, windowIdUnderPointer: Int?, timestamp: CGEventTimestamp? = nil
-    ) {
-        if let timestamp, let windowIdUnderPointer {
-            recordScriptGeometryDragTarget(windowIdUnderPointer, at: location, timestamp: timestamp)
-        }
+    func dispatchAnnotatedLeftMouseDragged(at location: CGPoint, windowIdUnderPointer: Int?) {
         guard state.awaitsNativeTitleBarDragTarget else { return }
         if isCapturingPerformance { recordCGEvent(.leftMouseDragged) }
         receiveAnnotatedNativeMouseDragged(at: location, windowIdUnderPointer: windowIdUnderPointer)

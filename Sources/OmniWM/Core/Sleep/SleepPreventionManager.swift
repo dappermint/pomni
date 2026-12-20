@@ -21,8 +21,8 @@ final class SleepPreventionManager {
     private let releaseAssertion: @MainActor (IOPMAssertionID) -> Void
     private let observesWorkspace: Bool
     @ObservationIgnored private var cancelDeadline: (@MainActor () -> Void)?
-    @ObservationIgnored private var awakeSubscriptions: [UUID: @MainActor (ShellAwake) -> Void] = [:]
-    private(set) var awake = ShellAwake(on: false, until: nil)
+    @ObservationIgnored private var awakeSubscriptions: [UUID: @MainActor (KeepAwake) -> Void] = [:]
+    private(set) var awake = KeepAwake(on: false, until: nil)
 
     init(
         now: @escaping @MainActor () -> Date = Date.init,
@@ -47,20 +47,20 @@ final class SleepPreventionManager {
         if observesWorkspace { NSWorkspace.shared.notificationCenter.removeObserver(self) }
     }
 
-    func perform(_ command: ShellAwakeCommand) {
-        let next: ShellAwake
+    func perform(_ command: KeepAwakeCommand) {
+        let next: KeepAwake
         let duration: TimeInterval?
         switch command {
         case .on:
-            next = ShellAwake(on: true, until: nil)
+            next = KeepAwake(on: true, until: nil)
             duration = nil
         case .off:
-            next = ShellAwake(on: false, until: nil)
+            next = KeepAwake(on: false, until: nil)
             duration = nil
         case let .timed(minutes):
-            guard minutes.isFinite, minutes > 0, minutes <= ShellAwakeCommand.maximumMinutes else { return }
+            guard minutes.isFinite, minutes > 0, minutes <= KeepAwakeCommand.maximumMinutes else { return }
             duration = minutes * 60
-            next = ShellAwake(on: true, until: now().timeIntervalSince1970 + minutes * 60)
+            next = KeepAwake(on: true, until: now().timeIntervalSince1970 + minutes * 60)
         }
         cancelDeadline?()
         cancelDeadline = nil
@@ -76,7 +76,7 @@ final class SleepPreventionManager {
     }
 
     @discardableResult
-    func subscribeAwake(_ callback: @escaping @MainActor (ShellAwake) -> Void) -> UUID {
+    func subscribeAwake(_ callback: @escaping @MainActor (KeepAwake) -> Void) -> UUID {
         let token = UUID()
         awakeSubscriptions[token] = callback
         callback(awake)
@@ -95,7 +95,7 @@ final class SleepPreventionManager {
     private func expireAwake(until: Double) {
         guard awake.until == until else { return }
         cancelDeadline = nil
-        awake = ShellAwake(on: false, until: nil)
+        awake = KeepAwake(on: false, until: nil)
         reconcileSleepAssertion()
         publishAwake()
     }

@@ -41,13 +41,12 @@ extension WMController {
             return false
         }
         workspaceBarIconResolutionRevision += 1
-        workspaceBarManager.refreshShellIcons()
         return true
     }
 
     func syncWorkspaceBarRevealMonitor() {
         guard hasStartedServices,
-              settings.workspaceBar.resolvedRevealModifier != .off,
+              settings.workspaceBar.revealModifier != .off,
               workspaceBarRefreshIsEnabled
         else {
             workspaceBarRevealMonitor.stop()
@@ -55,8 +54,8 @@ extension WMController {
         }
 
         workspaceBarRevealMonitor.start(
-            modifier: settings.workspaceBar.resolvedRevealModifier,
-            holdMilliseconds: settings.workspaceBar.resolvedRevealHoldMilliseconds
+            modifier: settings.workspaceBar.revealModifier,
+            holdMilliseconds: settings.workspaceBar.revealHoldMilliseconds
         )
     }
 
@@ -105,7 +104,7 @@ extension WMController {
     }
 
     var hasNiriColumnSummaryConsumers: Bool {
-        hasWindowOrLayoutEventSubscribers || scriptLayoutObserver != nil
+        hasWindowOrLayoutEventSubscribers
     }
 
     var hasWorkspaceBarDataConsumers: Bool {
@@ -121,7 +120,7 @@ extension WMController {
         pruneHiddenWorkspaceBarMonitorIds()
         workspaceBarManager.setup(controller: self, settings: settings)
         if !enabled {
-            workspaceBarManager.cleanup(keepingShell: settings.island.enabled)
+            workspaceBarManager.cleanup()
         }
         workspaceManager.invalidateAllLayouts()
         layoutRefreshController.requestRelayout(reason: .monitorSettingsChanged)
@@ -169,6 +168,7 @@ extension WMController {
     }
 
     func updateWorkspaceBarSettings(forceIconReload: Bool = false) {
+        if appThemeService != nil { appThemePaletteDidChange(appTheme) }
         updateWorkspaceBarNotificationBadgeSettings()
         workspaceBarManager.syncHoverPreview(controller: self, settings: settings)
         synchronizeWorkspaceBarIconOverrides(
@@ -211,6 +211,7 @@ extension WMController {
     }
 
     func updateWorkspaceBarAppearance() {
+        if appThemeService != nil { appThemePaletteDidChange(appTheme) }
         workspaceBarManager.updateAppearance()
     }
 
@@ -317,15 +318,6 @@ extension WMController {
         if desired.bars != previous.bars {
             return workspaceBarDataChannels
         }
-        let hasPreviousColumns = !previous.niriColumnsAreFlexOnly && !previous.niriColumns.isEmpty
-        let hasDesiredColumns = !desired.niriColumnsAreFlexOnly && !desired.niriColumns.isEmpty
-        guard hasPreviousColumns || hasDesiredColumns else { return [] }
-        if previous.niriColumnsAreFlexOnly {
-            return niriColumnDataChannels(from: [:], to: desired.niriColumns)
-        }
-        if desired.niriColumnsAreFlexOnly {
-            return niriColumnDataChannels(from: previous.niriColumns, to: [:])
-        }
         return niriColumnDataChannels(from: previous.niriColumns, to: desired.niriColumns)
     }
 
@@ -372,7 +364,7 @@ extension WMController {
         on monitor: Monitor,
         resolved: ResolvedBarSettings
     ) -> Bool {
-        guard settings.workspaceBar.resolvedHideInNativeFullscreen || resolved.notchMode == .fillLeftOfNotch else {
+        guard settings.workspaceBar.hideInNativeFullscreen || resolved.notchMode == .fillLeftOfNotch else {
             return false
         }
         let topology = workspaceManager.spaceTopology

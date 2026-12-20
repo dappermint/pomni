@@ -18,8 +18,8 @@ final class SettingsRoutingCodecTests: XCTestCase {
             MonitorRoutingSettings(monitorName: "Built-in", monitorDisplayId: 2, gridColumn: 0, gridRow: 1)
         ])]
 
-        let encoded = try SettingsLuauDocument.initialSource(export)
-        let fields = try SettingsLuauFixture.fields(in: encoded)
+        let encoded = try SettingsYAMLFixture.initialSource(export)
+        let fields = try SettingsYAMLFixture.fields(in: encoded)
         guard case let .list(arrangements) = fields["routing"]?["arrangements"] else {
             return XCTFail("Missing routing arrangements")
         }
@@ -27,7 +27,7 @@ final class SettingsRoutingCodecTests: XCTestCase {
         XCTAssertNotNil(arrangements.first?["monitors"])
         XCTAssertNil(fields["monitorRoutingOverrides"])
 
-        let decoded = try SettingsLuauFixture.decode(encoded)
+        let decoded = try SettingsYAMLFixture.decode(encoded)
 
         XCTAssertEqual(decoded.routing.mode, .custom)
         XCTAssertFalse(decoded.mouseWarp.enabled)
@@ -35,14 +35,14 @@ final class SettingsRoutingCodecTests: XCTestCase {
     }
 
     func testRoutingDefaults() throws {
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(.defaults()))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(.defaults()))
 
         XCTAssertEqual(decoded.routing.mode, .macOS)
         XCTAssertTrue(decoded.mouseWarp.enabled)
         XCTAssertTrue(decoded.routing.arrangements.isEmpty)
         XCTAssertTrue(
-            String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
-                .contains("arrangements = {}")
+            String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
+                .contains("arrangements: []")
         )
     }
 }

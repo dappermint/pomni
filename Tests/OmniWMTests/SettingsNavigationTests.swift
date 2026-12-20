@@ -8,10 +8,10 @@ import XCTest
 final class SettingsNavigationTests: XCTestCase {
     func testCancelingGuardedNavigationClearsLauncherDraft() {
         let navigation = SettingsNavigationModel()
-        navigation.section = .styles
+        navigation.section = .bar
         navigation.leaveGuard = { _ in true }
         navigation.presentLauncherEntry(.init(entry: LauncherEntry()))
-        XCTAssertEqual(navigation.section, .styles)
+        XCTAssertEqual(navigation.section, .bar)
         navigation.cancelNavigation()
         XCTAssertNil(navigation.launcherEditorRequest)
         navigation.leaveGuard = nil
@@ -23,12 +23,11 @@ final class SettingsNavigationTests: XCTestCase {
         let destinations = SettingsSectionGroup.allCases.flatMap(\.sections)
         XCTAssertEqual(Set(destinations), Set(SettingsSection.allCases))
         XCTAssertEqual(destinations.count, Set(destinations).count)
-        XCTAssertEqual(SettingsSectionGroup.desktop.sections, [.styles, .menuBar, .network])
+        XCTAssertEqual(SettingsSectionGroup.desktop.sections, [.bar, .menuBar])
     }
 
-    func testSearchFindsShellTasksAndIndividualControls() throws {
-        XCTAssertTrue(SettingsSearchIndex.results(for: "custom bar").contains { $0.route.section == .styles })
-        XCTAssertTrue(SettingsSearchIndex.results(for: "dynamic island").contains { $0.route.section == .styles })
+    func testSearchFindsIndividualControls() throws {
+        XCTAssertTrue(SettingsSearchIndex.results(for: "Bar Height").contains { $0.route.section == .bar })
         let border = try XCTUnwrap(
             SettingsSearchIndex.results(for: "Border Width")
                 .first { $0.title == "Border Width" }
@@ -48,59 +47,12 @@ final class SettingsNavigationTests: XCTestCase {
         XCTAssertTrue(SettingsSearchIndex.results(for: "  ").isEmpty)
     }
 
-    func testNetworkPermissionsSearchFindsThePageAndItsServices() throws {
-        XCTAssertTrue(SettingsSearchIndex.results(for: "permissions").contains {
-            $0.route == SettingsRoute(section: .network)
-        })
-        let lyrics = try XCTUnwrap(
-            SettingsSearchIndex.results(for: "Lyrics")
-                .first { $0.title == "Lyrics" }
-        )
-        XCTAssertEqual(lyrics.route, SettingsRoute(section: .network, anchor: NetworkPermissionsPage.servicesAnchor))
-    }
-
-    func testIslandSearchTargetsTheEditorSurfaceAndPreservesItsGroups() throws {
-        for (title, anchor) in [
-            ("Show Dynamic Island", "placement"), ("Island Widgets", nil), ("Component Regions", nil),
-            ("Island Appearance", "appearance"), ("Island Interaction", "interaction"),
-            ("Island Motion", "interaction")
-        ] as [(String, String?)] {
-            let result = try XCTUnwrap(SettingsSearchIndex.results(for: title).first { $0.title == title })
-            XCTAssertEqual(result.route, SettingsRoute(section: .styles, tab: "island", anchor: anchor))
-        }
-        XCTAssertEqual(SettingsSearchIndex.tabTitle("island"), "Dynamic Island")
-        for tab in ["lanes", "placement", "appearance", "behavior", "apps"] {
-            XCTAssertTrue(SettingsSearchIndex.entries.contains { $0.route.section == .styles && $0.route.tab == tab })
-        }
-    }
-
-    func testWidgetSearchCarriesItsConfiguredItemTarget() throws {
-        for (query, item) in [
-            ("Clock", "clock"),
-            ("World Clock", "world-clock"),
-            ("Weather", "weather"),
-            ("Volume", "volume")
-        ] {
-            let result = try XCTUnwrap(
-                SettingsSearchIndex.results(for: query)
-                    .first { $0.route.section == .styles && $0.route.itemID == item }
-            )
-            XCTAssertEqual(result.route.itemID, item)
-        }
-        XCTAssertEqual(Set(SettingsSearchIndex.entries.map(\.id)).count, SettingsSearchIndex.entries.count)
-        XCTAssertFalse(SettingsSearchIndex.results(for: "Clock").contains { $0.route.itemID == "weather" })
-        XCTAssertEqual(
-            SettingsSearchIndex.results(for: "Drawer").first { $0.title == "Drawer" }?.route,
-            SettingsRoute(section: .styles, tab: "drawers")
-        )
-    }
-
     func testDirtyRuleBlocksNavigationAndCancelKeepsTheDraft() {
         let navigation = SettingsNavigationModel()
         navigation.section = .appRules
         navigation.ruleEditorState.isDirty = true
         navigation.searchText = "widgets"
-        let requested = SettingsRoute(section: .styles, itemID: "clock")
+        let requested = SettingsRoute(section: .bar, itemID: "clock")
         navigation.request(requested)
         XCTAssertEqual(navigation.section, .appRules)
         XCTAssertEqual(navigation.pendingRoute, requested)
@@ -153,13 +105,13 @@ final class SettingsNavigationTests: XCTestCase {
 
     func testEditorLeaveGuardInterceptsAnotherSectionAndAllowsLocalRoutes() {
         let navigation = SettingsNavigationModel()
-        navigation.proceed(to: SettingsRoute(section: .styles))
+        navigation.proceed(to: SettingsRoute(section: .bar))
         var intercepted: [SettingsRoute?] = []
         navigation.leaveGuard = { route in
             intercepted.append(route)
             return true
         }
-        let local = SettingsRoute(section: .styles, itemID: "clock")
+        let local = SettingsRoute(section: .bar, itemID: "clock")
         navigation.request(local)
         XCTAssertEqual(navigation.route, local)
         XCTAssertTrue(intercepted.isEmpty)
@@ -177,7 +129,7 @@ final class SettingsNavigationTests: XCTestCase {
 
     func testProceedWithoutARouteClosesTheEditorWindow() {
         let navigation = SettingsNavigationModel()
-        let initial = SettingsRoute(section: .styles, itemID: "clock")
+        let initial = SettingsRoute(section: .bar, itemID: "clock")
         navigation.proceed(to: initial)
         var closed = 0
         navigation.closeWindow = { closed += 1 }
@@ -199,22 +151,6 @@ final class SettingsNavigationTests: XCTestCase {
         XCTAssertTrue(navigation.hasPendingMonitorSetupPresentation)
         XCTAssertTrue(navigation.consumeMonitorSetupPresentationRequest())
         XCTAssertFalse(navigation.consumeMonitorSetupPresentationRequest())
-    }
-
-    func testReflectingTheEditorsSelectionKeepsSearchAndDoesNotInvokeTheLeaveGuard() {
-        let navigation = SettingsNavigationModel()
-        navigation.proceed(to: SettingsRoute(section: .styles))
-        navigation.searchText = "Clock"
-        var guarded = false
-        navigation.leaveGuard = { _ in
-            guarded = true
-            return true
-        }
-        let selected = SettingsRoute(section: .styles, itemID: "clock")
-        navigation.reflect(selected)
-        XCTAssertEqual(navigation.route, selected)
-        XCTAssertEqual(navigation.searchText, "Clock")
-        XCTAssertFalse(guarded)
     }
 
     func testReopeningUsesLastDestinationAndTab() {

@@ -34,11 +34,6 @@ extension WorkspaceManager {
             borderBoundsObservation.invalidate()
         }
         let entries = allEntries()
-        if scriptGeometryObserver != nil {
-            for entry in entries where changedPIDs.contains(entry.pid) {
-                invalidateScriptWindowGeometry(entry.token.windowId)
-            }
-        }
         let affectedWorkspaceIds = Set(
             entries.lazy
                 .filter { changedPIDs.contains($0.pid) }

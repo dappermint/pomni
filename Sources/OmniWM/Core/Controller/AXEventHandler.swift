@@ -41,7 +41,6 @@ final class AXEventHandler {
     private var nextManagedReplacementEventSequence: UInt64 = 0
     var visibleWindowInfoProvider: () -> [WindowServerInfo]
     var windowInfoProvider: (UInt32) -> WindowServerInfo?
-    var scriptWindowTitleObserver: ConfigScriptEventObservers?
     var windowTitleProvider: @MainActor (UInt32) -> String? = { AXWindowService.titlePreferFast(windowId: $0) }
     var windowInfoBatchProvider: (Set<UInt32>) async throws -> [UInt32: WindowServerInfo]?
     var createdWindowIdentityProvider: (WindowToken) async throws -> CreatedWindowIdentity = lookupCreatedWindowIdentity

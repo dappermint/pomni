@@ -32,7 +32,6 @@ extension MouseEventHandler {
         guard let controller else { return true }
         return controller.focusFollowsMouseEnabled
             || controller.workspaceBarManager.needsAutoHideMouseMoves
-            || controller.workspaceBarManager.needsShellEdgeMouseMoves
             || (controller.settings.pointer.enabled && controller.workspaceManager.monitors.count > 1
                 && !controller.pointerEdgeBarrier.ownsCrossings)
     }
@@ -95,9 +94,7 @@ extension MouseEventHandler {
                 if handler.eventIntake.recordPendingLeftMouseDragTarget(
                     at: location, windowId: windowId, timestamp: timestamp, hasActivePress: activePressTimestamp != nil
                 ) { return }
-                handler.dispatchAnnotatedLeftMouseDragged(
-                    at: location, windowIdUnderPointer: windowId, timestamp: timestamp
-                )
+                handler.dispatchAnnotatedLeftMouseDragged(at: location, windowIdUnderPointer: windowId)
             }
         } else {
             _ = MouseEventHandler.processTapCallback(type: type, event: event)

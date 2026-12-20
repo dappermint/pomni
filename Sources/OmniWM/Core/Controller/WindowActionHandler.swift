@@ -201,7 +201,7 @@ final class WindowActionHandler {
         guard let entry = controller.workspaceManager.entry(for: handle) else { return false }
 
         guard let axRef = entry.axRef else {
-            return controller.shellAppWindowManager.close(entry.token)
+            return controller.hostedWindowManager.close(entry.token)
         }
         let element = axRef.element
         return MainThreadAXSpanTrace.measure(.closeButtonPress, pid: entry.pid, windowId: entry.windowId) {
@@ -352,7 +352,7 @@ extension WindowActionHandler {
         return groups.order.map { index in
             let app = groups.apps[index]
             let frame = windows.entry(for: app.token)?.axRef.flatMap(AXWindowService.framePreferFast)
-                ?? controller.shellAppWindowManager.frame(for: app.token) ?? .zero
+                ?? controller.hostedWindowManager.frame(for: app.token) ?? .zero
             return RunningAppInfo(
                 id: TrackedAppGroups.key(bundleId: app.bundleId, pid: app.token.pid),
                 pid: app.token.pid,
@@ -366,7 +366,7 @@ extension WindowActionHandler {
 
     private func restoreMinimizedWindowIfNeeded(_ entry: WindowState, controller: WMController) -> Bool {
         if entry.target.hostedMetadata != nil {
-            return controller.shellAppWindowManager.restoreFamilyIfMinimized(for: entry.token)
+            return controller.hostedWindowManager.restoreFamilyIfMinimized(for: entry.token)
         }
         guard entry.observedState.isMinimized, let axRef = entry.axRef else { return true }
         guard unminimizeWindow(axRef) else { return false }

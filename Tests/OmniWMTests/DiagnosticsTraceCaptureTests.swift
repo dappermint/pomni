@@ -19,7 +19,6 @@ final class DiagnosticsTraceCaptureTests: XCTestCase {
         }
         XCTAssertTrue(controller.isTraceCaptureActive)
         XCTAssertNotNil(controller.traceCaptureStatus.startedAt)
-        ShellNotificationTrace.record("test.capture.notification")
 
         guard case .noChange = await controller.toggleTraceCapture(desiredState: .active) else {
             return XCTFail("expected no change when already active")
@@ -31,8 +30,7 @@ final class DiagnosticsTraceCaptureTests: XCTestCase {
         XCTAssertFalse(controller.isTraceCaptureActive)
         XCTAssertNil(controller.traceCaptureStatus.startedAt)
         let contents = try String(contentsOf: artifact.url, encoding: .utf8)
-        XCTAssertTrue(contents.contains("== Shell Notification Trace =="))
-        XCTAssertTrue(contents.contains("ev=test.capture.notification"))
+        XCTAssertFalse(contents.isEmpty)
     }
 
     @MainActor
@@ -48,11 +46,10 @@ final class DiagnosticsTraceCaptureTests: XCTestCase {
             "== Active Issues ==",
             "== Space Topology ==",
             "== Native Fullscreen Placeholders ==",
-            "== Shell Notifications ==",
             "== Invariant Check ==",
             "== Multitouch Source ==",
             "== AX Frame State ==",
-            "== Settings (Luau) =="
+            "== Settings (YAML) =="
         ] {
             XCTAssertTrue(report.contains(header), "missing report section \(header)")
         }
@@ -372,8 +369,8 @@ final class DiagnosticsTraceCaptureTests: XCTestCase {
         let report = try controller.writeDiagnosticsReport()
         let content = try String(contentsOf: report, encoding: .utf8)
 
-        XCTAssertTrue(content.contains("== Settings (Luau) =="))
-        XCTAssertTrue(content.contains("followsMouse = true"))
+        XCTAssertTrue(content.contains("== Settings (YAML) =="))
+        XCTAssertTrue(content.contains("followsMouse: true"))
         XCTAssertFalse(content.contains("<redacted>"), "redaction must not sneak back in")
     }
 

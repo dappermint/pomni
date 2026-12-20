@@ -374,9 +374,7 @@ final class WindowRelaunchRestoreTests: XCTestCase {
         await fixture.admit(old)
         _ = try fixture.plan()
         fixture.handler.handleAppTerminated(pid: old.token.pid)
-        try await fixture.script.load("""
-        omniwm.placement({niri = {otherwise = {kind = "own-column", tabbed = true}}})
-        """)
+        fixture.setPlacements(.init(niri: .tabbedColumn))
 
         let relaunched = fixture.window(bundleId: bundleId)
         try fixture.handler.trackPreparedCreate(fixture.prepareLiveAdmission(relaunched))

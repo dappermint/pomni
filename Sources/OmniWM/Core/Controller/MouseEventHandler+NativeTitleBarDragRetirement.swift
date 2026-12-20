@@ -86,7 +86,6 @@ extension MouseEventHandler {
     }
 
     func clearNativeTitleBarDrag() {
-        cancelScriptGeometryPress()
         guard let drag = state.nativeTitleBarDrag else {
             discardNativeTitleBarDragState()
             return

@@ -1,22 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
-import OmniWMScriptHost
-
 struct ConfigPlacementPolicy: Sendable {
     enum NiriPlacement: Equatable, Sendable {
         case `default`
         case ownColumn(tabbed: Bool)
         case focusedTab
-
-        init(_ placement: omni_config_niri_placement) {
-            switch placement.kind {
-            case OMNI_CONFIG_NIRI_PLACEMENT_DEFAULT: self = .default
-            case OMNI_CONFIG_NIRI_PLACEMENT_OWN_COLUMN: self = .ownColumn(tabbed: placement.tabbed)
-            case OMNI_CONFIG_NIRI_PLACEMENT_FOCUSED_TAB: self = .focusedTab
-            default: preconditionFailure("Unknown initial Niri placement")
-            }
-        }
     }
 
     struct NiriPolicy: Equatable, Sendable {
@@ -39,24 +28,15 @@ struct ConfigPlacementPolicy: Sendable {
     let workspace: String?
     let niri: NiriPolicy?
 
-    init(_ policy: omni_config_placement_policy) {
-        bundleMatch = Self.nameBytes(policy.match_bundle_id)
-        workspaceMatch = Self.name(policy.match_workspace)
-        displayMatch = Self.nameBytes(policy.match_display)
-        workspace = Self.name(policy.workspace)
-        niri = policy.has_niri ? NiriPolicy(
-            otherwise: NiriPlacement(policy.otherwise),
-            atColumnCount: policy.at_column_count,
-            atCountAction: NiriPlacement(policy.at_count_action)
-        ) : nil
-    }
-
-    private static func nameBytes(_ span: omni_config_span) -> [UInt8] {
-        Array(UnsafeRawBufferPointer(start: span.data, count: span.length))
-    }
-
-    private static func name(_ span: omni_config_span) -> String? {
-        span.data.map { String(decoding: UnsafeRawBufferPointer(start: $0, count: span.length), as: UTF8.self) }
+    init(
+        bundleId: String? = nil, workspaceMatch: String? = nil, displayMatch: String? = nil,
+        workspace: String? = nil, niri: NiriPolicy? = nil
+    ) {
+        bundleMatch = Array((bundleId ?? "").utf8)
+        self.workspaceMatch = workspaceMatch
+        self.displayMatch = Array((displayMatch ?? "").utf8)
+        self.workspace = workspace
+        self.niri = niri
     }
 
     borrowing func matchesBundle(_ bundleId: borrowing String?) -> Bool {
@@ -158,16 +138,5 @@ struct ConfigPlacementPolicies: ~Copyable {
     borrowing func decision(at index: Int) -> Decision {
         let policies = values.span
         return Decision(workspace: policies[index].workspace, niri: policies[index].niri)
-    }
-}
-
-extension ConfigScriptStage {
-    static var placementCallback: omni_config_placement_callback {
-        { context, policy in
-            guard let context, let policy else { return false }
-            let stage = context.assumingMemoryBound(to: ConfigScriptStage.self)
-            stage.pointee.placements.append(ConfigPlacementPolicy(policy.pointee))
-            return true
-        }
     }
 }

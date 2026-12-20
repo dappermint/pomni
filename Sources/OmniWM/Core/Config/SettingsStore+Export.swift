@@ -21,7 +21,6 @@ extension SettingsStore {
             systemHyperTrigger: systemHyperTrigger,
             hyperKeyModifiers: hyperKeyModifiers,
             workspaceBar: workspaceBar.export(),
-            island: island.export(),
             scratchpads: SettingsExport.Scratchpads(labels: scratchpadLabels),
             monitorBarSettings: workspaceBar.monitorOverrides,
             appRules: appRules,
@@ -47,8 +46,7 @@ extension SettingsStore {
             commandPalette: commandPalette.export(),
             clipboard: clipboard.export(),
             quakeTerminal: quakeTerminal.export(),
-            appTheming: appTheming.export(),
-            shellPermissions: shellPermissions.export()
+            appTheming: appTheming.export()
         )
         workspaces.exportBehavior(into: &export)
         exportWindowBehavior(into: &export)
@@ -85,7 +83,6 @@ extension SettingsStore {
 
         tabRailAppIcons = export.tabRailAppIcons
         tabRailMode = export.tabRailMode
-        shellPermissions.apply(export.shellPermissions)
         appTheming.apply(export.appTheming)
     }
 }

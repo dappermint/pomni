@@ -3,9 +3,6 @@
 
 import AppKit
 import Foundation
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 extension AXEventHandler {
     private struct LiveCreatePlacement {
@@ -72,13 +69,7 @@ extension AXEventHandler {
         let token = identity.token
         let axRef = identity.axRef
         let windowId = UInt32(token.windowId)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_begin(0)
-        #endif
         let axPid = AXWindowService.processIdentifier(axRef)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_end()
-        #endif
         recordCreatePIDMismatch(axPid, token: token, windowId: windowId)
         if isAdmissionQuarantined(windowId: Int(windowId), axRef: axRef) {
             return .ignored(token: token, reason: .quarantined)
@@ -302,25 +293,13 @@ extension AXEventHandler {
     }
 
     private func createBundleId(for pid: pid_t) -> String? {
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_begin(1)
-        #endif
         let app = NSRunningApplication(processIdentifier: pid)
         let bundleId = resolveBundleId(pid) ?? app?.bundleIdentifier
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_end()
-        #endif
         return bundleId
     }
 
     private func createMinimizedState(_ axRef: AXWindowRef) -> Bool? {
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_begin(2)
-        #endif
         let isMinimized = AXWindowService.isMinimized(axRef)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_placement_external_end()
-        #endif
         return isMinimized
     }
 

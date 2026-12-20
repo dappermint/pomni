@@ -23,7 +23,6 @@ final class WindowModel {
     }
 
     var onModeChange: ((WindowToken, TrackedWindowMode) -> Void)?
-    var onMembershipChange: ((MembershipChange) -> Void)?
     private(set) var entries: [WindowToken: WindowState] = [:]
     private var windowIdToToken: [Int: WindowToken] = [:]
     private var handleByToken: [WindowToken: WindowHandle] = [:]
@@ -209,7 +208,6 @@ final class WindowModel {
     func updateWorkspace(for token: WindowToken, workspace: WorkspaceDescriptor.ID) {
         guard let (oldWorkspace, mode) = readEntry(token, { ($0.workspaceId, $0.mode) }) else { return }
         if oldWorkspace != workspace {
-            onMembershipChange?(MembershipChange(token: token, source: oldWorkspace, destination: workspace))
             workspaceIndex.remove(
                 token,
                 from: oldWorkspace
@@ -308,18 +306,6 @@ final class WindowModel {
 }
 
 extension WindowModel {
-    func configWindow(for token: WindowToken, withoutMetadata: Bool = false) -> ConfigScriptWindowIdentity? {
-        guard let index = entries.index(forKey: token) else { return nil }
-        return Self.configIdentity(&entries.values[index], withoutMetadata: withoutMetadata)
-    }
-
-    private static func configIdentity(
-        _ row: inout WindowState, withoutMetadata: Bool
-    ) -> ConfigScriptWindowIdentity? {
-        guard !withoutMetadata || row.managedReplacementMetadata == nil else { return nil }
-        return ConfigScriptWindowIdentity(row)
-    }
-
     private func readEntry<Result>(_ token: WindowToken, _ read: (inout WindowState) -> Result) -> Result? {
         guard let index = entries.index(forKey: token) else { return nil }
         return read(&entries.values[index])

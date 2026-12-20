@@ -66,6 +66,8 @@ class CanaryReleaseTests(unittest.TestCase):
         self.repo = GitRepo(tempfile.mkdtemp(dir=self._tmp.name))
         self.repo.git("init", "-q", "--initial-branch=main")
         self.repo.git("config", "user.name", "Test")
+        self.repo.git("config", "commit.gpgsign", "false")
+        self.repo.git("config", "tag.gpgsign", "false")
         self.repo.git("config", "user.email", "test@example.com")
 
     def seed_release(self):

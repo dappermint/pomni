@@ -81,7 +81,7 @@ import QuartzCore
     }
 
     func fastFrame(for token: WindowToken, axRef: AXWindowRef?) -> CGRect? {
-        guard let axRef else { return controller?.shellAppWindowManager.frame(for: token) }
+        guard let axRef else { return controller?.hostedWindowManager.frame(for: token) }
         return activeFrameContext?.fastFrame(for: token, axRef: axRef)
             ?? fastFrameProvider(token, axRef)
     }
@@ -473,7 +473,7 @@ extension LayoutRefreshController {
             }
             diffExecutor.execute(plan, controller: controller)
             if !plan.isAnimationTick {
-                controller.shellAppWindowManager.reconcileAttachedGeometry(in: plan.workspaceId)
+                controller.hostedWindowManager.reconcileAttachedGeometry(in: plan.workspaceId)
             }
             controller.workspaceManager.setNiriRestorePlacements(plan.niriRestorePlacements)
             controller.workspaceManager.setDwindleRestorePlacements(plan.dwindleRestorePlacements)

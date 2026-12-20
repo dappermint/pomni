@@ -107,7 +107,7 @@ extension WMController {
             cancelManagedFocusRequestAndRestoreSource(request)
             return false
         }
-        return shellAppWindowManager.focus(entry.token, raisesWindow: raisesWindow)
+        return hostedWindowManager.focus(entry.token, raisesWindow: raisesWindow)
     }
 
     func completeSameAppFocusHandoff(_ request: ManagedFocusRequest) {
@@ -136,7 +136,7 @@ extension WMController {
         }
         let raisesWindow = shouldRaiseManagedFocus(liveRequest.origin, entry: entry, request: liveRequest)
         guard let axRef = entry.axRef else {
-            _ = shellAppWindowManager.focus(entry.token, raisesWindow: raisesWindow)
+            _ = hostedWindowManager.focus(entry.token, raisesWindow: raisesWindow)
             return
         }
         if raisesWindow {
@@ -182,7 +182,7 @@ extension WMController {
         entry: WindowState,
         raisesWindow: Bool
     ) -> Bool {
-        guard let axRef = entry.axRef else { return shellAppWindowManager.focus(entry.token) }
+        guard let axRef = entry.axRef else { return hostedWindowManager.focus(entry.token) }
         let applied = raisesWindow
             ? performWindowFronting(pid: entry.pid, windowId: entry.windowId, axRef: axRef)
             : submitWindowFocus(pid: entry.pid, windowId: entry.windowId, axRef: axRef)

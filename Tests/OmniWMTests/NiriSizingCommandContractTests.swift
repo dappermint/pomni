@@ -122,19 +122,19 @@ final class NiriSizingCommandContractTests: XCTestCase {
         export.niri.containerPrimarySpanPresets = [0.25, 0.5, 0.75]
         export.niri.defaultContainerPrimarySpan = 0.5
 
-        let data = try SettingsLuauDocument.initialSource(export)
-        let source = String(decoding: data, as: UTF8.self)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let niri = try XCTUnwrap(SettingsYAMLFixture.fields(in: data)["niri"])
+        let decoded = try SettingsYAMLFixture.decode(data)
 
-        XCTAssertTrue(source.contains("visibleContainerCount = 4"))
+        XCTAssertEqual(niri["visibleContainerCount"], .integer(4))
         XCTAssertEqual(
-            try SettingsLuauFixture.fields(in: data)["niri"]?["containerPrimarySpanPresets"],
+            niri["containerPrimarySpanPresets"],
             .list([.number(0.25), .number(0.5), .number(0.75)])
         )
-        XCTAssertTrue(source.contains("defaultContainerPrimarySpan = 0.5"))
-        XCTAssertFalse(source.contains("maxVisibleColumns"))
-        XCTAssertFalse(source.contains("columnWidthPresets"))
-        XCTAssertFalse(source.contains("defaultColumnWidth"))
+        XCTAssertEqual(niri["defaultContainerPrimarySpan"], .number(0.5))
+        XCTAssertNil(niri["maxVisibleColumns"])
+        XCTAssertNil(niri["columnWidthPresets"])
+        XCTAssertNil(niri["defaultColumnWidth"])
         XCTAssertEqual(decoded.niri.visibleContainerCount, 4)
         XCTAssertEqual(decoded.niri.containerPrimarySpanPresets, [0.25, 0.5, 0.75])
         XCTAssertEqual(decoded.niri.defaultContainerPrimarySpan, 0.5)

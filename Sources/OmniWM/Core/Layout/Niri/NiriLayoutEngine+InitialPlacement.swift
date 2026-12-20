@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+struct NiriFirstPair {
+    let existing: WindowToken
+    let opened: WindowToken
+    let ratio: Double
+}
+
 struct NiriInitialPlacement {
     let workspaceId: WorkspaceDescriptor.ID
-    let action: ConfigPlacementPolicy.NiriPolicy
+    let action: ConfigPlacementPolicy.NiriPolicy?
     let anchor: WindowToken?
+    let firstPair: NiriFirstPair?
 }
 
 struct NiriInsertionTarget {
@@ -51,6 +58,7 @@ extension NiriLayoutEngine {
             }
         }
 
+        var firstPair: NiriFirstPair?
         for token in tokens {
             let placement = initialPlacements.removeValue(forKey: token)
             guard state.nodesByToken[token] == nil else { continue }
@@ -59,7 +67,8 @@ extension NiriLayoutEngine {
                !isExcludedFromProjection(token, in: workspaceId)
             {
                 let columnCount = state.nodesByToken.isEmpty ? 0 : state.root.children.count
-                switch placement.action.action(columnCount: columnCount) {
+                firstPair = placement.firstPair ?? firstPair
+                switch placement.action?.action(columnCount: columnCount) ?? .default {
                 case .default: break
                 case let .ownColumn(isTabbed): tabbed = isTabbed
                 case .focusedTab:
@@ -76,6 +85,36 @@ extension NiriLayoutEngine {
             if tabbed, let column = window.parent as? NiriContainer {
                 column.displayMode = .tabbed
                 updateTabbedColumnVisibility(column: column)
+            }
+        }
+        if let firstPair {
+            applyFirstPair(firstPair, in: workspaceId)
+        }
+    }
+
+    private func applyFirstPair(_ pair: NiriFirstPair, in workspaceId: WorkspaceDescriptor.ID) {
+        guard let existing = findNode(for: pair.existing, in: workspaceId), !existing.isFullscreen,
+              !isExcludedFromProjection(pair.existing, in: workspaceId),
+              let opened = findNode(for: pair.opened, in: workspaceId),
+              let first = existing.parent as? NiriContainer,
+              let second = opened.parent as? NiriContainer, first !== second else { return }
+
+        let orientation = monitorForWorkspace(workspaceId)?.orientation ?? .horizontal
+        for (column, ratio) in [(first, pair.ratio), (second, 1 - pair.ratio)] {
+            beginManualPrimarySpanResize(column, in: workspaceId, orientation: orientation)
+            column.invalidateCachedPrimarySpan(orientation: orientation)
+            switch orientation {
+            case .horizontal:
+                column.width = .proportion(ratio)
+                column.presetWidthIdx = nil
+                column.isFullWidth = false
+                column.savedWidth = nil
+                column.hasManualSingleWindowWidthOverride = false
+            case .vertical:
+                column.height = .proportion(ratio)
+                column.isFullHeight = false
+                column.savedHeight = nil
+                column.hasManualSingleWindowHeightOverride = false
             }
         }
     }

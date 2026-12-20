@@ -5,8 +5,6 @@ import SwiftUI
 
 struct SingleWindowFitControls: View {
     let label: String
-    let field: SettingsFieldID
-    var row: String?
     let fit: SingleWindowFit
     let modes: [SingleWindowFit.Mode]
     var isOverridden: Bool = false
@@ -14,17 +12,8 @@ struct SingleWindowFitControls: View {
     var onReset: (() -> Void)?
 
     var body: some View {
-        marked(modePicker)
-        if fit.mode == .custom { marked(sizeEditor) }
-    }
-
-    @ViewBuilder
-    private func marked(_ control: some View) -> some View {
-        if field == .monitorNiriOverrides || field == .monitorDwindleOverrides {
-            control.settingsField(field, row: row, leaf: "singleWindowFit")
-        } else {
-            control.settingsField(field)
-        }
+        modePicker
+        if fit.mode == .custom { sizeEditor }
     }
 
     private var modePicker: some View {

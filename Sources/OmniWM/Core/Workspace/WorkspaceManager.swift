@@ -15,10 +15,6 @@ final class WorkspaceManager {
     private var _monitorsById: [Monitor.ID: Monitor] = [:]
     let workspaceCatalog = WorkspaceCatalog()
     let settings: SettingsStore
-    var scriptWorkspaceCreationObserver: ConfigScriptEventObservers?
-    var scriptWorkspaceRemovalObserver: ConfigScriptEventObservers?
-    var scriptWorkspaceMoveObserver: ConfigScriptEventObservers?
-    var scriptTopologyObserver: ConfigScriptEventObservers?
 
     private var disconnectedVisibleWorkspaceCache: [MonitorRestoreKey: WorkspaceDescriptor.ID] = [:]
 
@@ -45,43 +41,6 @@ final class WorkspaceManager {
     var onRuntimeInvalidation:
         ((WorkspaceDescriptor.ID?, InvalidationDomain, SessionSurfaceInvalidationScope) -> Void)?
     var borderBoundsObservation = BorderBoundsObservation()
-    var scriptWindowOpenObserver: ConfigScriptEventObservers?
-    var scriptWindowCloseObserver: ConfigScriptEventObservers?
-    var scriptGeometryObserver: ConfigScriptEventObservers?
-    var scriptWindowMinimizeObserver: ConfigScriptEventObservers? {
-        get { world.scriptWindowMinimizeObserver }
-        set { world.scriptWindowMinimizeObserver = newValue }
-    }
-
-    var scriptWindowFullscreenObserver: ConfigScriptEventObservers?
-
-    var scriptWindowModeObserver: ConfigScriptEventObservers? {
-        get { world.scriptWindowModeObserver }
-        set { world.installWindowModeObserver(newValue) }
-    }
-
-    func publishWindowState(_ kind: ConfigScriptEventKind, token: WindowToken, value: ConfigScriptNativeEvent.Edge) {
-        func publish(_ observer: ConfigScriptEventObservers) {
-            observer.windowStateChanged(kind, token: token, value: value, in: self)
-        }
-        let client = kind == .windowFullscreen
-            ? ConfigScriptEventObservers.borrowRegistration(&scriptWindowFullscreenObserver, publish)
-            : world.borrowWindowStateObserver(kind, publish)
-        if let client { publish(client) }
-    }
-
-    func withWindowMoveObserver(_ publish: (ConfigScriptEventObservers) -> Void) {
-        world.withWindowMoveObserver(publish)
-    }
-
-    func settleScriptWindowState(_ observer: ConfigScriptEventObservers) {
-        world.settleScriptWindowState(observer)
-    }
-
-    var scriptWindowMoveObserver: ConfigScriptEventObservers? {
-        get { world.scriptWindowMoveObserver }
-        set { world.installWindowMoveObserver(newValue) }
-    }
 
     var onWindowPresenceObserved: ((WindowHandle) -> Void)?
     var onWindowRemoved: ((WindowState) -> Void)?
@@ -114,14 +73,6 @@ final class WorkspaceManager {
         _ = world.captureLiveNiriPlacements(containing: tokens, in: workspaceId, monitors: monitors)
     }
 
-    func readConfigWindow<Result>(_ token: WindowToken, _ read: (borrowing WindowState) -> Result) -> Result? {
-        world.readConfigWindow(token, read)
-    }
-
-    func configWindow(for token: WindowToken, withoutMetadata: Bool = false) -> ConfigScriptWindowIdentity? {
-        world.configWindow(for: token, withoutMetadata: withoutMetadata)
-    }
-
     var windowQueries: WindowModel.ReadView {
         world.windows
     }
@@ -144,10 +95,6 @@ final class WorkspaceManager {
 
     var recordedViewportStates: [WorkspaceDescriptor.ID: ViewportState] {
         world.viewports
-    }
-
-    func configVisibleMonitorID(for workspace: WorkspaceDescriptor.ID) -> Monitor.ID? {
-        world.configVisibleMonitorID(for: workspace)
     }
 
     var monitorSessionSnapshots: [Monitor.ID: MonitorSession] {
@@ -349,11 +296,6 @@ extension WorkspaceManager {
         return true
     }
 
-    func configCatalogMonitor(byId id: Monitor.ID) -> ConfigScriptCatalogMonitor? {
-        guard let index = _monitorsById.index(forKey: id) else { return nil }
-        return ConfigScriptCatalogMonitor(stored: &_monitorsById.values[index])
-    }
-
     func monitor(byId id: Monitor.ID) -> Monitor? {
         _monitorsById[id]
     }
@@ -411,7 +353,6 @@ extension WorkspaceManager {
     var niriEngine: NiriLayoutEngine? {
         get { world.niriEngine }
         set {
-            scriptWindowFullscreenObserver?.replaceNiri(world.niriEngine, with: newValue)
             let captured: Bool
             if let current = world.niriEngine, current !== newValue {
                 captured = withEngineMutationScope(label: "niri_engine_replaced", source: .workspaceManager) {
@@ -445,7 +386,6 @@ extension WorkspaceManager {
     var dwindleEngine: DwindleLayoutEngine? {
         get { world.dwindleEngine }
         set {
-            scriptWindowFullscreenObserver?.replaceDwindle(world.dwindleEngine, with: newValue)
             world.installDwindleEngine(newValue)
         }
     }

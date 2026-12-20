@@ -6,7 +6,7 @@ import Foundation
 import os
 
 enum AppThemeFixtures {
-    static func roles(_ values: [ShellRole: String]) -> [ShellRole: AppThemeColor] {
+    static func roles(_ values: [ThemeRole: String]) -> [ThemeRole: AppThemeColor] {
         values.compactMapValues { AppThemeColor(hex: $0) }
     }
 

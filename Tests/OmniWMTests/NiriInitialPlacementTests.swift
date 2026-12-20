@@ -17,7 +17,7 @@ final class NiriInitialPlacementTests: XCTestCase {
             let anchor = fixture.window()
             let neighbor = fixture.window()
             let initial = [anchor, neighbor]
-            try await loadCap(initial.count, in: fixture, tabbed: true)
+            loadCap(initial.count, in: fixture, tabbed: true)
 
             for window in initial {
                 await fixture.admit(window)
@@ -65,7 +65,7 @@ final class NiriInitialPlacementTests: XCTestCase {
         let belowCap = fixture.window()
         let atCap = fixture.window()
         let cap = [anchor, belowCap].count
-        try await loadCap(cap, in: fixture)
+        loadCap(cap, in: fixture)
         await fixture.admit(anchor)
         _ = try fixture.plan()
         try fixture.focus(anchor)
@@ -90,7 +90,7 @@ final class NiriInitialPlacementTests: XCTestCase {
             for window in existing { await fixture.admit(window) }
             _ = try fixture.plan()
             try fixture.focus(anchor)
-            try await loadCap(existing.count, in: fixture)
+            loadCap(existing.count, in: fixture)
             let incoming = fixture.window()
             switch route {
             case .create: fixture.beginCreate(incoming)
@@ -117,7 +117,7 @@ final class NiriInitialPlacementTests: XCTestCase {
         for activation in Activation.allCases {
             let fixture = try Fixture()
             defer { fixture.stop() }
-            try await loadCap(2, in: fixture, tabbed: true)
+            loadCap(2, in: fixture, tabbed: true)
             let neighbor = fixture.window()
             let anchor = fixture.window()
             for window in [neighbor, anchor] { await fixture.admit(window) }
@@ -173,7 +173,7 @@ final class NiriInitialPlacementTests: XCTestCase {
             let neighbor = fixture.window()
             let anchor = fixture.window(pid: neighbor.token.pid)
             let existing = [neighbor, anchor]
-            try await loadCap(existing.count, in: fixture, tabbed: true)
+            loadCap(existing.count, in: fixture, tabbed: true)
             for window in existing { await fixture.admit(window) }
             _ = try fixture.plan()
             try fixture.focus(anchor)
@@ -224,9 +224,7 @@ final class NiriInitialPlacementTests: XCTestCase {
             for window in [anchor, survivor] { await fixture.admit(window) }
             _ = try fixture.plan()
             try fixture.focus(anchor)
-            try await fixture.script.load(#"""
-            omniwm.placement({niri = {otherwise = {kind = "focused-tab"}}})
-            """#)
+            fixture.setPlacements(.init(niri: .focusedTab))
             if invalidation == .noFocus {
                 XCTAssertTrue(fixture.manager.clearNativeFocusOwner())
             }
@@ -262,10 +260,8 @@ final class NiriInitialPlacementTests: XCTestCase {
         let minimumWidth = original.width + fixture.controller.tabRailStyle.reservedWidth
         let bundleId = "org.omniwm.fixture.minimum-width"
         let incoming = fixture.window(bundleId: bundleId)
-        try await fixture.script.load("""
-        omniwm.rule({bundleId = "\(bundleId)", minWidth = \(minimumWidth)})
-        omniwm.placement({niri = {otherwise = {kind = "focused-tab"}}})
-        """)
+        fixture.setRules(.init(bundleId: bundleId, minWidth: minimumWidth))
+        fixture.setPlacements(.init(niri: .focusedTab))
         await fixture.admit(incoming)
         let after = try fixture.plan()
 
@@ -287,7 +283,7 @@ final class NiriInitialPlacementTests: XCTestCase {
         await fixture.admit(secondDisplay)
         _ = try fixture.plan(fixture.destination)
         try fixture.focus(secondDisplay, in: fixture.destination)
-        try await loadCap(firstDisplay.count, in: fixture, tabbed: true, display: fixture.secondary)
+        loadCap(firstDisplay.count, in: fixture, tabbed: true, display: fixture.secondary)
         let belowCap = fixture.window(on: fixture.secondary)
         await fixture.admit(belowCap)
         _ = try fixture.plan(fixture.destination)
@@ -323,7 +319,7 @@ final class NiriInitialPlacementTests: XCTestCase {
             return false
         })
 
-        try await loadCap(existing.count, in: fixture)
+        loadCap(existing.count, in: fixture)
         let incoming = fixture.window()
         await fixture.admit(incoming)
         _ = try fixture.plan()
@@ -341,16 +337,8 @@ final class NiriInitialPlacementTests: XCTestCase {
 
     private func loadCap(
         _ cap: Int, in fixture: Fixture, tabbed: Bool = false, display: Monitor? = nil
-    ) async throws {
-        let match = display.map { "match = {display = '\($0.name)'}, " } ?? ""
-        try await fixture.script.load("""
-        omniwm.placement({
-            \(match)niri = {
-                otherwise = {kind = "own-column", tabbed = \(tabbed)},
-                atColumnCount = {count = \(cap), action = {kind = "focused-tab"}}
-            }
-        })
-        """)
+    ) {
+        fixture.setPlacements(.init(displayMatch: display?.name, niri: .capped(cap, tabbed: tabbed)))
     }
 
     private func assertTab(

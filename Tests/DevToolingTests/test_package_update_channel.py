@@ -35,17 +35,13 @@ class PackageUpdateChannelTests(unittest.TestCase):
                      '>> "$OMNIWM_TEST_ROOT/signed-tags"\nfi\n')
         build = self.root / "build"
         build.mkdir()
-        for name in ("OmniWM", "omniwmctl", "libOmniWMNowPlaying.dylib"):
+        for name in ("OmniWM", "omniwmctl"):
             (build / name).touch()
         (build / "OmniWM_OmniWM.bundle").mkdir()
         resources = self.root / "Resources"
         (resources / "Licenses").mkdir(parents=True)
         (resources / "Licenses/Test.txt").touch()
         (resources / "AppIcon.icns").touch()
-        luau = self.root / "Sources/OmniWMLuau"
-        luau.mkdir(parents=True)
-        for name in ("LICENSE.txt", "lua_LICENSE.txt"):
-            (luau / name).touch()
         with (self.root / "Info.plist").open("wb") as handle:
             plistlib.dump({"CFBundleShortVersionString": "0.7.6", "CFBundleVersion": "88"}, handle)
         self.environment = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "OMNIWM_TEST_ROOT": str(self.root)}

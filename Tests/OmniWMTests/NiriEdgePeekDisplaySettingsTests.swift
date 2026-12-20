@@ -33,11 +33,11 @@ final class NiriEdgePeekDisplaySettingsTests: XCTestCase {
             MonitorNiriSettings(monitorName: "Studio", edgePeekPercent: 6.5),
             MonitorNiriSettings(monitorName: "Laptop", edgePeekPercent: 0)
         ]
-        let data = try SettingsLuauDocument.initialSource(export)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let decoded = try SettingsYAMLFixture.decode(data)
 
         XCTAssertEqual(decoded, export)
-        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("edgePeek ="))
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("edgePeek:"))
         XCTAssertEqual(decoded.monitorNiriSettings[1].edgePeekPercent, 0)
         XCTAssertEqual(MonitorNiriSettings(monitorName: "Wide", edgePeekPercent: 25).edgePeekPercent, 10)
         XCTAssertEqual(MonitorNiriSettings(monitorName: "Wide", edgePeekPercent: -1).edgePeekPercent, 0)

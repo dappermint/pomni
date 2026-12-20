@@ -4,7 +4,7 @@
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, appearance, appTheming, styles, menuBar, network
+    case general, appearance, appTheming, bar, menuBar
     case workspaces, layouts, monitors, appRules, overview, windowSwitcher
     case hotkeys, mouseTrackpad, commandPalette, launcher, quakeTerminal, diagnostics, advanced
 
@@ -56,23 +56,17 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 "paintbrush.pointed",
                 "Apps update the moment OmniWM’s palette or macOS light and dark changes."
             )
-        case .styles:
+        case .bar:
             Presentation(
-                "Styles & Widgets",
-                "square.grid.2x2",
-                "Choose a style, then arrange its bar, island and drawers, and adjust its look."
+                "Workspace Bar",
+                "menubar.rectangle",
+                "Choose where the workspace bar sits, what it shows and how it looks."
             )
         case .menuBar:
             Presentation(
                 "Menu Bar",
                 "menubar.arrow.up.rectangle",
                 "Manage OmniWM’s status item and hidden menu-bar apps."
-            )
-        case .network:
-            Presentation(
-                "Network & Permissions",
-                "network.badge.shield.half.filled",
-                "Review what OmniShell widgets, native programs, and built-in services can reach."
             )
         case .workspaces:
             Presentation(
@@ -149,7 +143,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             Presentation(
                 "Advanced",
                 "slider.horizontal.3",
-                "Configuration files, scripting, and command-line tools."
+                "Configuration files and command-line tools."
             )
         }
     }
@@ -175,7 +169,7 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
     var sections: [SettingsSection] {
         switch self {
         case .app: [.general, .appearance, .appTheming]
-        case .desktop: [.styles, .menuBar, .network]
+        case .desktop: [.bar, .menuBar]
         case .windows: [.workspaces, .layouts, .monitors, .appRules, .overview, .windowSwitcher]
         case .input: [.hotkeys, .mouseTrackpad]
         case .tools: [.commandPalette, .launcher, .quakeTerminal]

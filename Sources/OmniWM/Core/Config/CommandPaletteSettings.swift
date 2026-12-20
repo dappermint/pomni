@@ -124,10 +124,3 @@ final class CommandPaletteSettings {
         return true
     }
 }
-
-extension SettingsExport.CommandPalette: SettingsWireNames {
-    static var settingsWireNames: [String: [String]] {
-        let names = CommandPaletteMode.allCases.map(\.rawValue)
-        return [CodingKeys.disabledModes.stringValue: names, CodingKeys.searchedModes.stringValue: names]
-    }
-}

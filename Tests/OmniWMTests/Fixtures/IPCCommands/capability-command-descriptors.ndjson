@@ -100,15 +100,7 @@
 {"arguments":[],"commandWords":["toggle-native-fullscreen"],"layoutCompatibility":"shared","name":"toggle-native-fullscreen","path":"command toggle-native-fullscreen","summary":"Toggle native macOS fullscreen."}
 {"arguments":[],"commandWords":["toggle-overview"],"layoutCompatibility":"shared","name":"toggle-overview","path":"command toggle-overview","summary":"Toggle the overview surface."}
 {"arguments":[],"commandWords":["toggle-system-stats"],"layoutCompatibility":"shared","name":"toggle-system-stats","path":"command toggle-system-stats","summary":"Toggle the system stats popup when a workspace-bar System Stats button is available."}
-{"arguments":[],"commandWords":["volume-up"],"layoutCompatibility":"shared","name":"volume-up","path":"command volume-up","summary":"Raise the output volume by one step."}
-{"arguments":[],"commandWords":["volume-down"],"layoutCompatibility":"shared","name":"volume-down","path":"command volume-down","summary":"Lower the output volume by one step."}
-{"arguments":[],"commandWords":["volume-mute"],"layoutCompatibility":"shared","name":"volume-mute","path":"command volume-mute","summary":"Mute or unmute the output."}
-{"arguments":[],"commandWords":["media-play-pause"],"layoutCompatibility":"shared","name":"media-play-pause","path":"command media-play-pause","summary":"Play or pause what is playing."}
-{"arguments":[],"commandWords":["media-next"],"layoutCompatibility":"shared","name":"media-next","path":"command media-next","summary":"Skip to the next track."}
-{"arguments":[],"commandWords":["media-previous"],"layoutCompatibility":"shared","name":"media-previous","path":"command media-previous","summary":"Go back to the previous track."}
 {"arguments":[],"commandWords":["toggle-shortcut-pause"],"layoutCompatibility":"shared","name":"toggle-shortcut-pause","path":"command toggle-shortcut-pause","summary":"Pause or resume OmniWM shortcuts so their keys reach the focused app."}
 {"arguments":[],"commandWords":["begin-prefix"],"layoutCompatibility":"shared","name":"begin-prefix","path":"command begin-prefix","summary":"Arm the prefix: the next mode key runs its OmniWM command."}
 {"arguments":[],"commandWords":["toggle-window-mode"],"layoutCompatibility":"shared","name":"toggle-window-mode","path":"command toggle-window-mode","summary":"Enter or leave Window mode, where mode keys run OmniWM commands until Escape."}
 {"arguments":[],"commandWords":["exit-keyboard-mode"],"layoutCompatibility":"shared","name":"exit-keyboard-mode","path":"command exit-keyboard-mode","summary":"Leave Pause, Prefix, or Window mode."}
-{"arguments":[{"kind":"app-id","summary":"Hosted OmniShell app identifier."}],"commandWords":["app-open"],"layoutCompatibility":"shared","name":"app-open","path":"command app-open <app-id>","summary":"Open or focus a hosted OmniShell app window."}
-{"arguments":[{"kind":"app-id","summary":"Hosted OmniShell app identifier."}],"commandWords":["app-new-window"],"layoutCompatibility":"shared","name":"app-new-window","path":"command app-new-window <app-id>","summary":"Create a new hosted OmniShell app window."}

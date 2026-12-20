@@ -5,6 +5,38 @@ import AppKit
 
 @MainActor
 extension CommandPaletteController {
+    static func launcherColumnCount(for mode: CommandPaletteMode, width: CGFloat, style: LauncherViewStyle) -> Int {
+        guard style == .grid else { return 1 }
+        let cap = mode == .files ? 5 : 7
+        let availableWidth = max(0, width - 40)
+        return min(cap, max(1, Int((availableWidth + 10) / 100)))
+    }
+
+    static func launcherSelection(_ selection: CommandPaletteSelectionID) -> LauncherSelection? {
+        switch selection {
+        case let .launcherEntry(id):
+            LauncherSelection(sectionID: .saved, itemID: id.uuidString)
+        case let .executable(path):
+            LauncherSelection(sectionID: .executables, itemID: path)
+        case let .application(sectionID, itemID),
+             let .file(sectionID, itemID):
+            LauncherSelection(sectionID: sectionID, itemID: itemID)
+        default:
+            nil
+        }
+    }
+
+    var selectedLauncherItem: LauncherSelection? {
+        guard let selectedItemID else { return nil }
+        switch selectedItemID {
+        case .application where selectedMode != .applications,
+             .file where selectedMode != .files:
+            return nil
+        default:
+            return Self.launcherSelection(selectedItemID)
+        }
+    }
+
     var isLauncherMode: Bool {
         selectedMode == .applications || selectedMode == .files
     }
@@ -80,7 +112,6 @@ extension CommandPaletteController {
 
     func invalidateLauncherSearch() {
         isLauncherPreviewVisible = false
-        retireShellFilePreview()
         launcherRequestGeneration &+= 1
         launcherPublishedGeneration = -1
         pendingLauncherSelection = nil
@@ -205,7 +236,6 @@ extension CommandPaletteController {
         isApplicationLoading = false
         launcherPublishedGeneration = generation
         let selections = currentSelectionList()
-        updateShellSelectionIndex(selections)
         if let priorSelection, selections.contains(priorSelection) {
             selectedItemID = priorSelection
         } else {
@@ -219,7 +249,6 @@ extension CommandPaletteController {
         isFileLoading = false
         launcherPublishedGeneration = generation
         let selections = currentSelectionList()
-        updateShellSelectionIndex(selections)
         selectFirstLauncherResult(selections.first, after: generation)
     }
 

@@ -15,7 +15,7 @@ final class MonitorRankingIntegrationTests: XCTestCase {
             OutputId(displayId: 960_001, name: "Shared Display")
         ]
         settings.monitors.ranking = ranking
-        let export = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(settings.toExport()))
+        let export = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(settings.toExport()))
         settings.monitors.ranking = []
         settings.applyExport(export)
 
@@ -25,7 +25,7 @@ final class MonitorRankingIntegrationTests: XCTestCase {
         settings.applyExport(.defaults())
 
         XCTAssertTrue(settings.monitors.ranking.isEmpty)
-        XCTAssertNil(try SettingsLuauFixture.fields(settings.toExport())["monitors"])
+        XCTAssertNil(try SettingsYAMLFixture.fields(settings.toExport())["monitors"])
     }
 
     func testWorkspaceHomesFollowRankingAcrossReorderDisconnectAndReconnect() throws {

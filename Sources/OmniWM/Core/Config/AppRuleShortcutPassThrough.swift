@@ -2,11 +2,10 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import Foundation
-import OmniWMScriptHost
 
 struct AppRuleShortcutPassThrough: Codable, Equatable, Sendable {
-    static let maximumCount = Int(OMNI_CONFIG_RULE_PASS_THROUGH_LIMIT)
-    static let maximumChordBytes = Int(OMNI_CONFIG_RULE_CHORD_BYTE_LIMIT)
+    static let maximumCount = 64
+    static let maximumChordBytes = 256
 
     enum ValidationError: Error, CustomStringConvertible {
         case tooMany

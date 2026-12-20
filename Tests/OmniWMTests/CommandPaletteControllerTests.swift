@@ -227,21 +227,16 @@ final class CommandPaletteControllerTests: XCTestCase {
             ),
             action
         )
-        let expandedSize = fixture.palette.presentation.shellLayoutSize(expanded: true)
-        let before = fixture.palette.shellData(size: expandedSize).modes.first { $0.id == target.rawValue }
-        XCTAssertEqual(before?.shortcut, defaultChord.displayString)
+        func hint() -> String {
+            CommandPalettePresentation.modeHint(for: target, shortcuts: fixture.palette.shortcuts).shortcut
+        }
+        XCTAssertEqual(hint(), defaultChord.displayString)
 
         fixture.controller.settings.updateTrigger(for: spec.id, newTrigger: .chord(replacement))
         fixture.palette.refreshPaletteShortcutsIfVisible()
 
-        let after = fixture.palette.shellData(size: expandedSize).modes.first { $0.id == target.rawValue }
-        XCTAssertEqual(after?.shortcut, replacement.displayString)
+        XCTAssertEqual(hint(), replacement.displayString)
         fixture.palette.expandResults()
-        let menu = fixture.palette.shellMenuItems(for: "modes")
-        XCTAssertTrue(menu.contains {
-            guard case let .action(title, .mode(mode), true, _) = $0, mode == target else { return false }
-            return title.contains(replacement.displayString)
-        })
 
         for chord in [defaultChord, keypadAlias] {
             XCTAssertFalse(fixture.palette.handleKeyDown(try CommandPaletteTestShortcuts.event(chord)))
@@ -253,8 +248,7 @@ final class CommandPaletteControllerTests: XCTestCase {
         fixture.controller.settings.clearBinding(for: spec.id)
         fixture.palette.refreshPaletteShortcutsIfVisible()
         XCTAssertFalse(fixture.palette.handleKeyDown(try CommandPaletteTestShortcuts.event(replacement)))
-        let cleared = fixture.palette.shellData(size: expandedSize).modes.first { $0.id == target.rawValue }
-        XCTAssertEqual(cleared?.shortcut, "")
+        XCTAssertEqual(hint(), "")
     }
 
     func testMarkChordsWorkInPaletteEvenWhenBoundGlobally() throws {
@@ -371,9 +365,9 @@ final class CommandPaletteControllerTests: XCTestCase {
 
         XCTAssertFalse(palette.allowsWindowAlternateAction(item))
         XCTAssertNil(palette.resolvedSelectionAction(for: .alternate))
-        let row = try windowRow(floatingToken, in: palette)
-        XCTAssertNil(row.hint)
-        XCTAssertNil(row.hintShortcut)
+        XCTAssertNil(CommandPalettePresentation.selectedWindowHint(
+            isSummonRightAvailable: palette.isSummonRightAvailable
+        ))
         XCTAssertTrue(CommandPalettePresentation.allowsSummonRight(
             item, isTiling: false, isCurrentWorkspaceEmpty: true
         ))
@@ -588,20 +582,13 @@ final class CommandPaletteControllerTests: XCTestCase {
         XCTAssertEqual(CommandPaletteSearch.filterWindowItems(items, query: "research").map(\.id), [item.id])
     }
 
-    func testHiddenWindowShellBadgeAndPrimaryActionRejectAnAlternateAction() throws {
+    func testHiddenWindowPrimaryActionRejectAnAlternateAction() throws {
         let (wmController, _, hiddenToken) = try makeWindowFixture()
         let palette = makeWindowPalette(wmController)
         palette.selectedItemID = .window(hiddenToken)
         let item = try XCTUnwrap(palette.windows.first { $0.id == hiddenToken })
-        let row = try windowRow(hiddenToken, in: palette)
-
-        XCTAssertEqual(
-            row.badges.filter { $0.symbol == "eye.slash.fill" }.map(\.text),
-            ["App hidden"]
-        )
         XCTAssertFalse(palette.allowsWindowAlternateAction(item))
         XCTAssertNil(palette.resolvedSelectionAction(for: .alternate))
-        XCTAssertNil(row.hint)
         guard case let .navigateWindow(controller, handle)? = palette.resolvedSelectionAction(for: .primary) else {
             return XCTFail("The hidden row keeps its primary exact-window action")
         }
@@ -609,7 +596,7 @@ final class CommandPaletteControllerTests: XCTestCase {
         XCTAssertTrue(handle === item.handle)
     }
 
-    func testSelectedWindowShellHintTracksTheCapturedSummonAnchor() throws {
+    func testSelectedWindowHintTracksTheCapturedSummonAnchor() throws {
         let (wmController, anchor, selected) = try makeWindowFixture()
         wmController.workspaceManager.setAppHidden(false, pid: selected.pid, source: .service)
         let workspace = try XCTUnwrap(wmController.workspaceManager.entry(for: anchor)?.workspaceId)
@@ -618,16 +605,15 @@ final class CommandPaletteControllerTests: XCTestCase {
         palette.focusSession.begin(wmController: wmController)
         palette.selectedItemID = .window(selected)
         XCTAssertTrue(palette.isSummonRightAvailable)
-        let row = try windowRow(selected, in: palette)
-        let expected = try XCTUnwrap(CommandPalettePresentation.selectedWindowHint(isSummonRightAvailable: true))
-        XCTAssertEqual(row.hint, expected.title)
-        XCTAssertEqual(row.hintShortcut, expected.shortcut)
+        XCTAssertNotNil(CommandPalettePresentation.selectedWindowHint(
+            isSummonRightAvailable: palette.isSummonRightAvailable
+        ))
 
         palette.focusSession.clear()
         XCTAssertFalse(palette.isSummonRightAvailable)
-        let unanchored = try windowRow(selected, in: palette)
-        XCTAssertNil(unanchored.hint)
-        XCTAssertNil(unanchored.hintShortcut)
+        XCTAssertNil(CommandPalettePresentation.selectedWindowHint(
+            isSummonRightAvailable: palette.isSummonRightAvailable
+        ))
     }
 
     func testWindowAlternateActionResolvesAnEmptyWorkspaceMoveAndAnchoredSummon() throws {
@@ -720,14 +706,6 @@ final class CommandPaletteControllerTests: XCTestCase {
         return palette
     }
 
-    private func windowRow(_ token: WindowToken, in palette: CommandPaletteController) throws -> ShellCommandPaletteData
-        .Row
-    {
-        var data = ShellCommandPaletteData()
-        palette.windowRows(into: &data, limit: Float(CommandPalettePanel.expandedHeight))
-        return try XCTUnwrap(data.rows.first { $0.id == CommandPaletteController.shellRowID(token) })
-    }
-
     private func focus(_ token: WindowToken, in workspace: WorkspaceDescriptor.ID, controller: WMController) throws {
         let manager = controller.workspaceManager
         let target = try XCTUnwrap(manager.focusWorkspace(id: workspace))
@@ -791,6 +769,7 @@ final class CommandPaletteControllerTests: XCTestCase {
             handle: WindowHandle(id: token),
             title: title,
             appName: appName,
+            appIcon: nil,
             workspaceName: "Research",
             isAppHidden: false,
             markNames: markNames

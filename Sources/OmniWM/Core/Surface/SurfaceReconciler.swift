@@ -308,12 +308,6 @@ extension SurfaceReconciler {
         refreshCornerRadii: Bool
     ) -> BorderSurfaceApplyResult {
         controller.workspaceBarManager.apply(desired.bars)
-        controller.workspaceBarManager.applyIslands(desired.islands)
-        if controller.scriptLayoutObserver != nil {
-            ConfigScriptEventObservers.publishLayoutChange(
-                from: appliedScene.niriColumns, to: desired.niriColumns, controller: controller
-            )
-        }
         controller.publishWorkspaceDataChanges(from: appliedScene, to: desired)
         let borderOutcome = applyReconciledBorder(
             desired.border,
@@ -457,7 +451,6 @@ extension SurfaceReconciler {
         parkingEdgeMaskManager.removeAll()
         nativeFullscreenState.cleanup()
         appliedScene = .empty
-        controller?.scriptLayoutObserver?.layoutBaseline = .waitingForServices
     }
 
     func ringWindowId(orderedAbove target: UInt32) -> UInt32? {

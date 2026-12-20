@@ -6,7 +6,7 @@ import Foundation
 enum AppThemeBase16 {
     static let slots = (0 ..< 16).map { String(format: "base%02X", $0) }
 
-    static func colors(roles: [ShellRole: AppThemeColor], ansi: [AppThemeColor]) -> [String: AppThemeColor] {
+    static func colors(roles: [ThemeRole: AppThemeColor], ansi: [AppThemeColor]) -> [String: AppThemeColor] {
         let background = (roles[.background] ?? ansi[0]).opaque
         let lightens = AppThemeColor.white.contrast(background) >= AppThemeColor.black.contrast(background)
         let orange = AppThemeANSI.readable(

@@ -20,7 +20,6 @@ extension WorkspaceBarManager {
             let resolved = settings.workspaceBar.resolved(for: instance.monitor)
             instance.applyAppearance(barAppearance(for: resolved, on: instance.monitor))
         }
-        shellHost?.updateBars()
     }
 
     func coversNativeMenuBarItems(on monitor: Monitor, resolved: ResolvedBarSettings) -> Bool {

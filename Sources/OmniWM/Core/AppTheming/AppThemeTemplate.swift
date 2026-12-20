@@ -26,7 +26,7 @@ enum AppThemeTemplate {
     static let variants = ["default", "light", "dark"]
 
     static var colorNames: [String] {
-        ShellRole.allCases.map { "\($0)" } + (0 ..< 16).map { "ansi\($0)" }
+        ThemeRole.allCases.map { "\($0)" } + (0 ..< 16).map { "ansi\($0)" }
             + AppThemeBase16.slots
     }
 
@@ -86,7 +86,7 @@ enum AppThemeTemplate {
         if let color = scheme.base16[name] {
             return color
         }
-        return ShellRole(name: name).flatMap { scheme.roles[$0] }
+        return ThemeRole(name: name).flatMap { scheme.roles[$0] }
     }
 
     private static func format(_ color: AppThemeColor, as format: String) -> String? {

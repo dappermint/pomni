@@ -18,8 +18,6 @@ struct LeftMouseDownIntake: Sendable {
     let windowServerFrames: [WindowToken: CGRect]
     var dragTarget: (location: CGPoint, windowId: Int)?
     var clickCount: Int64 = 1
-    var scriptGeometryGeneration: UInt64 = 0
-    var scriptGeometryWindowID: UInt32 = 0
 }
 
 struct MouseScrollIntake: Sendable {
@@ -143,7 +141,6 @@ final class EventIntake {
     }
 
     private nonisolated let buffer = OSAllocatedUnfairLock(initialState: Buffer())
-    nonisolated let scriptApplicationRegistration = Atomic<UInt64>(0)
     private weak var sink: EventIntakeSink?
     private(set) var isDeliveringEvents = false
 
@@ -444,10 +441,6 @@ extension EventIntake {
 extension EventIntake {
     nonisolated static var active: EventIntake? {
         activeIntake.withLock { $0 }
-    }
-
-    nonisolated static var activeApplicationRegistration: UInt64 {
-        activeIntake.withLock { $0?.scriptApplicationRegistration.load(ordering: .acquiring) ?? 0 }
     }
 }
 

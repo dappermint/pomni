@@ -197,7 +197,7 @@ struct IPCWindowQueryProjection {
     }
 
     private func windowFrame(_ match: borrowing Match, bounds: [UInt32: CGRect]) -> CGRect? {
-        guard let id = match.boundsId else { return controller.shellAppWindowManager.frame(for: match.entry.token) }
+        guard let id = match.boundsId else { return controller.hostedWindowManager.frame(for: match.entry.token) }
         if let frame = bounds[id] { return ScreenCoordinateSpace.toAppKit(rect: frame) }
         return match.entry.target == .steamUpdater ? match.entry.observedState.frame : nil
     }

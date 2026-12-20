@@ -33,7 +33,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         let updateCoordinator = updateCoordinator ?? controller.statusBarController?.settingsMenuModel?
             .updateCoordinator
         windowCornerPreferences.refresh()
-        controller.workspaceBarManager.updateShellPermissions(settings, reloadingManagedPolicy: true)
         if presentMonitorSetup {
             navigation.requestMonitorSetupPresentation()
         } else if let section {
@@ -43,7 +42,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         if let appRuleDraft { navigation.presentRuleDraft(appRuleDraft) }
 
         if let window = presenter.window,
-           controller.shellAppWindowManager.showSettingsWindow(window, shouldClose: closeGuard(for: window))
+           controller.hostedWindowManager.showSettingsWindow(window, shouldClose: closeGuard(for: window))
         {
             return
         }
@@ -55,21 +54,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             minSize: NSSize(width: 760, height: 560),
             configure: { [weak self] window in
                 window.delegate = self
-                controller.workspaceBarManager.shellConfiguration.formulaConfirmation = settings.formulaConfirmation
-                settings.formulaConfirmation.canPresent = { [weak window] in
-                    guard let window else { return false }
-                    return window.isKeyWindow || window.attachedSheet?.isKeyWindow == true
-                }
                 self?.navigation.closeWindow = { [weak window] in window?.close() }
             },
             onWillClose: { [weak self] in
-                settings.formulaConfirmation.canPresent = nil
-                settings.formulaConfirmation.discard()
                 self?.navigation.ruleEditorState.isDirty = false
             },
             onPresented: { [weak self] window in
                 guard let self else { return }
-                controller.shellAppWindowManager.showSettingsWindow(window, shouldClose: closeGuard(for: window))
+                controller.hostedWindowManager.showSettingsWindow(window, shouldClose: closeGuard(for: window))
             },
             content: {
                 SettingsView(

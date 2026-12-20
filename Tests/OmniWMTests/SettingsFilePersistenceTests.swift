@@ -21,7 +21,7 @@ final class SettingsFilePersistenceTests: XCTestCase {
         for startWatching in [false, true] {
             let fixture = try makeFixture()
             defer { fixture.remove() }
-            try SettingsLuauDocument.initialSource(.defaults()).write(to: settingsURL(in: fixture))
+            try SettingsYAMLFixture.initialSource(.defaults()).write(to: settingsURL(in: fixture))
             weak var releasedPersistence: SettingsFilePersistence?
 
             do {
@@ -59,12 +59,62 @@ final class SettingsFilePersistenceTests: XCTestCase {
     }
 
     @MainActor
+    func testReadOnlyTargetIsLoadedWithoutReplacingTheNixSymlink() throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+
+        let target = fixture.dotfilesDirectory.appendingPathComponent("generated.yaml")
+        let original = Data(#"{"gaps":{"size":11}}"#.utf8)
+        try original.write(to: target)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: target.path)
+        let link = settingsURL(in: fixture)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        let persistence = makePersistence(in: fixture)
+        var settings = persistence.load()
+        XCTAssertTrue(persistence.isManaged)
+        XCTAssertEqual(settings.gaps.size, 11)
+        settings.gaps.size = 13
+        persistence.scheduleSave(settings)
+        XCTAssertTrue(persistence.flushNow())
+        XCTAssertThrowsError(try persistence.saveImmediately(settings)) { error in
+            XCTAssertEqual(error as? SettingsFilePersistenceError, .managed(link.path))
+        }
+        try assertSymlink(at: link, destination: target.path)
+        XCTAssertEqual(try Data(contentsOf: target), original)
+    }
+
+    @MainActor
+    func testReadOnlyTargetCanBeReplacedWithAnotherGeneration() throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let link = settingsURL(in: fixture)
+        func install(size: Int) throws {
+            let target = fixture.dotfilesDirectory.appendingPathComponent("generation-\(size).yaml")
+            try Data("gaps: {size: \(size)}\n".utf8).write(to: target)
+            try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: target.path)
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        }
+        try install(size: 11)
+        let persistence = makePersistence(in: fixture)
+        XCTAssertEqual(persistence.load().gaps.size, 11)
+        var observed: SettingsFileLoadOutcome?
+        persistence.setExternalChangeHandler { observed = $0 }
+        try FileManager.default.removeItem(at: link)
+        try install(size: 13)
+        persistence.handlePossibleSettingsFileChange()
+        XCTAssertEqual(observed?.export?.gaps.size, 13)
+        XCTAssertNil(observed?.notice)
+        XCTAssertTrue(persistence.isManaged)
+    }
+
+    @MainActor
     func testSaveThroughAbsoluteSymlinkPreservesLinkTargetAndPermissions() throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }
 
-        let targetURL = fixture.dotfilesDirectory.appendingPathComponent("omniwm.luau", isDirectory: false)
-        try SettingsLuauDocument.initialSource(SettingsExport.defaults()).write(to: targetURL)
+        let targetURL = fixture.dotfilesDirectory.appendingPathComponent("omniwm.yaml", isDirectory: false)
+        try SettingsYAMLFixture.initialSource(SettingsExport.defaults()).write(to: targetURL)
         try FileManager.default.setAttributes([.posixPermissions: 0o640], ofItemAtPath: targetURL.path)
 
         let linkURL = settingsURL(in: fixture)
@@ -76,7 +126,7 @@ final class SettingsFilePersistenceTests: XCTestCase {
         try persistence.saveImmediately(export)
 
         try assertSymlink(at: linkURL, destination: targetURL.path)
-        XCTAssertEqual(try SettingsLuauDocument(Data(contentsOf: targetURL)).export.gaps.size, export.gaps.size)
+        XCTAssertEqual(try SettingsDocument(Data(contentsOf: targetURL)).export.gaps.size, export.gaps.size)
         let attributes = try FileManager.default.attributesOfItem(atPath: targetURL.path)
         XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o640)
     }
@@ -90,13 +140,13 @@ final class SettingsFilePersistenceTests: XCTestCase {
         let nestedURL = storeURL.appendingPathComponent("nested", isDirectory: true)
         try FileManager.default.createDirectory(at: nestedURL, withIntermediateDirectories: true)
 
-        let targetURL = storeURL.appendingPathComponent("omniwm.luau", isDirectory: false)
-        try SettingsLuauDocument.initialSource(SettingsExport.defaults()).write(to: targetURL)
+        let targetURL = storeURL.appendingPathComponent("omniwm.yaml", isDirectory: false)
+        try SettingsYAMLFixture.initialSource(SettingsExport.defaults()).write(to: targetURL)
 
         let directoryLinkURL = fixture.root.appendingPathComponent("dotfiles-link", isDirectory: false)
         try FileManager.default.createSymbolicLink(at: directoryLinkURL, withDestinationURL: nestedURL)
 
-        let destination = "../dotfiles-link/../omniwm.luau"
+        let destination = "../dotfiles-link/../omniwm.yaml"
         let linkURL = settingsURL(in: fixture)
         try FileManager.default.createSymbolicLink(atPath: linkURL.path, withDestinationPath: destination)
 
@@ -106,8 +156,8 @@ final class SettingsFilePersistenceTests: XCTestCase {
         try persistence.saveImmediately(export)
 
         try assertSymlink(at: linkURL, destination: destination)
-        XCTAssertEqual(try SettingsLuauDocument(Data(contentsOf: targetURL)).export.gaps.size, export.gaps.size)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent("omniwm.luau").path))
+        XCTAssertEqual(try SettingsDocument(Data(contentsOf: targetURL)).export.gaps.size, export.gaps.size)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.root.appendingPathComponent("omniwm.yaml").path))
     }
 
     @MainActor
@@ -115,7 +165,7 @@ final class SettingsFilePersistenceTests: XCTestCase {
         let fixture = try makeFixture()
         defer { fixture.remove() }
 
-        let targetURL = fixture.dotfilesDirectory.appendingPathComponent("missing.luau", isDirectory: false)
+        let targetURL = fixture.dotfilesDirectory.appendingPathComponent("missing.yaml", isDirectory: false)
         let linkURL = settingsURL(in: fixture)
         try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: targetURL)
 
@@ -134,7 +184,7 @@ final class SettingsFilePersistenceTests: XCTestCase {
 
         var appeared = SettingsExport.defaults()
         appeared.gaps.size = 37
-        let appearedData = try SettingsLuauDocument.initialSource(appeared)
+        let appearedData = try SettingsYAMLFixture.initialSource(appeared)
         try appearedData.write(to: targetURL)
         XCTAssertThrowsError(try persistence.saveImmediately(.defaults())) { error in
             guard let persistenceError = error as? SettingsFilePersistenceError,
@@ -152,6 +202,16 @@ final class SettingsFilePersistenceTests: XCTestCase {
         XCTAssertFalse(restarted.settingsWritesBlocked)
 
         try assertSymlink(at: linkURL, destination: targetURL.path)
+    }
+
+    @MainActor
+    func testSavingDefaultsBeforeFirstLoadCreatesAValidFile() throws {
+        let fixture = try makeFixture()
+        defer { fixture.remove() }
+        let persistence = makePersistence(in: fixture)
+        try persistence.saveImmediately(.defaults())
+        let file = try Data(contentsOf: persistence.fileURL)
+        XCTAssertEqual(try SettingsDocument(file).export, .defaults())
     }
 
     @MainActor
@@ -201,8 +261,8 @@ final class SettingsFilePersistenceTests: XCTestCase {
     func testInvalidSymlinkTargetRemainsUnchangedThroughARejectedSave() throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }
-        let target = fixture.dotfilesDirectory.appendingPathComponent("custom.luau")
-        let invalid = Data("return { gaps = { size = false } }".utf8)
+        let target = fixture.dotfilesDirectory.appendingPathComponent("custom.yaml")
+        let invalid = Data("{ gaps: { size: false } }".utf8)
         try invalid.write(to: target)
         let link = settingsURL(in: fixture)
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
@@ -237,7 +297,7 @@ final class SettingsFilePersistenceTests: XCTestCase {
         restored.gaps.outer.top = 41
 
         settings.gaps.size = 20
-        try SettingsLuauDocument.initialSource(restored).write(to: persistence.fileURL, options: .atomic)
+        try SettingsYAMLFixture.initialSource(restored).write(to: persistence.fileURL, options: .atomic)
         persistence.handlePossibleSettingsFileChange()
 
         XCTAssertEqual(settings.gaps.outerGapTop, 41)
@@ -245,7 +305,7 @@ final class SettingsFilePersistenceTests: XCTestCase {
 
         settings.flushNow()
 
-        XCTAssertEqual(try SettingsLuauDocument(Data(contentsOf: persistence.fileURL)).export, restored)
+        XCTAssertEqual(try SettingsDocument(Data(contentsOf: persistence.fileURL)).export, restored)
         XCTAssertEqual(settings.toExport(), restored)
     }
 
@@ -271,7 +331,7 @@ final class SettingsFilePersistenceTests: XCTestCase {
         let fixture = try makeFixture()
         defer { fixture.remove() }
 
-        let invalidData = Data("return { focus = { raiseOnMouseFocus = 'sometimes' } }".utf8)
+        let invalidData = Data("{ focus: { raiseOnMouseFocus: 'sometimes' } }".utf8)
         try invalidData.write(to: settingsURL(in: fixture))
 
         let outcome = makePersistence(in: fixture).loadOutcome()
@@ -299,7 +359,7 @@ final class SettingsFilePersistenceTests: XCTestCase {
             fixture.remove()
         }
 
-        let originalData = try SettingsLuauDocument.initialSource(.defaults())
+        let originalData = try SettingsYAMLFixture.initialSource(.defaults())
         try originalData.write(to: settingsURL(in: fixture))
         let persistence = makePersistence(in: fixture)
         var desired = persistence.load()

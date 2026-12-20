@@ -43,7 +43,6 @@ extension WorkspaceManager {
     private func removeTrackedWindow(
         _ entry: WindowState, restoreCatalog: borrowing PersistedRestoreCatalogStore
     ) -> WindowState {
-        let workspaceName = scriptWindowCloseObserver == nil ? nil : workspaceCatalog.name(for: entry.workspaceId)
         let previousFocus = focusSessionSnapshot
         let removesNativeFullscreenFocusOwner = activeNativeFullscreenFocusOwnerToken == entry.token
         let departedEntry = settings.workspaces.restoreReopenedAppWindowsUntracked
@@ -68,12 +67,6 @@ extension WorkspaceManager {
             notifySessionStateChanged()
         }
         drainPendingRuntimeMonitorOverrideClears()
-        if scriptWindowCloseObserver != nil {
-            publishClosedWindow(
-                ConfigScriptWindowIdentity(entry),
-                name: workspaceName ?? workspaceCatalog.name(for: entry.workspaceId)
-            )
-        }
         onWindowRemoved?(entry)
         return entry
     }

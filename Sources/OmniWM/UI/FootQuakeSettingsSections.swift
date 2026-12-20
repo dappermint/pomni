@@ -43,7 +43,6 @@ struct FootQuakeSettingsSections: View {
                 )
 
                 SettingsSliderRow(
-                    field: .init(.quakeTerminalFootDim),
                     label: "Dim Screen",
                     value: Bindable(quake).foot.dim,
                     range: 0 ... 1,

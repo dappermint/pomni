@@ -359,7 +359,7 @@ final class UpdateCoordinatorTests: XCTestCase {
         for canary in [false, true] {
             let window = WindowStub()
             let (coordinator, _) = makeCoordinator(window: window, canary: canary)
-            await coordinator.startAutomaticChecks { _ in }?.value
+            await coordinator.startAutomaticChecks()?.value
             var configuration = try XCTUnwrap(window.configuration)
             configuration.installUpdate = {}
             let row = NSHostingView(rootView: UpdatePopupActions(configuration: configuration).fixedSize())
@@ -372,7 +372,7 @@ final class UpdateCoordinatorTests: XCTestCase {
             let window = WindowStub()
             let (coordinator, runtime) = makeCoordinator(window: window, canary: false)
             runtime.updaterSkippedReleaseTag = "0.7.5"
-            await coordinator.startAutomaticChecks { _ in }?.value
+            await coordinator.startAutomaticChecks()?.value
             let configuration = try XCTUnwrap(window.configuration)
 
             switch action {
@@ -421,18 +421,6 @@ final class UpdateCoordinatorTests: XCTestCase {
         XCTAssertNil(window.configuration)
     }
 
-    func testAutomaticChecksRunTheOtherCheckOnceWithTheirStateStore() async {
-        let (coordinator, runtime) = makeCoordinator(window: WindowStub(), canary: false, noRelease: true)
-        let checks = Mutex<[ObjectIdentifier]>([])
-
-        await coordinator.startAutomaticChecks { state in
-            checks.withLock { $0.append(ObjectIdentifier(state)) }
-        }?.value
-
-        XCTAssertEqual(checks.withLock { $0 }, [ObjectIdentifier(runtime)])
-        XCTAssertNil(coordinator.startAutomaticChecks { _ in XCTFail("A second start runs nothing") })
-    }
-
     private func makeCoordinator(
         window: WindowStub, canary: Bool, noRelease: Bool = false,
         currentVersion: (() -> String?)? = nil, copiedCommand: @escaping (String) -> Void = { _ in },
@@ -445,6 +433,7 @@ final class UpdateCoordinatorTests: XCTestCase {
             persistence: SettingsFilePersistence(directory: directory, startWatching: false, deferSaves: false),
             runtimeState: runtime, autosaveEnabled: false
         )
+        settings.updateChecksEnabled = true
         var release = makeRelease(canary ? nextCanaryTag : "v0.8.0", published: 200)
         release.archive = archive
         let service = ReleaseStub(noRelease ? nil : release, expectedCanary: canary)

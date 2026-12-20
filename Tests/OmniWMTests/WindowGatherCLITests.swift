@@ -65,8 +65,7 @@ final class WindowGatherCLITests: XCTestCase {
             windowActions: [],
             windowMarkActions: [],
             windowGatherActions: IPCAutomationManifest.windowGatherActionDescriptors,
-            dwindleActions: [],
-            shellActions: []
+            dwindleActions: []
         )
         let commandsText = try render(.success(id: "commands", kind: .query, result: IPCResult(commands: commands)))
         XCTAssertTrue(commandsText.contains(path), commandsText)
@@ -85,7 +84,6 @@ final class WindowGatherCLITests: XCTestCase {
             windowMarkActions: [],
             windowGatherActions: IPCAutomationManifest.windowGatherActionDescriptors,
             dwindleActions: [],
-            shellActions: [],
             subscriptions: []
         )
         let capabilitiesText = try render(

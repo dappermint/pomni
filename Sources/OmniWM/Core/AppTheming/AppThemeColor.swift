@@ -25,7 +25,7 @@ struct AppThemeColor: Hashable, Sendable {
         self.alpha = min(max(alpha, 0), 1)
     }
 
-    init(_ color: ShellRGBA) {
+    init(_ color: ThemeRGBA) {
         func channel(_ value: Double) -> UInt8 {
             UInt8((min(max(value, 0), 1) * 255).rounded())
         }
@@ -57,11 +57,11 @@ struct AppThemeColor: Hashable, Sendable {
             let position = (offset + hue / 30).truncatingRemainder(dividingBy: 12)
             return lightness - amount * max(-1, min(position - 3, 9 - position, 1))
         }
-        self.init(ShellRGBA(red: channel(0), green: channel(8), blue: channel(4), alpha: alpha))
+        self.init(ThemeRGBA(red: channel(0), green: channel(8), blue: channel(4), alpha: alpha))
     }
 
-    var rgba: ShellRGBA {
-        ShellRGBA(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255, alpha: alpha)
+    var rgba: ThemeRGBA {
+        ThemeRGBA(red: Double(red) / 255, green: Double(green) / 255, blue: Double(blue) / 255, alpha: alpha)
     }
 
     var opaque: AppThemeColor {

@@ -51,7 +51,6 @@ struct RulePassThroughSection: View {
                         .disabled(!draft.canAddPassThroughShortcut)
                 }
             }
-            .settingsField(.appRules, row: row, leaf: "passThrough")
 
             if captureRejected {
                 Text("This key combination cannot be used as a shortcut.")

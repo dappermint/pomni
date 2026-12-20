@@ -62,9 +62,4 @@ extension SettingsStore {
     func savePersistedWindowRestoreCatalog(_ catalog: PersistedWindowRestoreCatalog) {
         runtimeState.windowRestoreCatalog = catalog.entries.isEmpty ? nil : catalog
     }
-
-    var appVolumes: [String: AppVolumeSetting] {
-        get { runtimeState.appVolumes }
-        set { runtimeState.appVolumes = newValue }
-    }
 }

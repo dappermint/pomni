@@ -222,8 +222,6 @@ enum CLIRenderer {
             return formattedWindowMarks(payload, format: format)
         case let .windowGather(payload):
             return formattedWindowGather(payload, format: format)
-        case let .shellWidgets(payload):
-            return formattedShellWidgets(payload, format: format)
         case let .dwindleTree(payload):
             return formattedDwindleTree(payload, format: format)
         case let .inactiveDimming(payload):
@@ -319,12 +317,10 @@ extension CLIRenderer {
         let windowMarkRows = payload.windowMarkActions.map { [$0.path, $0.summary, "window-mark"] }
         let windowGatherRows = payload.windowGatherActions.map { [$0.path, $0.summary, "window-gather"] }
         let dwindleRows = payload.dwindleActions.map { [$0.path, $0.summary, "dwindle"] }
-        let shellRows = payload.shellActions.map { [$0.path, $0.summary, "shell"] }
 
         return CLITableRenderer.formatRows(
             headers: ["PATH", "SUMMARY", "SURFACE"],
-            rows: commandRows + workspaceRows + windowRows + windowMarkRows + windowGatherRows + dwindleRows +
-                shellRows,
+            rows: commandRows + workspaceRows + windowRows + windowMarkRows + windowGatherRows + dwindleRows,
             format: format
         )
     }
@@ -357,7 +353,6 @@ extension CLIRenderer {
             ["window-mark-actions", String(payload.windowMarkActions.count)],
             ["window-gather-actions", String(payload.windowGatherActions.count)],
             ["dwindle-actions", String(payload.dwindleActions.count)],
-            ["shell-actions", String(payload.shellActions.count)],
             ["subscriptions", String(payload.subscriptions.count)]
         ]
 
@@ -397,27 +392,6 @@ extension CLIRenderer {
         let destination = payload.workspace.map { " on \($0.displayName)" } ?? ""
         let reason = payload.reason.map { ": \($0.rawValue)" } ?? ""
         return "\(payload.outcome.rawValue)\(destination)\(reason)\n\(table)"
-    }
-
-    private static func formattedShellWidgets(
-        _ payload: IPCShellWidgetsQueryResult,
-        format: CLIOutputFormat
-    ) -> String {
-        let table = CLITableRenderer.formatRows(
-            headers: ["WIDGET", "STATE", "PLACEMENTS", "SOURCE", "ERROR"],
-            rows: payload.widgets.map { widget in
-                [
-                    widget.name,
-                    widget.state,
-                    dashIfEmpty(widget.placements.joined(separator: ", ")),
-                    widget.source,
-                    dashIfEmpty(widget.error ?? "")
-                ]
-            },
-            format: format
-        )
-        guard format == .table || format == .text, !payload.problems.isEmpty else { return table }
-        return ([table, "", "Problems:"] + payload.problems.map { "  \($0)" }).joined(separator: "\n")
     }
 
     private static func formattedDwindleTree(

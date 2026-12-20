@@ -1,23 +1,21 @@
 ---
 title: Settings Reference
-description: Complete reference for every table, array, key, and default in OmniWM's settings.luau.
+description: YAML settings, allowed values and defaults for OmniWM.
 sidebar:
   order: 3
 ---
 
-This reference follows current `main`; features newer than the latest release are marked **Unreleased**.
-
-The tables below list the keys in `settings.luau` and their defaults. The [editor definitions](https://github.com/OmniNull/OmniWM/blob/main/Sources/OmniWM/Resources/omniwm-config.d.luau) describe the accepted shapes. Defaults come from [SettingsExport](https://github.com/OmniNull/OmniWM/blob/main/Sources/OmniWM/Core/Config/SettingsExport.swift) and the [built-in defaults](https://github.com/OmniNull/OmniWM/blob/main/Sources/OmniWM/Core/Config/BuiltInSettingsDefaults.swift).
+Use [Configuration](/config/configuration/) for the file location and Nix examples. A dotted key in the reference indicates nesting inside a YAML mapping.
 
 ## File schema
 
-Return one table of settings. Each example below shows the fields for one task. To combine examples, add their fields to the same table. Omitted settings use their defaults. A list you supply, such as `workspaces`, is the whole saved list. For example:
+Use one top-level mapping. Combine examples by merging their fields. Omitted keys keep their defaults. A list you supply replaces the corresponding default list.
 
-```lua
-return {
-    general = { animationsEnabled = true },
-    gaps = { size = 8 },
-}
+```yaml
+general:
+  animationsEnabled: true
+gaps:
+  size: 8
 ```
 
 - Rows in an explicit list must supply their required fields. A supplied `hotkeys` list can assign each action once. See [hotkeys](#hotkeys) for the behavior of omitted bindings.
@@ -36,7 +34,7 @@ Global switches: hotkeys, Hyper key, default layout, sleep, updates, IPC, animat
 | `hyperKeyModifiers` | string | `"Control+Option+Shift+Command"` | Modifier set Hyper expands to: `+`-joined names, at least two of Control/Option/Shift/Command. |
 | `defaultLayoutType` | string | `"niri"` | Layout used by workspaces whose own `layoutType` is `default`: `niri` or `dwindle`. |
 | `preventSleepEnabled` | boolean | `false` | Prevents idle display sleep while your user session is active. |
-| `updateChecksEnabled` | boolean | `true` | Automatic update checks. |
+| `updateChecksEnabled` | boolean | `false` | Check automatically for releases of upstream OmniWM. |
 | `tileSettingsWindow` *(optional)* | boolean | `false` | **Unreleased** (available when building from `main`). Tile the Settings window on the active workspace the next time it opens. Settings > General > Settings Window. |
 | `ipcEnabled` | boolean | `false` | Enables the IPC server used by `omniwmctl`. |
 | `animationsEnabled` | boolean | `true` | Animates window layout changes and other OmniWM-authored motion. macOS Reduce Motion turns them off regardless of this key. |
@@ -72,7 +70,7 @@ Pointer-driven focus and monitor-edge focus/move behavior.
 
 ## mouseWarp
 
-Cursor warping across the monitor arrangement (used with `routing.mode = "custom"`).
+Cursor warping across the monitor arrangement (used with `routing: {mode: custom}`).
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -88,7 +86,7 @@ How monitors are arranged for cross-monitor focus, move, and warp.
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `mode` | string | `"macOS"` | `macOS` follows the system display arrangement; `custom` selects a saved arrangement for the connected displays. |
-| `arrangements` | array of tables | `{}` | Saved custom routing grids, written as `routing.arrangements` with nested `routing.arrangements.monitors` rows. |
+| `arrangements` | array of tables | `[]` | Saved custom routing grids, written as `routing.arrangements` with nested `routing.arrangements.monitors` rows. |
 
 Each arrangement has a required `id` UUID and a required `monitors` array. Each monitor row requires `monitorName`, `gridColumn`, and `gridRow`; `monitorDisplayUUID` and `monitorDisplayId` are optional identity fields. Grid coordinates are integers. Settings records display UUIDs automatically; matching uses UUID first and the existing display-ID/name fallback for displays without UUIDs.
 
@@ -96,34 +94,23 @@ OmniWM selects the first exact connected-set match. Otherwise, it selects the ar
 
 Editing, resetting, or finishing Monitor Setup saves exactly the connected set and retains an existing exact arrangement's ID. An edit to an inherited grid creates a separate arrangement without changing its larger source. Connecting displays or opening Settings does not create arrangements. Keep arrangement IDs stable when editing by hand so the same arrangement is recognized after a change.
 
-```lua
-return {
-    routing = {
-        mode = "custom",
-        arrangements = {
-            {
-                id = "FBE84D50-689B-4B97-A820-B8E3BFD581B7",
-                monitors = {
-                    {
-                        gridColumn = 0,
-                        gridRow = 1,
-                        monitorDisplayUUID = "8D575171-D0DD-43BB-9FEF-356E6B7C917D",
-                        monitorName = "Built-in Retina Display",
-                    },
-                    {
-                        gridColumn = 0,
-                        gridRow = 0,
-                        monitorDisplayUUID = "3EFD184C-D5D3-40EF-AF27-14C4222A467B",
-                        monitorName = "DELL U2720Q",
-                    },
-                },
-            },
-        },
-    },
-}
+```yaml
+routing:
+  mode: custom
+  arrangements:
+    - id: FBE84D50-689B-4B97-A820-B8E3BFD581B7
+      monitors:
+        - gridColumn: 0
+          gridRow: 1
+          monitorDisplayUUID: 8D575171-D0DD-43BB-9FEF-356E6B7C917D
+          monitorName: Built-in Retina Display
+        - gridColumn: 0
+          gridRow: 0
+          monitorDisplayUUID: 3EFD184C-D5D3-40EF-AF27-14C4222A467B
+          monitorName: DELL U2720Q
 ```
 
-For no saved arrangements, use `arrangements = {}` inside `routing`. The example UUIDs above are illustrative; use the identities recorded for your displays by **Settings > Displays**.
+For no saved arrangements, use `arrangements: []` inside `routing`. The example UUIDs above are illustrative; use the identities recorded for your displays by **Settings > Displays**.
 
 ## monitors
 
@@ -135,21 +122,13 @@ Optional table that ranks displays for OmniWM's monitor roles. Omit it to keep t
 
 Each row requires `name`; `displayUUID` and `displayId` are optional identity fields that Settings records automatically. A row with a `displayUUID` matches only that display. A row without one falls back to the display-ID/name pair, and then to a case-insensitive name match when it identifies exactly one connected display. A row whose display is disconnected is skipped, so a docked external display can outrank the built-in display while the built-in display becomes Main again when undocked.
 
-```lua
-return {
-    monitors = {
-        ranking = {
-            {
-                displayUUID = "3EFD184C-D5D3-40EF-AF27-14C4222A467B",
-                name = "DELL U2720Q",
-            },
-            {
-                displayUUID = "8D575171-D0DD-43BB-9FEF-356E6B7C917D",
-                name = "Built-in Retina Display",
-            },
-        },
-    },
-}
+```yaml
+monitors:
+  ranking:
+    - displayUUID: 3EFD184C-D5D3-40EF-AF27-14C4222A467B
+      name: DELL U2720Q
+    - displayUUID: 8D575171-D0DD-43BB-9FEF-356E6B7C917D
+      name: Built-in Retina Display
 ```
 
 Workspaces whose home is Main, Secondary, or Tertiary follow this ranking, and so does the Quake terminal's `mainMonitor` mode. The `is-main` field and selector in `omniwmctl` keep reporting the macOS main display.
@@ -161,7 +140,7 @@ Gaps between tiled windows and screen edges (points).
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `size` | float | `16.0` | Stored inner gap between tiled windows. An enabled focus border may raise the runtime-effective gap without rewriting this value. |
-| `fullscreenUsesOuterGaps` | boolean | `false` | Keep outer gaps in fullscreen layouts and outside animated workspace slides. Slides always exclude reserved workspace-bar and room space. |
+| `fullscreenUsesOuterGaps` | boolean | `false` | Keep outer gaps in fullscreen layouts and outside animated workspace slides. Slides always exclude reserved workspace-bar space. |
 | `outer.left` | float | `0.0` | Outer gap at the left screen edge. |
 | `outer.right` | float | `0.0` | Outer gap at the right screen edge. |
 | `outer.top` | float | `0.0` | Outer gap measured from the physical top edge of each display. The menu bar height is subtracted first and the result is clamped at 0, so a display without a menu bar needs a smaller value than the main display for the same visual gap below the menu bar. |
@@ -175,6 +154,7 @@ Options for the scrolling (Niri) layout.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
+| `firstPairRatio` *(optional)* | number | unset | A number greater than 0 and less than 1. Fraction of the available span for the existing window when the first pair opens in separate columns. For example, `0.666666667` gives the existing window two thirds and the new one one third. |
 | `visibleContainerCount` | integer | `2` | How many containers (columns) share the viewport along the strip. When fewer containers are open, they expand proportionally to fill unused space while preserving their relative widths or heights. Manual resizing takes priority until the container count changes. This applies on both horizontal and vertical strips only while `fitToVisibleContainerCount` is `true`. |
 | `fitToVisibleContainerCount` *(optional)* | boolean | `false` | Visible Containers in Settings shows `false` as Off. On either strip orientation, `true` expands fewer containers than `visibleContainerCount` to fill the display, and an automatic default span is the display divided by that count. `false` leaves each column at its own width in a horizontal strip or height in a vertical strip, and an automatic default span is the first of `containerPrimarySpanPresets`. |
 | `infiniteLoop` | boolean | `false` | Treats the column strip as a loop instead of a bounded row. |
@@ -225,7 +205,7 @@ Border drawn around the focused window. Finder's Quick Look previews get no bord
 | `darkColor` | optional color table | absent | Border color used when macOS is in dark appearance. Falls back to `color` when absent. The glow also inherits it unless `glow.color` or `glow.darkColor` is set. |
 | `floatingColor` | optional color table | absent | Border color for the focused window when it floats. It replaces the border color, the gradient and the glow color for that window. Keyboard-mode colors still take precedence. Floating windows get the normal border when neither this nor `floatingDarkColor` applies to the current appearance. Settings > Appearance > Window Borders. |
 | `floatingDarkColor` | optional color table | absent | Floating window border color used in dark appearance. Falls back to `floatingColor` when absent. Settings > Appearance > Window Borders. |
-| `gradient` | optional table | absent | Enables a two-color linear gradient border when `enabled = true`. |
+| `gradient` | optional table | absent | Enables a two-color linear gradient border when `enabled: true`. |
 | `gradient.enabled` | boolean | `false` | Uses the gradient instead of the solid border color. |
 | `gradient.direction` | string | `"topLeftToBottomRight"` | Either `topLeftToBottomRight` or `topRightToBottomLeft`, in the border surface's local coordinates. |
 | `gradient.start` / `gradient.end` | color tables | — | Complete endpoint colors. A present gradient table must include both colors. |
@@ -285,35 +265,36 @@ The [window switcher](/features/window-switcher/). The table is optional; when a
 
 ## workspaceBar
 
-The per-monitor workspace bar. Per-monitor exceptions live in [`monitorBarOverrides`](#per-monitor-overrides). A [shell profile or theme](/omnishell/configuration/profiles-palettes/#profile-settings) can override most of these keys in its own `workspaceBar`.
+The per-monitor workspace bar. Set display exceptions in [monitorBarOverrides](#per-monitor-overrides).
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `enabled` | boolean | `true` | Shows the workspace bar. When off, all monitors' bars are off, including monitors with `enabled = true` overrides; those preferences return when the global bar is re-enabled. |
+| `enabled` | boolean | `true` | Shows the workspace bar. When off, all monitors' bars are off, including monitors with `enabled: true` overrides; those preferences return when the global bar is re-enabled. |
 | `hoverPreviewsEnabled` *(optional)* | boolean | `true` | Shows window thumbnail previews when hovering over bar icons. Turning it off releases the preview capture and cache while leaving the bar active. |
 | `notificationBadges` *(optional)* | string | `"off"` | App-wide Dock badges on existing icons: `off`, `dot`, or `text`. Global setting. |
 | `notificationBadgeRefreshIntervalSeconds` *(optional)* | float | `5.0` | Badge refresh interval, rounded to whole seconds and clamped to `1`–`60`. |
 | `showLabels` | boolean | `true` | Shows workspace names next to their numbers. |
 | `showFloatingWindows` | boolean | `false` | Includes floating windows' icons in workspace pills. |
-| `windowLevel` | string | `"popup"` | Bar window level: `normal`, `floating`, `status`, `popup`, `screensaver`. Over the menu bar (`position = "overlappingMenuBar"`), `normal` or `floating` puts the bar under the macOS menu bar, so the revealed menu bar takes clicks while it shows; `status` and higher keep the bar on top, so it takes the clicks at the top edge. Fill Left of Notch (`notchMode = "fillLeftOfNotch"`) keeps the bar above the menu bar at every window level. |
+| `windowLevel` | string | `"popup"` | Bar window level: `normal`, `floating`, `status`, `popup`, `screensaver`. Over the menu bar (`position: "overlappingMenuBar"`), `normal` or `floating` puts the bar under the macOS menu bar, so the revealed menu bar takes clicks while it shows; `status` and higher keep the bar on top, so it takes the clicks at the top edge. Fill Left of Notch (`notchMode: "fillLeftOfNotch"`) keeps the bar above the menu bar at every window level. |
 | `position` | string | `"overlappingMenuBar"` | `overlappingMenuBar`, `belowMenuBar`, `bottom`, `left`, or `right`. Bottom and side placements follow the usable display edge, avoiding a visible Dock. |
 | `notchMode` | string | `"moveBelowMenuBar"` | Notch handling: `off`, `moveBelowMenuBar`, `rightOfNotch`, `splitActiveLeft`, `splitActiveRight`, or `fillLeftOfNotch`. `rightOfNotch` centers the bar without a notch, or places it 8 points to the right of the notch; offsets still apply. `fillLeftOfNotch` fills the menu-bar area left of the notch and covers app menus; without a notch it uses the left half of the menu bar. At Overlapping Menu Bar, this mode overrides `xOffset`, `yOffset`, and `height`: the bar uses the menu-bar height. Below Menu Bar turns it off without changing the saved setting. With `reserveLayoutSpace` on, the bar visible, and `autoHide` off, it reserves any space the bar occupies in the usable frame. For a notched display or visible menu bar (not automatically hidden in System Settings), macOS already reserves the top of the screen and shrinks the usable frame accordingly, so this is only non-zero for a notch-less display with a hidden menu bar. Bottom/left/right ignore notch modes without changing the saved preference. |
 | `notchActiveZoneWidth` | float | `180.0` | Width in points of the active zone around the notch. |
-| `fillLeftOfNotchWidth` *(optional)* | `"auto"` or float | `"auto"` | Width in points of a **Fill Left of Notch** bar. `"auto"` fills up to the notch, or the left half of the menu bar without one. A number is raised to at least 40 points, then capped at that width, so the cap wins when less room is left. In a style or display override, leaving it out inherits the width, while `"auto"` overrides an inherited number. App menus wider than a narrow bar stay visible to its right. |
-| `fullWidth` *(optional)* | boolean | `false` | Spans the whole screen edge, with the shell's `leading`, `center` and `trailing` widgets at its start, middle and end (top, middle and bottom on a side bar). `notchMode`, `notchActiveZoneWidth` and the offset along the bar don't apply. With `position = "overlappingMenuBar"`, an enabled full-width bar sets macOS's **Automatically hide and show the menu bar** to Always on every display, including while automatic hiding or native fullscreen hides the bar. With `position = "belowMenuBar"`, it leaves that preference unchanged. At the bottom or on a side (`left` or `right`), it leaves the preference unchanged too. Overlapping the menu bar also places the bar at the screen top, above native menus unless `windowLevel` is `normal` or `floating`. Your previous choice returns when the last full-width bar requesting automatic hiding moves to another position, is disabled or hidden with Toggle Workspace Bar, or OmniWM quits normally. A crash can leave automatic hiding active; relaunch OmniWM and move its full-width bars to another position, disable them, or quit normally to restore the saved preference. |
+| `fillLeftOfNotchWidth` *(optional)* | `"auto"` or float | `"auto"` | Width in points of a **Fill Left of Notch** bar. `"auto"` fills up to the notch, or the left half of the menu bar without one. A number is raised to at least 40 points, then capped at that width, so the cap wins when less room is left. In a display override, leaving it out inherits the width, while `"auto"` overrides an inherited number. App menus wider than a narrow bar stay visible to its right. |
+| `fullWidth` *(optional)* | boolean | `false` | Span the whole screen edge. |
 | `fullWidthIgnoresDock` *(optional)* | boolean | `false` | When a full-width bar sits below the menu bar (set there, or moved there by `fullWidthNotchMode`) or at the bottom, it spans the whole display width instead of stopping at a visible side Dock. The bar keeps its height, position and window level, so an auto-hidden macOS menu bar still slides over a bar below it. Other positions ignore it. |
-| `fullWidthNotchMode` *(optional)* | string | `"rightOfNotch"` | Where a full-width bar's `center` widgets go on a display with a notch: `off` (centered under the notch), `moveBelowMenuBar` (the whole bar moves below the menu bar), `rightOfNotch`, `leftOfNotch`, or `splitAroundNotch` (the first half left of the notch, the rest right of it). Bottom/left/right ignore it. |
-| `systemStatsButton` | boolean | `false` | Adds a system stats button to the bar. The button needs the shell's `system-stats` widget in one of the bar's groups. |
+| `fullWidthNotchMode` *(optional)* | string | `"rightOfNotch"` | Where a full-width bar's `center` items go on a display with a notch: `off` (centered under the notch), `moveBelowMenuBar` (the whole bar moves below the menu bar), `rightOfNotch`, `leftOfNotch`, or `splitAroundNotch` (the first half left of the notch, the rest right of it). Bottom/left/right ignore it. |
+| `layout` *(optional)* | mapping | default layout | Order the native controls in `leading`, `center` and `trailing`. Each accepts an array of names. Include each item at most once. See [Arrange the controls](/features/workspace-bar/#arrange-the-controls). |
+| `systemStatsButton` | boolean | `false` | Show the native System Stats button in the default layout. |
 | `deduplicateAppIcons` | boolean | `false` | Collapses repeated icons of the same app within a pill. |
 | `hideEmptyWorkspaces` | boolean | `false` | Hides inactive empty workspaces in the bar and Overview; next/previous navigation skips them. |
-| `excludedBundleIDs` | string array | `{}` | Bundle IDs whose windows never contribute icons to the bar. |
+| `excludedBundleIDs` | string array | `[]` | Bundle IDs whose windows never contribute icons to the bar. |
 | `iconOverrides` | table | `{}` | Bundle ID → custom icon source (see below). |
 | `reserveLayoutSpace` | boolean | `false` | Reserves space at the selected edge for tiled and layout-fullscreen windows. Overlapping placement reserves only how far the bar's screen-constrained bottom edge extends below the top of the usable frame, including `yOffset` (zero when it fits within the menu-bar area). Other positions reserve the configured bar thickness regardless of offsets. |
 | `autoHide` *(optional)* | boolean | `false` | Reveal when the pointer touches the bar's edge span. Hide after the pointer moves inward past the bar and interactions end; moving along the edge keeps it visible. Never reserves layout space. Supports per-display overrides and combines with modifier-hold reveal. |
 | `edgeReveal` *(optional)* | boolean | `true` | Reveal an auto-hidden bar when the pointer reaches its edge. Set to `false` with `revealModifier` to show it only while the modifier is held. Applies to every display that auto-hides. |
 | `autoHideRevealDelayMilliseconds` *(optional)* | float | `0.0` | How long the pointer must stay at the bar's edge before an auto-hidden bar appears, clamped to `0`–`1000`. Leaving the edge sooner cancels the reveal. Global setting. |
 | `autoHideHideDelayMilliseconds` *(optional)* | float | `0.0` | How long an auto-hidden bar stays after the pointer moves inward past it and interactions end, clamped to `0`–`1000`. Returning to the bar sooner cancels the hide. Global setting. |
-| `revealModifier` | string | `"off"` | Reveal the bar by holding a modifier. This reveals only bars whose resolved `autoHide` is `true`; bars with `autoHide = false` stay visible and honor `reserveLayoutSpace`. Set `edgeReveal = false` for modifier-only reveal. Auto-hidden bars never reserve layout space. Values: `off`, `option`, `control`, `command`, `shift`, `controlOption`, `optionCommand`, `optionShift`, `controlCommand`, `controlShift`, `commandShift`, `controlOptionCommand`, `controlOptionShift`, `optionCommandShift`, `controlCommandShift`, `controlOptionCommandShift`. |
+| `revealModifier` | string | `"off"` | Reveal the bar by holding a modifier. This reveals only bars whose resolved `autoHide` is `true`; bars with `autoHide: false` stay visible and honor `reserveLayoutSpace`. Set `edgeReveal: false` for modifier-only reveal. Auto-hidden bars never reserve layout space. Values: `off`, `option`, `control`, `command`, `shift`, `controlOption`, `optionCommand`, `optionShift`, `controlCommand`, `controlShift`, `commandShift`, `controlOptionCommand`, `controlOptionShift`, `optionCommandShift`, `controlCommandShift`, `controlOptionCommandShift`. |
 | `revealHoldMilliseconds` | float | `200.0` | How long the modifier must be held before the bar reveals. |
 | `hideInNativeFullscreen` | boolean | `false` | Hides the bar while a native-fullscreen space is active. Effective `fillLeftOfNotch` at a top position always hides there, regardless of this setting. |
 | `height` | float | `24.0` | Bar thickness in points: height for horizontal bars, width for left/right bars. Side bars scroll when content exceeds the usable display height. |
@@ -330,26 +311,12 @@ The per-monitor workspace bar. Per-monitor exceptions live in [`monitorBarOverri
 
 `iconOverrides` maps a bundle ID to either an image file path — absolute, `~/`-relative, or relative to the `omniwm` config directory — or `bundle-resource:NAME` for an image resource inside that app's own bundle:
 
-```lua
-return {
-    workspaceBar = {
-        iconOverrides = {
-            ["com.apple.Safari"] = "~/Pictures/safari-alt.png",
-            ["com.mitchellh.ghostty"] = "bundle-resource:AppIcon",
-        },
-    },
-}
+```yaml
+workspaceBar:
+  iconOverrides:
+    com.apple.Safari: ~/Pictures/safari-alt.png
+    com.mitchellh.ghostty: bundle-resource:AppIcon
 ```
-
-## island
-
-The Dynamic Island master switch. The table is optional; when absent, the island is disabled.
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `enabled` | boolean | `false` | Shows the active shell profile's Dynamic Island independently of the Workspace Bar. Selecting a profile does not turn it on. |
-
-The island's root, placement and component configuration belong to the selected profile in `shell.luau`. See [Islands and components](/omnishell/configuration/islands-components/#enable-and-place-an-island).
 
 ## gestures
 
@@ -382,7 +349,7 @@ The seven optional `overviewGesture…` and `window…` keys below configure Ove
 | `windowGestureSensitivity` *(optional)* | float | `1.0` | Resize speed, clamped to `0.1…5.0`. Non-finite values use `1.0`. |
 | `dwindleGroupDragAcrossDisplays` *(optional)* | string | `"group"` | What a title-bar drag of a Dwindle tab group moves onto another display: `group` moves the whole group, which becomes one tabbed column in Niri; `window` moves only the dragged window. The same choice decides whether a swap onto a Dwindle group exchanges the whole group or only the window under the pointer. |
 
-Window move and resize gestures use all directions, so their finger counts must differ from every other enabled gesture. Configuration loading rejects overlaps with each other, column scrolling, workspace switching, or Overview. In Settings, **Set Up…** previews the conflicting assignments and lets you choose which gestures to turn off before applying the change. When editing `settings.luau`, disable or reassign conflicting gestures in the same edit. Moving stays on the starting monitor; resizing can continue beyond its bounds. Lift all fingers to finish, and turn off matching macOS gestures under System Settings → Trackpad → More Gestures. These gestures are inactive while Overview is open and do not use `invertDirection`.
+Window move and resize gestures use all directions, so their finger counts must differ from every other enabled gesture. Configuration loading rejects overlaps with each other, column scrolling, workspace switching, or Overview. In Settings, **Set Up…** previews the conflicting assignments and lets you choose which gestures to turn off before applying the change. When editing `settings.yaml`, disable or reassign conflicting gestures in the same edit. Moving stays on the starting monitor; resizing can continue beyond its bounds. Lift all fingers to finish, and turn off matching macOS gestures under System Settings → Trackpad → More Gestures. These gestures are inactive while Overview is open and do not use `invertDirection`.
 
 Overview follows your fingers like Mission Control. Swipe up with the configured finger count and the thumbnails fly out as you move; release past the halfway point, or flick upward, to finish opening, and release earlier to cancel without disturbing the app you were in. Swipe down while Overview is open to close it the same way. Closing matches Escape: it activates the highlighted window, or restores the previously active app when there is no selection. Touching the trackpad while Overview is animating catches it in place. With `animationsEnabled` off or macOS Reduce Motion on, the swipe triggers immediately after a short travel instead of tracking. Direction is independent of `invertDirection`. Lift all fingers between gestures. Configuration validation rejects enabled gestures that share the same fingers and upward movement; the Settings **Set Up…** flow helps resolve those conflicts. Horizontal swipes may share fingers with Overview. Validation accounts for connected monitors' column orientations and workspace swipes running perpendicular to column scrolling when their finger counts match. Without column scrolling, workspace swipes use their configured axis. If a display change creates an overlap, ambiguous upward swipes are ignored until the assignments are corrected. Disable the matching macOS Mission Control gesture to avoid interception.
 
@@ -394,12 +361,12 @@ Extra readouts beside the menu bar icon.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `enabled` | boolean | `true` | Shows OmniWM's item in the macOS menu bar. When off, the item and its state icons are gone; the OmniWM button on OmniShell bars keeps the same menu, and Settings opens from the command palette, with a shortcut you assign or `omniwmctl command open-settings`, or by opening OmniWM again. |
+| `enabled` | boolean | `true` | Show OmniWM's item in the macOS menu bar. The Settings window is also available from the command palette and `omniwmctl command open-settings`. |
 | `showWorkspaceName` | boolean | `false` | Shows the active workspace as text beside the menu bar icon with the standard style. |
 | `pillStyle` | boolean | `false` | Shows the active workspace as an accent-colored pill. |
 | `showAllMonitors` | boolean | `false` | With workspace pills enabled, shows the active workspace on every display and highlights the focused display. |
 | `showStateBadges` | boolean | `true` | Adds badges for fullscreen, off-screen Niri columns, tabbed columns, Dwindle, and visible floating windows. Applies to workspace pills. |
-| `showLayout` | boolean | `false` | Shows the active workspace’s resolved Niri or Dwindle layout, independently of `showWorkspaceName`. The OmniWM button on OmniShell bars shows the same layout glyph beside its logo, using the layout of the workspace active on that bar’s display. |
+| `showLayout` | boolean | `false` | Show the active workspace’s Niri or Dwindle layout independently of `showWorkspaceName`. |
 | `showAppNames` | boolean | `false` | Also shows the focused app's name. |
 | `useWorkspaceId` | boolean | `false` | Shows the workspace number instead of its name. |
 | `showIcon` | boolean | `true` | Shows the OmniWM icon beside the workspace or layout. When off, state icons still appear for diagnostics, Secure Input, and keyboard modes. Has no effect when the menu bar item shows neither a workspace nor a layout. |
@@ -416,9 +383,9 @@ Contents of the OmniWM status menu panel (the dropdown on OmniWM's menu bar item
 | --- | --- | --- | --- |
 | `showControls` | boolean | `true` | Master switch for the CONTROLS grid and its help card. |
 | `showControlHelp` | boolean | `true` | Shows the description card under the controls grid. Has no effect while `showControls` is off. |
-| `showMenuItems` | boolean | `true` | Master switch for OmniWM's own rows: Show Hidden Icons, Settings, App Rules, Open Shell Folder, Community, Check for Updates…, Advanced, Diagnostics, Help & Links, Omni Sponsors. Quit OmniWM always stays. |
-| `hiddenControls` | string array | `{}` | Control tiles to hide individually: `bordersEnabled`, `workspaceBarEnabled`, `preventSleepEnabled`, `focusFollowsMouse`, `focusCrossesMonitorAtEdge`, `moveMouseToFocusedWindow`, `focusFollowsWindowToMonitor`, `moveCrossesMonitorAtEdge`, `mouseWarpEnabled`, `hiddenBarEnabled`, `inactiveDimmingEnabled`. |
-| `hiddenMenuItems` | string array | `{}` | OmniWM rows to hide individually: `hiddenIcons`, `settings`, `appRules`, `openShellFolder`, `community`, `checkForUpdates`, `advanced`, `diagnostics`, `helpLinks`, `sponsors`. |
+| `showMenuItems` | boolean | `true` | Master switch for OmniWM's own rows: Show Hidden Icons, Settings, App Rules, Check for Updates…, Advanced, Diagnostics, Help & Links, Omni Sponsors. Quit OmniWM always stays. |
+| `hiddenControls` | string array | `[]` | Control tiles to hide individually: `bordersEnabled`, `workspaceBarEnabled`, `preventSleepEnabled`, `focusFollowsMouse`, `focusCrossesMonitorAtEdge`, `moveMouseToFocusedWindow`, `focusFollowsWindowToMonitor`, `moveCrossesMonitorAtEdge`, `mouseWarpEnabled`, `hiddenBarEnabled`, `inactiveDimmingEnabled`. |
+| `hiddenMenuItems` | string array | `[]` | OmniWM rows to hide individually: `hiddenIcons`, `settings`, `appRules`, `checkForUpdates`, `advanced`, `diagnostics`, `helpLinks`, `sponsors`. |
 
 The master switches and the per-item arrays are independent: turning a master off hides the group without changing the individual choices, so turning it back on restores exactly the previous selection. Unknown ids are ignored.
 
@@ -429,11 +396,9 @@ Menu-bar icon concealment (requires macOS 27+ and Full Disk Access).
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enabled` | boolean | `true` | Enables the Hidden Bar feature while the workspace bar is on. |
-| `hiddenBundleIDs` | string array | `{}` | Bundle IDs of menu-bar apps whose icons are concealed. |
-| `nativeMenuBundleIDs` | string array | `{}` | Bundle IDs of hidden apps whose left click opens the app's own menu instead of OmniWM's menu. Settings > Menu Bar > Hidden Bar. |
+| `hiddenBundleIDs` | string array | `[]` | Bundle IDs of menu-bar apps whose icons are concealed. |
+| `nativeMenuBundleIDs` | string array | `[]` | Bundle IDs of hidden apps whose left click opens the app's own menu instead of OmniWM's menu. Settings > Menu Bar > Hidden Bar. |
 | `rehideIntervalSeconds` | float | `5.0` | Seconds before revealed icons re-hide automatically. |
-
-A [shell profile](/omnishell/configuration/profiles-palettes/#profile-settings) can override `enabled` and `rehideIntervalSeconds` in its own `hiddenBar`.
 
 ## clipboard
 
@@ -445,7 +410,7 @@ Clipboard history limits. History content itself is stored in the state director
 | `maxItems` | integer | `200` | Maximum number of unpinned history entries. |
 | `maxItemBytes` | integer | `8388608` | Maximum size of a single entry (8 MiB). |
 | `maxTotalBytes` | integer | `67108864` | Maximum total history size, including pins (64 MiB). |
-| `ignoredTypes` *(optional)* | string array | `{}` | Exact pasteboard type identifiers that exclude a copy from history. |
+| `ignoredTypes` *(optional)* | string array | `[]` | Exact pasteboard type identifiers that exclude a copy from history. |
 
 ## launcher
 
@@ -453,12 +418,12 @@ The table and all of its keys are optional; omitted keys take the defaults below
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `appFolders` | string array | `{}` | Extra app folders, scanned alongside standard app folders and active Nix profiles. |
-| `cliFolders` | string array | `{}` | Extra executable folders, searched after the selected shell's PATH and standard Homebrew/Nix bin folders. |
+| `appFolders` | string array | `[]` | Extra app folders, scanned alongside standard app folders and active Nix profiles. |
+| `cliFolders` | string array | `[]` | Extra executable folders, searched after the selected shell's PATH and standard Homebrew/Nix bin folders. |
 | `shell` | string | `"system"` | `system`, `nushell`, `fish`, `zsh`, or `bash`. |
 | `shellExecutable` | string | `""` | Optional explicit executable path for the selected shell. |
 | `terminal` | string | `"terminal"` | Default terminal: `builtIn`, `terminal`, `ghostty`, `iterm`, or `kitty`. |
-| `entries` | table array | `{}` | Named applications, commands, scripts, and saved CLI launches. |
+| `entries` | table array | `[]` | Named applications, commands, scripts, and saved CLI launches. |
 
 Commands and scripts can override the default shell and terminal, including Background execution. Use Refresh Launcher after changing shell startup configuration.
 
@@ -472,8 +437,8 @@ Each `launcher.entries` table describes one saved entry. All fields are optional
 | `name` | string | `""` | Display name. |
 | `kind` | string | `"command"` | `application`, `command`, `script`, or `executable`. |
 | `path` | string | `""` | App bundle, script or executable path for the corresponding kind; use an absolute path or `~/…`. |
-| `command` | string | `""` | Command text, interpreted using the selected shell's syntax for `kind = "command"`. |
-| `arguments` | string array | `{}` | Arguments for scripts and executables, each passed separately. For commands, put arguments in `command` using the shell's syntax. |
+| `command` | string | `""` | Command text, interpreted using the selected shell's syntax for `kind: "command"`. |
+| `arguments` | string array | `[]` | Arguments for scripts and executables, each passed separately. For commands, put arguments in `command` using the shell's syntax. |
 | `keywords` | string | `""` | Additional searchable text. |
 | `workingDirectory` | string | `""` | Working folder for commands, scripts and executables. Empty uses your home folder; `~` expands. |
 | `shell` | string | `"defaultShell"` | Inherit the configured shell, or choose `system`, `nushell`, `fish`, `zsh`, or `bash`. |
@@ -483,32 +448,26 @@ Each `launcher.entries` table describes one saved entry. All fields are optional
 
 Merge this fragment into your existing settings and replace the example paths. If `launcher` already has an `entries` value, replace it with the array-of-table entries rather than declaring both forms:
 
-```lua
-return {
-    launcher = {
-        shell = "zsh",
-        terminal = "terminal",
-        entries = {
-            {
-                id = "9B839481-B222-4A1F-B74E-B86C63A2FD19",
-                name = "Project status",
-                kind = "command",
-                command = "git status --short",
-                workingDirectory = "~/Projects/example",
-                keywords = "git status",
-            },
-            {
-                id = "DB1789D1-7C71-461E-A65B-719E789D4C2E",
-                name = "Weekly report",
-                kind = "script",
-                path = "~/Scripts/report.py",
-                interpreter = "/usr/bin/python3",
-                arguments = { "--title", "Weekly report" },
-                terminal = "background",
-            },
-        },
-    },
-}
+```yaml
+launcher:
+  shell: zsh
+  terminal: terminal
+  entries:
+    - id: 9B839481-B222-4A1F-B74E-B86C63A2FD19
+      name: Project status
+      kind: command
+      command: git status --short
+      workingDirectory: ~/Projects/example
+      keywords: git status
+    - id: DB1789D1-7C71-461E-A65B-719E789D4C2E
+      name: Weekly report
+      kind: script
+      path: ~/Scripts/report.py
+      interpreter: /usr/bin/python3
+      arguments:
+        - --title
+        - Weekly report
+      terminal: background
 ```
 
 ## commandPalette
@@ -519,8 +478,8 @@ Settings for the [command palette](/features/command-palette/#unified-search). T
 | --- | --- | --- | --- |
 | `unifiedSearch` | boolean | `false` | Open Command Palette shows unified search instead of the last-used mode. Each mode's own Command Palette shortcut still opens just that mode. |
 | `openExpanded` | boolean | `false` | The palette opens with its results showing in every mode and in unified search, instead of only the search field. Unified search without Windows among its searched modes still opens collapsed until you type. Launcher and Files already open with their results showing. Settings > Command Palette > Show Results on Open. |
-| `disabledModes` | string array | `{}` | Modes hidden from the picker, mode menu, Tab cycle and unified search. Their shortcuts and CLI commands do nothing. Enabling a mode again restores its unified-search preference. |
-| `searchedModes` | string array | `{ "windows", "applications", "commands", "files" }` | Palette modes unified search covers, in the order their groups appear: `windows`, `menu`, `clipboard`, `commands`, `applications` (Launcher), `files`. Unknown and repeated names are ignored. |
+| `disabledModes` | string array | `[]` | Modes hidden from the picker, mode menu, Tab cycle and unified search. Their shortcuts and CLI commands do nothing. Enabling a mode again restores its unified-search preference. |
+| `searchedModes` | string array | `[windows, applications, commands, files]` | Palette modes unified search covers, in the order their groups appear: `windows`, `menu`, `clipboard`, `commands`, `applications` (Launcher), `files`. Unknown and repeated names are ignored. |
 
 What unified search learns from your picks is stored in the state directory, not in the config file.
 
@@ -555,7 +514,7 @@ Opacity changes apply live to the running Kitty panel. If Kitty created the pane
 
 ### quakeTerminal.kitty.placement
 
-Optional. When present, OmniWM positions and sizes the Kitty panel below the OmniShell bar; all three keys are required. The defaults below are the initial values when **Override Kitty Placement** is enabled in Settings. Placement changes apply the next time the panel is shown.
+Optional. When present, OmniWM positions and sizes the Kitty panel below the workspace bar; all three keys are required. The defaults below are the initial values when **Override Kitty Placement** is enabled in Settings. Placement changes apply the next time the panel is shown.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -565,7 +524,7 @@ Optional. When present, OmniWM positions and sizes the Kitty panel below the Omn
 
 ### quakeTerminal.foot
 
-Optional overrides for OmniWM's foot Quake panel, sent each time OmniWM shows or hides it; changes apply the next time it is shown. Omitted optional keys use `foot.ini` as loaded when OmniWM started its dedicated foot server. OmniWM always sends `dim`, the `animationDuration` above (`0` while global animations are disabled), and the panel's area: the visible screen area of the monitor under the pointer, below the OmniShell top bar. Ghostty's and Kitty's values above are not used for foot.
+Optional overrides for OmniWM's foot Quake panel, sent each time OmniWM shows or hides it; changes apply the next time it is shown. Omitted optional keys use `foot.ini` as loaded when OmniWM started its dedicated foot server. OmniWM always sends `dim`, the `animationDuration` above (`0` while global animations are disabled), and the panel's area: the visible screen area of the monitor under the pointer, below the top workspace bar. Ghostty's and Kitty's values above are not used for foot.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
@@ -616,15 +575,11 @@ Optional labels for the ten scratchpad slots. A label replaces the slot number i
 | --- | --- | --- | --- |
 | `labels` | table | `{}` | Slot number (`1`–`10`) → label string. |
 
-```lua
-return {
-    scratchpads = {
-        labels = {
-            ["1"] = "term",
-            ["2"] = "notes",
-        },
-    },
-}
+```yaml
+scratchpads:
+  labels:
+    "1": term
+    "2": notes
 ```
 
 ## appearance
@@ -638,42 +593,29 @@ Appearance of OmniWM's own UI.
 
 The **Tab Rails** picker and the **Show app icons in tab rails** toggle in **Settings → Appearance → App & Motion** control the same options. Changes apply live without restarting.
 
-```lua
-return {
-    appearance = {
-        tabRailAppIcons = true,
-        tabRailMode = "overlay",
-    },
-}
+```yaml
+appearance:
+  tabRailAppIcons: true
+  tabRailMode: overlay
 ```
 
 ## hotkeys
 
 Array of tables — one entry per assignable action, each with an `id` (the action identifier) and a `binding`:
 
-```lua
-return {
-    hotkeys = {
-        {
-            binding = "Option+1",
-            id = "switchWorkspace.0",
-        },
-        {
-            binding = "Unassigned",
-            id = "toggleScratchpad.1",
-        },
-        {
-            binding = "Default",
-            id = "palette.nextResult",
-        },
-    },
-}
+```yaml
+hotkeys:
+  - binding: Option+1
+    id: switchWorkspace.0
+  - binding: Unassigned
+    id: toggleScratchpad.1
+  - binding: Default
+    id: palette.nextResult
 ```
 
 - `binding` is a human-readable chord: `+`-joined modifiers (`Control`, `Option`, `Shift`, `Command`, or the `Hyper` shorthand for the full [`hyperKeyModifiers`](#general) set) followed by a key name — or `"Unassigned"`. A `Left `/`Right ` prefix pins a modifier to one side (e.g. `"Left Option+H"`). A binding can instead be an extra mouse button, `MouseButton2`–`MouseButton31`, alone or after modifiers without side prefixes (e.g. `"Option+MouseButton3"`); a button used by `systemHyperTrigger` or Overview cannot also be a hotkey.
 - The array is validated strictly. Each action may appear **only once**. Omitted Command Palette and Overview local actions keep their default. Omitted global actions are unassigned, except Undo and Redo keep their default when the chord is free. Workspace `10+` action IDs are optional and appear while those workspaces exist. An unknown, unassignable, or duplicate action ID rejects the whole file, so rebind by editing `binding` values in place.
 - The numeric suffix is zero-based for `switchWorkspace.N`, `moveToWorkspace.N`, `focusColumn.N`, and `moveColumnToWorkspace.N` — `switchWorkspace.0` is *Switch to Workspace 1* (`Option + 1` by default) — and one-based for `switchWorkspaceSlot.N`, `moveToWorkspaceSlot.N`, `focusWindowInColumn.N`, `moveColumnToIndex.N`, `toggleScratchpad.N`, and `assignFocusedWindowToScratchpad.N`.
-- `toggleShellWidget.<name>` toggles the shell drawer, widget popout or island root named `<name>`. Settings lists one for every drawer, every widget with a popout, and the island's root widget when it has a `trigger` hook; a bound one stays while its drawer or widget is missing.
 - `modeKey` *(optional)* is the key that runs the action inside [Prefix or Window mode](/guides/keyboard-shortcuts/#keyboard-modes): a key name, optionally with `Shift` (for example `"H"` or `"Shift+H"`), never `Escape`. It is separate from `binding`, so an action can have both, either, or neither. Two actions with the same mode key, a mode key that is also a shortcut, or a mode key with other modifiers are reported and ignored without rejecting the file.
 - `openCommandPalette.<mode>` opens the command palette in `windows`, `menu`, `clipboard`, `commands`, `applications`, or `files` mode, switches to that mode if the palette is open in another one, and closes it if it is already open in that mode. These actions are unassigned by default.
 - IDs beginning with `palette.` or `overview.` are local to that surface. Use `"Default"` to restore its default and all built-in aliases, a chord to replace them, or `"Unassigned"` to clear the action. Local rows accept keyboard chords with either side of each modifier and have no `modeKey`. Bare text keys stay available for search, with `Space` allowed for Quick Look when file results have focus. Table key codes and chord strings record the physical key. The shipped letter defaults follow the active keyboard layout.
@@ -697,20 +639,14 @@ For `specificDisplay`, `displayUUID` takes precedence when present. Without it, 
 
 Default: nine workspaces named `1`–`9`, all Niri — `1`–`5` and `8`–`9` on the main monitor, `6` (shown as ❤️) and `7` (shown as 🚀) on the secondary, matching the default `Option + 1`–`9` bindings.
 
-```lua
-return {
-    workspaces = {
-        {
-            displayName = "❤️",
-            id = "5953F2BF-A378-4266-91B2-287174C4FA4D",
-            layoutType = "niri",
-            name = "6",
-            monitorAssignment = {
-                type = "secondary",
-            },
-        },
-    },
-}
+```yaml
+workspaces:
+  - displayName: ❤️
+    id: 5953F2BF-A378-4266-91B2-287174C4FA4D
+    layoutType: niri
+    name: "6"
+    monitorAssignment:
+      type: secondary
 ```
 
 ## appRules
@@ -734,100 +670,18 @@ Array of per-app window rules, editable in the **App Rules** window. Matchers se
 | `minHeight` *(optional)* | float | Minimum layout height in points. |
 | `borderPlacement` *(optional)* | string | `above` or `below`: draws the focus border above or just under matching windows. The most specific matching rule that sets it wins, ties follow list order, and `borders.aboveWindows` applies when none does. Below: the window's shadow can dim the border; this keeps the border from triggering Webex's floating mini window. Above: the settled border draws above the window's shadow; Webex may switch to its floating mini window while the meeting is focused. |
 | `exemptFromInactiveDimming` *(optional)* | boolean | `true` keeps matching windows at full brightness while [Dim Inactive Windows](/features/dim-inactive-windows/) is on. Any matching rule with it set exempts the window; `false` or leaving it out adds nothing. |
-| `passThrough` *(optional)* | string array | Shortcuts that go to the app instead of OmniWM while a matching window has focus, such as `{ "Option+H", "Option+L" }`. Up to 64, with the same names as [`keymap.set`](/config/init-luau/#functions). When several rules match, the app gets all of their shortcuts. Global keyboard shortcuts only. Set them in App Rules or `settings.luau`. |
-| `scratchpad` *(optional)* | integer | [Scratchpad](/features/scratchpads/#joining-by-app-rule) slot (`1`–`10`) that matching windows join when OmniWM starts managing them. Forms one [destination](/features/app-rules/#rule-destination) with `assignToWorkspace`, so a rule can't set both; it also can't be combined with `layout = "tile"`. Such a rule, or a slot outside `1`–`10`, loads with a validation message and its `scratchpad` is ignored. |
+| `passThrough` *(optional)* | string array | Up to 64 global shortcuts to pass to the focused app, such as `["Option+H", "Option+L"]`. Multiple matches combine their shortcuts. |
+| `scratchpad` *(optional)* | integer | [Scratchpad](/features/scratchpads/#joining-by-app-rule) slot (`1`–`10`) that matching windows join when OmniWM starts managing them. Forms one [destination](/features/app-rules/#rule-destination) with `assignToWorkspace`, so a rule can't set both; it also can't be combined with `layout: "tile"`. Such a rule, or a slot outside `1`–`10`, loads with a validation message and its `scratchpad` is ignored. |
 
 The defaults ship 13 rules that set minimum sizes for apps with known resize floors (Codex, Commander One, Chrome, Zed, Safari, Zen, Firefox, Dia, Spotify, Discord, Ghostty, Outlook, Messages).
 
-```lua
-return {
-    appRules = {
-        {
-            bundleId = "com.apple.Safari",
-            id = "81426D13-C1A5-475E-AFBC-00BBA05042D0",
-            minHeight = 220.0,
-            minWidth = 574.0,
-        },
-    },
-}
+```yaml
+appRules:
+  - bundleId: com.apple.Safari
+    id: 81426D13-C1A5-475E-AFBC-00BBA05042D0
+    minHeight: 220
+    minWidth: 574
 ```
-
-## shellPermissions
-
-**Settings > Network & Permissions** writes these decisions to the app’s `settings.luau`. They are separate from widget `settings.luau` declarations and `shell.luau` layout/options. External edits are live-reloaded. The section is optional: missing widget/program lists are empty, and missing service switches default to on.
-
-Saved Allows for third-party packages from Community or GitHub need confirmation on each Mac. Copying an Allow makes it visible in Settings, where you can choose **Allow on This Mac** or wait for the package to ask again. OmniWM keeps these confirmations in `shell-approvals.json` in its state folder. Denies still apply on another Mac, and your own packages and official styles keep their existing behavior.
-
-| Key | Type | Default | Description |
-|---|---|---|---|
-| `widgets` *(optional)* | array of tables | `{}` | Remembered per-host Allow and Deny for widget principals |
-| `programs` *(optional)* | array of tables | `{}` | Native program trust or denial, bound to the source, installed version, command and executable digest |
-| `links` *(optional)* | array of tables | `{}` | Whether a widget from Community or GitHub may open links without a click |
-| `services` *(optional)* | table | both on | Global `weather` and `lyrics` switches |
-
-### shellPermissions.widgets
-
-Each row requires `role` (`root`, `bar` or `component`), `name` and `source`: the package's origin (`origin:<repository id>/<kind>/<path>`) for a widget or style installed from Community or GitHub, otherwise the canonical resolved widget folder. `allowed` and `denied` are host arrays, both empty by default. A host absent from both is **Not asked**. Reset removes its user decision. A saved host that its widget no longer declares stays listed as **Not currently declared**, with its own Reset. One principal’s choices apply across its instances, displays and profiles; an override or symlink retarget to another source folder has separate decisions.
-
-```lua
-return {
-    shellPermissions = {
-        widgets = {
-            {
-                role = "component",
-                name = "ci-status",
-                source = "/Users/me/.config/omniwm/shell/lake/widgets/ci-status",
-                allowed = { "api.github.com" },
-                denied = {},
-            },
-        },
-    },
-}
-```
-
-Hosts are exact names or IP literals, not URLs, with no wildcard or subdomain grant. Case and trailing dots are normalized. Declared hosts still need consent; adding instance `capabilities.network` only extends the declaration. Organization blocks win, then user Deny, then managed preapproval or user Allow. See [HTTP consent](/omnishell/reference/services/#consent-and-policy).
-
-### shellPermissions.programs
-
-Each row requires `name`, `source` and a `command` string array. `source` is the package's origin for a program installed from Community or GitHub, otherwise its resolved component folder. `version` and `payload` record the installed package version and its files' identity; a program from a newer version, or from different files, needs its own row. `sha256` is optional; when present it is the approved executable digest. `denied` defaults to `false` and overrides approval for that row until Reset. A program installed from GitHub before OmniWM recorded package origins keeps its answer only until OmniWM quits. The UI writes the observed digest for both Allow and Deny. Use the trust prompt to record the actual digest; this illustrative row denies a program without inventing an approval hash:
-
-```lua
-return {
-    shellPermissions = {
-        programs = {
-            {
-                name = "provider-review",
-                source = "/Users/me/.config/omniwm/apps/provider-review",
-                command = { "provider" },
-                denied = true,
-            },
-        },
-    },
-}
-```
-
-Program rows have no `role` field. Revoke stores a denial; Reset removes the row. A matching source and full command still need the current executable’s SHA-256. The digest covers executable bytes, not its interpreter, environment or dependencies. This file is not protected from native programs already running as your user. See [Providers](/omnishell/reference/providers/).
-
-### shellPermissions.links
-
-A widget or style installed from Community or GitHub opens web pages and other apps' links from a mouse click on its own surface. To open one any other way, such as from a timer or the keyboard, it needs an Allow, which OmniWM asks for the first time. Each row requires `role`, `name`, `source` (the package's origin, as OmniWM records it) and `allowed`. Revoke stores a denial; Reset removes the row, so OmniWM asks again. When rows for one widget disagree, the denial wins. A package installed from GitHub before OmniWM recorded package origins opens links only from a click, with no prompt, until an update records its origin. Official styles and your own widgets aren't limited.
-
-### shellPermissions.services
-
-```lua
-return {
-    shellPermissions = {
-        services = {
-            weather = true,
-            lyrics = true,
-        },
-    },
-}
-```
-
-Both Boolean keys are optional and default to `true`. Turning a service off cancels work and clears shared readings; Lyrics also clears cached tracks. Turning it on resumes current widget demand. Weather sends your configured city or coordinates to `api.open-meteo.com` and `geocoding-api.open-meteo.com`. Lyrics sends the playing track’s title, artist, album and length to `lrclib.net`. There are no built-in service prompts.
-
-[Managed preferences](/config/managed-preferences/) can force a service off, block its hosts or disable native programs. Managed values are not stored here. Update checks, embedded Ghostty and terminal children, internal helpers and browser `openURL` actions are outside these shell controls.
 
 ## Per-monitor overrides
 
@@ -837,9 +691,9 @@ Each override is one record in a list. Add a record to `monitorGapOverrides` to 
 
 In **Settings > Layouts**, the Spacing, Niri and Dwindle display pickers list saved overrides below the connected displays, marked **(Disconnected)**. Select one to see its values, reset a setting, or use **Reset Display Overrides** to forget that page’s overrides. A returning display with the same UUID uses its remaining overrides even if its name or macOS display ID changed.
 
-The **Display** picker in the bar editor also lists disconnected displays. Their saved values are grouped by the selected style (`shell.luau`) and **All styles** (`settings.luau`). Each reset affects its own group. Style-specific display values take precedence over the style’s bar settings, which in turn take precedence over the all-styles display values.
+The **Display** picker in the bar editor also lists disconnected displays so you can change saved values before reconnecting.
 
-When `workspaceBar.enabled = false`, no monitor can show its bar. Saved `monitorBarOverrides.enabled` values take effect again when the global bar is enabled.
+When `workspaceBar: {enabled: false}`, no monitor can show its bar. Saved `monitorBarOverrides.enabled` values take effect again when the global bar is enabled.
 
 | Array | Overridable keys |
 | --- | --- |
@@ -848,24 +702,19 @@ When `workspaceBar.enabled = false`, no monitor can show its bar. Saved `monitor
 | `monitorNiriOverrides` | `visibleContainerCount`, `fitToVisibleContainerCount`, `defaultContainerPrimarySpan`, `centerFocusedColumn`, `alwaysCenterSingleColumn`, `singleWindowFit`, `infiniteLoop`, `allowOverscroll`, `overscrollVisibleStripPercent`, `edgePeekPercent` — see [`niri`](#niri) |
 | `monitorDwindleOverrides` | `smartSplit`, `defaultSplitRatio`, `splitWidthMultiplier`, `singleWindowFit`, `useGlobalGaps`, `innerGap` — see [`dwindle`](#dwindle) |
 | `monitorGapOverrides` | `innerGap`, `outerGapLeft`, `outerGapRight`, `outerGapTop`, `outerGapBottom`, `fullscreenUsesOuterGaps` — see [`gaps`](#gaps) |
-| `monitorBorderOverrides` | `inactiveWindowDimming = false` keeps that display's windows bright while Dim Inactive Windows is on. It can't turn dimming on while `borders.inactiveWindowDimming.enabled` is off — see [`borders`](#borders) |
+| `monitorBorderOverrides` | `inactiveWindowDimming: false` keeps that display's windows bright while Dim Inactive Windows is on. It can't turn dimming on while `borders.inactiveWindowDimming.enabled` is off — see [`borders`](#borders) |
 
 `monitorBarOverrides` can also set [`fillLeftOfNotchWidth`](#workspacebar).
 
 For Niri's **Default New Container Primary Span**, choose a monitor under **Settings > Layouts > Niri > Configure**. **Use Global** is the default and follows **All Displays**. **Auto** divides by that monitor's Visible Containers count, or uses the first preset while Visible Containers is Off there, even when All Displays uses Custom. **App’s Own Size** keeps the app’s width on a horizontal strip or height on a vertical strip. **Custom** sets a separate percentage for that monitor. In `monitorNiriOverrides`, omit `defaultContainerPrimarySpan` for Use Global, set it to `"auto"` for Auto or `"app"` for App’s Own Size, or use a number from `0.05` to `1.0` for Custom (for example, `0.6` means 60%).
 
-```lua
-return {
-    monitorGapOverrides = {
-        {
-            id = "0B54A3C1-6E1B-4D5B-9A64-2F0D8A11C001",
-            innerGap = 8.0,
-            monitorDisplayUUID = "3EFD184C-D5D3-40EF-AF27-14C4222A467B",
-            monitorName = "DELL U2720Q",
-            outerGapTop = 4.0,
-        },
-    },
-}
+```yaml
+monitorGapOverrides:
+  - id: 0B54A3C1-6E1B-4D5B-9A64-2F0D8A11C001
+    innerGap: 8
+    monitorDisplayUUID: 3EFD184C-D5D3-40EF-AF27-14C4222A467B
+    monitorName: DELL U2720Q
+    outerGapTop: 4
 ```
 
 The example UUID is illustrative; replace it with the identity recorded for your display. These overrides are most easily managed from **Settings > Displays** and **Settings > Layouts** tabs, which record the display's UUID automatically so the override survives display reconnects.

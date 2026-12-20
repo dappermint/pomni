@@ -10,14 +10,11 @@ struct StatusMenuSettingsTab: View {
         Form {
             Section("Sections") {
                 Toggle("Show Controls", isOn: Bindable(settings.statusMenu).showControls)
-                    .settingsField(.statusMenuShowControls)
                     .id("Show Controls")
                 Toggle("Show Control Help", isOn: Bindable(settings.statusMenu).showControlHelp)
                     .disabled(!settings.statusMenu.showControls)
-                    .settingsField(.statusMenuShowControlHelp)
                     .id("Show Control Help")
                 Toggle("Show OmniWM Items", isOn: Bindable(settings.statusMenu).showMenuItems)
-                    .settingsField(.statusMenuShowMenuItems)
                     .id("Show OmniWM Items")
                 SettingsCaption(
                     "Show Controls is the master switch for the controls grid. OmniWM Items are Settings, App Rules, updates, and the Advanced, Diagnostics, and Help pages; Quit always stays available."
@@ -29,7 +26,6 @@ struct StatusMenuSettingsTab: View {
                         Label(control.label, systemImage: control.icon)
                     }
                     .disabled(!settings.statusMenu.showControls)
-                    .settingsField(.statusMenuHiddenControls, row: control.rawValue)
                     .id("Show \(control.label)")
                 }
                 SettingsCaption(
@@ -42,7 +38,6 @@ struct StatusMenuSettingsTab: View {
                         Label(item.title, systemImage: item.icon)
                     }
                     .disabled(!settings.statusMenu.showMenuItems)
-                    .settingsField(.statusMenuHiddenMenuItems, row: item.rawValue)
                     .id("Show \(item.title)")
                 }
                 SettingsCaption(

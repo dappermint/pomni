@@ -65,7 +65,7 @@ final class SingleWindowFitTests: XCTestCase {
         XCTAssertEqual(SingleWindowFit(mode: .custom, width: 1920, height: -1).frame(in: working), working)
     }
 
-    func testSettingsLuauRoundTripsSingleWindowFitKeys() throws {
+    func testSettingsYAMLRoundTripsSingleWindowFitKeys() throws {
         var export = SettingsExport.defaults()
         export.niri.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
         export.dwindle.singleWindowFit = SingleWindowFit(mode: .custom, width: 1280, height: 720)
@@ -82,9 +82,9 @@ final class SingleWindowFitTests: XCTestCase {
             )
         ]
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let source = String(decoding: data, as: UTF8.self)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let decoded = try SettingsYAMLFixture.decode(data)
 
         XCTAssertTrue(source.contains("singleWindowFit"))
         XCTAssertFalse(source.contains("singleWindowAspectRatio"))
@@ -97,11 +97,11 @@ final class SingleWindowFitTests: XCTestCase {
     func testUnknownSingleWindowAspectRatioKeysAreRejected() throws {
         for section in ["niri", "dwindle", "monitorNiriOverrides", "monitorDwindleOverrides"] {
             let isList = section.hasPrefix("monitor")
-            let row = "{ singleWindowAspectRatio = 'fill', monitorName = 'Display' }"
-            let value = isList ? "{ \(row) }" : "{ singleWindowAspectRatio = 'fill' }"
+            let row = "{ singleWindowAspectRatio: 'fill', monitorName: 'Display' }"
+            let value = isList ? "[\(row)]" : "{ singleWindowAspectRatio: 'fill' }"
             let expected = section + (isList ? "[0]" : "") + ".singleWindowAspectRatio"
-            let source = Data("return { \(section) = \(value) }".utf8)
-            XCTAssertThrowsError(try SettingsLuauDocument(source)) { error in
+            let source = Data("{ \(section): \(value) }".utf8)
+            XCTAssertThrowsError(try SettingsDocument(source)) { error in
                 XCTAssertTrue(error.localizedDescription.contains(expected), error.localizedDescription)
             }
         }

@@ -9,7 +9,6 @@ import OmniWMAutomation
 final class CommandHandler {
     weak var controller: WMController?
     var openWelcome: (() -> Void)?
-    private(set) lazy var scriptNotice = ShellTooltip(wrapping: true)
     var nativeFullscreenStateProvider: ((AXWindowRef) -> Bool)?
     var nativeFullscreenSetter: ((AXWindowRef, Bool) -> Bool)?
     var frontmostAppPidProvider: (() -> pid_t?)?
@@ -104,7 +103,6 @@ final class CommandHandler {
             controller.commandHandler
         }
         switch command {
-        case let .configFunction(id): return controller.enqueueConfigFunction(id)
         case let .namedKeyMode(id): return controller.hotkeys.enterNamedKeyMode(id).result
         case let .focus(direction): handler.focusWindow(direction: direction)
         case let .focusNavigation(action): return handler.perform(action, controller: controller)
@@ -130,22 +128,14 @@ final class CommandHandler {
         case let .scratchpad(action): return handler.perform(action, controller: controller)
         case .openMenuAnywhere: controller.openMenuAnywhere()
         case .openSettings: controller.openSettings()
-        case .openCommunity: controller.openCommunityWindow()
         case .openWelcome: handler.openWelcome?()
         case let .windowMark(action):
             return handler.performWindowMarkAction(action, for: controller.workspaceManager.nativeManagedFocusToken)
         case .renameWorkspace: return controller.renameActiveWorkspace(on: source.originatingMonitor)
         case let .presentation(action): return handler.perform(action, controller: controller)
         case let .inactiveDimming(command): return controller.performInactiveDimming(command)
-        case let .media(action): handler.perform(action, controller: controller)
         case let .keyboardMode(command): return controller.performKeyboardModeCommand(command)
-        case let .shellToggle(name): return controller.workspaceBarManager.toggleShell(name) ? .executed : .notFound
-        case let .shellAppOpen(appID): return controller.shellAppWindowManager.open(appID) ? .executed : .notFound
-        case let .shellAppNewWindow(appID):
-            return controller.shellAppWindowManager.newWindow(appID) ? .executed : .notFound
         case let .openApp(bundleID): return handler.openApp(bundleID, controller: controller)
-        case let .runProgram(argv): handler.runProgram(argv)
-        case let .showNotice(text): handler.scriptNotice.showTransient(text, at: controller.currentMouseLocation())
         }
         return .executed
     }
@@ -368,8 +358,6 @@ extension CommandHandler {
 
         guard configs[index].layoutType != newLayout else { return .noChange }
 
-        guard controller.settings.permitsWorkspaceLayoutEdit(for: configs[index].id)
-        else { return .workspaceStateConflict }
         configs[index] = configs[index].with(layoutType: newLayout)
         controller.settings.workspaces.configurations = configs
         guard controller.settings.workspaces.configurations == configs else { return .noChange }
@@ -472,15 +460,5 @@ extension CommandHandler {
             ""
         ))
         return .executed
-    }
-
-    private func runProgram(_ argv: [String]) {
-        Task { @concurrent in
-            do {
-                try await LauncherProcess.start(argv)
-            } catch {
-                Log.config.error("omniwm.run: \(error.localizedDescription)")
-            }
-        }
     }
 }

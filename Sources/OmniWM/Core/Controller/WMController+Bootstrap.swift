@@ -65,7 +65,6 @@ extension WMController {
             guard let self else { return }
             if !motionPolicy.animationsEnabled { surfaceReconciler.cancelWorkspaceBorderFade() }
             layoutRefreshController.workspaceSwipe.syncAvailability()
-            workspaceBarManager.refreshShellShaders()
         }
     }
 
@@ -189,6 +188,7 @@ extension WMController {
         self.hiddenBarController.onCursorWarp = { [weak self] point in
             self?.mouseWarpHandler.noteProgrammaticCursorMove(to: point)
         }
+        hiddenBarController.configureMotion(motionPolicy)
         ownedWindowRegistry.onWindowWillClose = { [weak self] in
             self?.releaseStaleOwnedSurfaceFocus()
         }
@@ -210,59 +210,24 @@ extension WMController {
         }
     }
 
-    func startConfigScript(at fileURL: URL) {
-        guard configScript == nil else { return }
-        let script = ConfigScriptController(
-            fileURL: fileURL,
-            settings: settings,
-            loader: configScriptLoader,
-            wmController: self,
-            recipeStore: flexRecipeStore
-        ) { [weak self] resolution in
-            guard let self else { return }
-            updateHotkeyBindings(settings.hotkeyBindings, scriptResolution: resolution)
-        }
-        script.onDiagnosticChanged = { [weak self] diagnostic in self?.configScriptDiagnostic = diagnostic }
-        script.onRulesChanged = { [weak self] in self?.updateAppRules() }
-        configScript = script
-        script.start()
-    }
-
-    func stopConfigScript() {
-        configScript?.stop()
-        configScript = nil
-    }
-
-    func stopConfigScriptForQuit() async {
-        guard let script = configScript else { return }
-        stopConfigScript()
-        await script.waitForLaunchCancellation()
-    }
-
     func updateHotkeyBindings(
         _ bindings: [HotkeyBinding],
-        force: Bool = false,
-        scriptResolution: ConfigScriptShortcutResolution? = nil
+        force: Bool = false
     ) {
         if let mask = windowRuleEngine.shortcutYields.hyperMask, mask != settings.hyperKeyModifiers.carbonMask {
             reloadRuleShortcutYields()
         }
-        let resolved = scriptResolution ?? configScript?.resolveBindings(for: bindings)
-        let enabledBindings = resolved?.bindings ?? bindings.filter {
+        let enabledBindings = bindings.filter {
             !$0.command.isPresentationLocal && settings.isCommandFeatureEnabled($0.command)
         }
         hotkeys.updateBindings(
             enabledBindings,
             systemHyperTrigger: settings.systemHyperTrigger,
-            namedModes: resolved?.namedModes,
+            namedModes: nil,
             force: force,
-            preservingRegistrations: resolved?.preservingRegistrations == true
+            preservingRegistrations: false
         )
-        keyboardModeIndicator.commandLabels = resolved?.commandLabels ?? [:]
         mouseEventHandler.syncTapFilterSnapshot()
-        if scriptResolution == nil {
-            configScript?.publishDiagnostics(overrides: resolved?.overrides)
-        }
         if presentationShortcutCache.updateBindings(settings.hotkeyBindings, effectiveBindings: enabledBindings) {
             refreshOpenPresentationShortcuts()
         }

@@ -31,7 +31,6 @@ struct SettingsExport: Equatable {
     var hyperKeyModifiers: HyperKeyModifiers
 
     var workspaceBar: WorkspaceBar
-    var island: Island
     var scratchpads: Scratchpads
     var monitorBarSettings: [MonitorBarSettings]
 
@@ -72,11 +71,6 @@ struct SettingsExport: Equatable {
 
     var tabRailAppIcons = false
     var tabRailMode = TabRailMode.reserved
-    var shellPermissions = ShellPermissionDecisions()
-
-    struct Island: Codable, Equatable {
-        var enabled: Bool
-    }
 
     struct Focus: Codable, Equatable {
         var followsMouse: Bool
@@ -126,6 +120,7 @@ struct SettingsExport: Equatable {
         var singleWindowFit: SingleWindowFit
         var containerPrimarySpanPresets: [Double]?
         var defaultContainerPrimarySpan: NiriContainerPrimarySpanOverride?
+        var firstPairRatio: Double?
         var edgeGaps: Bool?
         var resizeStepPercent: Int?
         var moveWindowStacksIntoColumn: Bool?

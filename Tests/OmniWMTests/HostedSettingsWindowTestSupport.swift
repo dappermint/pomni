@@ -37,8 +37,8 @@ final class HostedSettingsWindowFixture {
     private var windows: [NSWindow] = []
     private var settingsControllers: [SettingsWindowController] = []
     private(set) var nativelyFocused: [WindowToken] = []
-    var manager: ShellAppWindowManager {
-        controller.shellAppWindowManager
+    var manager: HostedWindowManager {
+        controller.hostedWindowManager
     }
 
     init(layout: LayoutType = .dwindle) throws {
@@ -47,7 +47,7 @@ final class HostedSettingsWindowFixture {
             ownedWindowRegistry: registry
         )
         controller.hasStartedServices = true
-        controller.shellAppWindowManager.activateApplication = {}
+        controller.hostedWindowManager.activateApplication = {}
         let frame = CGRect(x: 0, y: 0, width: 1600, height: 1000)
         let display: CGDirectDisplayID = 114_000
         let monitor = Monitor(
@@ -72,7 +72,7 @@ final class HostedSettingsWindowFixture {
         dwindle.animationClock = controller.animationClock
         controller.dwindleEngine = dwindle
         _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.shellAppWindowManager.focusWithoutRaising = { [weak self] in self?.nativelyFocused.append($0) }
+        controller.hostedWindowManager.focusWithoutRaising = { [weak self] in self?.nativelyFocused.append($0) }
     }
 
     func makeWindow(reportsKey: Bool = false) -> HostedSettingsTestWindow {

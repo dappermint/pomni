@@ -26,31 +26,6 @@ final class WorldStore {
     private(set) var commitDepth = 0
     private var currentCommitEvent: WMEvent?
 
-    var pendingScriptWindowState: ConfigScriptEventObservers?
-    var scriptWindowModeObserver: ConfigScriptEventObservers?
-    var scriptWindowMinimizeObserver: ConfigScriptEventObservers?
-    var scriptWindowMoveObserver: ConfigScriptEventObservers?
-    private var pendingWindowMoves: ConfigScriptWindowMoves?
-
-    func installWindowModeObserver(_ observer: ConfigScriptEventObservers?) {
-        scriptWindowModeObserver = observer
-        model.onModeChange = observer?.noteModeChange(_:was:)
-    }
-
-    func installWindowMoveObserver(_ observer: ConfigScriptEventObservers?) {
-        scriptWindowMoveObserver = observer
-        guard let catalog = observer?.controller?.workspaceManager.workspaceCatalog else {
-            pendingWindowMoves = nil
-            model.onMembershipChange = nil
-            return
-        }
-        let moves = ConfigScriptWindowMoves()
-        pendingWindowMoves = moves
-        model.onMembershipChange = { [unowned self] change in
-            moves.record(change, depth: commitDepth, primary: currentCommitEvent?.token, catalog: catalog)
-        }
-    }
-
     init(validatesScopes: Bool = WorldStore.validatesScopesByDefault, nowProvider: @escaping () -> Date = Date.init) {
         let model = WindowModel()
         self.model = model
@@ -106,12 +81,6 @@ final class WorldStore {
                 committedSnapshot: committedSnapshot,
                 validateInvariants: isOutermost
             )
-            if let observer = pendingScriptWindowState, !windowExistedBeforeMutation, case .windowAdmitted = event {
-                observer.discardFirstAdmissionChanges(event.token)
-            }
-            if scriptWindowMoveObserver != nil, let moves = pendingWindowMoves {
-                publishMoves(transaction, in: moves, depth: commitDepth, wasTracked: windowExistedBeforeMutation)
-            }
             return transaction
         }
     }
@@ -125,10 +94,6 @@ final class WorldStore {
             commitDepth -= 1
             pushEngineSanction()
             currentCommitEvent = previousCommitEvent
-            if let observer = pendingScriptWindowState, commitDepth == 0 {
-                pendingScriptWindowState = nil
-                observer.publishSettledWindowStates()
-            }
         }
         seq &+= 1
         return body(commitDepth == 1)
@@ -336,18 +301,6 @@ final class WorldStore {
 }
 
 extension WorldStore {
-    func configVisibleMonitorID(for workspace: WorkspaceDescriptor.ID) -> Monitor.ID? {
-        ConfigScriptCatalogMonitor.visibleID(for: workspace, in: &monitorSessions)
-    }
-
-    func readConfigWindow<Result>(_ token: WindowToken, _ read: (borrowing WindowState) -> Result) -> Result? {
-        model.withEntry(token, read)
-    }
-
-    func configWindow(for token: WindowToken, withoutMetadata: Bool = false) -> ConfigScriptWindowIdentity? {
-        model.configWindow(for: token, withoutMetadata: withoutMetadata)
-    }
-
     func appVisibilityGeneration(for pid: pid_t) -> UInt64 {
         appVisibilityGenerationByPID[pid] ?? 0
     }

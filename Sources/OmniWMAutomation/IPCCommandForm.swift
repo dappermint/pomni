@@ -156,17 +156,9 @@ package struct IPCCommandForm: Sendable {
         .init(.fullscreen(.native)),
         .init(.presentation(.overview)),
         .init(.presentation(.systemStats)),
-        .init(.media(.volumeUp)),
-        .init(.media(.volumeDown)),
-        .init(.media(.volumeMute)),
-        .init(.media(.playPause)),
-        .init(.media(.next)),
-        .init(.media(.previous)),
         .init(.keyboardMode(.togglePause)),
         .init(.keyboardMode(.beginPrefix)),
         .init(.keyboardMode(.toggleWindowMode)),
-        .init(.keyboardMode(.exit)),
-        .init(.shellAppOpen, arguments: [.appID]),
-        .init(.shellAppNewWindow, arguments: [.appID])
+        .init(.keyboardMode(.exit))
     ]
 }

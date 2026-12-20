@@ -442,7 +442,6 @@ enum HotkeyCategory: String, CaseIterable {
     case monitor = "Monitor"
     case layout = "Layout"
     case column = "Container and Column"
-    case script = "Script Commands"
     case commandPalette = "Command Palette"
     case overview = "Overview"
 
@@ -457,20 +456,7 @@ enum HotkeyCategory: String, CaseIterable {
         .monitor: "Monitor",
         .layout: "Layout",
         .column: "Container and Column",
-        .script: "Script Commands",
         .commandPalette: "Command Palette",
         .overview: "Overview"
     ]
-}
-
-extension KeyBinding: SettingsWireVariants {
-    static var settingsWireVariants: [SettingsWireVariant] {
-        [.sample(.string(unassigned.humanReadableString)), .sample(.record([:]))]
-    }
-}
-
-extension HotkeyTrigger: SettingsWireVariants {
-    static var settingsWireVariants: [SettingsWireVariant] {
-        KeyBinding.settingsWireVariants
-    }
 }

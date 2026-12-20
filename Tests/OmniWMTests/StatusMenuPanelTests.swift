@@ -1038,8 +1038,6 @@ private final class StatusMenuPanelFixture {
             .hiddenIcons,
             .settings,
             .appRules,
-            .openShellFolder,
-            .community,
             .checkForUpdates,
             .sponsors
         ] {

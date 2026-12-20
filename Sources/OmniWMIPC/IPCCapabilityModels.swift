@@ -26,7 +26,6 @@ public struct IPCCommandsQueryResult: Codable, Equatable, Sendable {
     public let windowMarkActions: [IPCWindowMarkActionDescriptor]
     public let windowGatherActions: [IPCWindowGatherActionDescriptor]
     public let dwindleActions: [IPCDwindleActionDescriptor]
-    public let shellActions: [IPCShellActionDescriptor]
 
     public init(
         commands: [IPCCommandDescriptor],
@@ -34,8 +33,7 @@ public struct IPCCommandsQueryResult: Codable, Equatable, Sendable {
         windowActions: [IPCWindowActionDescriptor],
         windowMarkActions: [IPCWindowMarkActionDescriptor],
         windowGatherActions: [IPCWindowGatherActionDescriptor],
-        dwindleActions: [IPCDwindleActionDescriptor],
-        shellActions: [IPCShellActionDescriptor]
+        dwindleActions: [IPCDwindleActionDescriptor]
     ) {
         self.commands = commands
         self.workspaceActions = workspaceActions
@@ -43,7 +41,6 @@ public struct IPCCommandsQueryResult: Codable, Equatable, Sendable {
         self.windowMarkActions = windowMarkActions
         self.windowGatherActions = windowGatherActions
         self.dwindleActions = dwindleActions
-        self.shellActions = shellActions
     }
 }
 
@@ -69,7 +66,6 @@ public struct IPCCapabilitiesQueryResult: Codable, Equatable, Sendable {
     public let windowMarkActions: [IPCWindowMarkActionDescriptor]
     public let windowGatherActions: [IPCWindowGatherActionDescriptor]
     public let dwindleActions: [IPCDwindleActionDescriptor]
-    public let shellActions: [IPCShellActionDescriptor]
     public let subscriptions: [IPCSubscriptionDescriptor]
 
     public init(
@@ -86,7 +82,6 @@ public struct IPCCapabilitiesQueryResult: Codable, Equatable, Sendable {
         windowMarkActions: [IPCWindowMarkActionDescriptor],
         windowGatherActions: [IPCWindowGatherActionDescriptor],
         dwindleActions: [IPCDwindleActionDescriptor],
-        shellActions: [IPCShellActionDescriptor],
         subscriptions: [IPCSubscriptionDescriptor]
     ) {
         self.protocolVersion = protocolVersion
@@ -102,7 +97,6 @@ public struct IPCCapabilitiesQueryResult: Codable, Equatable, Sendable {
         self.windowMarkActions = windowMarkActions
         self.windowGatherActions = windowGatherActions
         self.dwindleActions = dwindleActions
-        self.shellActions = shellActions
         self.subscriptions = subscriptions
     }
 }

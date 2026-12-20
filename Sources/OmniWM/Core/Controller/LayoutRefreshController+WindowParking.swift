@@ -96,8 +96,8 @@ extension LayoutRefreshController {
         guard let controller else { return [] }
         return plans.filter { plan in
             guard plan.entry.axRef != nil else {
-                if !hidingNative { controller.shellAppWindowManager.setFrame(plan.frame, for: plan.entry.token) }
-                controller.shellAppWindowManager.setHidden(hidingNative, for: plan.entry.token)
+                if !hidingNative { controller.hostedWindowManager.setFrame(plan.frame, for: plan.entry.token) }
+                controller.hostedWindowManager.setHidden(hidingNative, for: plan.entry.token)
                 return false
             }
             return !controller.workspaceManager.isWindowSuppressedByMacOS(plan.entry.token)

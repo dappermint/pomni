@@ -167,12 +167,12 @@ final class NiriEdgeGapsTests: XCTestCase {
     func testEdgeGapsDefaultsToEnabledWhenKeyIsMissingAndRoundTrips() throws {
         var export = SettingsExport.defaults()
         export.niri.edgeGaps = nil
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         XCTAssertEqual(decoded, .defaults())
 
         let settings = makeSettingsStore()
         settings.niri.edgeGaps = false
-        let reloaded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(settings.toExport()))
+        let reloaded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(settings.toExport()))
         XCTAssertEqual(reloaded.niri.edgeGaps, false)
     }
 

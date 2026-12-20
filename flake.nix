@@ -1,5 +1,5 @@
 {
-  description = "OmniWM developer tooling";
+  description = "OmniWM configuration and developer tooling";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
@@ -45,29 +45,6 @@
         pkgs: name: version: url: sha256:
         unzipped pkgs name version url sha256 "install -Dm755 ${name} $out/bin/${name}";
 
-      vendoredLuau = lib.splitString " " (lib.removeSuffix "\n" (builtins.readFile ./Sources/OmniWMLuau/VERSION));
-
-      luauCheck =
-        pkgs:
-        pkgs.stdenv.mkDerivation {
-          pname = "luau-check";
-          version = builtins.elemAt vendoredLuau 0;
-          src = ./Scripts/luau-check;
-          nativeBuildInputs = [ pkgs.cmake ];
-          buildInputs = lib.optionals pkgs.stdenv.cc.isClang [ pkgs.llvmPackages.libunwind ];
-          cmakeFlags = [
-            "-DLUAU_SOURCE_DIR=${
-              pkgs.fetchFromGitHub {
-                owner = "luau-lang";
-                repo = "luau";
-                rev = builtins.elemAt vendoredLuau 1;
-                hash = pins.OMNIWM_LUAU_SOURCE_HASH;
-              }
-            }"
-          ];
-          meta.mainProgram = "luau-check";
-        };
-
       ghosttykit =
         pkgs:
         unzipped pkgs "GhosttyKit.xcframework" pins.OMNIWM_GHOSTTY_SOURCE_COMMIT pins.OMNIWM_GHOSTTY_DOWNLOAD_URL
@@ -83,7 +60,6 @@
           pkgs.fish
           pkgs.nushell
           pkgs.gnumake
-          (luauCheck pkgs)
         ]
         ++ lib.optionals pkgs.stdenv.hostPlatform.isDarwin [
           (releaseTool pkgs "swiftformat" pins.SWIFTFORMAT_VERSION
@@ -97,6 +73,26 @@
         ];
     in
     {
+      homeManagerModules.default = import ./nix/home-manager.nix;
+
+      apps.aarch64-darwin.package =
+        let
+          pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+          package = pkgs.writeShellScript "omniwm-package" ''
+            set -eu
+            export PATH="''${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin:$PATH"
+            make setup
+            export OMNIWM_SIGNING_IDENTITY="''${OMNIWM_SIGNING_IDENTITY:-OmniWM Dev}"
+            export OMNIWM_APP_NAME="OmniWM Dev"
+            export OMNIWM_BUNDLE_ID="com.barut.OmniWM.dev"
+            exec ./Scripts/package-app.sh debug dev
+          '';
+        in
+        {
+          type = "app";
+          program = "${package}";
+        };
+
       packages = forAllSystems (
         system:
         let
@@ -107,6 +103,7 @@
             name = "omniwm-dev-tools";
             paths = tools pkgs;
           };
+          example-settings = pkgs.writeText "settings.yaml" (builtins.toJSON (import ./nix/example.nix) + "\n");
           inherit (pkgs) gettext;
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {

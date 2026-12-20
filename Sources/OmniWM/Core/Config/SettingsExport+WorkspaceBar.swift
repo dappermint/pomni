@@ -19,6 +19,7 @@ extension SettingsExport {
         var fullWidth: Bool = false
         var fullWidthNotchMode: WorkspaceBarFullWidthNotchMode = .rightOfNotch
         var fullWidthIgnoresDock = false
+        var layout: WorkspaceBarLayout?
         var systemStatsButton: Bool
         var deduplicateAppIcons: Bool
         var hideEmptyWorkspaces: Bool
@@ -67,6 +68,7 @@ extension SettingsExport.WorkspaceBar {
         fullWidth = try container.decode(.fullWidth, or: defaults.fullWidth)
         fullWidthNotchMode = try container.decode(.fullWidthNotchMode, or: defaults.fullWidthNotchMode)
         fullWidthIgnoresDock = try container.decode(.fullWidthIgnoresDock, or: defaults.fullWidthIgnoresDock)
+        layout = try container.decodeIfPresent(WorkspaceBarLayout.self, forKey: .layout)
         systemStatsButton = try container.decode(Bool.self, forKey: .systemStatsButton)
         deduplicateAppIcons = try container.decode(Bool.self, forKey: .deduplicateAppIcons)
         hideEmptyWorkspaces = try container.decode(Bool.self, forKey: .hideEmptyWorkspaces)

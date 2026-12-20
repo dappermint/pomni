@@ -118,7 +118,7 @@ extension MouseEventHandler {
 
     private func shouldBlockOwnWindowHover(at location: CGPoint, windowIdUnderPointer: Int?) -> Bool {
         let hostedWindow = windowIdUnderPointer.flatMap {
-            controller?.shellAppWindowManager.window(withWindowNumber: $0)
+            controller?.hostedWindowManager.window(withWindowNumber: $0)
         }
         return shouldBlockOwnWindowInput(
             at: location, windowIdUnderPointer: windowIdUnderPointer, excludingWindow: hostedWindow
@@ -292,7 +292,7 @@ extension MouseEventHandler {
             guard let monitor = controller.workspaceManager.monitor(for: workspaceId),
                   let entry = controller.workspaceManager.entry(for: window.token),
                   let frame = entry.axRef.flatMap(nativeWindowFrameProvider)
-                  ?? controller.shellAppWindowManager.frame(for: entry.token),
+                  ?? controller.hostedWindowManager.frame(for: entry.token),
                   !frame.isEmpty,
                   monitor.frame.contains(frame),
                   frame.contains(location)

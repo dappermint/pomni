@@ -50,12 +50,6 @@ struct DiagnosticsIssue: Identifiable, Equatable {
         )
         case settingsPersistenceBlocked(reason: String)
         case settingsInvalidRejected(reason: String)
-        case settingsTOMLImportFailed(reason: String)
-        case tomlImported(TOMLImportNotice)
-        case configScriptFailed(message: String)
-        case configScriptShortcutConflict(message: String)
-        case flexRecipesAwaitingReview(count: Int)
-        case flexRecipeRegistryFailed(message: String)
     }
 
     let kind: Kind
@@ -66,20 +60,8 @@ struct DiagnosticsIssue: Identifiable, Equatable {
         self.configFileURL = configFileURL
     }
 
-    var isScriptConfigIssue: Bool {
-        switch kind {
-        case .configScriptFailed,
-             .configScriptShortcutConflict: true
-        default: false
-        }
-    }
-
     var opensConfigFileDirectly: Bool {
         switch kind {
-        case .configScriptFailed,
-             .configScriptShortcutConflict,
-             .settingsTOMLImportFailed,
-             .tomlImported: true
         default: false
         }
     }
@@ -95,20 +77,13 @@ struct DiagnosticsIssue: Identifiable, Equatable {
         case let .horizontalDisplayArrangement(_, _, first, second): "displayArrangement:\(first):\(second)"
         case .settingsPersistenceBlocked: "settings-persistence-blocked"
         case .settingsInvalidRejected: "settings-invalid-rejected"
-        case .settingsTOMLImportFailed: "settings-toml-import-failed"
-        case .tomlImported: "toml-imported"
-        case .configScriptFailed: "config-script-failed"
-        case .configScriptShortcutConflict: "config-script-shortcut-conflict"
-        case .flexRecipesAwaitingReview: "flex-recipes-awaiting-review"
-        case .flexRecipeRegistryFailed: "flex-recipe-registry-failed"
         }
     }
 
     var severity: DiagnosticsIssueSeverity {
         switch kind {
         case .accessibilityNotGranted,
-             .settingsPersistenceBlocked,
-             .settingsTOMLImportFailed:
+             .settingsPersistenceBlocked:
             .critical
         case .inputTapUnavailable,
              .hotkeyRegistration,
@@ -116,12 +91,7 @@ struct DiagnosticsIssue: Identifiable, Equatable {
              .hotkeySidedHyper,
              .fixedDock,
              .horizontalDisplayArrangement,
-             .settingsInvalidRejected,
-             .tomlImported,
-             .configScriptFailed,
-             .configScriptShortcutConflict,
-             .flexRecipesAwaitingReview,
-             .flexRecipeRegistryFailed:
+             .settingsInvalidRejected:
             .warning
         }
     }
@@ -137,13 +107,6 @@ struct DiagnosticsIssue: Identifiable, Equatable {
         case .horizontalDisplayArrangement: "Unsupported vertical display overlap detected"
         case .settingsPersistenceBlocked: "Settings writes blocked"
         case .settingsInvalidRejected: "Invalid settings left untouched"
-        case .settingsTOMLImportFailed: "settings.toml couldn't be converted"
-        case let .tomlImported(notice):
-            notice.shellFailed ? "shell.toml couldn't be converted" : "TOML settings converted to Luau"
-        case .configScriptFailed: "init.luau error"
-        case .configScriptShortcutConflict: "Shortcuts overridden by init.luau"
-        case .flexRecipesAwaitingReview: "OmniFlex recipes waiting for review"
-        case .flexRecipeRegistryFailed: "flex/recipes.json can't be read"
         }
     }
 
@@ -175,19 +138,6 @@ struct DiagnosticsIssue: Identifiable, Equatable {
             "OmniWM left \(configPath) untouched and blocked configuration writes: \(reason)"
         case let .settingsInvalidRejected(reason):
             "OmniWM could not decode \(configPath) and left the file untouched: \(reason) The active settings were not changed."
-        case let .settingsTOMLImportFailed(reason):
-            "OmniWM couldn't convert \(configPath) to settings.luau: \(reason) It is using default settings and saves no changes until the conversion succeeds."
-        case let .tomlImported(notice):
-            notice.message
-        case let .configScriptFailed(message),
-             let .configScriptShortcutConflict(message):
-            message
-        case let .flexRecipesAwaitingReview(count):
-            count == 1
-                ? "1 OmniFlex recipe in your config is on but hasn't been reviewed on this Mac, so it isn't running."
-                : "\(count) OmniFlex recipes in your config are on but haven't been reviewed on this Mac, so they aren't running."
-        case let .flexRecipeRegistryFailed(message):
-            "\(message) The recipes that were running keep running."
         }
     }
 
@@ -216,19 +166,6 @@ struct DiagnosticsIssue: Identifiable, Equatable {
             "Resolve the reported file problem at \(configPath), then reload or restart OmniWM."
         case .settingsInvalidRejected:
             "Correct the reported value in \(configPath) and save the file to apply your settings."
-        case let .tomlImported(notice) where !notice.shellFailed:
-            "Check the converted files. The TOML files stay where they were."
-        case .settingsTOMLImportFailed,
-             .tomlImported:
-            "Fix \(configPath), or remove it to start from defaults, then relaunch OmniWM."
-        case .configScriptFailed:
-            "Fix the reported problem and save the file."
-        case .configScriptShortcutConflict:
-            "To restore a Settings shortcut, remove the overlapping binding from init.luau."
-        case .flexRecipesAwaitingReview:
-            "Open Community from the status menu, select each recipe and choose Review…."
-        case .flexRecipeRegistryFailed:
-            "Fix flex/recipes.json in your config folder. The change applies when you save it."
         }
     }
 
@@ -247,13 +184,7 @@ struct DiagnosticsIssue: Identifiable, Equatable {
             "x-apple.systempreferences:com.apple.preference.keyboard"
         case .hotkeySidedHyper,
              .settingsPersistenceBlocked,
-             .settingsInvalidRejected,
-             .settingsTOMLImportFailed,
-             .tomlImported,
-             .configScriptFailed,
-             .configScriptShortcutConflict,
-             .flexRecipesAwaitingReview,
-             .flexRecipeRegistryFailed:
+             .settingsInvalidRejected:
             nil
         }
     }
@@ -261,11 +192,7 @@ struct DiagnosticsIssue: Identifiable, Equatable {
     var revealsConfigFolder: Bool {
         switch kind {
         case .settingsPersistenceBlocked,
-             .settingsInvalidRejected,
-             .settingsTOMLImportFailed,
-             .tomlImported,
-             .configScriptFailed,
-             .configScriptShortcutConflict:
+             .settingsInvalidRejected:
             true
         default:
             false
@@ -294,17 +221,6 @@ extension DiagnosticsIssue {
             "Unsupported vertical display overlap detected"
         case .settingsPersistenceBlocked: "Settings writes blocked"
         case .settingsInvalidRejected: "Invalid settings left untouched"
-        case .settingsTOMLImportFailed: "settings.toml couldn't be converted"
-        case let .tomlImported(notice):
-            if notice.shellFailed {
-                "shell.toml couldn't be converted"
-            } else {
-                "TOML settings converted to Luau"
-            }
-        case .configScriptFailed: "init.luau error"
-        case .configScriptShortcutConflict: "Shortcuts overridden by init.luau"
-        case .flexRecipesAwaitingReview: "OmniFlex recipes waiting for review"
-        case .flexRecipeRegistryFailed: "flex/recipes.json can't be read"
         }
     }
 
@@ -342,16 +258,6 @@ extension DiagnosticsIssue {
             return "OmniWM left \(configPath) untouched and blocked configuration writes: \(reason)"
         case let .settingsInvalidRejected(reason):
             return "OmniWM could not decode \(configPath) and left the file untouched: \(reason) The active settings were not changed."
-        case let .settingsTOMLImportFailed(reason):
-            return "OmniWM couldn't convert \(configPath) to settings.luau: \(reason) It is using default settings and saves no changes until the conversion succeeds."
-        case let .tomlImported(notice):
-            return notice.message
-        case let .configScriptFailed(message),
-             let .configScriptShortcutConflict(message):
-            return message
-        case .flexRecipesAwaitingReview,
-             .flexRecipeRegistryFailed:
-            return message
         }
     }
 
@@ -388,19 +294,6 @@ extension DiagnosticsIssue {
             "Resolve the reported file problem at \(configPath), then reload or restart OmniWM."
         case .settingsInvalidRejected:
             "Correct the reported value in \(configPath) and save the file to apply your settings."
-        case let .tomlImported(notice) where !notice.shellFailed:
-            "Check the converted files. The TOML files stay where they were."
-        case .settingsTOMLImportFailed,
-             .tomlImported:
-            "Fix \(configPath), or remove it to start from defaults, then relaunch OmniWM."
-        case .configScriptFailed:
-            "Fix the reported problem and save the file."
-        case .configScriptShortcutConflict:
-            "To restore a Settings shortcut, remove the overlapping binding from init.luau."
-        case .flexRecipesAwaitingReview:
-            "Open Community from the status menu, select each recipe and choose Review…."
-        case .flexRecipeRegistryFailed:
-            "Fix flex/recipes.json in your config folder. The change applies when you save it."
         }
     }
 }

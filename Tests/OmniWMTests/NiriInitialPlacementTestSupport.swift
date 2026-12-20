@@ -32,7 +32,6 @@ final class NiriInitialPlacementFixture {
     static let unconfiguredWorkspaceName = "80"
 
     let base: NiriGatherFixture
-    let script: ConfigScriptWindowFixture
     let primary: Monitor
     let secondary: Monitor
     private var staged: [UInt32: Window] = [:]
@@ -84,8 +83,6 @@ final class NiriInitialPlacementFixture {
             ],
             bootRestoreCatalog: bootRestoreCatalog
         )
-        script = ConfigScriptWindowFixture(base: base)
-        script.script.onRulesChanged = { [weak controller = base.controller] in controller?.updateAppRules() }
 
         configureLayout(orientation)
         installAdmissionFacts()
@@ -93,7 +90,6 @@ final class NiriInitialPlacementFixture {
 
     private func configureLayout(_ orientation: Monitor.Orientation) {
         controller.settings.borders.enabled = false
-        controller.settings.island.enabled = false
         controller.settings.niri.centerFocusedColumn = .never
         controller.settings.niri.defaultContainerPrimarySpan = 1.0 / 3
         controller.settings.niri.fitToVisibleContainerCount = false
@@ -140,8 +136,16 @@ final class NiriInitialPlacementFixture {
         )
     }
 
+    func setPlacements(_ policies: ConfigPlacementPolicy...) {
+        controller.initialPlacementPolicies = ConfigPlacementPolicies(policies)
+    }
+
+    func setRules(_ rules: AppRule...) {
+        controller.settings.appRules = rules
+        controller.updateAppRules()
+    }
+
     func stop() {
-        script.script.stop()
         handler.cancelLifecycleQueries()
         handler.resetCreatePlacementContextState()
         controller.layoutRefreshController.resetState()
@@ -331,5 +335,19 @@ extension WorkspaceLayoutPlan {
             if case .startNiriScroll(workspaceId) = $0 { return workspaceId == self.workspaceId }
             return false
         }
+    }
+}
+
+extension ConfigPlacementPolicy.NiriPolicy {
+    static var tabbedColumn: Self {
+        .init(otherwise: .ownColumn(tabbed: true), atColumnCount: 0, atCountAction: .default)
+    }
+
+    static var focusedTab: Self {
+        .init(otherwise: .focusedTab, atColumnCount: 0, atCountAction: .default)
+    }
+
+    static func capped(_ count: Int, tabbed: Bool) -> Self {
+        .init(otherwise: .ownColumn(tabbed: tabbed), atColumnCount: Int32(count), atCountAction: .focusedTab)
     }
 }

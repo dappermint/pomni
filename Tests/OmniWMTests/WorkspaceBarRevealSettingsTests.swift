@@ -16,14 +16,16 @@ final class WorkspaceBarRevealSettingsTests: XCTestCase {
             var export = SettingsExport.defaults()
             export.workspaceBar.revealModifier = modifier
             export.workspaceBar.revealHoldMilliseconds = delay
-            let data = try SettingsLuauDocument.initialSource(export)
-            let source = String(decoding: data, as: UTF8.self)
-            XCTAssertTrue(source.contains("revealModifier = \"\(literal)\""))
+            let data = try SettingsYAMLFixture.initialSource(export)
             XCTAssertEqual(
-                try SettingsLuauFixture.fields(in: data)["workspaceBar"]?["revealHoldMilliseconds"],
-                SettingsLuauFixture.number(delay)
+                try SettingsYAMLFixture.fields(in: data)["workspaceBar"]?["revealModifier"],
+                .string(literal)
             )
-            let decoded = try SettingsLuauFixture.decode(data)
+            XCTAssertEqual(
+                try SettingsYAMLFixture.fields(in: data)["workspaceBar"]?["revealHoldMilliseconds"],
+                SettingsYAMLFixture.number(delay)
+            )
+            let decoded = try SettingsYAMLFixture.decode(data)
             XCTAssertEqual(decoded.workspaceBar.revealModifier, modifier)
             XCTAssertEqual(decoded.workspaceBar.revealHoldMilliseconds, delay)
         }
@@ -38,14 +40,14 @@ final class WorkspaceBarRevealSettingsTests: XCTestCase {
         export.workspaceBar.autoHideHideDelayMilliseconds = 450
         export.workspaceBar.revealModifier = .option
         export.monitorBarSettings = [MonitorBarSettings(monitorName: "External", autoHide: false)]
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
-        var tree = try SettingsLuauValue.fields(of: export)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
+        var tree = try SettingsValue.fields(of: export)
         for key in ["autoHide", "edgeReveal", "autoHideRevealDelayMilliseconds", "autoHideHideDelayMilliseconds"] {
             tree.set(nil, at: ["workspaceBar", key])
         }
         tree.set(nil, at: ["monitorBarOverrides", "0", "autoHide"])
-        let decoded = try SettingsLuauFixture.decode(Data(("return " + tree.literal()).utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data(tree.text.utf8))
         XCTAssertFalse(decoded.workspaceBar.autoHide)
         XCTAssertTrue(decoded.workspaceBar.edgeReveal)
         XCTAssertEqual(decoded.workspaceBar.autoHideRevealDelayMilliseconds, 0)
@@ -119,7 +121,7 @@ final class WorkspaceBarRevealSettingsTests: XCTestCase {
                 monitorName: builtIn.name, monitorDisplayUUID: builtIn.displayUUID,
                 monitorDisplayId: builtIn.displayId, autoHide: !autoHide
             )]
-            settings.applyExport(try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export)))
+            settings.applyExport(try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export)))
             XCTAssertEqual(settings.workspaceBar.resolved(for: builtIn).autoHide, !autoHide)
             XCTAssertEqual(settings.workspaceBar.resolved(for: external).autoHide, autoHide)
             let controller = WMController(settings: settings)
@@ -220,7 +222,7 @@ final class WorkspaceBarRevealSettingsTests: XCTestCase {
     }
 
     private func defaultsDroppingLines(containing fragments: String...) throws -> Data {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         let lines = source.split(separator: "\n", omittingEmptySubsequences: false).filter { line in
             !fragments.contains { line.contains($0) }
         }

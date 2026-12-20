@@ -32,7 +32,7 @@ final class InactiveDimmingAutomationTests: XCTestCase {
     }
 
     private func persisted(_ controller: WMController) throws -> InactiveWindowDimming? {
-        try SettingsLuauDocument(Data(contentsOf: controller.settings.settingsFileURL)).export.borders
+        try SettingsDocument(Data(contentsOf: controller.settings.settingsFileURL)).export.borders
             .inactiveWindowDimming
     }
 
@@ -62,7 +62,7 @@ final class InactiveDimmingAutomationTests: XCTestCase {
         }
     }
 
-    func testCLIAndScriptWordsBuildTheCommandsAndRejectValuesOutsideTheirRange() throws {
+    func testCLIWordsBuildTheCommandsAndRejectValuesOutsideTheirRange() throws {
         let range = IPCInactiveDimmingStrength.range
         let accepted: [([String], IPCInactiveDimmingCommand)] = [
             (["toggle-inactive-dimming"], .toggle),
@@ -93,34 +93,6 @@ final class InactiveDimmingAutomationTests: XCTestCase {
                 .dimmingStrength(range.upperBound.nextUp)
             ])
         )
-    }
-
-    func testLuauTakesTheStrengthAsAFiniteNumberOnly() async throws {
-        let range = IPCInactiveDimmingStrength.range
-        let strengths = [range.lowerBound, InactiveWindowDimming.default.strength, range.upperBound]
-        let source = strengths.enumerated().map { index, strength in
-            "omniwm.keymap.set('Hyper+\(index + 1)', omniwm.cmd.setInactiveDimming('strength', \(strength)))"
-        }.joined(separator: "\n")
-        let evaluation = try await ConfigScriptLoader().evaluate(
-            Data(source.utf8), hyperMask: HyperKeyModifiers.default.carbonMask
-        )
-        XCTAssertEqual(evaluation.bindings.map(\.command), strengths.map { .inactiveDimming(.setStrength($0)) })
-
-        for (argument, message) in [
-            ("'\(range.upperBound)'", "Invalid arguments for 'set-inactive-dimming'."),
-            ("\(range.upperBound.nextUp)", "Invalid arguments for 'set-inactive-dimming'."),
-            ("0 / 0", "expected a finite number")
-        ] {
-            let source = "omniwm.cmd.setInactiveDimming('strength', \(argument))"
-            do {
-                _ = try await ConfigScriptLoader().evaluate(
-                    Data(source.utf8), hyperMask: HyperKeyModifiers.default.carbonMask
-                )
-                XCTFail("Expected \(source) to be rejected")
-            } catch let error as ConfigScriptError {
-                XCTAssertTrue(error.message.contains(message), error.message)
-            }
-        }
     }
 
     func testTheToggleIsAnUnassignedShortcutActionAndAPaletteCommand() throws {
@@ -175,32 +147,5 @@ final class InactiveDimmingAutomationTests: XCTestCase {
                 .components(separatedBy: "\n"),
             ["ENABLED\tDIRECTION\tSTRENGTH", "true\tlight\t\(expected.strength)"]
         )
-    }
-
-    func testScriptsReadTheSettingOnlyWhenTheyDeclareTheRead() async throws {
-        let controller = makeController()
-        let dimming = InactiveWindowDimming(
-            enabled: true, direction: .light, strength: InactiveWindowDimming.default.strength
-        )
-        controller.settings.borders.inactiveWindowDimming = dimming
-        var pool = ConfigScriptSnapshotPool()
-        let snapshot = controller.configScriptSnapshot(
-            reads: .inactiveDimming, target: controller.configScriptTarget(), pool: &pool
-        )
-        let result = try await ConfigScriptLoader().evaluate(Data("""
-        omniwm.on('workspace.active', function(ctx)
-            local read = assert(ctx.inactiveDimming)
-            assert(table.isfrozen(read) and ctx.truncated.inactiveDimming == false)
-            assert(read.enabled == \(dimming.enabled) and read.direction == '\(dimming.direction.rawValue)')
-            assert(read.strength == \(dimming.strength))
-        end, { reads = { 'inactiveDimming' } })
-        """.utf8), hyperMask: 0)
-        let generation = try XCTUnwrap(result.generation)
-        XCTAssertEqual(result.events.map(\.reads), [.inactiveDimming])
-        for listener in result.events {
-            _ = try await generation.invoke(
-                function: listener.function, event: ConfigScriptEventPayload(name: "observed"), snapshot: snapshot
-            )
-        }
     }
 }

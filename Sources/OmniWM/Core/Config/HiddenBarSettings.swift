@@ -3,16 +3,6 @@
 
 import Observation
 
-struct HiddenBarProfileOverride: Equatable {
-    let profile: String
-    var enabled: Bool?
-    var rehideIntervalSeconds: Double?
-
-    var overriddenKeys: [String] {
-        [enabled.map { _ in "enabled" }, rehideIntervalSeconds.map { _ in "rehideIntervalSeconds" }].compactMap(\.self)
-    }
-}
-
 @MainActor @Observable
 final class HiddenBarSettings {
     private nonisolated static let defaults = SettingsExport.HiddenBar.defaults()
@@ -34,16 +24,6 @@ final class HiddenBarSettings {
         didSet { onChange?() }
     }
 
-    var profileOverride: HiddenBarProfileOverride?
-
-    var resolvedEnabled: Bool {
-        profileOverride?.enabled ?? enabled
-    }
-
-    var resolvedRehideIntervalSeconds: Double {
-        profileOverride?.rehideIntervalSeconds ?? rehideIntervalSeconds
-    }
-
     func export() -> SettingsExport.HiddenBar {
         SettingsExport.HiddenBar(
             enabled: enabled,
@@ -63,6 +43,6 @@ final class HiddenBarSettings {
 
 extension SettingsStore {
     var effectiveHiddenBarEnabled: Bool {
-        hiddenBar.resolvedEnabled && workspaceBar.enabled
+        hiddenBar.enabled && workspaceBar.enabled
     }
 }

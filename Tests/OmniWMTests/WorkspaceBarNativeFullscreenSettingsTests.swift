@@ -13,20 +13,20 @@ final class WorkspaceBarNativeFullscreenSettingsTests: XCTestCase {
     func testNativeFullscreenVisibilityValuesRoundTrip() throws {
         XCTAssertFalse(SettingsExport.defaults().workspaceBar.hideInNativeFullscreen)
         for (value, line) in [
-            (false, "hideInNativeFullscreen = false"),
-            (true, "hideInNativeFullscreen = true")
+            (false, "hideInNativeFullscreen: false"),
+            (true, "hideInNativeFullscreen: true")
         ] {
             var export = SettingsExport.defaults()
             export.workspaceBar.hideInNativeFullscreen = value
-            let data = try SettingsLuauDocument.initialSource(export)
+            let data = try SettingsYAMLFixture.initialSource(export)
             XCTAssertTrue(String(decoding: data, as: UTF8.self).contains(line))
-            let decoded = try SettingsLuauFixture.decode(data)
+            let decoded = try SettingsYAMLFixture.decode(data)
             XCTAssertEqual(decoded.workspaceBar.hideInNativeFullscreen, value)
         }
     }
 
     func testMissingRequiredWorkspaceBarKeysRejectDecode() throws {
-        try SettingsLuauFixture.assertRequiredFields(["showLabels", "hideInNativeFullscreen"], in: "workspaceBar")
+        try SettingsYAMLFixture.assertRequiredFields(["showLabels", "hideInNativeFullscreen"], in: "workspaceBar")
     }
 
     @MainActor

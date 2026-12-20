@@ -126,7 +126,6 @@ extension WorkspaceManager {
 
     private func invalidateWindowGeometry(for token: WindowToken) {
         borderBoundsObservation.windowChanged(token.windowId)
-        invalidateScriptWindowGeometry(token.windowId)
     }
 
     private func noteGeometryTransition(
@@ -184,7 +183,6 @@ extension WorkspaceManager {
              .activeSpaceChanged,
              .systemSleep,
              .systemWake:
-            invalidateAllScriptWindowGeometry()
             noteInvalidation(workspaceId: nil, domains: [.workspace, .layout, .focus, .fullscreen])
         default: preconditionFailure("Expected a SessionEvent event")
         }

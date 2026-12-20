@@ -14,21 +14,18 @@ final class WorkspaceBarIconOverridesSettingsTests: XCTestCase {
             "org.example.Other": "/tmp/other.png"
         ]
 
-        let canonical = try SettingsLuauDocument.initialSource(export)
-        let canonicalText = try XCTUnwrap(String(bytes: canonical, encoding: .utf8))
-        XCTAssertTrue(canonicalText.contains("iconOverrides = {"))
-        XCTAssertTrue(
-            canonicalText.contains(
-                "[\"com.example.App\"] = \"bundle-resource:AppIconDark\""
-            )
+        let canonical = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(
+            try SettingsYAMLFixture.fields(in: canonical)["workspaceBar"]?["iconOverrides"]?["com.example.App"],
+            .string("bundle-resource:AppIconDark")
         )
         XCTAssertEqual(
-            try SettingsLuauFixture.decode(canonical).workspaceBar.iconOverrides,
+            try SettingsYAMLFixture.decode(canonical).workspaceBar.iconOverrides,
             export.workspaceBar.iconOverrides
         )
-        XCTAssertNoThrow(try SettingsLuauFixture.decode(canonical))
-        let invalid = Data("return { workspaceBar = { futureAppearance = { glow = true } } }".utf8)
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(invalid)) { error in
+        XCTAssertNoThrow(try SettingsYAMLFixture.decode(canonical))
+        let invalid = Data("workspaceBar: {futureAppearance: {glow: true}}".utf8)
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(invalid)) { error in
             XCTAssertTrue(error.localizedDescription.contains("workspaceBar.futureAppearance"))
         }
     }
@@ -126,7 +123,7 @@ final class WorkspaceBarIconOverridesSettingsTests: XCTestCase {
             "org.example.Blank": "\n"
         ]
 
-        try SettingsLuauDocument.initialSource(external).write(to: persistence.fileURL, options: .atomic)
+        try SettingsYAMLFixture.initialSource(external).write(to: persistence.fileURL, options: .atomic)
         await fulfillment(of: [reloaded], timeout: failureBound)
 
         XCTAssertEqual(externalReloadCount, 1)

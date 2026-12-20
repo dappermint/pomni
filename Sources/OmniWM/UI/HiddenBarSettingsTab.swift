@@ -49,36 +49,10 @@ struct HiddenBarSettingsTab: View {
     @Bindable var controller: WMController
 
     @State private var rows: [HiddenBarAppRow] = []
-    @State private var editError: String?
 
     var body: some View {
         Form {
-            if let override = settings.hiddenBar.profileOverride {
-                let style = controller.workspaceBarManager.shellConfiguration.styleTitle(override.profile)
-                Section {
-                    Label(
-                        "Settings are saved for the “\(style)” style.",
-                        systemImage: "paintbrush"
-                    )
-                    .foregroundStyle(.secondary)
-                }
-            }
-
             Section("Hidden Bar") {
-                Button("Reset Hidden Bar to Style Defaults") {
-                    Task {
-                        do {
-                            try await ShellSettingsEdits.reset(
-                                table: "hiddenBar",
-                                settings: settings,
-                                controller: controller
-                            )
-                        } catch {
-                            editError = error.localizedDescription
-                        }
-                    }
-                }
-                .id("Reset Hidden Bar to Style Defaults")
                 Toggle("Enable Hidden Bar", isOn: enabledBinding)
                     .id("Enable Hidden Bar")
                     .disabled(!controller.isHiddenBarHidingAvailable)
@@ -97,7 +71,7 @@ struct HiddenBarSettingsTab: View {
             }
             .id("Hidden Bar")
 
-            if settings.hiddenBar.resolvedEnabled {
+            if settings.hiddenBar.enabled {
                 appsSection
                     .disabled(!controller.isHiddenBarHidingAvailable)
                 panelSection
@@ -105,10 +79,9 @@ struct HiddenBarSettingsTab: View {
             }
         }
         .formStyle(.grouped)
-        .shellSettingsError($editError)
-        .task(id: settings.hiddenBar.resolvedEnabled) {
+        .task(id: settings.hiddenBar.enabled) {
             let allowance = controller.hiddenBarSystemSettingsAllowance()
-            rows = settings.hiddenBar.resolvedEnabled
+            rows = settings.hiddenBar.enabled
                 ? HiddenBarAppRow.rows(allowance: allowance, selected: settings.hiddenBar.hiddenBundleIDs)
                 : []
         }
@@ -134,13 +107,11 @@ struct HiddenBarSettingsTab: View {
                             }
                         }
                     }
-                    .settingsField(.hiddenBarHiddenBundleIDs, row: row.bundleID)
                     if settings.hiddenBar.hiddenBundleIDs.contains(row.bundleID) {
                         Picker("Left Click", selection: nativeMenuBinding(for: row.bundleID)) {
                             Text("OmniWM Menu").tag(false)
                             Text("Native Menu").tag(true)
                         }
-                        .settingsField(.hiddenBarNativeMenuBundleIDs, row: row.bundleID)
                     }
                 }
             }
@@ -158,7 +129,7 @@ struct HiddenBarSettingsTab: View {
                 value: rehideIntervalBinding,
                 range: 2 ... 30,
                 step: 1,
-                valueText: "\(Int(settings.hiddenBar.resolvedRehideIntervalSeconds)) s"
+                valueText: "\(Int(settings.hiddenBar.rehideIntervalSeconds)) s"
             )
             .id("Rehide Delay")
             SettingsCaption(
@@ -170,35 +141,22 @@ struct HiddenBarSettingsTab: View {
 
     private var enabledBinding: Binding<Bool> {
         Binding(
-            get: { settings.hiddenBar.resolvedEnabled },
-            set: { setProfileValue($0, key: "enabled") }
+            get: { settings.hiddenBar.enabled },
+            set: {
+                settings.hiddenBar.enabled = $0
+                controller.updateHiddenBarSettings()
+            }
         )
     }
 
     private var rehideIntervalBinding: Binding<Double> {
         Binding(
-            get: { settings.hiddenBar.resolvedRehideIntervalSeconds },
-            set: { setProfileValue(
-                HiddenBarSettingsPolicy.validatedRehideIntervalSeconds($0),
-                key: "rehideIntervalSeconds"
-            ) }
-        )
-    }
-
-    private func setProfileValue(_ value: some Encodable, key: String) {
-        Task {
-            do {
-                try await ShellSettingsEdits.set(
-                    value,
-                    key: key,
-                    table: "hiddenBar",
-                    settings: settings,
-                    controller: controller
-                )
-            } catch {
-                editError = error.localizedDescription
+            get: { settings.hiddenBar.rehideIntervalSeconds },
+            set: {
+                settings.hiddenBar.rehideIntervalSeconds = HiddenBarSettingsPolicy.validatedRehideIntervalSeconds($0)
+                controller.updateHiddenBarSettings()
             }
-        }
+        )
     }
 
     private func nativeMenuBinding(for bundleID: String) -> Binding<Bool> {

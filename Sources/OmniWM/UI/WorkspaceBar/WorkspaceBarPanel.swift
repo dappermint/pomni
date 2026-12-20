@@ -4,14 +4,24 @@
 import AppKit
 
 @MainActor
-final class WorkspaceBarPanel: ShellFocusPanel {
+final class WorkspaceBarPanel: FocusPanel, NSWindowDelegate {
     var targetScreen: NSScreen?
-    var onPress: (() -> Void)?
+    var interactionHandler: ((NSEvent, WorkspaceBarPanel) -> Bool)?
+    var onSheetChanged: (() -> Void)?
+    private(set) var hasPresentedSheet = false
+
+    func windowWillBeginSheet(_ notification: Notification) {
+        hasPresentedSheet = true
+        onSheetChanged?()
+    }
+
+    func windowDidEndSheet(_ notification: Notification) {
+        hasPresentedSheet = false
+        onSheetChanged?()
+    }
 
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .leftMouseDown || event.type == .rightMouseDown {
-            onPress?()
-        }
+        if interactionHandler?(event, self) == true { return }
         super.sendEvent(event)
     }
 
@@ -39,6 +49,7 @@ final class WorkspaceBarPanel: ShellFocusPanel {
             defer: false
         )
 
+        panel.delegate = panel
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.isOpaque = false
         panel.backgroundColor = .clear

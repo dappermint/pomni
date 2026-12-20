@@ -71,30 +71,6 @@ final class AlignColumnCommandTests: XCTestCase {
         }
     }
 
-    func testAlignmentCommandsAreCallableFromLuau() async throws {
-        let source = alignments.enumerated().map { index, entry in
-            "omniwm.keymap.set('Hyper+\(index + 1)', omniwm.cmd.alignColumn('\(entry.alignment.rawValue)'))"
-        }.joined(separator: "\n")
-        let evaluation = try await ConfigScriptLoader().evaluate(
-            Data(source.utf8), hyperMask: HyperKeyModifiers.default.carbonMask
-        )
-        XCTAssertEqual(
-            evaluation.bindings.map(\.command),
-            alignments.map { .focusNavigation(.alignColumn($0.alignment)) }
-        )
-    }
-
-    func testOldCenterCommandIsRejectedByLuau() async throws {
-        do {
-            _ = try await ConfigScriptLoader().evaluate(
-                Data("omniwm.cmd.centerColumn()".utf8), hyperMask: HyperKeyModifiers.default.carbonMask
-            )
-            XCTFail("Expected centerColumn to be rejected")
-        } catch let error as ConfigScriptError {
-            XCTAssertTrue(error.message.contains("Unknown command member 'centerColumn'."), error.message)
-        }
-    }
-
     func testTheCLIAcceptsEachCenterModeAndNothingElse() throws {
         XCTAssertEqual(modes.map(\.mode), CenterFocusedColumn.allCases)
         for entry in modes {
@@ -130,16 +106,6 @@ final class AlignColumnCommandTests: XCTestCase {
         }
     }
 
-    func testCenterModeCommandsAreCallableFromLuau() async throws {
-        let source = modes.enumerated().map { index, entry in
-            "omniwm.keymap.set('Hyper+\(index + 1)', omniwm.cmd.setCenterFocusedColumn('\(entry.word)'))"
-        }.joined(separator: "\n")
-        let evaluation = try await ConfigScriptLoader().evaluate(
-            Data(source.utf8), hyperMask: HyperKeyModifiers.default.carbonMask
-        )
-        XCTAssertEqual(evaluation.bindings.map(\.command), modes.map { .sizing(.setCenterFocusedColumn($0.mode)) })
-    }
-
     func testSettingTheCenterModeRewritesOnlyItsValueInTheSettingsFile() throws {
         for (mode, previous) in [(CenterFocusedColumn.never, CenterFocusedColumn.always), (.always, .onOverflow), (
             .onOverflow, .never
@@ -150,10 +116,9 @@ final class AlignColumnCommandTests: XCTestCase {
             defer { try? FileManager.default.removeItem(at: root) }
             let storage = SettingsFilePersistence(directory: root, startWatching: false, deferSaves: false)
             let original = """
-            return {
-                niri = { centerFocusedColumn = "\(previous.rawValue)", alwaysCenterSingleColumn = true },
-            }
-
+            niri:
+              centerFocusedColumn: "\(previous.rawValue)"
+              alwaysCenterSingleColumn: true
             """
             try Data(original.utf8).write(to: storage.fileURL)
             let settings = SettingsStore(persistence: storage, runtimeState: RuntimeStateStore(directory: root))
@@ -171,10 +136,11 @@ final class AlignColumnCommandTests: XCTestCase {
             settings.flushNow()
 
             XCTAssertEqual(settings.niri.centerFocusedColumn, mode)
-            XCTAssertEqual(
-                try String(contentsOf: storage.fileURL, encoding: .utf8),
-                original.replacingOccurrences(of: "\"\(previous.rawValue)\"", with: "\"\(mode.rawValue)\"")
-            )
+            let saved = try SettingsYAMLFixture.fields(in: Data(contentsOf: storage.fileURL))
+            XCTAssertEqual(saved, ["niri": .record([
+                "centerFocusedColumn": .string(mode.rawValue),
+                "alwaysCenterSingleColumn": .boolean(true)
+            ])])
         }
     }
 }

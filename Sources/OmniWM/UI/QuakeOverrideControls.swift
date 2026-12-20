@@ -14,7 +14,6 @@ struct QuakePlacementOverrideControls: View {
             set: { [placement] in placement.wrappedValue = $0 ? .defaultOverride : nil }
         ))
         .id("Override \(provider.displayName) Placement")
-        .settingsField(provider == .kitty ? .quakeTerminalKittyPlacement : .quakeTerminalFootPlacement)
 
         if let current = placement.wrappedValue {
             Picker("Position", selection: Binding(
@@ -26,16 +25,8 @@ struct QuakePlacementOverrideControls: View {
                 }
             }
             .id("\(provider.displayName) Position")
-            .settingsField(
-                provider == .kitty ? .quakeTerminalKittyPlacementPosition :
-                    .quakeTerminalFootPlacementPosition
-            )
 
             SettingsSliderRow(
-                field: .init(
-                    provider == .kitty ? .quakeTerminalKittyPlacementWidthPercent :
-                        .quakeTerminalFootPlacementWidthPercent
-                ),
                 label: "Width",
                 value: Binding(
                     get: { [placement] in placement.wrappedValue?.widthPercent ?? current.widthPercent },
@@ -48,10 +39,6 @@ struct QuakePlacementOverrideControls: View {
             .id("\(provider.displayName) Width")
 
             SettingsSliderRow(
-                field: .init(
-                    provider == .kitty ? .quakeTerminalKittyPlacementHeightPercent :
-                        .quakeTerminalFootPlacementHeightPercent
-                ),
                 label: "Height",
                 value: Binding(
                     get: { [placement] in placement.wrappedValue?.heightPercent ?? current.heightPercent },
@@ -99,7 +86,6 @@ struct QuakeAutoHideOverridePicker: View {
             Text("Off").tag(Choice.off)
         }
         .id("\(provider.displayName) Auto-hide on Focus Loss")
-        .settingsField(provider == .kitty ? .quakeTerminalKittyAutoHide : .quakeTerminalFootAutoHide)
     }
 }
 
@@ -114,11 +100,9 @@ struct QuakeOpacityOverrideControls: View {
             set: { [opacity] in opacity.wrappedValue = $0 ? QuakeOpacityOverride.defaultOverride : nil }
         ))
         .id("Override \(provider.displayName) Opacity")
-        .settingsField(provider == .kitty ? .quakeTerminalKittyOpacity : .quakeTerminalFootOpacity)
 
         if let current = opacity.wrappedValue {
             SettingsSliderRow(
-                field: .init(provider == .kitty ? .quakeTerminalKittyOpacity : .quakeTerminalFootOpacity),
                 label: "Quake Background Opacity",
                 value: Binding(
                     get: { [opacity] in opacity.wrappedValue ?? current },

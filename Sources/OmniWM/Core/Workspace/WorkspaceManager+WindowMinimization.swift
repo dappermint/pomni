@@ -17,8 +17,7 @@ extension WorkspaceManager {
     func setWindowMinimized(
         _ minimized: Bool,
         token: WindowToken,
-        source: WMEventSource = .ax,
-        publishesEvent: Bool = true
+        source: WMEventSource = .ax
     ) -> Bool {
         guard let (workspaceId, isMinimized) = withEntry(token, { ($0.workspaceId, $0.observedState.isMinimized) }),
               isMinimized != minimized
@@ -27,23 +26,16 @@ extension WorkspaceManager {
             guard hostedFamilyRoot(for: token) == parent,
                   withEntry(parent, { $0.observedState.isMinimized }) == minimized else { return false }
         }
-        func commit() {
-            let txn = recordReconcileEvent(.windowMinimizedChanged(
-                token: token,
-                workspaceId: workspaceId,
-                minimized: minimized,
-                source: source
-            ))
-            if txn.plan.focusSession != nil {
-                notifySessionStateChanged()
-            }
-            drainPendingRuntimeMonitorOverrideClears()
+        let txn = recordReconcileEvent(.windowMinimizedChanged(
+            token: token,
+            workspaceId: workspaceId,
+            minimized: minimized,
+            source: source
+        ))
+        if txn.plan.focusSession != nil {
+            notifySessionStateChanged()
         }
-        if let observer = scriptWindowMinimizeObserver, publishesEvent {
-            observer.commitMinimization(of: token, minimized: minimized, in: self, commit: commit)
-        } else {
-            commit()
-        }
+        drainPendingRuntimeMonitorOverrideClears()
         return true
     }
 

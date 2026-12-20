@@ -21,7 +21,6 @@ struct SpacingSettingsPage: View {
                 selection: $selectedGapMonitor,
                 choices: choices,
                 rows: settings.gaps.monitorOverrides,
-                field: .monitorGapOverrides,
                 reset: { monitor in
                     monitor.store(nil, in: &settings.gaps.monitorOverrides)
                     controller.updateMonitorGapSettings()
@@ -32,7 +31,6 @@ struct SpacingSettingsPage: View {
                 if let monitor = selected {
                     let overrides = monitor.settings(in: settings.gaps.monitorOverrides)
                     OverridableSlider(
-                        field: .init(.monitorGapOverrides, row: overrides?.id.uuidString, leaf: "innerGap"),
                         label: "Inner Gaps",
                         value: overrides?.innerGap,
                         globalValue: settings.gaps.size,
@@ -45,7 +43,6 @@ struct SpacingSettingsPage: View {
                     SettingsCaption("Overrides the global inner gap for \(monitor.name).")
                 } else {
                     SettingsSliderRow(
-                        field: .init(.gapsSize),
                         label: "Inner Gaps",
                         value: Bindable(settings.gaps).size,
                         range: 0 ... 32,
@@ -64,9 +61,7 @@ struct SpacingSettingsPage: View {
             Section("Outer Margins") {
                 if let monitor = selected {
                     let overrides = monitor.settings(in: settings.gaps.monitorOverrides)
-                    let row = overrides?.id.uuidString
                     OverridableSlider(
-                        field: .init(.monitorGapOverrides, row: row, leaf: "outerGapLeft"),
                         label: "Left",
                         value: overrides?.outerGapLeft,
                         globalValue: settings.gaps.outerGapLeft,
@@ -77,7 +72,6 @@ struct SpacingSettingsPage: View {
                         onReset: { updateGapSetting(for: monitor) { $0.outerGapLeft = nil } }
                     )
                     OverridableSlider(
-                        field: .init(.monitorGapOverrides, row: row, leaf: "outerGapRight"),
                         label: "Right",
                         value: overrides?.outerGapRight,
                         globalValue: settings.gaps.outerGapRight,
@@ -88,7 +82,6 @@ struct SpacingSettingsPage: View {
                         onReset: { updateGapSetting(for: monitor) { $0.outerGapRight = nil } }
                     )
                     OverridableSlider(
-                        field: .init(.monitorGapOverrides, row: row, leaf: "outerGapTop"),
                         label: "Top",
                         value: overrides?.outerGapTop,
                         globalValue: settings.gaps.outerGapTop,
@@ -99,7 +92,6 @@ struct SpacingSettingsPage: View {
                         onReset: { updateGapSetting(for: monitor) { $0.outerGapTop = nil } }
                     )
                     OverridableSlider(
-                        field: .init(.monitorGapOverrides, row: row, leaf: "outerGapBottom"),
                         label: "Bottom",
                         value: overrides?.outerGapBottom,
                         globalValue: settings.gaps.outerGapBottom,
@@ -110,7 +102,6 @@ struct SpacingSettingsPage: View {
                         onReset: { updateGapSetting(for: monitor) { $0.outerGapBottom = nil } }
                     )
                     OverridableToggle(
-                        field: .init(.monitorGapOverrides, row: row, leaf: "fullscreenUsesOuterGaps"),
                         label: "Keep Outer Margins in Full Screen",
                         value: overrides?.fullscreenUsesOuterGaps,
                         globalValue: settings.gaps.fullscreenUsesOuterGaps,
@@ -129,7 +120,6 @@ struct SpacingSettingsPage: View {
                     )
                 } else {
                     SettingsSliderRow(
-                        field: .init(.gapsOuterLeft),
                         label: "Left",
                         value: Bindable(settings.gaps).outerGapLeft,
                         range: 0 ... 64,
@@ -141,7 +131,6 @@ struct SpacingSettingsPage: View {
                     .onChange(of: settings.gaps.outerGapLeft) { _, _ in syncOuterGaps() }
 
                     SettingsSliderRow(
-                        field: .init(.gapsOuterRight),
                         label: "Right",
                         value: Bindable(settings.gaps).outerGapRight,
                         range: 0 ... 64,
@@ -153,7 +142,6 @@ struct SpacingSettingsPage: View {
                     .onChange(of: settings.gaps.outerGapRight) { _, _ in syncOuterGaps() }
 
                     SettingsSliderRow(
-                        field: .init(.gapsOuterTop),
                         label: "Top",
                         value: Bindable(settings.gaps).outerGapTop,
                         range: 0 ... 64,
@@ -168,7 +156,6 @@ struct SpacingSettingsPage: View {
                     }
 
                     SettingsSliderRow(
-                        field: .init(.gapsOuterBottom),
                         label: "Bottom",
                         value: Bindable(settings.gaps).outerGapBottom,
                         range: 0 ... 64,
@@ -183,7 +170,6 @@ struct SpacingSettingsPage: View {
                         "Keep Outer Margins in Full Screen",
                         isOn: Bindable(settings.gaps).fullscreenUsesOuterGaps
                     )
-                    .settingsField(.gapsFullscreenUsesOuterGaps)
                     .onChange(of: settings.gaps.fullscreenUsesOuterGaps) { _, _ in
                         controller.updateMonitorGapSettings()
                     }

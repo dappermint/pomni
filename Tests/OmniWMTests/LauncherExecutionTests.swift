@@ -26,9 +26,9 @@ final class LauncherExecutionTests: XCTestCase {
 
     func testLauncherEntryDecodesFromAHandwrittenTableMissingFields() throws {
         let source = Data("""
-        return { name = "Build", command = "swift build" }
+        { "name": "Build", "command": "swift build" }
         """.utf8)
-        let decoded = try LuauTableDocument(SettingsLuauDocument.read(source, at: nil)).sourceValue
+        let decoded = try JSONDecoder().decode(SettingsValue.self, from: source)
             .decode(LauncherEntry.self)
         XCTAssertEqual(decoded.name, "Build")
         XCTAssertEqual(decoded.command, "swift build")
@@ -94,7 +94,7 @@ final class LauncherExecutionTests: XCTestCase {
         export.launcher.shell = .fish
         export.launcher.shellExecutable = "/custom/fish"
         export.launcher.terminal = .ghostty
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         XCTAssertEqual(decoded.launcher, export.launcher)
     }
 

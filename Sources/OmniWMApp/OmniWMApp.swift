@@ -12,6 +12,16 @@ struct OmniWMApp: App {
 
     init() {
         FormattingLocale.pinEnglish()
+        if CommandLine.arguments.dropFirst().first == "--check-config" {
+            do {
+                try SettingsCheck.run(paths: Array(CommandLine.arguments.dropFirst(2)))
+                print("Configuration is valid.")
+                exit(EXIT_SUCCESS)
+            } catch {
+                FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+                exit(EXIT_FAILURE)
+            }
+        }
         AppRelaunch.awaitPredecessor()
         let bootstrap = AppBootstrapState()
         _bootstrap = State(wrappedValue: bootstrap)

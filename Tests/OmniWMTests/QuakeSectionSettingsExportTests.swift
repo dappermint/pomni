@@ -11,21 +11,21 @@ final class QuakeSectionSettingsExportTests: XCTestCase {
         export.quakeTerminal.opacity = nil
         export.quakeTerminal.backgroundBlurRadius = nil
         export.quakeTerminal.monitorMode = nil
-        let data = try SettingsLuauDocument.initialSource(export)
-        let tree = try SettingsLuauFixture.fields(in: data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let tree = try SettingsYAMLFixture.fields(in: data)
         let node = try XCTUnwrap(tree["quakeTerminal"])
         guard case let .record(quake) = node else { return XCTFail("Expected quakeTerminal table") }
 
         XCTAssertNil(quake["opacity"])
         XCTAssertNil(quake["backgroundBlurRadius"])
         XCTAssertNil(quake["monitorMode"])
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).quakeTerminal, SettingsExport.defaults().quakeTerminal)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).quakeTerminal, SettingsExport.defaults().quakeTerminal)
     }
 
     func testNonoptionalQuakeFieldsRemainRequired() throws {
         let keys = [
             "enabled", "position", "widthPercent", "heightPercent", "animationDuration", "autoHide", "backgroundEffect"
         ]
-        try SettingsLuauFixture.assertRequiredFields(keys, in: "quakeTerminal")
+        try SettingsYAMLFixture.assertRequiredFields(keys, in: "quakeTerminal")
     }
 }

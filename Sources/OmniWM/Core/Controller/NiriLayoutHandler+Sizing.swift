@@ -172,7 +172,7 @@ extension NiriLayoutHandler {
         let snapshot = projection.snapshot
         let gap = controller.innerGap(for: projection.monitor, scale: snapshot.scale)
         let working = controller.niriWorkingFrame(
-            snapshot.workingFrame, roomGapLimits: snapshot.roomGapLimits, gap: gap
+            snapshot.workingFrame, gap: gap
         )
         let proposed = column.width.rawPixels(availableSpan: working.width, gaps: gap) - projection.contentInset
         let bounds = (

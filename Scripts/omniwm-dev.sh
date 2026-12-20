@@ -82,13 +82,13 @@ seed_settings() {
     /*) ;;
     *) config_base="$HOME/.config" ;;
   esac
-  local source="$config_base/omniwm/settings.luau"
+  local source="$config_base/omniwm/settings.yaml"
   local destination="$config_base/omniwm-dev"
   if [ ! -e "$destination" ]; then
     mkdir -p "$destination"
     if [ -f "$source" ]; then
-      cp -L "$source" "$destination/settings.luau"
-      echo "omniwm-dev: copied settings to $destination/settings.luau"
+      cp -L "$source" "$destination/settings.yaml"
+      echo "omniwm-dev: copied settings to $destination/settings.yaml"
     fi
   fi
 }

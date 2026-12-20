@@ -122,8 +122,8 @@ extension LayoutRefreshController {
             controller.niriEdgePictures.updatePendingCapture(for: enforced, in: workspaceId)
             let prepared = diffExecutor.prepareFrameOnlyUpdates([enforced], controller: controller)
             LayoutDiffExecutor.applyFrameUpdates(prepared.frameUpdates, isAnimationTick: false, controller: controller)
-            if !controller.shellAppWindowManager.windows.isEmpty {
-                controller.shellAppWindowManager.reconcileAttachedGeometry(in: workspaceId)
+            if !controller.hostedWindowManager.windows.isEmpty {
+                controller.hostedWindowManager.reconcileAttachedGeometry(in: workspaceId)
             }
         }
         niriHandler.followColumnMessage(in: workspaceId)

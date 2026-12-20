@@ -9,7 +9,6 @@ npm ci
 npm run dev             # local dev server at localhost:4321
 npm run build           # static build into dist/
 npm run preview         # serve the built site
-npm run reference:check # check the generated Luau API reference
 npm run check           # type-check content and components
 npm test                # run demo and documentation tests
 ```
@@ -24,8 +23,7 @@ Every docs page is a Markdown (`.md`) or MDX (`.mdx`) file under `src/content/do
 |---|---|
 | `guides/` | Getting Started |
 | `features/` | Features |
-| `omnishell/` | OmniShell (Guides, Configuration, Luau API Reference) |
-| `config/` | OmniFlex |
+| `config/` | Configuration |
 | `reference/cli/` | CLI & IPC |
 | `help/` | Help |
 | `developers/` | Developers |
@@ -45,23 +43,13 @@ Content starts here — no `# H1`, Starlight renders the title.
 
 Most sidebar groups are generated from directories. Use `sidebar.order` for those pages and check `astro.config.mjs` for explicitly listed entries. Use `:::note`, `:::tip`, and `:::caution` asides where helpful. Internal links are root-relative with a trailing slash (`/guides/install/`); links to repository files use absolute GitHub URLs. Every published page has an "Edit page" link that opens the file on GitHub, so small fixes can be PRed straight from the site.
 
-### OmniShell documentation
-
-OmniShell's overview keeps its published `/features/luau-shell/` URL and is linked explicitly from the OmniShell sidebar section. Its `sidebar.hidden` setting excludes it from Features. Focused guides, configuration pages and the Luau reference live under `src/content/docs/omnishell/`.
-
-The API signatures and types come from `Sources/OmniWM/Resources/omniwm.d.luau`. After changing that file, run `npm run reference:generate` from `website/`, review the generated data and update the affected reference prose. `npm run reference:check` checks freshness and topic coverage without writing files; website CI runs it before the normal check and build. Generated data is checked in so deployments can build the website on its own. Defaults, capabilities, lifecycle rules and error behavior remain authored documentation verified against the implementation.
-
-Complete tutorial packages live under `public/examples/omnishell/`. MDX guides use `ExampleFile.astro` to show those same files with download links. Edit the source packages so snippets and downloads stay in sync. For Luau changes, run `make luau-check` from the repository root and use the headless shell documentation example tests to verify package behavior in temporary directories.
-
 The full contributor guide is published at `/developers/contributing/`, and this website-development guide at `/developers/website/`. Keep their Markdown pages in sync with the repository copies in `CONTRIBUTING.md` and `website/README.md`; adapt navigation links to stay within the website.
 
 The documentation follows `main`, which can include features newer than the latest release. Place an **Unreleased** note beside each unreleased feature or setting, stating that it is available when building from `main`. Check the feature against the latest release tag before removing the note. Keep download links and the displayed release version tied to the published release.
 
 ### Checking hand-written references
 
-The reference generator covers the OmniShell Luau API. Check these other pages against the repository when their behavior changes.
-
-- **Settings** — Compare keys and types with `Sources/OmniWM/Resources/omniwm-config.d.luau`. Check defaults in `Sources/OmniWM/Core/Config/SettingsExport.swift` and its `SettingsExport+*.swift` extensions. Use the settings UI for the labels people see.
+- **Settings** — Compare keys and types with `Sources/OmniWM/Core/Config/SettingsFileModel.swift`. Check defaults in `Sources/OmniWM/Core/Config/SettingsExport.swift` and its `SettingsExport+*.swift` extensions. Use the settings UI for the labels people see.
 - **Keyboard shortcuts** — Start with `Sources/OmniWM/Core/Input/ActionCatalog.swift` and its `ActionCatalog+*.swift` extensions.
 - **CLI** — Compare the command reference with `omniwmctl --help` from your build. For command arguments and layout compatibility, check `Tests/OmniWMTests/Fixtures/IPCCommands/capability-command-descriptors.ndjson`.
 
@@ -69,7 +57,7 @@ The reference generator covers the OmniShell Luau API. Check these other pages a
 
 `src/pages/index.astro` composes the sections in `src/components/landing/`: hero, the twelve feature sections (ordered most-important-first by the tag sequence in `index.astro`, layouts leading), CLI panel, testimonials, control-panel grid, trust, install, credits, sponsors, footer. The release version shown in the hero badge, the install section, and the JSON-LD structured data comes from the single constant in `src/data/site.ts`; the release helper updates that file together with `Info.plist` and refuses to prepare a release if they already differ. Credits wording stays honest: contributors *work at* the listed companies; the companies themselves don't endorse OmniWM. The animated feature mockups live in `src/components/demos/` — each demo is scene markup plus a cue table driven by the shared runner in `src/scripts/demo-timeline.js`, with all motion done by CSS transitions on the tokens in `src/styles/demo-tokens.css`. Demos start when scrolled into view, loop with a rest, and honor `prefers-reduced-motion` by showing a static frame.
 
-Verify feature blurbs, demo labels and examples against the version in `src/data/site.ts`. That same version selects the release linked from the Install section.
+Check feature descriptions, demos and examples against the current build. The landing page links to the build instructions for this fork.
 
 ## Data files
 

@@ -30,7 +30,6 @@ enum WelcomeFeature: CaseIterable, Identifiable {
     case barMenus
     case commandPalette
     case quakeTerminal
-    case widgetPermissions
 
     var id: Self {
         self
@@ -41,7 +40,6 @@ enum WelcomeFeature: CaseIterable, Identifiable {
         case .barMenus: "Bar Menus"
         case .commandPalette: "Command Palette"
         case .quakeTerminal: "Quake Terminal"
-        case .widgetPermissions: "Widget Permissions"
         }
     }
 
@@ -50,7 +48,6 @@ enum WelcomeFeature: CaseIterable, Identifiable {
         case .barMenus: "menubar.rectangle"
         case .commandPalette: "magnifyingglass"
         case .quakeTerminal: "terminal"
-        case .widgetPermissions: "network.badge.shield.half.filled"
         }
     }
 
@@ -59,7 +56,6 @@ enum WelcomeFeature: CaseIterable, Identifiable {
         case .barMenus: "Read Guide"
         case .commandPalette: "Keyboard Shortcuts…"
         case .quakeTerminal: "Quake Terminal Settings…"
-        case .widgetPermissions: "Network & Permissions…"
         }
     }
 
@@ -68,7 +64,6 @@ enum WelcomeFeature: CaseIterable, Identifiable {
         case .barMenus: nil
         case .commandPalette: .hotkeys
         case .quakeTerminal: .quakeTerminal
-        case .widgetPermissions: .network
         }
     }
 
@@ -77,7 +72,6 @@ enum WelcomeFeature: CaseIterable, Identifiable {
         case .barMenus: "features/command-palette/#menu-anywhere"
         case .commandPalette: "features/command-palette/"
         case .quakeTerminal: "features/quake-terminal/"
-        case .widgetPermissions: "omnishell/configuration/development/#permissions"
         }
         return URL(string: "https://omniwm.app/\(path)")
     }
@@ -87,7 +81,6 @@ enum WelcomeFeature: CaseIterable, Identifiable {
         case .barMenus: .openMenuAnywhere
         case .commandPalette: .openCommandPalette
         case .quakeTerminal: .presentation(.quakeTerminal)
-        case .widgetPermissions: nil
         }
     }
 
@@ -121,8 +114,6 @@ enum WelcomeFeature: CaseIterable, Identifiable {
                 "A terminal that drops down over any app, on any Space. Choose Ghostty, Kitty or foot.",
                 quakeEnabled ? tryIt : "Turn it on in Quake Terminal Settings."
             )
-        case .widgetPermissions:
-            "Widgets ask the first time they contact a server, and programs ask before they run. Weather and Lyrics have their own switches."
         }
         return WelcomeFeatureContent(shortcut: shortcut, detail: detail)
     }
@@ -333,7 +324,7 @@ struct WelcomeView: View {
                             }
                         }
                     }
-                    Button("Choose a Style…") { onOpenSettings(.styles) }
+                    Button("Workspace Bar Settings…") { onOpenSettings(.bar) }
                         .buttonStyle(.bordered)
                     Button(reason.primaryActionTitle, action: onDone)
                         .buttonStyle(.borderedProminent)
@@ -421,7 +412,7 @@ struct WelcomeView: View {
                     .pickerStyle(.segmented)
                     Picker("Menu bar", selection: $setup.preset.showBar) {
                         Text("macOS menu bar").tag(false)
-                        Text("OmniShell bar").tag(true)
+                        Text("Workspace bar").tag(true)
                     }
                     .pickerStyle(.segmented)
                     Toggle("Enable animations", isOn: $setup.preset.animations)

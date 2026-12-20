@@ -10,7 +10,7 @@ final class AppThemeService {
     typealias Deliver = @Sendable (@escaping @MainActor @Sendable () -> Void) -> Void
 
     private(set) var results: [String: AppThemeResult]
-    private(set) var theme: ShellTheme?
+    private(set) var theme: Theme?
     private(set) var isDark: Bool
     private(set) var isRunning = false
     var lastBackup: URL?
@@ -34,7 +34,6 @@ final class AppThemeService {
     @ObservationIgnored private let currentTargets = AppThemeEnabledTargets([])
     @ObservationIgnored private var paletteTerminalColors = AppThemeTerminalColors.palette
     @ObservationIgnored private var effectiveAppearanceObserver: NSKeyValueObservation?
-    @ObservationIgnored private var fallbackTheme: (@MainActor () -> ShellTheme)?
     @ObservationIgnored private var cachedPalette: AppThemePalette?
     @ObservationIgnored private var appliedPalette: AppThemePalette?
 
@@ -92,34 +91,20 @@ final class AppThemeService {
         currentTargets.set([])
     }
 
-    func setFallbackTheme(_ provider: @escaping @MainActor () -> ShellTheme) {
-        fallbackTheme = provider
-        theme = nil
-        cachedPalette = nil
-    }
-
-    func setTheme(_ theme: ShellTheme) {
-        fallbackTheme = nil
+    func setTheme(_ theme: Theme) {
         self.theme = theme
         cachedPalette = nil
     }
 
-    func useThemeWhileShellIsOff(_ provider: @escaping @MainActor () -> ShellTheme, refresh: Bool = false) {
-        guard refresh || fallbackTheme == nil else { return }
-        setFallbackTheme(provider)
-        guard settings.values.anyEnabled, palette != appliedPalette else { return }
-        schedule()
-    }
-
     var palette: AppThemePalette? {
         if let cachedPalette { return cachedPalette }
-        guard let theme = theme ?? fallbackTheme?() else { return nil }
+        guard let theme else { return nil }
         let palette = AppThemePalette(theme: theme, terminalColors: settings.values.terminalColors)
         cachedPalette = palette
         return palette
     }
 
-    func paletteDidChange(_ theme: ShellTheme) {
+    func paletteDidChange(_ theme: Theme) {
         setTheme(theme)
         guard settings.values.anyEnabled, palette != appliedPalette else { return }
         schedule()

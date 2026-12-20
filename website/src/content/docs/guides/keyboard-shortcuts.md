@@ -13,8 +13,6 @@ Optionally pick a **System Hyper Trigger** — a single key (Caps Lock, F13–F2
 
 Settings > Keyboard Shortcuts lists all actions that can be assigned a shortcut, including advanced actions.
 
-An overlapping [`init.luau` shortcut](/config/init-luau/#rules-and-shortcuts-two-homes) takes precedence over a saved global shortcut or mode key. The saved chord or mode key stays visible with a note that `init.luau` overrides it. Assignments without an overlap, including mouse buttons, keep working.
-
 Saved shortcuts keep their keys when OmniWM updates. macOS starts a diagnostic capture on Control + Option + Shift + Command + Comma (**Hyper + Comma** with the default Hyper). Clear or reassign **Open Settings** if it uses that chord.
 
 ## Keyboard modes
@@ -27,20 +25,11 @@ Keyboard modes help when OmniWM shortcuts clash with app shortcuts. Their action
 
 Mode keys are a single key, optionally with `Shift`, set per action with [`modeKey`](/config/settings-reference/#hotkeys). They act only after the prefix or inside Window mode, so a plain `H` still reaches your editor at all other times. To reach an action only through the prefix, clear its direct shortcut and keep its mode key. Prefix and Window mode need the Input Monitoring permission and stay off while Secure Input is on or the screen is locked.
 
-While a mode is on, a pill at the bottom of every display names it. In Prefix and Window mode, the display you were working on also lists the mode keys above the pill. The focused window's border turns amber for Pause and green for Prefix and Window mode, and the menu bar shows the mode's name. On the workspace bar, the OmniWM button gains a matching chip; custom Luau widgets can read `ctx.data.bar.style.keyboardMode`. The OmniWM menu then offers **Resume Shortcuts**, **Cancel Prefix** or **Leave Window Mode**. Settings > Keyboard Shortcuts > Keyboard Modes sets the Pause timeout. Once Begin Prefix or Enter or Leave Window Mode has a shortcut, assignable global commands there get a **Mode Key** button, except for the keyboard-mode actions.
-
-To show a notice when the mode changes, add this to `init.luau`. OmniWM uses Hyprland’s event name, `keybinds.submap`, for its keyboard modes. The event’s `name` is `normal`, `paused`, `prefix` or `window`.
-
-```lua
-local wm = omniwm
-wm.on("keybinds.submap", function(e: ConfigSubmapEvent)
-    wm.notify("Keyboard mode: " .. e.name)
-end)
-```
+While a mode is on, a pill at the bottom of every display names it. In Prefix and Window mode, the display you were working on also lists the mode keys above the pill. The focused window's border turns amber for Pause and green for Prefix and Window mode, and the menu bar shows the mode's name. The OmniWM menu then offers **Resume Shortcuts**, **Cancel Prefix** or **Leave Window Mode**. Settings > Keyboard Shortcuts > Keyboard Modes sets the Pause timeout. Once Begin Prefix or Enter or Leave Window Mode has a shortcut, assignable global commands there get a **Mode Key** button, except for the keyboard-mode actions.
 
 ## When a shortcut does not fire
 
-Confirm the binding and any registration warning in **Settings > Keyboard Shortcuts**, then check **Settings > Troubleshooting** for related diagnostics. If skhd, Raycast, or another shortcut utility is still running with the same binding, stop it or reassign the conflicting shortcut before editing `settings.luau`.
+Confirm the binding and any registration warning in **Settings > Keyboard Shortcuts**, then check **Settings > Troubleshooting** for related diagnostics. If skhd, Raycast, or another shortcut utility is still running with the same binding, stop it or reassign the conflicting shortcut before editing `settings.yaml`.
 
 [HotkeyClash](https://github.com/Wunderlandmedia/HotkeyClash) can inspect shortcuts across supported apps, config files, and macOS. It does not parse Raycast settings.
 
@@ -106,15 +95,6 @@ Turn off **Settings > Workspaces > Workspace Switching > Wrap Around** ([`worksp
 | Toggle Quake Terminal | `` Option + ` `` | `Shared` |
 | Toggle Overview | `Option + Shift + O` | `Shared` |
 | Toggle System Stats | `Unassigned` | `Shared` |
-| Volume Up | `Unassigned` | `Shared` |
-| Volume Down | `Unassigned` | `Shared` |
-| Mute or Unmute Volume | `Unassigned` | `Shared` |
-| Play or Pause Media | `Unassigned` | `Shared` |
-| Next Track | `Unassigned` | `Shared` |
-| Previous Track | `Unassigned` | `Shared` |
-| Toggle `<drawer or widget>` | `Unassigned` | `Shared` |
-
-Settings > Keyboard Shortcuts lists a Toggle action for every shell drawer and every shell widget with a popout. A bound Toggle stays in the list even while its drawer or widget is missing.
 
 ### Window marks in the Command Palette
 
@@ -211,9 +191,9 @@ The window-to-monitor actions send the focused window directly to the current wo
 
 The Align Focused Column shortcuts move the selected column once. They work with **Center Focused Column** set to **Always**. In a vertical strip, left aligns to the bottom and right aligns to the top.
 
-**Unreleased** (available when building from `main`). The three mode shortcuts change the saved global Niri setting. See the [Luau recipe for keeping two columns side by side](/config/init-luau/#recipes).
+The three mode shortcuts change the saved global Niri setting.
 
-Niri grow/shrink actions use a configurable increment, defaulting to 5% instead of 10%. Change **Resize Increment** in Niri settings or `niri.resizeStepPercent` in `settings.luau` (1–100). Explicit `omniwmctl` size arguments keep their specified amounts.
+Niri grow/shrink actions use a configurable increment, defaulting to 5% instead of 10%. Change **Resize Increment** in Niri settings or `niri.resizeStepPercent` in `settings.yaml` (1–100). Explicit `omniwmctl` size arguments keep their specified amounts.
 
 `Consume or Expel Window Left / Right` exist as automation-only actions. They are reachable from `omniwmctl` but never appear in Settings > Keyboard Shortcuts, because they intentionally cannot be bound to a shortcut.
 

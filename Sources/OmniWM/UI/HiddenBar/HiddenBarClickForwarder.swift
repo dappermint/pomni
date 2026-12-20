@@ -228,7 +228,7 @@ final class HiddenBarClickForwarder {
             MouseTrace.record("menu.right unavailable pid=\(target.pid)")
             return false
         }
-        var panels = ShellFocusPanel.beginMousePassThrough(at: point)
+        var panels = FocusPanel.beginMousePassThrough(at: point)
         defer { panels.forEach { $0.endMousePassThrough() } }
         guard await isUncovered(target, at: point, holding: &panels), !Task.isCancelled,
               itemService.isRunning, !CGEventSource.buttonState(.combinedSessionState, button: .left),
@@ -263,14 +263,14 @@ final class HiddenBarClickForwarder {
     private func isUncovered(
         _ target: ResolvedMenuBarItem,
         at point: CGPoint,
-        holding panels: inout [ShellFocusPanel]
+        holding panels: inout [FocusPanel]
     ) async -> Bool {
         let deadline = ContinuousClock.now.advanced(by: .milliseconds(250))
         let hit = await itemService.isHitTarget(target, before: deadline, retrying: !panels.isEmpty)
         MouseTrace.record("menu.right first hit=\(hit) panels=\(panels.count) pid=\(target.pid)")
         if hit { return true }
         guard !Task.isCancelled else { return false }
-        let framing = ShellFocusPanel.beginMousePassThrough(
+        let framing = FocusPanel.beginMousePassThrough(
             at: point, includingTransparentContent: true, excluding: panels
         )
         panels += framing

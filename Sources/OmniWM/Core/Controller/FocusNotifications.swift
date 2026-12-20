@@ -86,12 +86,8 @@ final class FocusNotificationDispatcher {
             }
             if let newWindowId = currentWindowId { info[OmniWMFocusNotificationKey.newWindowId] = newWindowId }
 
-            post(
-                .omniwmFocusChanged,
-                controller: controller,
-                info: info,
-                receiver: controller.scriptFocusObservers.window?.focusReceiver,
-                value: .window(currentToken)
+            NotificationCenter.default.post(
+                name: .omniwmFocusChanged, object: controller, userInfo: info.isEmpty ? nil : info
             )
             lastNotifiedFocusedToken = currentToken
             lastNotifiedFocusedWindowId = currentWindowId
@@ -116,12 +112,9 @@ final class FocusNotificationDispatcher {
             workspaceInfo[OmniWMFocusNotificationKey.newWorkspaceId] = newId
             if let newName { workspaceInfo[OmniWMFocusNotificationKey.newWorkspaceName] = newName }
         }
-        post(
-            .omniwmFocusedWorkspaceChanged,
-            controller: controller,
-            info: workspaceInfo,
-            receiver: controller.scriptFocusObservers.workspace?.focusReceiver,
-            value: .workspace(currentWorkspaceId, newName)
+        NotificationCenter.default.post(
+            name: .omniwmFocusedWorkspaceChanged, object: controller,
+            userInfo: workspaceInfo.isEmpty ? nil : workspaceInfo
         )
         lastNotifiedWorkspaceId = currentWorkspaceId
         return true
@@ -140,28 +133,10 @@ final class FocusNotificationDispatcher {
             monitorInfo[OmniWMFocusNotificationKey.newMonitorIndex] = newId.displayId
             if let newName { monitorInfo[OmniWMFocusNotificationKey.newMonitorName] = newName }
         }
-        post(
-            .omniwmFocusedMonitorChanged,
-            controller: controller,
-            info: monitorInfo,
-            receiver: controller.scriptFocusObservers.monitor?.focusReceiver,
-            value: .monitor(
-                currentMonitorId,
-                newName
-            )
+        NotificationCenter.default.post(
+            name: .omniwmFocusedMonitorChanged, object: controller, userInfo: monitorInfo.isEmpty ? nil : monitorInfo
         )
         lastNotifiedMonitorId = currentMonitorId
         return true
-    }
-
-    private func post(
-        _ name: Notification.Name, controller: WMController, info: [AnyHashable: Any],
-        receiver: ConfigScriptFocusReceiver?, value: @autoclosure () -> ConfigScriptFocusReceiver.Value
-    ) {
-        if let receiver {
-            receiver.post(value(), controller: controller, name: name, info: info)
-        } else {
-            NotificationCenter.default.post(name: name, object: controller, userInfo: info.isEmpty ? nil : info)
-        }
     }
 }

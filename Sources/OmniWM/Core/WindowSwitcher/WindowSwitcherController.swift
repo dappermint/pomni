@@ -207,7 +207,7 @@ extension WindowSwitcherController {
                 if let metadata = entry.target.hostedMetadata {
                     item.title = metadata.title
                     if metadata.role == .main,
-                       controller.shellAppWindowManager.activeSheet(for: entry.token) != nil
+                       controller.hostedWindowManager.activeSheet(for: entry.token) != nil
                     {
                         item.title += " — " + "Dialog open"
                     }

@@ -71,7 +71,10 @@ final class KeyboardModeIndicatorPanelTests: XCTestCase {
 
     func testGuideIsCappedAndFitsTheDisplay() {
         var guide = (0 ..< 40).map { KeyboardModeGuideEntry(key: "K\($0)", title: "Action \($0)") }
-        guide[0] = KeyboardModeGuideEntry(key: "L", title: String(repeating: "Very long shell widget name ", count: 20))
+        guide[0] = KeyboardModeGuideEntry(
+            key: "L",
+            title: String(repeating: "Very long keyboard shortcut name ", count: 20)
+        )
 
         XCTAssertEqual(KeyboardModeIndicatorView.shownGuide(guide).count, 24)
         for maxWidth in [CGFloat(1400), 600, 360] {

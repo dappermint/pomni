@@ -15,10 +15,10 @@ final class FootQuakeSettingsTests: XCTestCase {
         XCTAssertEqual(settings.quakeTerminal.foot.dim, 0)
         XCTAssertTrue(settings.quakeTerminal.foot.isDefault)
         XCTAssertNil(settings.quakeTerminal.export().foot)
-        XCTAssertNil(try quakeTable(SettingsLuauDocument.initialSource(settings.toExport()))["foot"])
+        XCTAssertNil(try quakeTable(SettingsYAMLFixture.initialSource(settings.toExport()))["foot"])
     }
 
-    func testFootProviderAndOverridesRoundTripThroughNestedLuauTables() throws {
+    func testFootProviderAndOverridesRoundTripThroughNestedYAMLTables() throws {
         var export = SettingsExport.defaults()
         export.quakeTerminal.provider = .foot
         export.quakeTerminal.foot = FootQuakeSettings(
@@ -28,10 +28,10 @@ final class FootQuakeSettingsTests: XCTestCase {
             dim: 0.3
         )
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("provider = \"foot\""))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("provider: foot"))
         guard case let .record(foot) = try XCTUnwrap(quakeTable(data)["foot"]),
               case let .record(placement) = try XCTUnwrap(foot["placement"])
         else {
@@ -48,15 +48,15 @@ final class FootQuakeSettingsTests: XCTestCase {
     func testOmittedDimDecodesAsOffAndPartialTablesKeepOtherOverridesUnset() throws {
         var export = SettingsExport.defaults()
         export.quakeTerminal.foot = FootQuakeSettings(autoHide: false)
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         guard case let .record(foot) = try XCTUnwrap(quakeTable(data)["foot"]) else {
             return XCTFail("Expected foot table")
         }
         XCTAssertEqual(foot.keys.sorted(), ["autoHide", "dim"])
 
-        let withoutDim = Data("return { quakeTerminal = { foot = { autoHide = true } } }".utf8)
+        let withoutDim = Data("{ quakeTerminal: { foot: { autoHide: true } } }".utf8)
 
-        XCTAssertEqual(try SettingsLuauFixture.decode(withoutDim).quakeTerminal.foot, FootQuakeSettings(autoHide: true))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(withoutDim).quakeTerminal.foot, FootQuakeSettings(autoHide: true))
     }
 
     func testFootValuesStayIndependentOfGhosttyAndKitty() {
@@ -125,8 +125,8 @@ final class FootQuakeSettingsTests: XCTestCase {
         XCTAssertEqual(settings.quakeTerminal.foot.placement?.widthPercent, 10)
     }
 
-    private func quakeTable(_ data: Data) throws -> [String: SettingsLuauValue] {
-        let tree = try SettingsLuauFixture.fields(in: data)
+    private func quakeTable(_ data: Data) throws -> [String: SettingsValue] {
+        let tree = try SettingsYAMLFixture.fields(in: data)
         guard case let .record(quake) = try XCTUnwrap(tree["quakeTerminal"]) else {
             XCTFail("Expected quakeTerminal table")
             return [:]

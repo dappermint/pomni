@@ -18,7 +18,6 @@ extension WMController {
     }
 
     func applyPersistedSettings(_ settings: SettingsStore, startServices: Bool = true) {
-        workspaceBarManager.updateShellPermissions(settings, reloadingManagedPolicy: true)
         setAnimationsEnabled(settings.animationsEnabled, persist: false)
         setAnimationSpeed(settings.animationSpeed, persist: false)
         applyCurrentAppearance()
@@ -149,9 +148,8 @@ extension WMController {
 
     func refreshEffectiveAppearance(dark: Bool) {
         refreshBorderAppearance(dark: dark)
-        workspaceBarManager.refreshShellAppearance()
+        workspaceBarManager.updateAppearance()
         statusBarController?.updateMenuBarAppearance()
-        noteConfigScriptAppearance(dark: dark)
     }
 
     private func refreshBorderAppearance(dark: Bool) {

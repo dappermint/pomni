@@ -14,7 +14,6 @@ import XCTest
         func testWelcomeWindowFitsItsMinimumSizeInLightAndDark() async throws {
             try requireNativeRendering()
             let fixture = try Fixture()
-            try await fixture.prepare()
             do {
                 fixture.settings.hotkeyBindings = HotkeyBindingRegistry.defaults()
                 fixture.settings.quakeTerminal.enabled = false
@@ -62,10 +61,10 @@ import XCTest
                     }
                 }
             } catch {
-                await fixture.close()
+                fixture.close()
                 throw error
             }
-            await fixture.close()
+            fixture.close()
         }
     }
 #endif

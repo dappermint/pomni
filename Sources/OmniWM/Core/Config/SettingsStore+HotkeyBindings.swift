@@ -54,7 +54,6 @@ extension SettingsStore {
 struct DynamicHotkeyInputs: Equatable {
     let bindings: [HotkeyBinding]
     let workspaceNames: Set<String>
-    let shellNames: Set<String>
     let bundleIDs: Set<String>
 }
 
@@ -67,20 +66,15 @@ extension SettingsStore {
 
     func withDynamicHotkeys(_ bindings: [HotkeyBinding]) -> [HotkeyBinding] {
         let workspaceNames = workspaces.configuredNames() + (liveWorkspaceNamesForHotkeys?() ?? [])
-        let shellNames = liveShellNamesForHotkeys?() ?? []
         let bundleIDs = launcher.entries.compactMap(\.bundleIdentifier)
         let inputs = DynamicHotkeyInputs(
             bindings: bindings,
             workspaceNames: Set(workspaceNames),
-            shellNames: Set(shellNames),
             bundleIDs: Set(bundleIDs)
         )
         if let lastDynamicHotkeys, lastDynamicHotkeys.inputs == inputs { return lastDynamicHotkeys.result }
         let result = HotkeyBindingRegistry.reconcilingOpenAppBindings(
-            HotkeyBindingRegistry.reconcilingShellToggleBindings(
-                HotkeyBindingRegistry.reconcilingWorkspaceNumberBindings(bindings, workspaceNames: workspaceNames),
-                names: shellNames
-            ),
+            HotkeyBindingRegistry.reconcilingWorkspaceNumberBindings(bindings, workspaceNames: workspaceNames),
             bundleIDs: bundleIDs
         )
         lastDynamicHotkeys = (inputs, result)

@@ -127,7 +127,7 @@ final class StatusMenuSettingsTests: XCTestCase {
 
     func testDisabledControlSwitchKeepsItsStoredChoice() {
         let hidden = StatusMenuControl.bordersEnabled
-        withStatusMenuSettings(source: "return {statusMenu = {hiddenControls = {'\(hidden.rawValue)'}}}") { settings, _ in
+        withStatusMenuSettings(source: "statusMenu: {hiddenControls: ['\(hidden.rawValue)']}") { settings, _ in
             let shown = StatusMenuControl.workspaceBarEnabled
             let featureState = settings.borders.enabled
             settings.statusMenu.setControl(hidden.rawValue, isVisible: false)
@@ -152,7 +152,7 @@ final class StatusMenuSettingsTests: XCTestCase {
 
     func testDisabledMenuItemSwitchKeepsItsStoredChoice() {
         let hidden = StatusMenuItem.appRules
-        withStatusMenuSettings(source: "return {statusMenu = {hiddenMenuItems = {'\(hidden.rawValue)'}}}") { settings, _ in
+        withStatusMenuSettings(source: "statusMenu: {hiddenMenuItems: ['\(hidden.rawValue)']}") { settings, _ in
             let shown = StatusMenuItem.settings
             settings.statusMenu.setMenuItem(hidden, isVisible: false)
             settings.statusMenu.setMenuItem(shown, isVisible: true)
@@ -179,7 +179,7 @@ final class StatusMenuSettingsPersistenceTests: XCTestCase {
     func testChangingStatusMenuSettingsSchedulesASave() throws {
         try withStatusMenuSettings { settings, fileURL in
             func persisted() throws -> SettingsExport.StatusMenu {
-                try SettingsLuauDocument(Data(contentsOf: fileURL)).export.statusMenu
+                try SettingsDocument(Data(contentsOf: fileURL)).export.statusMenu
             }
 
             var expected = SettingsExport.StatusMenu.defaults()
@@ -210,7 +210,7 @@ final class StatusMenuSettingsPersistenceTests: XCTestCase {
     }
 }
 
-final class StatusMenuSettingsLuauTests: XCTestCase {
+final class StatusMenuSettingsYAMLTests: XCTestCase {
     func testStatusMenuDefaultsRoundTrip() throws {
         let export = SettingsExport.defaults()
         let defaults = SettingsExport.StatusMenu.defaults()
@@ -218,10 +218,10 @@ final class StatusMenuSettingsLuauTests: XCTestCase {
         XCTAssertEqual(export.statusMenu.showControlHelp, defaults.showControlHelp)
         XCTAssertEqual(export.statusMenu.hiddenControls, defaults.hiddenControls)
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let text = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(text.contains("statusMenu = {"), text)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).statusMenu, export.statusMenu)
+        XCTAssertTrue(text.contains("statusMenu:"), text)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).statusMenu, export.statusMenu)
     }
 
     func testHiddenControlsRoundTrip() throws {
@@ -234,8 +234,8 @@ final class StatusMenuSettingsLuauTests: XCTestCase {
         export.statusMenu.hiddenControls = controls
         export.statusMenu.hiddenMenuItems = items
 
-        let data = try SettingsLuauDocument.initialSource(export)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertEqual(decoded.statusMenu, export.statusMenu)
         XCTAssertEqual(decoded.statusMenu.hiddenControls, controls)
         XCTAssertEqual(decoded.statusMenu.hiddenMenuItems, items)
@@ -243,16 +243,16 @@ final class StatusMenuSettingsLuauTests: XCTestCase {
     }
 
     func testRemovedAppMenuKeyIsUnknown() throws {
-        let source = Data("return { statusMenu = { showAppMenu = true } }".utf8)
-        XCTAssertThrowsError(try SettingsLuauDocument(source)) { error in
+        let source = Data("statusMenu: {showAppMenu: true}".utf8)
+        XCTAssertThrowsError(try SettingsDocument(source)) { error in
             XCTAssertTrue(error.localizedDescription.contains("statusMenu.showAppMenu"))
         }
     }
 
     func testOmittedStatusMenuTableUsesDefaults() throws {
-        var fields = try SettingsLuauFixture.fields()
+        var fields = try SettingsYAMLFixture.fields()
         fields.removeValue(forKey: "statusMenu")
-        XCTAssertEqual(try SettingsLuauFixture.decode(SettingsLuauFixture.source(fields)).statusMenu, .defaults())
+        XCTAssertEqual(try SettingsYAMLFixture.decode(SettingsYAMLFixture.source(fields)).statusMenu, .defaults())
     }
 }
 

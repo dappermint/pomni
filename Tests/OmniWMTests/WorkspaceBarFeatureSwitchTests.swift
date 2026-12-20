@@ -12,15 +12,15 @@ final class WorkspaceBarFeatureSwitchTests: XCTestCase {
         XCTAssertTrue(export.workspaceBar.hoverPreviewsEnabled)
 
         export.workspaceBar.hoverPreviewsEnabled = false
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("hoverPreviewsEnabled = false"))
-        XCTAssertFalse(try SettingsLuauFixture.decode(data).workspaceBar.hoverPreviewsEnabled)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("hoverPreviewsEnabled: false"))
+        XCTAssertFalse(try SettingsYAMLFixture.decode(data).workspaceBar.hoverPreviewsEnabled)
 
         let withoutKey = String(decoding: data, as: UTF8.self)
             .split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.contains("hoverPreviewsEnabled") }
             .joined(separator: "\n")
-        XCTAssertTrue(try SettingsLuauFixture.decode(Data(withoutKey.utf8)).workspaceBar.hoverPreviewsEnabled)
+        XCTAssertTrue(try SettingsYAMLFixture.decode(Data(withoutKey.utf8)).workspaceBar.hoverPreviewsEnabled)
     }
 
     @MainActor
@@ -93,18 +93,6 @@ final class WorkspaceBarFeatureSwitchTests: XCTestCase {
         controller.setWorkspaceBarEnabled(false)
         XCTAssertNil(manager.hoverPreview)
         XCTAssertNil(secondPreview)
-    }
-
-    @MainActor
-    func testRepeatedSetupKeepsThePermissionPromptCoordinator() throws {
-        let settings = makeSettingsStore()
-        settings.workspaceBar.enabled = false
-        let controller = WMController(settings: settings)
-        controller.setWorkspaceBarEnabled(false)
-        let prompts = try XCTUnwrap(controller.workspaceBarManager.shellPermissionPrompts)
-
-        controller.setWorkspaceBarEnabled(false)
-        XCTAssertTrue(controller.workspaceBarManager.shellPermissionPrompts === prompts)
     }
 
     @MainActor

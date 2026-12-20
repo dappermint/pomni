@@ -41,20 +41,6 @@ final class IPCQueryRouter {
         )
     }
 
-    func shellWidgetsResult() -> IPCShellWidgetsQueryResult {
-        let report = controller.workspaceBarManager.shellHost?.widgetReport ?? .empty
-        return IPCShellWidgetsQueryResult(
-            profile: report.profile,
-            widgets: report.widgets.map {
-                IPCShellWidget(
-                    name: $0.name, source: $0.source, state: $0.state.rawValue,
-                    error: $0.error, placements: $0.placements
-                )
-            },
-            problems: report.problems
-        )
-    }
-
     func workspaceBarResult() -> IPCWorkspaceBarQueryResult {
         let monitors = controller.workspaceManager.monitors.map { monitor in
             let resolved = controller.settings.workspaceBar.resolved(for: monitor)
@@ -162,7 +148,7 @@ final class IPCQueryRouter {
         if let axRef = entry.axRef {
             frame = AXWindowService.framePreferFast(axRef)
         } else {
-            frame = controller.shellAppWindowManager.frame(for: entry.token)
+            frame = controller.hostedWindowManager.frame(for: entry.token)
         }
         let hosted = entry.target.hostedMetadata
         let snapshot = IPCFocusedWindowSnapshot(
@@ -240,8 +226,7 @@ final class IPCQueryRouter {
             windowActions: IPCAutomationManifest.windowActionDescriptors,
             windowMarkActions: IPCAutomationManifest.windowMarkActionDescriptors,
             windowGatherActions: IPCAutomationManifest.windowGatherActionDescriptors,
-            dwindleActions: IPCAutomationManifest.dwindleActionDescriptors,
-            shellActions: IPCAutomationManifest.shellActionDescriptors
+            dwindleActions: IPCAutomationManifest.dwindleActionDescriptors
         )
     }
 
@@ -264,7 +249,6 @@ final class IPCQueryRouter {
             windowMarkActions: IPCAutomationManifest.windowMarkActionDescriptors,
             windowGatherActions: IPCAutomationManifest.windowGatherActionDescriptors,
             dwindleActions: IPCAutomationManifest.dwindleActionDescriptors,
-            shellActions: IPCAutomationManifest.shellActionDescriptors,
             subscriptions: IPCAutomationManifest.subscriptionDescriptors
         )
     }

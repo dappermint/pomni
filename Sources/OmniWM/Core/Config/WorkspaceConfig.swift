@@ -121,9 +121,3 @@ struct WorkspaceConfiguration: Codable, Identifiable, Equatable {
         WorkspaceIDPolicy.workspaceNumber(from: name) ?? .max
     }
 }
-
-extension MonitorAssignment: SettingsWireVariants {
-    static var settingsWireVariants: [SettingsWireVariant] {
-        AssignmentType.allCases.map { .sample(.record([CodingKeys.type.stringValue: .string($0.rawValue)])) }
-    }
-}

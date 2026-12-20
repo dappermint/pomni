@@ -125,14 +125,14 @@ final class HotkeyChordTests: XCTestCase {
         XCTAssertEqual(restored[1].binding, literalBound.binding)
     }
 
-    func testLuauDecodeAppliesHyperCompositionBeforeHotkeys() throws {
+    func testYAMLDecodeAppliesHyperCompositionBeforeHotkeys() throws {
         defer { KeySymbolMapper.setHyperKeyModifiers(.default) }
-        let source = try canonicalLuau(
+        let source = try canonicalYAML(
             hyperKeyModifiers: "Control+Option+Command",
             bindings: [(id: "focus.left", binding: "Hyper+H"), (id: "focus.right", binding: "Hyper+Shift+H")]
         )
 
-        let export = try SettingsLuauFixture.decode(source)
+        let export = try SettingsYAMLFixture.decode(source)
 
         XCTAssertEqual(export.hyperKeyModifiers.humanReadableString, "Control+Option+Command")
         let left = try XCTUnwrap(export.hotkeyBindings.first { $0.id == "focus.left" })
@@ -150,28 +150,28 @@ final class HotkeyChordTests: XCTestCase {
         )
     }
 
-    func testFailedLuauDecodeRestoresHyperComposition() throws {
+    func testFailedYAMLDecodeRestoresHyperComposition() throws {
         defer { KeySymbolMapper.setHyperKeyModifiers(.default) }
-        let source = try canonicalLuau(
+        let source = try canonicalYAML(
             hyperKeyModifiers: "Control+Option+Command",
             bindings: [(id: "focus.left", binding: "NotAKey+1")]
         )
 
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(source))
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(source))
         XCTAssertEqual(KeySymbolMapper.hyperModifiers, HyperKeyModifiers.default.carbonMask)
     }
 
-    func testSuccessfulLuauDecodeLeavesActiveHyperCompositionUnchanged() throws {
+    func testSuccessfulYAMLDecodeLeavesActiveHyperCompositionUnchanged() throws {
         defer { KeySymbolMapper.setHyperKeyModifiers(.default) }
         let threeModifiers = try XCTUnwrap(HyperKeyModifiers.fromHumanReadable("Control+Option+Command"))
         KeySymbolMapper.setHyperKeyModifiers(threeModifiers)
 
-        let source = try canonicalLuau(
+        let source = try canonicalYAML(
             hyperKeyModifiers: "Control+Option+Shift+Command",
             bindings: [(id: "focus.left", binding: "Hyper+H")]
         )
 
-        let export = try SettingsLuauFixture.decode(source)
+        let export = try SettingsYAMLFixture.decode(source)
 
         XCTAssertEqual(export.hyperKeyModifiers, .default)
         let left = try XCTUnwrap(export.hotkeyBindings.first { $0.id == "focus.left" })
@@ -185,25 +185,25 @@ final class HotkeyChordTests: XCTestCase {
         XCTAssertEqual(KeySymbolMapper.hyperModifiers, threeModifiers.carbonMask)
     }
 
-    func testLuauEncodingUsesExportHyperCompositionAndRestoresActiveComposition() throws {
+    func testYAMLEncodingUsesExportHyperCompositionAndRestoresActiveComposition() throws {
         defer { KeySymbolMapper.setHyperKeyModifiers(.default) }
-        let source = try canonicalLuau(
+        let source = try canonicalYAML(
             hyperKeyModifiers: "Control+Option+Command",
             bindings: [(id: "focus.left", binding: "Hyper+H"), (id: "move.left", binding: "Hyper+Shift+H")]
         )
-        let export = try SettingsLuauFixture.decode(source)
+        let export = try SettingsYAMLFixture.decode(source)
         let encodings = [
-            try SettingsLuauDocument.initialSource(export),
-            try SettingsLuauFixture.editing(source, to: export)
+            try SettingsYAMLFixture.initialSource(export),
+            try SettingsYAMLFixture.editing(source, to: export)
         ]
 
         for encoded in encodings {
             let source = String(decoding: encoded, as: UTF8.self)
             XCTAssertFalse(source.contains("leaderKey"))
             XCTAssertFalse(source.contains("sequenceTimeoutMilliseconds"))
-            XCTAssertTrue(source.contains("binding = \"Hyper+H\""))
-            XCTAssertTrue(source.contains("binding = \"Hyper+Shift+H\""))
-            XCTAssertEqual(try SettingsLuauFixture.decode(encoded), export)
+            XCTAssertTrue(source.contains("binding: Hyper+H"))
+            XCTAssertTrue(source.contains("binding: Hyper+Shift+H"))
+            XCTAssertEqual(try SettingsYAMLFixture.decode(encoded), export)
             XCTAssertEqual(KeySymbolMapper.hyperModifiers, HyperKeyModifiers.default.carbonMask)
         }
     }
@@ -875,14 +875,14 @@ final class HotkeyChordTests: XCTestCase {
         XCTAssertEqual(decoded.side, .right)
     }
 
-    private func canonicalLuau(
+    private func canonicalYAML(
         hyperKeyModifiers: String,
         bindings: [(id: String, binding: String)]
     ) throws -> Data {
         let rows = bindings.map { entry in
-            SettingsLuauValue.record(["id": .string(entry.id), "binding": .string(entry.binding)])
+            SettingsValue.record(["id": .string(entry.id), "binding": .string(entry.binding)])
         }
-        return SettingsLuauFixture.source([
+        return SettingsYAMLFixture.source([
             "general": .record(["hyperKeyModifiers": .string(hyperKeyModifiers)]),
             "hotkeys": .list(rows)
         ])

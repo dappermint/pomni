@@ -5,9 +5,6 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 struct AXFrameBatchOptions {
     let isRetry: Bool
@@ -132,9 +129,6 @@ extension AXManager {
         animationDisplay: CGDirectDisplayID?
     ) {
         for (pid, appFrames) in framesByPid where !appFrames.isEmpty {
-            #if OMNIWM_SCRIPT_ARC_AUDIT
-                if script_arc_placement_frame_mailbox(UInt32(appFrames.count), false) { continue }
-            #endif
             guard let context = AppAXContextRegistry.contexts[pid] else {
                 handleFrameApplyResults(
                     appFrames.map {

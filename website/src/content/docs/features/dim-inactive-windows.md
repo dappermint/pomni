@@ -22,6 +22,5 @@ The setting lives in [`borders.inactiveWindowDimming`](/config/settings-referenc
 | From | Read | Change |
 | --- | --- | --- |
 | `omniwmctl` | `query inactive-dimming` | `command toggle-inactive-dimming`, `command set-inactive-dimming <on\|off>`, `command set-inactive-dimming direction <dark\|light>`, `command set-inactive-dimming strength <0-1>` |
-| `init.luau` | the [`inactiveDimming` read](/config/init-luau/#reads) | `omniwm.cmd.toggleInactiveDimming()`, `omniwm.cmd.setInactiveDimming("on")`, `omniwm.cmd.setInactiveDimming("direction", "light")`, `omniwm.cmd.setInactiveDimming("strength", 0.2)` |
 
 Strength is a number from `0` to `1` everywhere outside the Settings slider, so `0.05` is 5%.

@@ -66,7 +66,7 @@ export const features: Feature[] = [
   {
     id: 'scratchpads',
     title: 'Scratchpads',
-    kicker: 'A sticky widget layer',
+    kicker: 'Floating windows on demand',
     blurb:
       'A floating layer above your tiles for the tools you keep reaching for — calculator, notes, music. Ten slots, each holding any number of windows, toggled with one key, restored exactly where they were — and the visible slot follows you across every workspace.',
     kbHref: '/features/scratchpads/',
@@ -133,12 +133,11 @@ export interface ExtraFeature {
 }
 
 export const extraFeatures: ExtraFeature[] = [
-  { name: 'Live settings reload', detail: 'settings.luau re-applies the moment you save it', href: '/config/configuration/' },
+  { name: 'Live settings reload', detail: 'Save settings.yaml to apply changes live', href: '/config/configuration/' },
   { name: 'Hyper key', detail: 'One held key or mouse button becomes ⌃⌥⇧⌘', href: '/guides/keyboard-shortcuts/' },
   { name: 'Clipboard history', detail: 'Local, deduplicated history inside the palette', href: '/features/command-palette/' },
   { name: 'App rules', detail: 'Route apps to workspaces, float them, size them', href: '/features/app-rules/' },
   { name: 'Native tabs', detail: 'macOS window tabs, fully managed' },
-  { name: 'OmniShell', detail: 'Build bars, widgets and apps in Luau', href: '/features/luau-shell/' },
-  { name: 'OmniFlex', detail: 'Define shortcuts, commands and event handlers', href: '/config/init-luau/' },
+  { name: 'Native workspace bar', detail: 'Arrange menus, workspaces and stats in YAML', href: '/features/workspace-bar/' },
   { name: 'IPC & CLI', detail: 'Control windows and workspaces with omniwmctl', href: '/reference/cli/overview/' },
 ];

@@ -44,7 +44,6 @@ struct AppThemingSettingsPage: View {
                     Text("Follow Palette").tag(AppThemeTerminalColors.palette)
                     Text("Standard Hues").tag(AppThemeTerminalColors.standard)
                 }
-                .settingsField(.appThemingTerminalColors)
                 SettingsCaption(
                     "Follow Palette takes terminal colors from a wallpaper palette’s accents, so the terminal matches the wallpaper, though red and green may not look red and green in diffs. Standard Hues keeps familiar red, green, yellow, blue, magenta and cyan for ls and git, tinted toward the accent. A theme with its own terminal hues keeps them with Follow Palette."
                 )
@@ -149,7 +148,6 @@ struct AppThemingSettingsPage: View {
                     SettingsCaption(reloadDescription(app))
                 }
             }
-            .settingsField(app.enabledField)
             AppThemingPaths(paths: page.paths[target.id] ?? [])
             if settings.appTheming.values.isEnabled(app) {
                 AppThemingStatus(result: service?.results[app.id]) { reviewConflict(target) }
@@ -342,15 +340,5 @@ extension AppThemingSettingsPage {
         let targets = AppThemeBuiltIn.allCases.map(preview.target(for:))
             + settings.appTheming.values.custom.map(\.target)
         page.refresh(controller.appThemeEngine, targets: targets)
-    }
-}
-
-extension AppThemeBuiltIn {
-    fileprivate var enabledField: SettingsFieldID {
-        switch self {
-        case .ghostty: SettingsFieldID.appThemingGhosttyEnabled
-        case .kitty: SettingsFieldID.appThemingKittyEnabled
-        case .neovim: SettingsFieldID.appThemingNeovimEnabled
-        }
     }
 }

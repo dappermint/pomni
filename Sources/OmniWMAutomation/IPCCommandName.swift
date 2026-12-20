@@ -20,14 +20,11 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
     case inactiveDimming(IPCInactiveDimmingCommandName)
     case fullscreen(IPCFullscreenCommand)
     case presentation(IPCPresentationCommand)
-    case media(IPCMediaCommand)
     case keyboardMode(IPCKeyboardModeCommand)
     case windowState(IPCWindowStateCommand)
     case scratchpad(IPCScratchpadCommandName)
     case openMenuAnywhere
     case openSettings
-    case shellAppOpen
-    case shellAppNewWindow
 
     public var rawValue: String {
         switch self {
@@ -67,8 +64,6 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             name.rawValue
         case let .presentation(name):
             name.rawValue
-        case let .media(name):
-            name.rawValue
         case let .keyboardMode(name):
             name.rawValue
         case let .windowState(name):
@@ -79,10 +74,6 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             "open-menu-anywhere"
         case .openSettings:
             "open-settings"
-        case .shellAppOpen:
-            "app-open"
-        case .shellAppNewWindow:
-            "app-new-window"
         }
     }
 
@@ -106,10 +97,6 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             self = .openMenuAnywhere
         case "open-settings":
             self = .openSettings
-        case "app-open":
-            self = .shellAppOpen
-        case "app-new-window":
-            self = .shellAppNewWindow
         default:
             var name = IPCFocusCommandName(rawValue: rawValue).map(Self.focus)
             name = name ?? IPCWindowMovementCommandName(rawValue: rawValue).map(Self.windowMovement)
@@ -122,7 +109,6 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             name = name ?? IPCInactiveDimmingCommandName(rawValue: rawValue).map(Self.inactiveDimming)
             name = name ?? IPCFullscreenCommand(rawValue: rawValue).map(Self.fullscreen)
             name = name ?? IPCPresentationCommand(rawValue: rawValue).map(Self.presentation)
-            name = name ?? IPCMediaCommand(rawValue: rawValue).map(Self.media)
             name = name ?? IPCKeyboardModeCommand(rawValue: rawValue).map(Self.keyboardMode)
             name = name ?? IPCWindowStateCommand(rawValue: rawValue).map(Self.windowState)
             name = name ?? IPCScratchpadCommandName(rawValue: rawValue).map(Self.scratchpad)
@@ -151,14 +137,11 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
         names.append(contentsOf: IPCInactiveDimmingCommandName.allCases.map(Self.inactiveDimming))
         names.append(contentsOf: IPCFullscreenCommand.allCases.map(Self.fullscreen))
         names.append(contentsOf: IPCPresentationCommand.allCases.map(Self.presentation))
-        names.append(contentsOf: IPCMediaCommand.allCases.map(Self.media))
         names.append(contentsOf: IPCKeyboardModeCommand.allCases.map(Self.keyboardMode))
         names.append(contentsOf: IPCWindowStateCommand.allCases.map(Self.windowState))
         names.append(contentsOf: IPCScratchpadCommandName.allCases.map(Self.scratchpad))
         names.append(.openMenuAnywhere)
         names.append(.openSettings)
-        names.append(.shellAppOpen)
-        names.append(.shellAppNewWindow)
         return names
     }
 }

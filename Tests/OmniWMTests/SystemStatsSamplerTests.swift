@@ -6,154 +6,22 @@ import Foundation
 import XCTest
 
 final class SystemStatsSamplerTests: XCTestCase {
-    @MainActor
-    func testTheFeedDeliversDiskUsageAndTotal() async {
-        final class Latest {
-            var data: ShellWidgetData?
-        }
-        let latest = Latest()
-        let (changes, changed) = boundedChanges()
-        let feed = ShellDataFeed(deliver: {
-            latest.data = $0
-            changed.yield()
-        })
-        defer { feed.stop() }
-        feed.start()
-        let keys = ShellDataKey.disk.bit | ShellDataKey.system.bit
-        feed.setDemand(keys, cadence: .of([(keys, nil)]))
-        await changes.wait { latest.data?.disk != nil && (latest.data?.system?.diskTotal ?? 0) > 0 }
-        XCTAssertNotNil(latest.data?.disk)
-        XCTAssertGreaterThan(latest.data?.system?.diskTotal ?? 0, 0)
-    }
-
-    @MainActor
-    func testTheFeedKeepsANetworkHistoryOnlyWhileAWidgetReadsIt() async {
-        final class Latest {
-            var data: ShellWidgetData?
-        }
-        let latest = Latest()
-        let (changes, changed) = boundedChanges()
-        let feed = ShellDataFeed(deliver: {
-            latest.data = $0
-            changed.yield()
-        })
-        defer { feed.stop() }
-        feed.start()
-        let keys = ShellDataKey.networkHistory.bit
-        feed.setDemand(keys, cadence: .of([(keys, 0.1)]))
-        await changes.wait { (latest.data?.networkHistory?.down.count ?? 0) >= 2 }
-        XCTAssertGreaterThan(latest.data?.networkHistory?.received ?? 0, 0)
-        XCTAssertEqual(latest.data?.networkHistory?.up.count, latest.data?.networkHistory?.down.count)
-        XCTAssertNil(latest.data?.network)
-        let clock = ShellDataKey.clock.bit
-        feed.setDemand(clock, cadence: .of([(clock, nil)]))
-        XCTAssertNil(feed.current.networkHistory)
-
-        var history = ShellNetworkHistory()
-        for value in 0 ..< 40 {
-            history.append(ShellNetworkRate(down: Double(value), up: 1))
-        }
-        XCTAssertEqual(history.down.count, ShellNetworkHistory.length)
-        XCTAssertEqual(history.down.first, 9)
-        XCTAssertEqual(history.down.last, 39)
-    }
-
-    func testBatteryDetailsAndUptimeLowerBound() {
-        var power = ShellPower()
-        power.describe([
-            "CycleCount": 120,
-            "AppleRawMaxCapacity": 4500,
-            "DesignCapacity": 5000,
-            "Temperature": 3050,
-            "Voltage": 12500,
-            "InstantAmperage": -1200,
-            "AdapterDetails": ["Watts": 96]
-        ])
-        XCTAssertEqual(power.cycles, 120)
-        XCTAssertEqual(power.health, 90)
-        XCTAssertEqual(power.temperature, 30.5)
-        XCTAssertEqual(power.watts, -15)
-        XCTAssertEqual(power.adapter, 96)
-
-        var empty = ShellPower()
-        empty.describe(["AdapterDetails": ["FamilyCode": 0]])
-        XCTAssertNil(empty.cycles)
-        XCTAssertNil(empty.health)
-        XCTAssertNil(empty.watts)
-        XCTAssertNil(empty.adapter)
-
-        XCTAssertGreaterThanOrEqual(SystemStatsSampler.uptime(), ProcessInfo.processInfo.systemUptime - 1)
-    }
-
-    func testCPUMeterMeasuresOverAtLeastHalfASecond() {
-        var meter = CPUMeter()
-        XCTAssertTrue(meter.isDue(at: 10))
-        XCTAssertNil(meter.usage(of: CPUTicks(busy: 100, idle: 100), at: 10))
-        XCTAssertFalse(meter.isDue(at: 10.01))
-        XCTAssertTrue(meter.isDue(at: 10.5))
-        XCTAssertEqual(meter.usage(of: CPUTicks(busy: 150, idle: 150), at: 10.5), 0.5)
-        meter.reset()
-        XCTAssertTrue(meter.isDue(at: 10.6))
-        XCTAssertNil(meter.usage(of: CPUTicks(busy: 400, idle: 150), at: 10.6))
-    }
-
     func testCPUUsageFromTickDeltas() {
-        let cases: [(label: String, previous: CPUTicks?, current: CPUTicks?, expected: Double?)] = [
-            ("delta", CPUTicks(busy: 1000, idle: 3000), CPUTicks(busy: 1300, idle: 3900), 0.25),
-            ("no previous", nil, CPUTicks(busy: 1, idle: 1), nil),
-            ("no current", CPUTicks(busy: 1, idle: 1), nil, nil),
-            ("zero delta", CPUTicks(busy: 500, idle: 500), CPUTicks(busy: 500, idle: 500), nil)
-        ]
-        for row in cases {
-            XCTAssertEqual(
-                SystemStatsSampler.cpuUsage(previous: row.previous, current: row.current),
-                row.expected,
-                row.label
-            )
-        }
+        let previous = CPUTicks(busy: 1000, idle: 3000)
+        let current = CPUTicks(busy: 1300, idle: 3900)
+
+        XCTAssertEqual(SystemStatsSampler.cpuUsage(previous: previous, current: current), 0.25)
     }
 
-    func testGPUUtilizationReadsOnlyThePerformanceStatisticsProperty() {
-        let key = "Device Utilization %"
-        let percent = 37.0
-        let above = 150.0
-        let below = -5.0
-        let rows: [(stats: [String: Any], expected: Double?)] = [
-            ([key: percent], percent / 100),
-            ([key: above], 1),
-            ([key: below], 0),
-            ([key: "\(percent)"], nil),
-            (["Renderer Utilization %": percent], nil)
-        ]
-        for (index, row) in rows.enumerated() {
-            let legacy = (row.stats[key] as? NSNumber).map { min(max($0.doubleValue / 100, 0), 1) }
-            XCTAssertEqual(legacy, row.expected, "row \(index)")
-            XCTAssertEqual(
-                SystemStatsSampler.gpuUtilization(in: row.stats as CFDictionary),
-                row.expected,
-                "row \(index)"
-            )
-        }
-        XCTAssertEqual(SystemStatsSampler.gpuUtilization() == nil, Self.legacyGPUUtilization() == nil)
+    func testCPUUsageZeroDeltaReturnsNil() {
+        let ticks = CPUTicks(busy: 500, idle: 500)
+
+        XCTAssertNil(SystemStatsSampler.cpuUsage(previous: ticks, current: ticks))
     }
 
-    private static func legacyGPUUtilization() -> Double? {
-        var iterator = io_iterator_t(0)
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator)
-            == KERN_SUCCESS
-        else { return nil }
-        defer { IOObjectRelease(iterator) }
-        while case let service = IOIteratorNext(iterator), service != 0 {
-            defer { IOObjectRelease(service) }
-            var properties: Unmanaged<CFMutableDictionary>?
-            guard IORegistryEntryCreateCFProperties(service, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS,
-                  let dictionary = properties?.takeRetainedValue() as? [String: Any],
-                  let stats = dictionary["PerformanceStatistics"] as? [String: Any],
-                  let utilization = (stats["Device Utilization %"] as? NSNumber)?.doubleValue
-            else { continue }
-            return min(max(utilization / 100, 0), 1)
-        }
-        return nil
+    func testCPUUsageFirstSampleReturnsNil() {
+        XCTAssertNil(SystemStatsSampler.cpuUsage(previous: nil, current: CPUTicks(busy: 1, idle: 1)))
+        XCTAssertNil(SystemStatsSampler.cpuUsage(previous: CPUTicks(busy: 1, idle: 1), current: nil))
     }
 
     func testMemoryUsedFormula() {
@@ -171,5 +39,16 @@ final class SystemStatsSamplerTests: XCTestCase {
         XCTAssertNil(SystemStatsSampler.pressureLevel(fromSysctlValue: 3))
         XCTAssertNil(SystemStatsSampler.pressureLevel(fromSysctlValue: -1))
         XCTAssertNil(SystemStatsSampler.pressureLevel(fromSysctlValue: nil))
+    }
+
+    func testDashboardFormattingHelpers() {
+        XCTAssertEqual(SystemStatsView.percentText(0.246, locale: Locale(identifier: "en_US_POSIX")), "25%")
+        XCTAssertEqual(SystemStatsView.percentText(nil), "—")
+        XCTAssertEqual(SystemStatsView.uptimeText(65), "1m")
+        XCTAssertEqual(SystemStatsView.uptimeText(3665), "1h 1m")
+        XCTAssertEqual(SystemStatsView.uptimeText(90065), "1d 1h 1m")
+        XCTAssertEqual(SystemStatsView.fraction(used: 25, total: 100), 0.25)
+        XCTAssertEqual(SystemStatsView.fraction(used: 150, total: 100), 1)
+        XCTAssertNil(SystemStatsView.fraction(used: 1, total: 0))
     }
 }

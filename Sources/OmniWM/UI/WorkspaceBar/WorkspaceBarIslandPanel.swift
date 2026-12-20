@@ -8,7 +8,9 @@ import SwiftUI
 final class WorkspaceBarIslandPanel {
     let panel: WorkspaceBarPanel
     let hostingView: NSHostingView<WorkspaceBarView>
+    let interaction: WorkspaceBarIslandInteraction
     var slice: WorkspaceBarIslandSlice
+    var showsSystemStatsButton: Bool
     var lastAppliedFrame: NSRect?
     private var lastObservedFrame: NSRect?
     private var configuredLevel = NSWindow.Level.normal
@@ -17,6 +19,7 @@ final class WorkspaceBarIslandPanel {
     init(
         panel: WorkspaceBarPanel,
         rootView: WorkspaceBarView,
+        interaction: WorkspaceBarIslandInteraction = WorkspaceBarIslandInteraction(),
         resolved: ResolvedBarSettings,
         monitor: Monitor,
         appearance: NSAppearance?
@@ -28,7 +31,9 @@ final class WorkspaceBarIslandPanel {
         hostingView.appearance = appearance
         self.panel = panel
         self.hostingView = hostingView
+        self.interaction = interaction
         slice = rootView.slice
+        showsSystemStatsButton = rootView.showsSystemStatsButton
         lastAppliedFrame = nil
         applySettings(resolved: resolved, monitor: monitor)
     }
@@ -69,13 +74,8 @@ final class WorkspaceBarIslandPanel {
 
     func applyFrame(
         _ frame: NSRect,
-        fittingWidth: CGFloat = 0,
         using frameApplier: (WorkspaceBarPanel, NSRect) -> Void
     ) {
-        let fitsOverflow = fittingWidth > frame.width
-        if hostingView.rootView.fitsOverflow != fitsOverflow {
-            hostingView.rootView.fitsOverflow = fitsOverflow
-        }
         guard lastAppliedFrame != frame || lastObservedFrame != panel.frame else { return }
         frameApplier(panel, frame)
         panel.layoutIfNeeded()

@@ -4,8 +4,8 @@
 import Foundation
 
 enum AppThemeANSI {
-    static let readableContrast = ShellRGBA.readableTextContrast
-    static let hueRoles: [ShellRole] = [.red, .green, .yellow, .blue, .purple, .cyan]
+    static let readableContrast = ThemeRGBA.readableTextContrast
+    static let hueRoles: [ThemeRole] = [.red, .green, .yellow, .blue, .purple, .cyan]
     static let colorCount = 16
     static let normalHueSlots = 1 ... 6
     static let brightHueSlots = 9 ... 14
@@ -30,7 +30,7 @@ enum AppThemeANSI {
     }
 
     static func colors(
-        roles: [ShellRole: AppThemeColor],
+        roles: [ThemeRole: AppThemeColor],
         dark: Bool,
         terminalColors: AppThemeTerminalColors = .palette,
         ownHues: Bool = true
@@ -70,7 +70,7 @@ enum AppThemeANSI {
     }
 
     private static func hueSources(
-        _ roles: [ShellRole: AppThemeColor],
+        _ roles: [ThemeRole: AppThemeColor],
         foreground: AppThemeColor,
         harmonize: Bool
     ) -> [AppThemeColor] {
@@ -81,7 +81,7 @@ enum AppThemeANSI {
     }
 
     private static func accentSources(
-        _ roles: [ShellRole: AppThemeColor],
+        _ roles: [ThemeRole: AppThemeColor],
         foreground: AppThemeColor
     ) -> [AppThemeColor] {
         let primary = (roles[.accent] ?? foreground).opaque

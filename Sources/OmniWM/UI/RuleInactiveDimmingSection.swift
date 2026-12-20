@@ -10,7 +10,6 @@ struct RuleInactiveDimmingSection: View {
     var body: some View {
         Section("Dim Inactive Windows") {
             Toggle("Keep Matching Windows Bright", isOn: $draft.exemptFromInactiveDimming)
-                .settingsField(.appRules, row: row, leaf: "exemptFromInactiveDimming")
             SettingsCaption("Matching windows keep their full brightness while Dim Inactive Windows is on.")
         }
     }

@@ -29,13 +29,11 @@ extension WMController {
         context: borrowing InitialPlacementContext,
         resolvedMonitorId: inout Monitor.ID?
     ) -> InitialWindowPlacement? {
-        guard !initialPlacementPolicies.isEmpty, metadata.mode == .tiling,
+        guard !initialPlacementPolicies.isEmpty || settings.niri.firstPairRatio != nil, metadata.mode == .tiling,
               context.rung != .existingEntry, context.rung != .structuralReplacement, context.rung != .trackedParent
         else { return nil }
-        guard let index = matchingInitialPlacement(for: metadata, resolvedMonitorId: &resolvedMonitorId) else {
-            return nil
-        }
-        let policy = initialPlacementPolicies.decision(at: index)
+        let index = matchingInitialPlacement(for: metadata, resolvedMonitorId: &resolvedMonitorId)
+        let policy = index.map { initialPlacementPolicies.decision(at: $0) }
         let manager = workspaceManager
         let originalWorkspace = metadata.workspaceId
         let topology = manager.spaceTopology
@@ -46,7 +44,7 @@ extension WMController {
 
         let workspaceId: WorkspaceDescriptor.ID
         let redirectedMonitorId: Monitor.ID?
-        if let name = policy.workspace, context.rung != .workspaceRule {
+        if let name = policy?.workspace, context.rung != .workspaceRule {
             guard let destination = manager.workspaceId(named: name)
                 ?? settings.workspaces.rawName(matchingPlacementDisplayName: name).flatMap(manager.workspaceId(named:)),
                 let monitor = manager.monitor(for: destination),
@@ -60,11 +58,13 @@ extension WMController {
         }
 
         let niri: NiriInitialPlacement?
-        if let action = policy.niri, action.otherwise != .default || action.atCountAction != .default,
-           manager.activeLayoutKind(for: workspaceId) == .niri
-        {
+        if manager.activeLayoutKind(for: workspaceId) == .niri {
+            let action = policy?.niri
+            let pair = firstPair(opening: token, in: workspaceId)
             let anchor = context.tabAnchor(for: token, in: workspaceId)
-            niri = NiriInitialPlacement(workspaceId: workspaceId, action: action, anchor: anchor)
+            niri = action == nil && pair == nil ? nil : NiriInitialPlacement(
+                workspaceId: workspaceId, action: action, anchor: anchor, firstPair: pair
+            )
         } else {
             niri = nil
         }
@@ -72,6 +72,21 @@ extension WMController {
         guard !manager.hasPreparedAdmissionRestore(for: token, metadata: metadata) else { return nil }
         if let redirectedMonitorId { resolvedMonitorId = redirectedMonitorId }
         return InitialWindowPlacement(workspaceId: workspaceId, niri: niri)
+    }
+
+    private func firstPair(opening token: WindowToken, in workspaceId: WorkspaceDescriptor.ID) -> NiriFirstPair? {
+        guard let ratio = settings.niri.firstPairRatio else { return nil }
+        var existing: WindowToken?
+        for entry in workspaceManager.tiledEntries(in: workspaceId) {
+            guard !workspaceManager.isWindowSuppressedByMacOS(entry),
+                  !workspaceManager.isNativeFullscreenSuspended(entry.token),
+                  niriEngine?.findNode(for: entry.token, in: workspaceId)?.isFullscreen != true
+            else { continue }
+            guard existing == nil else { return nil }
+            existing = entry.token
+        }
+        guard let existing else { return nil }
+        return NiriFirstPair(existing: existing, opened: token, ratio: ratio)
     }
 
     private func matchingInitialPlacement(

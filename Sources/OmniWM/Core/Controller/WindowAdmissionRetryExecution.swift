@@ -155,8 +155,7 @@ extension AXEventHandler {
                 context: wantsExplicitApply ? .explicitRuleApply : .automatic,
                 stillWantsExplicitApply: {
                     self.retryStillWantsExplicitRuleApply(execution, authority: authority)
-                },
-                scriptRetryOwner: authority.scriptOwner
+                }
             )
             self.finishRuleReevaluationRetry(
                 execution: execution,
@@ -244,7 +243,7 @@ extension AXEventHandler {
               state.executionPhase == .running(execution.executionOwner),
               case let .ruleReevaluation(_, _, current) = state.trigger, current == authority
         else { return false }
-        guard authority.isExplicit(in: controller) else {
+        guard authority == .explicitRuleApply else {
             downgradeExplicitRuleApplyRetry(windowId: Int(execution.windowId))
             return false
         }

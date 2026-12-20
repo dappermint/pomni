@@ -19,15 +19,15 @@ final class WorkspaceBarAppearanceSettingsTests: XCTestCase {
         export.workspaceBar.showItemBackgrounds = false
         export.workspaceBar.showAccentHighlights = false
         export.workspaceBar.inactiveIconOpacity = 0.25
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let source = String(decoding: data, as: UTF8.self)
 
-        XCTAssertTrue(source.contains("transparentBackground = true"))
-        XCTAssertTrue(source.contains("solidBlackBackground = true"))
-        XCTAssertTrue(source.contains("showItemBackgrounds = false"))
-        XCTAssertTrue(source.contains("showAccentHighlights = false"))
-        XCTAssertTrue(source.contains("inactiveIconOpacity = 0.25"))
-        let decoded = try SettingsLuauFixture.decode(data)
+        XCTAssertTrue(source.contains("transparentBackground: true"))
+        XCTAssertTrue(source.contains("solidBlackBackground: true"))
+        XCTAssertTrue(source.contains("showItemBackgrounds: false"))
+        XCTAssertTrue(source.contains("showAccentHighlights: false"))
+        XCTAssertTrue(source.contains("inactiveIconOpacity: 0.25"))
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertTrue(decoded.workspaceBar.transparentBackground)
         XCTAssertTrue(decoded.workspaceBar.solidBlackBackground)
         XCTAssertFalse(decoded.workspaceBar.showItemBackgrounds)
@@ -36,7 +36,7 @@ final class WorkspaceBarAppearanceSettingsTests: XCTestCase {
     }
 
     func testOmittedAppearanceSettingsUseDefaults() throws {
-        let data = try SettingsLuauDocument.initialSource(.defaults())
+        let data = try SettingsYAMLFixture.initialSource(.defaults())
         let source = String(decoding: data, as: UTF8.self)
             .split(separator: "\n", omittingEmptySubsequences: false)
             .filter {
@@ -48,7 +48,7 @@ final class WorkspaceBarAppearanceSettingsTests: XCTestCase {
             }
             .joined(separator: "\n")
 
-        let result = try SettingsLuauDocument(Data(source.utf8))
+        let result = try SettingsDocument(Data(source.utf8))
 
         XCTAssertFalse(result.export.workspaceBar.transparentBackground)
         XCTAssertFalse(result.export.workspaceBar.solidBlackBackground)
@@ -68,21 +68,21 @@ final class WorkspaceBarAppearanceSettingsTests: XCTestCase {
             showItemBackgrounds: true,
             showAccentHighlights: true
         )]
-        let source = String(decoding: try SettingsLuauDocument.initialSource(export), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
         for keyValue in [
-            "transparentBackground = false",
-            "solidBlackBackground = false",
-            "showItemBackgrounds = true",
-            "showAccentHighlights = true",
-            "inactiveIconOpacity = 0.5"
+            "transparentBackground: false",
+            "solidBlackBackground: false",
+            "showItemBackgrounds: true",
+            "showAccentHighlights: true",
+            "inactiveIconOpacity: 0.5"
         ] {
-            let key = keyValue.components(separatedBy: " = ")[0]
+            let key = keyValue.components(separatedBy: ": ")[0]
             let matches = source.ranges(of: keyValue)
             XCTAssertEqual(matches.count, 2, key)
             for range in matches {
                 var invalid = source
-                invalid.replaceSubrange(range, with: "\(key) = \"invalid\"")
-                XCTAssertThrowsError(try SettingsLuauFixture.decode(Data(invalid.utf8)), key)
+                invalid.replaceSubrange(range, with: "\(key): \"invalid\"")
+                XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(invalid.utf8)), key)
             }
         }
     }
@@ -101,7 +101,7 @@ final class WorkspaceBarAppearanceSettingsTests: XCTestCase {
             MonitorBarSettings(monitorName: "External")
         ]
 
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
 
         XCTAssertEqual(decoded.monitorBarSettings[0].inactiveIconOpacity, 0.2)
         XCTAssertEqual(decoded.monitorBarSettings[0].transparentBackground, true)
@@ -184,14 +184,14 @@ final class WorkspaceBarAppearanceSettingsTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.workspaceBar.inactiveIconOpacity = 0.5
         export.monitorBarSettings = [MonitorBarSettings(monitorName: "Built-in", inactiveIconOpacity: 0.5)]
-        let source = String(decoding: try SettingsLuauDocument.initialSource(export), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
 
-        for literal in ["math.huge", "-math.huge", "(0 / 0)"] {
+        for literal in [".inf", "-.inf", ".nan"] {
             let data = Data(source.replacingOccurrences(
-                of: "inactiveIconOpacity = 0.5",
-                with: "inactiveIconOpacity = \(literal)"
+                of: "inactiveIconOpacity: 0.5",
+                with: "inactiveIconOpacity: \(literal)"
             ).utf8)
-            XCTAssertThrowsError(try SettingsLuauFixture.decode(data), literal)
+            XCTAssertThrowsError(try SettingsYAMLFixture.decode(data), literal)
         }
     }
 

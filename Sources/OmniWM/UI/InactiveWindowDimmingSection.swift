@@ -14,7 +14,6 @@ struct InactiveWindowDimmingSection: View {
         Section("Dim Inactive Windows") {
             Toggle("Dim Inactive Windows", isOn: enabledBinding)
                 .id("Dim Inactive Windows")
-                .settingsField(.bordersInactiveWindowDimmingEnabled)
             if borders.inactiveWindowDimming.enabled {
                 Picker("Dim Toward", selection: directionBinding) {
                     Text("Dark").tag(IPCInactiveDimmingDirection.dark)
@@ -22,9 +21,7 @@ struct InactiveWindowDimmingSection: View {
                 }
                 .pickerStyle(.segmented)
                 .id("Dim Toward")
-                .settingsField(.bordersInactiveWindowDimmingDirection)
                 SettingsSliderRow(
-                    field: .init(.bordersInactiveWindowDimmingStrength),
                     label: "Strength",
                     value: strengthBinding,
                     range: InactiveWindowDimming.strengthRange,
@@ -53,12 +50,10 @@ struct InactiveWindowDimmingSection: View {
         let choices = MonitorOverrideTarget.choices(monitors: connectedMonitors, layers: [borders.monitorOverrides])
         let labels = MonitorSettingsTabModel.displayLabels(for: connectedMonitors)
         ForEach(choices) { display in
-            let row = display.settings(in: borders.monitorOverrides)?.id.uuidString
             Toggle(
                 MonitorOverridePicker.label(for: display, in: choices, labels: labels),
                 isOn: dimsBinding(display)
             )
-            .settingsField(.monitorBorderOverrides, row: row, leaf: "inactiveWindowDimming")
         }
         SettingsCaption("Turn off a display to keep its windows at full brightness.")
     }

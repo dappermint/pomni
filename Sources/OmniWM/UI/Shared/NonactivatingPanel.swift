@@ -60,6 +60,7 @@ final class PanelDismissalMonitor {
     private var panels: [NSPanel] = []
     private var isExemptWindow: ((NSWindow) -> Bool)?
     private var promptExemption: UInt64?
+    private static var exemptions: UInt64 = 0
     private var containsPanelPoint: ((NSPanel, CGPoint) -> Bool)?
     private var onEscape: (() -> Void)?
     private var shouldHandleEscape: (() -> Bool)?
@@ -127,7 +128,8 @@ final class PanelDismissalMonitor {
 
     func allowInteraction(with window: NSWindow) -> () -> Void {
         guard let previous = isExemptWindow else { return {} }
-        let token = ShellInvocation.next()
+        Self.exemptions += 1
+        let token = Self.exemptions
         promptExemption = token
         isExemptWindow = { [weak window] candidate in window === candidate || previous(candidate) }
         return { [weak self] in
@@ -190,7 +192,7 @@ final class PanelDismissalMonitor {
     }
 
     private var hasOwnedChildPresentation: Bool {
-        panels.contains { ($0 as? ShellFocusPanel)?.hasOwnedChildPresentation?() == true }
+        panels.contains { ($0 as? FocusPanel)?.hasOwnedChildPresentation?() == true }
     }
 
     private func containsPointer(_ location: CGPoint, in panel: NSPanel) -> Bool {

@@ -13,14 +13,6 @@ struct IPCCommandArgumentSource {
         return value
     }
 
-    func appID() throws(IPCCommandRequestConstructionError) -> String {
-        guard values.count == 1, case let .appID(appID) = values[0] else {
-            throw .invalidArgumentType
-        }
-        guard !appID.isEmpty else { throw .invalidArgumentType }
-        return appID
-    }
-
     func direction() throws(IPCCommandRequestConstructionError) -> IPCDirection {
         guard values.count == 1, case let .direction(value) = values[0] else {
             throw .invalidArgumentType

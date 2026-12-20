@@ -13,7 +13,6 @@ extension WorkspaceBarManager {
     }
 
     func handleAutoHideMouseMoved(at pointer: CGPoint) {
-        handleShellEdgeHover(at: pointer)
         guard needsAutoHideMouseMoves || !autoHideState.revealed.isEmpty || !autoHideDelays.pendingIds.isEmpty
         else { return }
         let desired = autoHideState.desired(pointer: pointer)
@@ -44,8 +43,8 @@ extension WorkspaceBarManager {
         guard let settings = controller?.settings.workspaceBar,
               let isVisible = autoHideState.isVisible(on: id)
         else { return 0 }
-        guard revealing else { return settings.resolvedAutoHideHideDelayMilliseconds }
-        return isVisible ? 0 : settings.resolvedAutoHideRevealDelayMilliseconds
+        guard revealing else { return settings.autoHideHideDelayMilliseconds }
+        return isVisible ? 0 : settings.autoHideRevealDelayMilliseconds
     }
 
     private func completeAutoHideDelay(for id: Monitor.ID) {
@@ -69,8 +68,6 @@ extension WorkspaceBarManager {
                 || (renamePanel?.isVisible == true && renameMonitorId == instance.monitorId)
                 || hoverPreview?.visibleTarget.map { instance.monitor.frame.contains($0.attachment.anchor) } == true
                 || popupFrames.contains { instance.monitor.frame.contains($0.center) }
-                || (shellHost?.popout?.key.placement == .bar
-                    && shellHost?.popout?.key.monitor == instance.monitorId)
             autoHideState.setPresentation(at: index, isVisible: instance.primary.panel.isVisible, isPinned: isPinned)
         }
         handleAutoHideMouseMoved(at: controller.currentMouseLocation())
@@ -104,20 +101,10 @@ extension WorkspaceBarManager {
 
     func applyVisibility(_ visible: Bool, on monitorId: Monitor.ID) {
         guard let instance = barsByMonitor[monitorId] else { return }
-        shownBarFrames[monitorId] = WorkspaceBarShownFrames(
-            primary: Self.order(instance.primary.panel, visible: visible),
-            secondary: instance.secondary.flatMap { Self.order($0.panel, visible: visible) }
-        )
-        if !visible { closeShellSystemStats(on: monitorId) }
-        shellHost?.setBar(on: monitorId, hidden: !visible)
-    }
-
-    private static func order(_ panel: WorkspaceBarPanel, visible: Bool) -> CGRect? {
-        var shown = panel.isVisible
-        if shown != visible {
+        for panel in [instance.primary.panel, instance.secondary?.panel].compactMap(\.self)
+            where panel.isVisible != visible
+        {
             if visible { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
-            shown = panel.isVisible
         }
-        return shown ? panel.frame : nil
     }
 }

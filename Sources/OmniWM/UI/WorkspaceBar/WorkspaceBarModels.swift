@@ -45,6 +45,10 @@ struct WorkspaceBarWindowItem: Identifiable, Equatable, @unchecked Sendable {
         hiddenWindowCount == windowCount
     }
 
+    var hasHiddenWindows: Bool {
+        hiddenWindowCount > 0
+    }
+
     static func == (lhs: WorkspaceBarWindowItem, rhs: WorkspaceBarWindowItem) -> Bool {
         lhs.id == rhs.id
             && lhs.handle === rhs.handle
@@ -126,64 +130,64 @@ struct WorkspaceBarScratchpadItem: Identifiable, Equatable {
     }
 }
 
-struct WorkspaceBarShellWidget: Identifiable, Equatable {
-    let id: String
-    let size: CGSize
-    let lane: ShellLane
-    var island = WorkspaceBarIslandSlice.all
-    var failure: ShellWidgetFailure?
-    var priority = Int.max
-    var stops: [CGFloat]?
-}
-
-struct ShellWidgetFailure: Equatable {
-    let message: String
-    let source: URL
-}
-
 struct WorkspaceBarSnapshot: Equatable {
     let projection: WorkspaceBarProjection
     let showLabels: Bool
+    let layout: WorkspaceBarLayout?
+    let showSystemStatsButton: Bool
     let backgroundOpacity: Double
+    let inactiveIconOpacity: Double?
     let transparentBackground: Bool
     let solidBlackBackground: Bool
+    let showItemBackgrounds: Bool
+    let showAccentHighlights: Bool
     let barHeight: CGFloat
     let orientation: WorkspaceBarOrientation
+    let accentColor: SettingsColor?
+    let textColor: SettingsColor?
     let secureInputActive: Bool
-    let keyboardMode: KeyboardModeKind
-    let barFill: ShellThemeColor?
-    let barBorder: ShellThemeColor?
-    var barShader: ShellBarShader?
-    let shellWidgets: [WorkspaceBarShellWidget]
 
     init(
         projection: WorkspaceBarProjection,
-        showLabels: Bool = false,
+        showLabels: Bool,
+        layout: WorkspaceBarLayout? = nil,
+        showSystemStatsButton: Bool,
         backgroundOpacity: Double,
+        inactiveIconOpacity: Double? = nil,
         transparentBackground: Bool = false,
         solidBlackBackground: Bool = false,
+        showItemBackgrounds: Bool = true,
+        showAccentHighlights: Bool = true,
         barHeight: CGFloat,
+        accentColor: SettingsColor?,
+        textColor: SettingsColor?,
         orientation: WorkspaceBarOrientation = .horizontal,
-        secureInputActive: Bool = false,
-        keyboardMode: KeyboardModeKind = .normal,
-        barFill: ShellThemeColor? = nil,
-        barBorder: ShellThemeColor? = nil,
-        barShader: ShellBarShader? = nil,
-        shellWidgets: [WorkspaceBarShellWidget] = []
+        secureInputActive: Bool = false
     ) {
-        self.projection = projection
+        if let items = layout?.items {
+            self.projection = WorkspaceBarProjection(
+                items: items.contains(.workspaces) ? projection.items : [],
+                scratchpads: items.contains(.scratchpads) ? projection.scratchpads : [],
+                layoutWindowTargets: projection.layoutWindowTargets
+            )
+            self.showSystemStatsButton = items.contains(.stats)
+        } else {
+            self.projection = projection
+            self.showSystemStatsButton = showSystemStatsButton
+        }
         self.showLabels = showLabels
+        self.layout = layout
         self.backgroundOpacity = backgroundOpacity
+        self.inactiveIconOpacity = inactiveIconOpacity
         self.transparentBackground = transparentBackground
         self.solidBlackBackground = solidBlackBackground
+        self.showItemBackgrounds = showItemBackgrounds
+        self.showAccentHighlights = showAccentHighlights
         self.barHeight = barHeight
         self.orientation = orientation
+        self.accentColor = accentColor
+        self.textColor = textColor
         self.secureInputActive = secureInputActive
-        self.keyboardMode = keyboardMode
-        self.barFill = barFill
-        self.barBorder = barBorder
-        self.barShader = barShader
-        self.shellWidgets = shellWidgets
     }
 
     var items: [WorkspaceBarItem] {
@@ -198,66 +202,70 @@ struct WorkspaceBarSnapshot: Equatable {
         case transparent
         case solidBlack
         case material
-        case palette(fill: ShellThemeColor, border: ShellThemeColor?)
     }
 
     var backgroundStyle: BackgroundStyle {
-        if solidBlackBackground { return .solidBlack }
         if transparentBackground { return .transparent }
-        if let barFill { return .palette(fill: barFill, border: barBorder) }
+        if solidBlackBackground { return .solidBlack }
         return .material
     }
 
-    func replacingShellWidgets(_ shellWidgets: [WorkspaceBarShellWidget]) -> Self {
+    var showsBackground: Bool {
+        backgroundStyle != .transparent
+    }
+
+    func replacingScratchpads(_ scratchpads: [WorkspaceBarScratchpadItem]) -> Self {
         Self(
-            projection: projection,
+            projection: WorkspaceBarProjection(
+                items: items, scratchpads: scratchpads, layoutWindowTargets: projection.layoutWindowTargets
+            ),
             showLabels: showLabels,
+            layout: layout,
+            showSystemStatsButton: showSystemStatsButton,
             backgroundOpacity: backgroundOpacity,
+            inactiveIconOpacity: inactiveIconOpacity,
             transparentBackground: transparentBackground,
             solidBlackBackground: solidBlackBackground,
+            showItemBackgrounds: showItemBackgrounds,
+            showAccentHighlights: showAccentHighlights,
             barHeight: barHeight,
+            accentColor: accentColor,
+            textColor: textColor,
             orientation: orientation,
-            secureInputActive: secureInputActive,
-            keyboardMode: keyboardMode,
-            barFill: barFill,
-            barBorder: barBorder,
-            barShader: barShader,
-            shellWidgets: shellWidgets
+            secureInputActive: secureInputActive
         )
     }
 }
 
-enum WorkspaceBarIslandSlice: String, CaseIterable, Sendable {
+enum WorkspaceBarIslandSlice: Hashable {
     case all
     case active
     case secondary
 
-    func shellWidgets(in snapshot: WorkspaceBarSnapshot, lane: ShellLane) -> [WorkspaceBarShellWidget] {
-        snapshot.shellWidgets.filter { $0.island == self && $0.lane == lane }
+    var showsOmniWMButton: Bool {
+        self != .secondary
+    }
+
+    func items(in snapshot: WorkspaceBarSnapshot) -> [WorkspaceBarItem] {
+        switch self {
+        case .all: snapshot.items
+        case .active: snapshot.items.filter(\.isFocused)
+        case .secondary: snapshot.items.filter { !$0.isFocused }
+        }
+    }
+
+    func scratchpads(in snapshot: WorkspaceBarSnapshot) -> [WorkspaceBarScratchpadItem] {
+        self == .active ? [] : snapshot.scratchpads
     }
 }
 
 @MainActor @Observable
 final class WorkspaceBarModel {
-    @ObservationIgnored private var currentSnapshot: WorkspaceBarSnapshot
-
-    var snapshot: WorkspaceBarSnapshot {
-        access(keyPath: \.snapshot)
-        return currentSnapshot
-    }
-
+    var snapshot: WorkspaceBarSnapshot
+    var presentedWindowList: WindowToken?
     var hiddenBarJoinEdge: PopupAttachment.Edge?
-    var zones: WorkspaceBarZones?
 
     init(snapshot: WorkspaceBarSnapshot) {
-        currentSnapshot = snapshot
-    }
-
-    func updateSnapshot(_ snapshot: borrowing WorkspaceBarSnapshot) -> Bool {
-        guard currentSnapshot != snapshot else { return false }
-        withMutation(keyPath: \.snapshot) {
-            currentSnapshot = copy snapshot
-        }
-        return true
+        self.snapshot = snapshot
     }
 }

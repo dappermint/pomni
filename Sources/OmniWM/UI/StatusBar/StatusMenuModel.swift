@@ -9,7 +9,6 @@ import SwiftUI
 @Observable
 final class StatusMenuModel {
     let settings: SettingsStore
-    let communityService: CommunityCatalogService
     private(set) weak var controller: WMController?
     var cliManager: AppCLIManager?
     var updateCoordinator: (any AppUpdateCoordinating)?
@@ -21,9 +20,8 @@ final class StatusMenuModel {
     private(set) var cliStatus: AppCLIExposureStatus?
     private(set) var menuPresentationGeneration = 0
 
-    init(settings: SettingsStore, controller: WMController, communityService: CommunityCatalogService = .shared) {
+    init(settings: SettingsStore, controller: WMController) {
         self.settings = settings
-        self.communityService = communityService
         self.controller = controller
         infoAlertPresenter = { title, message in
             let alert = NSAlert()
@@ -93,7 +91,7 @@ final class StatusMenuModel {
     var hasVisiblePrimaryRows: Bool {
         if canShowHiddenIcons, isMenuItemVisible(.hiddenIcons) { return true }
         if checkForUpdatesAction != nil, isMenuItemVisible(.checkForUpdates) { return true }
-        return [StatusMenuItem.settings, .appRules, .openShellFolder, .community]
+        return [StatusMenuItem.settings, .appRules]
             .contains { isMenuItemVisible($0) }
     }
 
@@ -194,26 +192,8 @@ final class StatusMenuModel {
                 ToggleTileSpec(
                     control: .hiddenBarEnabled,
                     isOn: Binding(
-                        get: { settings.hiddenBar.resolvedEnabled },
-                        set: { [weak self] enabled in
-                            guard let self, let controller else { return }
-                            Task {
-                                do {
-                                    try await ShellSettingsEdits.set(
-                                        enabled,
-                                        key: "enabled",
-                                        table: "hiddenBar",
-                                        settings: settings,
-                                        controller: controller
-                                    )
-                                } catch {
-                                    infoAlertPresenter(
-                                        "Unable to Save Shell Settings",
-                                        error.localizedDescription
-                                    )
-                                }
-                            }
-                        }
+                        get: { settings.hiddenBar.enabled },
+                        set: { enabled in settings.hiddenBar.enabled = enabled }
                     )
                 )
             )
@@ -250,11 +230,6 @@ final class StatusMenuModel {
         AppRulesWindowController.shared.show(settings: settings, controller: controller)
     }
 
-    func openShellFolder() {
-        ShellProfiles
-            .openFolder(ShellWidgetHost.shellDirectory(in: settings.settingsFileURL.deletingLastPathComponent()))
-    }
-
     func checkForUpdates() {
         checkForUpdatesAction?()
     }
@@ -265,18 +240,6 @@ final class StatusMenuModel {
 
     func openSponsors() {
         controller?.openSponsorsWindow()
-    }
-
-    var communityTitle: String {
-        switch communityService.updateCount {
-        case 0: StatusMenuItem.community.title
-        case 1: "Community · 1 update"
-        case let count: "Community · \(count) updates"
-        }
-    }
-
-    func openCommunity() {
-        controller?.openCommunityWindow(showingUpdates: communityService.updateCount > 0)
     }
 
     func quit(terminate: @escaping @MainActor () -> Void = { NSApplication.shared.terminate(nil) }) {

@@ -5,9 +5,6 @@ import Darwin
 import Dispatch
 import Foundation
 import Synchronization
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 struct LauncherCaptureResult: Sendable {
     enum Status: String, Sendable {
@@ -88,9 +85,6 @@ private struct LauncherCapturePipe: Sendable {
         guard let (readFD, writeFD) = descriptors else {
             throw LauncherFailure("The command output pipe could not be opened.")
         }
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_capture_pipe()
-        #endif
         guard fcntl(readFD, F_SETFD, FD_CLOEXEC) == 0,
               fcntl(writeFD, F_SETFD, FD_CLOEXEC) == 0,
               LauncherProcess.makeNonblocking(readFD)
@@ -262,9 +256,6 @@ private final class LauncherCaptureOperation: Sendable {
                 endBeforeLaunch(.launchFailed, error: error.localizedDescription)
                 return
             }
-            #if OMNIWM_SCRIPT_ARC_AUDIT
-                script_arc_capture_spawn()
-            #endif
             if !closeWriters() {
                 failIO("The command output pipe could not be closed.")
             }
@@ -335,10 +326,6 @@ private final class LauncherCaptureOperation: Sendable {
     }
 
     private func drain(_ stream: LauncherCaptureStream, descriptor: Int32, final: Bool) -> LauncherCaptureBuffer.Drain {
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_capture_begin_drain()
-            defer { script_arc_capture_end_drain() }
-        #endif
         return state.withLock { state in
             guard state.receive != nil else { return .end }
             let scratch = state.scratch

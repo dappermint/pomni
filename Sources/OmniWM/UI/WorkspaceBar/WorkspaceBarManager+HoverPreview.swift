@@ -4,22 +4,8 @@
 import AppKit
 
 extension WorkspaceBarManager {
-    struct ShellPreview {
-        let key: WorkspaceBarHitTarget
-        let monitor: Monitor.ID
-        let anchor: ShellAnchor
-    }
-
-    struct HoverPlacement {
-        let attachment: PopupAttachment
-        let visibleFrame: CGRect
-        let level: NSWindow.Level
-    }
-}
-
-extension WorkspaceBarManager {
     func syncHoverPreview(controller: WMController, settings: SettingsStore) {
-        guard settings.workspaceBar.enabled && settings.workspaceBar.resolvedHoverPreviewsEnabled else {
+        guard settings.workspaceBar.enabled && settings.workspaceBar.hoverPreviewsEnabled else {
             hoverPreview?.shutdown()
             hoverPreview = nil
             return
@@ -41,104 +27,51 @@ extension WorkspaceBarManager {
         hoverPreview = preview
     }
 
-    func shellPreviewChanged(_ request: ShellPreviewRequest) {
-        let key = shellPreviewKey(request)
-        if let key, let anchor = request.anchor, let current = shellPreview, current.key == key,
-           current.monitor == request.monitor
-        {
-            shellPreview = ShellPreview(key: key, monitor: request.monitor, anchor: anchor)
-            hoverPreview?.targetsDidChange { [weak self] key in
-                self?.shellHoverTarget(for: key)
+    func windowHoverChanged(_ key: WorkspaceBarHitTarget, hovering: Bool) {
+        guard let hoverPreview else { return }
+        guard hovering else {
+            hoverPreview.hoverEnded(key)
+            return
+        }
+        guard !dragController.isDragging, !menuPresenter.isTracking, let target = hoverTarget(for: key) else { return }
+        hoverPreview.hoverBegan(target)
+    }
+
+    func hoverTarget(for key: WorkspaceBarHitTarget) -> WorkspaceBarHoverTarget? {
+        guard let settings = controller?.settings, case let .window(workspaceId, token) = key else { return nil }
+        for instance in barsByMonitor.values {
+            guard let window = instance.model.snapshot.windowItem(workspaceId: workspaceId, token: token) else {
+                continue
             }
-            return
-        }
-        if let previous = shellPreview {
-            shellPreview = nil
-            hoverPreview?.hoverEnded(previous.key)
-        }
-        guard let key, let anchor = request.anchor else { return }
-        shellPreview = ShellPreview(key: key, monitor: request.monitor, anchor: anchor)
-        guard !dragController.isDragging, !menuPresenter.isTracking, let target = shellHoverTarget(for: key) else {
-            return
-        }
-        hoverPreview?.hoverBegan(target)
-    }
-
-    private func shellPreviewKey(_ request: ShellPreviewRequest) -> WorkspaceBarHitTarget? {
-        guard let text = request.target,
-              request.anchor != nil,
-              let controller,
-              let instance = barsByMonitor[request.monitor],
-              let key = Self.shellTarget(
-                  text,
-                  sessionToken: shellSessionToken,
-                  snapshot: instance.model.snapshot,
-                  workspaceId: controller.workspaceManager.workspaceId(named:)
-              ),
-              case .window = key
-        else {
-            return nil
-        }
-        return key
-    }
-
-    func shellHoverTarget(for key: WorkspaceBarHitTarget) -> WorkspaceBarHoverTarget? {
-        guard let shellPreview, shellPreview.key == key,
-              let instance = barsByMonitor[shellPreview.monitor],
-              case let .window(workspaceId, token) = key,
-              let window = instance.model.snapshot.windowItem(workspaceId: workspaceId, token: token),
-              let placement = hoverPlacement(for: shellPreview.anchor, instance: instance)
-        else {
-            return nil
-        }
-        return WorkspaceBarHoverTarget(
-            key: key,
-            windows: window.allWindows.map {
-                .init(
-                    handle: $0.handle,
-                    title: $0.title.isEmpty ? window.appName : $0.title,
-                    appName: window.appName,
-                    icon: window.icon,
-                    size: previewedWindowSize($0.handle.id)
+            for island in [instance.primary] + (instance.secondary.map { [$0] } ?? []) {
+                guard island.panel.isVisible, island.panel.attachedSheet == nil,
+                      let local = island.interaction.frames[key],
+                      let anchor = island.hostingView.workspaceBarScreenRect(forLocalRect: local),
+                      let screen = island.panel.screen
+                else {
+                    continue
+                }
+                guard island.panel.frame.intersects(anchor) else { continue }
+                return WorkspaceBarHoverTarget(
+                    key: key,
+                    windows: window.allWindows.map {
+                        .init(
+                            handle: $0.handle,
+                            title: $0.title.isEmpty ? window.appName : $0.title,
+                            appName: window.appName,
+                            icon: window.icon
+                        )
+                    },
+                    attachment: PopupAttachment(
+                        sourceFrame: island.panel.frame,
+                        edge: settings.workspaceBar.resolved(for: instance.monitor).position.popupEdge,
+                        alignment: CGPoint(x: anchor.midX, y: anchor.midY)
+                    ),
+                    visibleFrame: screen.visibleFrame,
+                    level: island.panel.level
                 )
-            },
-            attachment: placement.attachment,
-            visibleFrame: placement.visibleFrame,
-            level: placement.level
-        )
-    }
-
-    private func previewedWindowSize(_ token: WindowToken) -> CGSize? {
-        guard let controller, let entry = controller.workspaceManager.entry(for: token) else { return nil }
-        return (controller.axManager.knownFrame(for: entry.windowId) ?? controller.liveFrame(for: entry))?.size
-    }
-
-    func hoverPlacement(for anchor: ShellAnchor, instance: WorkspaceBarInstance) -> HoverPlacement? {
-        let frame = anchor.frame
-        let center = CGPoint(x: frame.midX, y: frame.midY)
-        let panels = ([instance.primary] + (instance.secondary.map { [$0] } ?? [])).map(\.panel)
-        guard let panel = panels.first(where: { $0.isVisible && $0.frame.contains(center) }) else {
-            return HoverPlacement(
-                attachment: PopupAttachment(
-                    sourceFrame: frame,
-                    edge: .away(from: frame, in: instance.monitor.frame),
-                    alignment: center
-                ),
-                visibleFrame: instance.monitor.visibleFrame,
-                level: anchor.level
-            )
+            }
         }
-        guard let settings = controller?.settings, panel.attachedSheet == nil, let screen = panel.screen else {
-            return nil
-        }
-        return HoverPlacement(
-            attachment: PopupAttachment(
-                sourceFrame: panel.frame,
-                edge: settings.workspaceBar.resolved(for: instance.monitor).position.popupEdge,
-                alignment: center
-            ),
-            visibleFrame: screen.visibleFrame,
-            level: panel.level
-        )
+        return nil
     }
 }

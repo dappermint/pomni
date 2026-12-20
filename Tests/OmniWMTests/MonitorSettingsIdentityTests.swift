@@ -248,13 +248,13 @@ final class MonitorSettingsIdentityTests: XCTestCase {
                 innerGap: 4
             )
         ]
-        let validLuau = String(decoding: try SettingsLuauDocument.initialSource(export), as: UTF8.self)
-        let malformedLuau = validLuau.replacingOccurrences(of: displayUUIDA, with: "not-a-uuid")
+        let validYAML = String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
+        let malformedYAML = validYAML.replacingOccurrences(of: displayUUIDA, with: "not-a-uuid")
         let malformedOutput = Data(
             #"{"displayUUID":"not-a-uuid","displayId":2,"name":"Display"}"#.utf8
         )
 
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(Data(malformedLuau.utf8)))
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(malformedYAML.utf8)))
         XCTAssertThrowsError(try JSONDecoder().decode(OutputId.self, from: malformedOutput))
     }
 
@@ -366,8 +366,8 @@ final class MonitorSettingsIdentityTests: XCTestCase {
 
     func testOverrideIdentityPersistence() throws {
         let cases: [(String?, CGDirectDisplayID?, String, String)] = [
-            (displayUUIDA, nil, "monitorDisplayUUID =", "monitorDisplayId ="),
-            (nil, 7, "monitorDisplayId =", "monitorDisplayUUID =")
+            (displayUUIDA, nil, "monitorDisplayUUID:", "monitorDisplayId:"),
+            (nil, 7, "monitorDisplayId:", "monitorDisplayUUID:")
         ]
         for (uuid, expectedRuntimeId, persistedKey, absentKey) in cases {
             var export = SettingsExport.defaults()
@@ -421,9 +421,9 @@ final class MonitorSettingsIdentityTests: XCTestCase {
                 )
             ]
 
-            let data = try SettingsLuauDocument.initialSource(export)
+            let data = try SettingsYAMLFixture.initialSource(export)
             let source = String(decoding: data, as: UTF8.self)
-            let decoded = try SettingsLuauFixture.decode(data)
+            let decoded = try SettingsYAMLFixture.decode(data)
 
             XCTAssertEqual(source.components(separatedBy: persistedKey).count - 1, 6)
             XCTAssertFalse(source.contains(absentKey))
@@ -524,11 +524,11 @@ final class MonitorSettingsIdentityTests: XCTestCase {
             )
         ]
 
-        let data = try SettingsLuauFixture.editing(SettingsLuauDocument.initialSource(legacy), to: stable)
+        let data = try SettingsYAMLFixture.editing(SettingsYAMLFixture.initialSource(legacy), to: stable)
         let source = String(decoding: data, as: UTF8.self)
 
-        XCTAssertTrue(source.contains("monitorDisplayUUID = \"\(displayUUIDA)\""))
-        XCTAssertFalse(source.contains("monitorDisplayId ="))
+        XCTAssertTrue(source.contains("monitorDisplayUUID: \(displayUUIDA)"))
+        XCTAssertFalse(source.contains("monitorDisplayId:"))
     }
 
     func testCustomRoutingSeedsOnlyWhenNoArrangementCoversConnectedSet() {
@@ -808,12 +808,12 @@ final class MonitorSettingsIdentityTests: XCTestCase {
             )
         ]
 
-        let data = try SettingsLuauFixture.editing(SettingsLuauDocument.initialSource(legacy), to: stable)
+        let data = try SettingsYAMLFixture.editing(SettingsYAMLFixture.initialSource(legacy), to: stable)
         let source = String(decoding: data, as: UTF8.self)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let decoded = try SettingsYAMLFixture.decode(data)
 
-        XCTAssertTrue(source.contains("displayUUID = \"\(displayUUIDA)\""))
-        XCTAssertFalse(source.contains("displayId ="))
+        XCTAssertTrue(source.contains("displayUUID: \(displayUUIDA)"))
+        XCTAssertFalse(source.contains("displayId:"))
         guard case let .specificDisplay(output) = decoded.workspaceConfigurations[0].monitorAssignment else {
             return XCTFail("Expected specific display assignment")
         }

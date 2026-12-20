@@ -66,10 +66,9 @@ final class WorkspaceBarBadgeService {
     func configure(
         mode: WorkspaceBarNotificationBadgeMode,
         interval: TimeInterval,
-        bundleIDs: Set<String>,
-        shellBundleIDs: Set<String> = []
+        bundleIDs: Set<String>
     ) {
-        let requested = (mode == .off ? [] : bundleIDs).union(shellBundleIDs)
+        let requested = mode == .off ? [] : bundleIDs
         let targets = Set(requested.lazy.map { $0.lowercased() }.filter { !$0.isEmpty })
         let targetsChanged = targets != self.bundleIDs
         let intervalChanged = interval != self.interval

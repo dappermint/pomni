@@ -10,17 +10,17 @@ import XCTest
 final class ClipboardSettingsExportTests: XCTestCase {
     func testDefaultClipboardKeepsCanonicalTableShapeAndValues() throws {
         let defaults = SettingsExport.defaults()
-        let data = try SettingsLuauDocument.initialSource(defaults)
-        let tree = try SettingsLuauFixture.fields(in: data)
+        let data = try SettingsYAMLFixture.initialSource(defaults)
+        let tree = try SettingsYAMLFixture.fields(in: data)
 
         XCTAssertEqual(tree["clipboard"], .record([
             "historyEnabled": .boolean(false),
             "maxItems": .integer(200),
             "maxItemBytes": .integer(8_388_608),
             "maxTotalBytes": .integer(67_108_864),
-            "ignoredTypes": .record([:])
+            "ignoredTypes": .list([])
         ]))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), defaults)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), defaults)
     }
 
     func testClipboardRoundTripPreservesValuesWithoutAddingNormalization() throws {
@@ -33,22 +33,22 @@ final class ClipboardSettingsExportTests: XCTestCase {
             ignoredTypes: ["org.example.private", "org.example.other"]
         )
 
-        let encoded = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(encoded), export)
+        let encoded = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(encoded), export)
     }
 
     func testMissingIgnoredTypesDecodesAsEmpty() throws {
-        let data = try SettingsLuauDocument.initialSource(.defaults())
+        let data = try SettingsYAMLFixture.initialSource(.defaults())
         let source = String(decoding: data, as: UTF8.self)
         let previousSettings = source.components(separatedBy: "\n").filter {
-            !$0.trimmingCharacters(in: .whitespaces).hasPrefix("ignoredTypes = ")
+            !$0.trimmingCharacters(in: .whitespaces).hasPrefix("ignoredTypes: ")
         }.joined(separator: "\n")
-        let decoded = try SettingsLuauFixture.decode(Data(previousSettings.utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data(previousSettings.utf8))
         XCTAssertEqual(decoded.clipboard.ignoredTypes, [])
     }
 
     func testExistingClipboardKeysRemainRequired() throws {
-        try SettingsLuauFixture.assertRequiredFields(
+        try SettingsYAMLFixture.assertRequiredFields(
             ["historyEnabled", "maxItems", "maxItemBytes", "maxTotalBytes"],
             in: "clipboard"
         )

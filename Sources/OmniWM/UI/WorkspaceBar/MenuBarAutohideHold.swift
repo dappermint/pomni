@@ -234,7 +234,7 @@ final class MenuBarAutohideHold {
             nextHold.temporarilyVisible = nil
             saveHold(nextHold)
             guard system.apply(true) else {
-                Log.shell.error("Failed to hide the macOS menu bar")
+                Log.bar.error("Failed to hide the macOS menu bar")
                 if system.preference() != true {
                     saveHold(hold)
                 }
@@ -244,7 +244,7 @@ final class MenuBarAutohideHold {
             return true
         } else if let hold {
             guard system.apply(hold.previous) else {
-                Log.shell.error("Failed to restore the macOS menu bar")
+                Log.bar.error("Failed to restore the macOS menu bar")
                 return false
             }
             saveHold(nil)

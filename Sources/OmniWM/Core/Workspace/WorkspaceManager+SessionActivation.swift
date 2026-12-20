@@ -20,9 +20,6 @@ extension WorkspaceManager {
         }
         let effectiveAnchorPoint = anchorPoint ?? monitor(byId: monitorId)?.workspaceAnchorPoint
         let visibleMonitor = monitorIdShowingWorkspace(workspaceId)
-        let previousMonitor = context == nil && scriptWorkspaceMoveObserver != nil
-            ? monitor(byId: visibleMonitor ?? monitorId)
-            : nil
         var workspaceVisibilityChanged = false
 
         if let prevMonitorId = visibleMonitor,
@@ -58,12 +55,6 @@ extension WorkspaceManager {
         }
 
         if workspaceVisibilityChanged {
-            if context == nil {
-                publishCatalogMoves(
-                    (workspaceId, previousMonitor), to: monitor(byId: monitorId),
-                    displacing: previousWorkspaceOnMonitor, context: resolutionContext
-                )
-            }
             drainPendingRuntimeMonitorOverrideClears()
         }
         return true

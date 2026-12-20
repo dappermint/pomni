@@ -17,7 +17,6 @@ struct SettingsFileModel: Codable, Equatable {
     var windowSwitcher: SettingsExport.WindowSwitcher
     var keyboardModes: SettingsExport.KeyboardModes
     var workspaceBar: SettingsExport.WorkspaceBar
-    var island: SettingsExport.Island
     var gestures: SettingsExport.Gestures
     var statusBar: SettingsExport.StatusBar
     var statusMenu: SettingsExport.StatusMenu
@@ -38,7 +37,6 @@ struct SettingsFileModel: Codable, Equatable {
     var monitorDwindleOverrides: [MonitorDwindleSettings]
     var monitorGapOverrides: [MonitorGapSettings]
     var monitorBorderOverrides: [MonitorBorderSettings]
-    var shellPermissions: ShellPermissionDecisions
 
     struct General: Codable, Equatable {
         var hotkeysEnabled: Bool
@@ -135,16 +133,13 @@ extension SettingsFileModel {
         routing = try container.decode(SettingsExport.Routing.self, forKey: .routing)
         monitors = try container.decodeIfPresent(Monitors.self, forKey: .monitors)
         gaps = try container.decode(SettingsExport.Gaps.self, forKey: .gaps)
-        niri = try container.decode(SettingsExport.Niri.self, forKey: .niri)
-        niri.edgeGaps = niri.edgeGaps ?? true
-        niri.moveWindowStacksIntoColumn = niri.moveWindowStacksIntoColumn ?? true
+        niri = try Self.decodeNiri(from: container)
         dwindle = try container.decode(SettingsExport.Dwindle.self, forKey: .dwindle)
         borders = try container.decode(SettingsExport.Borders.self, forKey: .borders)
         overview = try container.decode(SettingsExport.Overview.self, forKey: .overview)
         windowSwitcher = try Self.decodeOptionalTable(.windowSwitcher, from: container) ?? .init()
         keyboardModes = try Self.decodeOptionalTable(.keyboardModes, from: container) ?? .init()
         workspaceBar = try container.decode(SettingsExport.WorkspaceBar.self, forKey: .workspaceBar)
-        island = try container.decodeIfPresent(SettingsExport.Island.self, forKey: .island) ?? .defaults()
         gestures = try container.decode(SettingsExport.Gestures.self, forKey: .gestures)
         statusBar = try container.decode(SettingsExport.StatusBar.self, forKey: .statusBar)
         statusMenu = try Self.decodeStatusMenu(from: container)
@@ -174,8 +169,6 @@ extension SettingsFileModel {
         monitorGapOverrides = try container
             .decodeIfPresent([MonitorGapSettings].self, forKey: .monitorGapOverrides) ?? []
         monitorBorderOverrides = try Self.decodeOptionalTable(.monitorBorderOverrides, from: container) ?? []
-        shellPermissions = try container
-            .decodeIfPresent(ShellPermissionDecisions.self, forKey: .shellPermissions) ?? ShellPermissionDecisions()
     }
 }
 
@@ -195,7 +188,6 @@ extension SettingsFileModel {
         windowSwitcher = export.windowSwitcher
         keyboardModes = export.keyboardModes
         workspaceBar = export.workspaceBar
-        island = export.island
         gestures = export.gestures
         statusBar = export.statusBar
         statusMenu = export.statusMenu
@@ -218,7 +210,6 @@ extension SettingsFileModel {
         monitorDwindleOverrides = export.monitorDwindleSettings
         monitorGapOverrides = export.monitorGapSettings
         monitorBorderOverrides = export.monitorBorderSettings
-        shellPermissions = export.shellPermissions
         appTheming = export.appTheming
     }
 
@@ -241,7 +232,6 @@ extension SettingsFileModel {
             systemHyperTrigger: general.systemHyperTrigger,
             hyperKeyModifiers: general.hyperKeyModifiers,
             workspaceBar: workspaceBar,
-            island: island,
             scratchpads: scratchpads,
             monitorBarSettings: monitorBarOverrides,
             appRules: appRules,
@@ -267,8 +257,7 @@ extension SettingsFileModel {
             commandPalette: commandPalette,
             clipboard: clipboard,
             quakeTerminal: quakeTerminal,
-            appTheming: appTheming,
-            shellPermissions: shellPermissions
+            appTheming: appTheming
         )
         general.applyWorkspaceBehavior(to: &export)
         appearance.apply(to: &export)
@@ -282,6 +271,21 @@ extension SettingsFileModel {
         overview.invertScrollDirection = overview.invertScrollDirection ?? false
         overview.mouseScrollSpeed = overview.mouseScrollSpeed ?? 1
         return overview
+    }
+
+    private static func decodeNiri(
+        from container: KeyedDecodingContainer<CodingKeys>
+    ) throws -> SettingsExport.Niri {
+        var niri = try container.decode(SettingsExport.Niri.self, forKey: .niri)
+        if let ratio = niri.firstPairRatio, !(ratio > 0 && ratio < 1) {
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: container.codingPath + [CodingKeys.niri, DynamicCodingKey("firstPairRatio")],
+                debugDescription: "Expected a number greater than 0 and less than 1."
+            ))
+        }
+        niri.edgeGaps = niri.edgeGaps ?? true
+        niri.moveWindowStacksIntoColumn = niri.moveWindowStacksIntoColumn ?? true
+        return niri
     }
 
     private static func decodeHotkeys(

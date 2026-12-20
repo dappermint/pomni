@@ -93,12 +93,6 @@ toggle-system-stats
 toggle-quake-terminal
 toggle-workspace-bar
 hidden-bar-panel
-volume-up
-volume-down
-volume-mute
-media-play-pause
-media-next
-media-previous
 toggle-shortcut-pause
 begin-prefix
 toggle-window-mode
@@ -109,5 +103,3 @@ scratchpad-assign
 scratchpad-toggle
 open-menu-anywhere
 open-settings
-app-open
-app-new-window

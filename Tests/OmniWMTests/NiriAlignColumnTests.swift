@@ -643,14 +643,13 @@ final class NiriAlignColumnRelayoutTests: XCTestCase {
         XCTAssertNil(refresh.layoutState.pendingRefresh)
     }
 
-    func testCenterModeFromLuauNeedsNoSelectionInDwindle() throws {
+    func testCenterModeCommandNeedsNoSelectionInDwindle() throws {
         let fixture = try makeFixture(center: .never, layout: .dwindle)
         defer { fixture.stop() }
         let controller = fixture.controller
-        let target = controller.configScriptTarget()
-        XCTAssertNil(target.token)
+        XCTAssertNil(fixture.selectedToken)
         XCTAssertEqual(
-            controller.performConfigScriptCommand(.sizing(.setCenterFocusedColumn(.onOverflow)), target: target),
+            controller.commandHandler.performCommand(.sizing(.setCenterFocusedColumn(.onOverflow))),
             .executed
         )
         XCTAssertEqual(controller.settings.niri.centerFocusedColumn, .onOverflow)

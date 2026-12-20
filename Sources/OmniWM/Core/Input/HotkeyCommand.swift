@@ -62,18 +62,13 @@ enum HotkeyCommand: Equatable, Hashable {
 
     case openMenuAnywhere
     case openSettings
-    case openCommunity
     case openWelcome
     case windowMark(WindowMarkHotkeyAction)
     case renameWorkspace
 
     case presentation(IPCPresentationCommand)
     case inactiveDimming(IPCInactiveDimmingCommand)
-    case media(IPCMediaCommand)
     case keyboardMode(IPCKeyboardModeCommand)
-    case shellToggle(String)
-    case shellAppOpen(String)
-    case shellAppNewWindow(String)
     case openApp(String)
     case focusNavigation(FocusNavigationAction)
     case windowMovement(WindowMovementAction)
@@ -82,10 +77,7 @@ enum HotkeyCommand: Equatable, Hashable {
     case sizing(SizingAction)
     case dwindle(DwindleAction)
     case scratchpad(ScratchpadAction)
-    case configFunction(Int)
     case namedKeyMode(Int)
-    case runProgram([String])
-    case showNotice(String)
 
     var isPresentationLocal: Bool {
         switch self {
@@ -96,16 +88,12 @@ enum HotkeyCommand: Equatable, Hashable {
     }
 
     var displayName: String {
-        if case .configFunction = self { return "Script Function" }
-        return ActionCatalog.title(for: self) ?? String(describing: self)
+        ActionCatalog.title(for: self) ?? String(describing: self)
     }
 
     var layoutCompatibility: LayoutCompatibility {
         switch self {
-        case .configFunction,
-             .namedKeyMode,
-             .runProgram,
-             .showNotice: .shared
+        case .namedKeyMode: .shared
         case let .sizing(action): action.compatibility
         case let .workspace(action): action.compatibility
         default: ActionCatalog.layoutCompatibility(for: self) ?? .shared

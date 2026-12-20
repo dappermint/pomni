@@ -210,19 +210,6 @@ struct StatusMenuPrimaryView: View {
                         model.openAppRules()
                     }
                 }
-                if model.isMenuItemVisible(.openShellFolder) {
-                    MenuActionRow(
-                        icon: StatusMenuItem.openShellFolder.icon,
-                        label: StatusMenuItem.openShellFolder.title
-                    ) {
-                        model.openShellFolder()
-                    }
-                }
-                if model.isMenuItemVisible(.community) {
-                    MenuActionRow(icon: StatusMenuItem.community.icon, label: model.communityTitle) {
-                        model.openCommunity()
-                    }
-                }
                 if model.isMenuItemVisible(.checkForUpdates), model.checkForUpdatesAction != nil {
                     MenuActionRow(
                         icon: StatusMenuItem.checkForUpdates.icon,

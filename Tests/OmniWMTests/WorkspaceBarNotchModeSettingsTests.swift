@@ -12,12 +12,12 @@ final class WorkspaceBarNotchModeSettingsTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.workspaceBar.notchMode = .splitActiveLeft
         export.workspaceBar.notchActiveZoneWidth = 220
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let source = String(decoding: data, as: UTF8.self)
 
-        XCTAssertTrue(source.contains("notchMode = \"splitActiveLeft\""))
-        XCTAssertTrue(source.contains("notchActiveZoneWidth = 220"))
-        let decoded = try SettingsLuauFixture.decode(data)
+        XCTAssertTrue(source.contains("notchMode: splitActiveLeft"))
+        XCTAssertTrue(source.contains("notchActiveZoneWidth: 220"))
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertEqual(decoded.workspaceBar.notchMode, .splitActiveLeft)
         XCTAssertEqual(decoded.workspaceBar.notchActiveZoneWidth, 220)
     }
@@ -32,9 +32,9 @@ final class WorkspaceBarNotchModeSettingsTests: XCTestCase {
             ),
             MonitorBarSettings(monitorName: "External")
         ]
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        let decoded = try SettingsLuauFixture.decode(data)
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertEqual(decoded.monitorBarSettings.count, 2)
         XCTAssertEqual(decoded.monitorBarSettings[0].notchMode, .splitActiveRight)
         XCTAssertEqual(decoded.monitorBarSettings[0].notchActiveZoneWidth, 240)
@@ -101,12 +101,12 @@ final class WorkspaceBarNotchModeSettingsTests: XCTestCase {
             MonitorBarSettings(monitorName: "Built-in", fillLeftOfNotchWidth: .auto),
             MonitorBarSettings(monitorName: "External")
         ]
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let source = String(decoding: data, as: UTF8.self)
 
-        XCTAssertTrue(source.contains("fillLeftOfNotchWidth = \(Int(width))"))
-        XCTAssertTrue(source.contains("fillLeftOfNotchWidth = \"auto\""))
-        let decoded = try SettingsLuauFixture.decode(data)
+        XCTAssertTrue(source.contains("fillLeftOfNotchWidth: \(Int(width))"))
+        XCTAssertTrue(source.contains("fillLeftOfNotchWidth: auto"))
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertEqual(decoded.workspaceBar.fillLeftOfNotchWidth, .points(width))
         XCTAssertEqual(decoded.monitorBarSettings[0].fillLeftOfNotchWidth, .auto)
         XCTAssertEqual(decoded.monitorBarSettings[0].overriddenKeys, ["fillLeftOfNotchWidth"])
@@ -117,13 +117,13 @@ final class WorkspaceBarNotchModeSettingsTests: XCTestCase {
         let width = 616.0
         var export = SettingsExport.defaults()
         export.workspaceBar.fillLeftOfNotchWidth = .points(width)
-        let source = try String(decoding: SettingsLuauDocument.initialSource(export), as: UTF8.self)
-        let valid = "fillLeftOfNotchWidth = \(Int(width))"
+        let source = try String(decoding: SettingsYAMLFixture.initialSource(export), as: UTF8.self)
+        let valid = "fillLeftOfNotchWidth: \(Int(width))"
         XCTAssertTrue(source.contains(valid))
 
         for invalid in ["0", "-\(Int(width))", "\"wide\"", "true"] {
-            let replaced = source.replacingOccurrences(of: valid, with: "fillLeftOfNotchWidth = \(invalid)")
-            XCTAssertThrowsError(try SettingsLuauFixture.decode(Data(replaced.utf8)), invalid)
+            let replaced = source.replacingOccurrences(of: valid, with: "fillLeftOfNotchWidth: \(invalid)")
+            XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(replaced.utf8)), invalid)
         }
     }
 

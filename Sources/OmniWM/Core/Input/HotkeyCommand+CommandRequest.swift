@@ -18,13 +18,10 @@ extension HotkeyCommand {
         case let .fullscreen(command): self = .fullscreen(command)
         case let .presentation(command): self = .presentation(command)
         case let .inactiveDimming(command): self = .inactiveDimming(command)
-        case let .media(command): self = .media(command)
         case let .keyboardMode(command): self = .keyboardMode(command)
         case let .windowState(command): self = .windowState(command)
         case .openMenuAnywhere: self = .openMenuAnywhere
         case .openSettings: self = .openSettings
-        case let .shellAppOpen(appID): self = .shellAppOpen(appID)
-        case let .shellAppNewWindow(appID): self = .shellAppNewWindow(appID)
         case let .workspace(action): self.init(workspace: action)
         case let .monitorFocus(action): self = .monitorFocus(action)
         case let .swapWorkspaceWithMonitor(direction): self = .workspace(.swapWithMonitor(Direction(ipc: direction)))

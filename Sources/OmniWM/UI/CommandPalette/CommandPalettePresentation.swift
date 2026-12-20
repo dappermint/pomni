@@ -6,6 +6,8 @@ import AppKit
 enum CommandPalettePresentation {
     static let unavailableMenuStatusText =
         "Open the palette while another app is frontmost to search its menus."
+    static let setMarkShortcut = "⌃⌥⇧M"
+    static let removeMarkShortcut = "⌃⌥⇧R"
 
     struct InlineHint: Equatable {
         let title: String
@@ -33,6 +35,15 @@ enum CommandPalettePresentation {
 
     static func modeHint(for mode: CommandPaletteMode, shortcuts: PresentationShortcuts = .defaults) -> InlineHint {
         InlineHint(title: mode.localizedDisplayName, shortcut: shortcuts.paletteLabel(for: .mode(mode)))
+    }
+
+    static func topHitShortcut(at index: Int) -> String {
+        "⌘\(index + 1)"
+    }
+
+    static func accessibilityValue(_ value: String, topHitShortcut: String?) -> String {
+        guard let topHitShortcut else { return value }
+        return "\(value), top hit \(topHitShortcut)"
     }
 
     static func modeNavigationTarget(
@@ -79,9 +90,42 @@ enum CommandPalettePresentation {
     ) -> Bool {
         !item.isAppHidden && (isCurrentWorkspaceEmpty || isTiling)
     }
+
+    static func windowsStatusText(
+        selectedItem: CommandPaletteWindowItem?,
+        isSummonRightAvailable: Bool,
+        isSelectedWindowEligibleForSummon: Bool = true,
+        isCurrentWorkspaceEmpty: Bool = false
+    ) -> String {
+        if selectedItem?.isAppHidden == true {
+            return "Return · Unhide & Focus"
+        }
+
+        let summonText = if isCurrentWorkspaceEmpty {
+            "Shift-Enter moves here (empty workspace)."
+        } else if !isSelectedWindowEligibleForSummon {
+            "Shift-Enter unavailable for this window."
+        } else if isSummonRightAvailable {
+            "Shift-Enter summons right."
+        } else {
+            "Shift-Enter unavailable without an anchor."
+        }
+        return "Enter jumps. \(summonText)"
+    }
 }
 
 extension CommandPaletteMode {
+    var symbolName: String {
+        switch self {
+        case .windows: "macwindow.on.rectangle"
+        case .menu: "menubar.rectangle"
+        case .clipboard: "clipboard"
+        case .commands: "command"
+        case .applications: "square.grid.3x3"
+        case .files: "folder"
+        }
+    }
+
     var localizedDisplayName: String {
         switch self {
         case .windows: "Windows"

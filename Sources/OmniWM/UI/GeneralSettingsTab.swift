@@ -45,7 +45,6 @@ struct GeneralSettingsTab: View {
             Section("Settings Window") {
                 Toggle("Tile Settings Window", isOn: $settings.tileSettingsWindow)
                     .id("Tile Settings Window")
-                    .settingsField(.generalTileSettingsWindow)
                 SettingsCaption("Applies the next time you open Settings.")
             }
             .id("Settings Window")
@@ -53,7 +52,6 @@ struct GeneralSettingsTab: View {
             Section("Updates") {
                 Toggle("Check for Updates Automatically", isOn: $settings.updateChecksEnabled)
                     .id("Check for Updates Automatically")
-                    .settingsField(.generalUpdateChecksEnabled)
 
                 Button("Check for Updates...") {
                     updateCoordinator?.checkForUpdatesManually()

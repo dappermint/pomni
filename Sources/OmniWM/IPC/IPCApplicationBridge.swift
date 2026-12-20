@@ -104,8 +104,6 @@ actor IPCApplicationBridge {
                 IPCDwindleRequestExecutor(controller: controller, sessionToken: sessionToken)
                     .response(for: dwindle, id: request.id)
             }
-        case let .shell(shell):
-            return await Self.shellResponse(for: shell, id: request.id, controller: controller)
         case let .subscribe(subscribe):
             return await MainActor.run { Self.subscribeResponse(for: subscribe, id: request.id) }
         }
@@ -143,7 +141,6 @@ actor IPCApplicationBridge {
              .windowMark,
              .windowGather,
              .dwindle,
-             .shell,
              .subscribe:
             return IPCResponse(failing: request, code: .invalidRequest)
         }

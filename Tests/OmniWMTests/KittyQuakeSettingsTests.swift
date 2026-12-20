@@ -13,11 +13,11 @@ final class KittyQuakeSettingsTests: XCTestCase {
         XCTAssertNil(SettingsExport.QuakeTerminal.defaults().kitty)
         XCTAssertTrue(settings.quakeTerminal.kitty.isNative)
         XCTAssertNil(settings.quakeTerminal.export().kitty)
-        let quake = try quakeTable(SettingsLuauDocument.initialSource(settings.toExport()))
+        let quake = try quakeTable(SettingsYAMLFixture.initialSource(settings.toExport()))
         XCTAssertNil(quake["kitty"])
     }
 
-    func testKittyOverridesRoundTripThroughNestedLuauTables() throws {
+    func testKittyOverridesRoundTripThroughNestedYAMLTables() throws {
         var export = SettingsExport.defaults()
         export.quakeTerminal.kitty = KittyQuakeSettings(
             autoHide: true,
@@ -25,9 +25,9 @@ final class KittyQuakeSettingsTests: XCTestCase {
             placement: .init(position: .bottom, widthPercent: 80, heightPercent: 40)
         )
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         guard case let .record(kitty) = try XCTUnwrap(quakeTable(data)["kitty"]),
               case let .record(placement) = try XCTUnwrap(kitty["placement"])
         else {
@@ -44,13 +44,13 @@ final class KittyQuakeSettingsTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.quakeTerminal.kitty = KittyQuakeSettings(autoHide: false)
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         guard case let .record(kitty) = try XCTUnwrap(quakeTable(data)["kitty"]) else {
             return XCTFail("Expected kitty table")
         }
 
         XCTAssertEqual(kitty.keys.sorted(), ["autoHide"])
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).quakeTerminal.kitty, KittyQuakeSettings(autoHide: false))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).quakeTerminal.kitty, KittyQuakeSettings(autoHide: false))
     }
 
     func testKittyValuesStayIndependentOfGhosttyValues() {
@@ -122,8 +122,8 @@ final class KittyQuakeSettingsTests: XCTestCase {
         XCTAssertEqual(QuakeOpacityOverride.defaultOverride, 0.85)
     }
 
-    private func quakeTable(_ data: Data) throws -> [String: SettingsLuauValue] {
-        let tree = try SettingsLuauFixture.fields(in: data)
+    private func quakeTable(_ data: Data) throws -> [String: SettingsValue] {
+        let tree = try SettingsYAMLFixture.fields(in: data)
         guard case let .record(quake) = try XCTUnwrap(tree["quakeTerminal"]) else {
             XCTFail("Expected quakeTerminal table")
             return [:]

@@ -6,6 +6,7 @@ import Foundation
 enum SettingsFilePersistenceError: Error, Equatable, LocalizedError {
     case danglingSettingsSymlink(String)
     case writesBlocked(String)
+    case managed(String)
 
     var errorDescription: String? {
         switch self {
@@ -13,6 +14,8 @@ enum SettingsFilePersistenceError: Error, Equatable, LocalizedError {
             "The settings symlink at \(path) points to a missing file; create its target or replace the symlink, then restart OmniWM."
         case let .writesBlocked(reason):
             "Settings writes are blocked: \(reason)"
+        case let .managed(path):
+            "\(path) is read-only. Change it where it is generated, such as your nix configuration."
         }
     }
 }
@@ -20,19 +23,12 @@ enum SettingsFilePersistenceError: Error, Equatable, LocalizedError {
 enum SettingsConfigNotice: Equatable {
     case persistenceWriteBlocked(reason: String)
     case invalidRejected(reason: String)
-    case tomlImportFailed(reason: String)
 
     var blockingReason: String? {
         switch self {
-        case let .persistenceWriteBlocked(reason),
-             let .tomlImportFailed(reason): reason
-        case .invalidRejected:
-            nil
+        case let .persistenceWriteBlocked(reason): reason
+        case .invalidRejected: nil
         }
-    }
-
-    var tomlImportFailure: String? {
-        if case let .tomlImportFailed(reason) = self { reason } else { nil }
     }
 }
 

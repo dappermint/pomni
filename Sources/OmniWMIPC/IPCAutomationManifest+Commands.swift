@@ -29,7 +29,6 @@ extension IPCAutomationManifest {
         command: IPCCommandName
     ) -> IPCCommandArgumentDescriptor {
         switch kind {
-        case .appID: .appID
         case .direction: .direction
         case .columnIndex: .columnIndex
         case .windowIndex: .windowIndex
@@ -156,17 +155,9 @@ extension IPCAutomationManifest {
         .fullscreen(.native): "Toggle native macOS fullscreen.",
         .presentation(.overview): "Toggle the overview surface.",
         .presentation(.systemStats): "Toggle the system stats popup when a workspace-bar System Stats button is available.",
-        .media(.volumeUp): "Raise the output volume by one step.",
-        .media(.volumeDown): "Lower the output volume by one step.",
-        .media(.volumeMute): "Mute or unmute the output.",
-        .media(.playPause): "Play or pause what is playing.",
-        .media(.next): "Skip to the next track.",
-        .media(.previous): "Go back to the previous track.",
         .keyboardMode(.togglePause): "Pause or resume OmniWM shortcuts so their keys reach the focused app.",
         .keyboardMode(.beginPrefix): "Arm the prefix: the next mode key runs its OmniWM command.",
         .keyboardMode(.toggleWindowMode): "Enter or leave Window mode, where mode keys run OmniWM commands until Escape.",
-        .keyboardMode(.exit): "Leave Pause, Prefix, or Window mode.",
-        .shellAppOpen: "Open or focus a hosted OmniShell app window.",
-        .shellAppNewWindow: "Create a new hosted OmniShell app window."
+        .keyboardMode(.exit): "Leave Pause, Prefix, or Window mode."
     ]
 }

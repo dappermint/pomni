@@ -20,23 +20,15 @@ extension ActionCatalog {
         case let .fullscreen(command): .fullscreen(command)
         case let .presentation(command): .presentation(command)
         case let .inactiveDimming(command): .inactiveDimming(command.name)
-        case let .media(command): .media(command)
         case let .keyboardMode(command): .keyboardMode(command)
-        case .configFunction,
-             .namedKeyMode,
-             .runProgram,
-             .showNotice,
-             .shellToggle,
+        case .namedKeyMode,
              .openApp,
              .windowMark,
              .openWelcome,
-             .openCommunity,
              .renameWorkspace,
              .paletteShortcut,
              .overviewShortcut:
             nil
-        case .shellAppOpen: .shellAppOpen
-        case .shellAppNewWindow: .shellAppNewWindow
         case let .windowState(command): .windowState(command)
         case .openMenuAnywhere: .openMenuAnywhere
         case .openSettings: .openSettings

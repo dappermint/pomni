@@ -13,11 +13,11 @@ final class WorkspaceBarNotificationBadgeSettingsTests: XCTestCase {
         XCTAssertEqual(export.workspaceBar.notificationBadges, .off)
         XCTAssertEqual(export.workspaceBar.notificationBadgeRefreshIntervalSeconds, 5)
 
-        let data = try SettingsLuauDocument.initialSource(export)
-        let source = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(source.contains("notificationBadges = \"off\""))
-        XCTAssertTrue(source.contains("notificationBadgeRefreshIntervalSeconds = 5"))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let bar = try SettingsYAMLFixture.fields(in: data)["workspaceBar"]
+        XCTAssertEqual(bar?["notificationBadges"], .string("off"))
+        XCTAssertEqual(bar?["notificationBadgeRefreshIntervalSeconds"], .integer(5))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
     }
 
     func testBadgeModesRoundTrip() throws {
@@ -26,18 +26,18 @@ final class WorkspaceBarNotificationBadgeSettingsTests: XCTestCase {
             export.workspaceBar.notificationBadges = mode
             export.workspaceBar.notificationBadgeRefreshIntervalSeconds = 19
 
-            let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+            let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
             XCTAssertEqual(decoded.workspaceBar.notificationBadges, mode)
             XCTAssertEqual(decoded.workspaceBar.notificationBadgeRefreshIntervalSeconds, 19)
         }
     }
 
     func testMissingBadgeKeysUseDefaults() throws {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         let withoutBadgeKeys = source.split(separator: "\n", omittingEmptySubsequences: false)
             .filter { !$0.contains("notificationBadge") }
             .joined(separator: "\n")
-        let decoded = try SettingsLuauFixture.decode(Data(withoutBadgeKeys.utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data(withoutBadgeKeys.utf8))
 
         XCTAssertEqual(decoded.workspaceBar.notificationBadges, .off)
         XCTAssertEqual(decoded.workspaceBar.notificationBadgeRefreshIntervalSeconds, 5)

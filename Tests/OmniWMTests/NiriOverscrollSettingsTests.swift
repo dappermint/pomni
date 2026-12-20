@@ -12,7 +12,7 @@ final class NiriOverscrollSettingsTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.niri.allowOverscroll = nil
         export.niri.overscrollVisibleStripPercent = nil
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         let settings = NiriSettings()
         settings.allowOverscroll = true
         settings.overscrollVisibleStripPercent = 25
@@ -29,10 +29,10 @@ final class NiriOverscrollSettingsTests: XCTestCase {
         export.monitorNiriSettings = [
             MonitorNiriSettings(monitorName: "Portrait", allowOverscroll: false, overscrollVisibleStripPercent: 30)
         ]
-        let data = try SettingsLuauDocument.initialSource(export)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertEqual(decoded, export)
-        XCTAssertNoThrow(try SettingsLuauFixture.decode(data))
+        XCTAssertNoThrow(try SettingsYAMLFixture.decode(data))
         let settings = NiriSettings()
         settings.apply(decoded.niri, baseline: .defaults())
         XCTAssertEqual(settings.edgeOverscroll, .enabled(visibleFraction: 0.15))

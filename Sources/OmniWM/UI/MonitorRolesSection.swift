@@ -49,7 +49,7 @@ struct MonitorRolesSection: View {
                 )
             }
         } header: {
-            Text("Monitor Roles").settingsField(.monitorsRanking)
+            Text("Monitor Roles")
         }
     }
 

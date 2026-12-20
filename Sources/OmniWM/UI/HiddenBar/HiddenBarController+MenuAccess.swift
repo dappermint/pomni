@@ -67,7 +67,7 @@ extension HiddenBarController {
         reconcealment.cancel(reason: .cancelled)
         guard temporarilyReveal(bundleID, ownerPID: ownerPID) else {
             if !temporarilyRevealed.isEmpty {
-                reconcealment.schedule(intervalSeconds: settings.hiddenBar.resolvedRehideIntervalSeconds)
+                reconcealment.schedule(intervalSeconds: settings.hiddenBar.rehideIntervalSeconds)
             }
             return false
         }
@@ -76,7 +76,7 @@ extension HiddenBarController {
 
     func endRevealLease(_ bundleID: String) {
         guard temporarilyRevealed.contains(bundleID) else { return }
-        reconcealment.schedule(intervalSeconds: settings.hiddenBar.resolvedRehideIntervalSeconds)
+        reconcealment.schedule(intervalSeconds: settings.hiddenBar.rehideIntervalSeconds)
     }
 
     func takeMenuAccessForReveal(required: Bool = false) -> Bool {

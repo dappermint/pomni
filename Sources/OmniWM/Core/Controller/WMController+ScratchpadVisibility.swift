@@ -132,8 +132,8 @@ extension WMController {
                 axManager.forceApplyNextFrame(for: entry.windowId)
                 axManager.applyFramesParallel([.init(pid: entry.pid, window: axRef, frame: frame)])
             } else {
-                shellAppWindowManager.setFrame(frame, for: entry.token)
-                shellAppWindowManager.setHidden(false, for: entry.token)
+                hostedWindowManager.setFrame(frame, for: entry.token)
+                hostedWindowManager.setHidden(false, for: entry.token)
             }
         }
 

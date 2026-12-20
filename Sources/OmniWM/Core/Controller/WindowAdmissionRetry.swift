@@ -273,15 +273,8 @@ extension AXEventHandler {
         } else {
             .automatic
         }
-        let authority: WindowRuleRetryAuthority = if incoming == .explicitRuleApply || prior == .explicitRuleApply {
-            .explicitRuleApply
-        } else if incoming.isExplicit(in: controller) {
-            incoming
-        } else if prior.isExplicit(in: controller) {
-            prior
-        } else {
-            .automatic
-        }
+        let authority: WindowRuleRetryAuthority = incoming == .explicitRuleApply || prior == .explicitRuleApply
+            ? .explicitRuleApply : .automatic
         return .ruleReevaluation(token: token, axRef: axRef, authority: authority)
     }
 

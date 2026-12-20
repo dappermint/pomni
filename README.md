@@ -1,18 +1,36 @@
-> [!WARNING]
-> **Fake accounts are impersonating OmniWM and its author on other platforms.** OmniWM communicates only through its official GitHub repository, [github.com/OmniNull/OmniWM](https://github.com/OmniNull/OmniWM). Fake accounts found so far:
->
-> - `x.com/BarutSRB`
-> - `x.com/OmniWM`
->
-> OmniWM is free and has no hidden paywalls, as I promised from the start and I would rather eat 💩 than go back on that promise. The only official way to sponsor the project is [GitHub Sponsors](https://github.com/sponsors/BarutSRB), because paying contributors back honestly needs a ledger.
->
-> — [BarutSRB](https://github.com/BarutSRB)
-
 # OmniWM
 
-OmniWM is a free, open-source, Developer ID-signed and Apple-notarized tiling window manager for Apple Silicon Macs running macOS 26 or later. It combines Niri-style orientation-aware scrolling containers and Hyprland-style Dwindle BSP layouts, selectable per workspace, with multi-monitor routing and optional local CLI/IPC automation.
+This fork of [OmniWM](https://github.com/OmniNull/OmniWM) keeps its Niri scrolling layout, Dwindle tiling, command palette and local IPC. The workspace bar is native SwiftUI. [Configure it in YAML or generate the same file with Nix](docs/configuration.md).
 
-**[Website](https://omniwm.app)** · **[Documentation](https://omniwm.app/guides/quick-start/)** · **[Install](https://omniwm.app/guides/install/)** · **[Compatibility](https://omniwm.app/help/known-limitations/)** · **[Fluxer](https://fluxer.gg/EzdHp3aE)**
+## Build this fork
+
+Use an Apple Silicon Mac with macOS 27, Xcode 27, [swiftly](https://www.swift.org/install/macos/) and a Nix installation with flakes enabled. From this checkout, run
+
+```sh
+swiftly install
+make setup
+make build
+```
+
+The build produces `.build/debug/OmniWM` and `.build/debug/omniwmctl`. Quit any other window manager before launching. For a separate **OmniWM Dev** app and configuration directory, see the [contributor guide](CONTRIBUTING.md#quick-start).
+
+The normal build reads `~/.config/omniwm/settings.yaml`. A missing setting keeps its default. Try this minimal file, then save to apply it.
+
+```yaml
+general:
+  animationsEnabled: true
+workspaceBar:
+  enabled: true
+  layout:
+    leading: [omniwm, workspaces]
+    trailing: [stats]
+```
+
+See [Quick Start](website/src/content/docs/guides/quick-start.md), [YAML and Nix](docs/configuration.md), [Settings Reference](website/src/content/docs/config/settings-reference.md) and [IPC & CLI](website/src/content/docs/reference/cli/overview.md).
+
+## Upstream credits
+
+The project artwork, demo and contributor acknowledgements below come from upstream.
 
 <p align="center">
   <a href="https://omniwm.app">
@@ -976,8 +994,6 @@ Thank you to these creators for showing OmniWM in action.
 - Ghostty-powered quake/sticky terminal
 - Optional [app theming](website/src/content/docs/features/app-theming.md) that colors Ghostty, kitty, Neovim and your own templates from the palette in light and dark
 - Native macOS window-tab support
-- [OmniShell](https://omniwm.app/features/luau-shell/) for custom bars, widgets and apps
-- [OmniFlex](https://omniwm.app/config/init-luau/) for shortcuts, commands and event handlers in Luau
 - Local IPC and `omniwmctl` automation
 - Scratchpads and sticky windows for any app
 - Overview
@@ -985,7 +1001,7 @@ Thank you to these creators for showing OmniWM in action.
 - Menu Anywhere
 - Niri-style tabbed containers and Dwindle tile groups
 - Niri-style scrolling and Hyprland-style Dwindle BSP layouts
-- [Hidden Bar](https://omniwm.app/features/hidden-bar/) for concealing menu-bar icons on macOS 27+ with Full Disk Access
+- [Hidden Bar](website/src/content/docs/features/hidden-bar.md) for concealing menu-bar icons on macOS 27+ with Full Disk Access
 - Keep Awake (similar to Caffeine)
 - Interactive workspace and app-icon bar
 
@@ -994,66 +1010,18 @@ Thank you to these creators for showing OmniWM in action.
 - macOS 26+ (Tahoe) on Apple Silicon, SIP stays on
 - Accessibility and Input Monitoring
 - `Displays have separate Spaces` turned on in System Settings > Desktop & Dock > Mission Control
-- Optional: Screen Recording (Overview thumbnails, drag previews) and Full Disk Access (Hidden Bar, Notifications widget)
+- Optional: Screen Recording (Overview thumbnails, drag previews) and Full Disk Access (Hidden Bar)
 
-Details and known limitations: [Compatibility, Requirements & Limitations](https://omniwm.app/help/known-limitations/).
-
-## Installation
-
-```bash
-brew install --cask omniwm
-```
-
-This installs `OmniWM.app` and puts `omniwmctl` on your `PATH`. OmniWM is also in [nixpkgs](https://github.com/NixOS/nixpkgs/blob/master/pkgs/by-name/om/omniwm/package.nix) with a Home Manager [`programs.omniwm` module](https://github.com/nix-community/home-manager/blob/master/modules/programs/omniwm.nix), and on [GitHub Releases](https://github.com/OmniNull/OmniWM/releases/latest). Nix setup, canary builds, upgrading, and moving off the retired `BarutSRB/tap` are in the [install guide](https://omniwm.app/guides/install/).
-
-OmniWM checks for new releases once a day and never installs anything on its own. Turn it off in `Settings > General > Updates`.
-
-## Quick Start
-
-1. Turn on `Displays have separate Spaces` and log out and back in if it was off
-2. Launch OmniWM and grant Accessibility and Input Monitoring. Click **Start OmniWM** or **Continue Without Screen Recording**.
-3. Choose a Welcome preset or click **Skip Setup** to keep the defaults on a fresh install. Use `Toggle Workspace Layout` to switch between Niri and Dwindle.
-4. `Option + 1-9` switches workspaces and `Option + Shift + 1-9` moves the focused window; the rest is in [Keyboard Shortcuts](https://omniwm.app/guides/keyboard-shortcuts/)
-
-Settings live in `~/.config/omniwm/settings.luau` and reload when you save it. More in the [full quick start](https://omniwm.app/guides/quick-start/).
+Details and known limitations: [Compatibility, Requirements & Limitations](website/src/content/docs/help/known-limitations.md).
 
 ## Documentation
 
-<a name="keyboard-shortcuts"></a><a name="configuration"></a>
-Everything lives at [omniwm.app](https://omniwm.app) and follows current `main`.
-
-- [Layout Modes](https://omniwm.app/guides/layouts/) · [Keyboard Shortcuts](https://omniwm.app/guides/keyboard-shortcuts/) · [Multi-Monitor](https://omniwm.app/guides/multi-monitor/) · [Tips](https://omniwm.app/guides/tips/)
-- [Configuration](https://omniwm.app/config/configuration/) · [Settings Reference](https://omniwm.app/config/settings-reference/) · [App Rules](https://omniwm.app/features/app-rules/) · [Scratchpads](https://omniwm.app/features/scratchpads/)
-- [Quake Terminal](https://omniwm.app/features/quake-terminal/) · [Command Palette](https://omniwm.app/features/command-palette/) · [Overview](https://omniwm.app/features/overview/) · [Workspace Bar](https://omniwm.app/features/workspace-bar/) · [Hidden Bar](https://omniwm.app/features/hidden-bar/) · [OmniShell](https://omniwm.app/features/luau-shell/) · [App Theming](https://omniwm.app/features/app-theming/)
-- [OmniFlex scripting](https://omniwm.app/config/init-luau/) · [Build an OmniShell app](https://omniwm.app/omnishell/guides/apps/) · [Publish to Community](https://omniwm.app/omnishell/guides/publish/)
-- [IPC & CLI Reference](https://omniwm.app/reference/cli/overview/) (`omniwmctl`, IPC is off until you enable it) · [Architecture Guide](https://omniwm.app/developers/architecture/)
-
-## Community
-
-Questions, setup help and config sharing happen on the [OmniWM Fluxer](https://fluxer.gg/EzdHp3aE) and [OmniWM Discord](https://discord.gg/NFrJKNmmrT). Integrations ([omacosy](https://github.com/paulsp94/omacosy), [OmniWM Computer Use](https://github.com/nick-s5/omniwm-computer-use), [OmniCast](https://github.com/imprisonedmind/omni-cast)) and related forks ([Nehir](https://github.com/apphane-dev/nehir), [choru-k/OmniWM](https://github.com/choru-k/OmniWM)) are listed on [Community & Support](https://omniwm.app/help/community/).
-
-## Reporting Bugs
-
-Use the [GitHub issue form](https://github.com/OmniNull/OmniWM/issues/new/choose) and include your OmniWM and macOS versions.
-
-## Contributing
-
-Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Open a draft against `main` and click **Ready for review** when your changes are complete. Please pause pushes during review unless a reviewer requests changes.
-
-The [documentation sources](website/src/content/docs) live alongside the [website development guide](website/README.md).
-
-### Building from Source
-
-Follow the [contributor quick start](CONTRIBUTING.md#quick-start) for Xcode requirements, automatic dependency setup with [Lix](https://lix.systems/install/) and the repository's `flake.nix`, and a separate **OmniWM Dev** app with independent settings. The guide covers rebuilding, switching back to your normal app, and verifying a pull request.
-
-## Support
-
-If you find OmniWM useful, consider supporting development through [GitHub Sponsors](https://github.com/sponsors/BarutSRB).
+- [Configuration](docs/configuration.md) · [Workspace Bar](website/src/content/docs/features/workspace-bar.md) · [App Rules](website/src/content/docs/features/app-rules.md)
+- [Layout Modes](website/src/content/docs/guides/layouts.md) · [Keyboard Shortcuts](website/src/content/docs/guides/keyboard-shortcuts.md) · [Multi-Monitor](website/src/content/docs/guides/multi-monitor.md)
+- [Contributing](CONTRIBUTING.md) · [Architecture](website/src/content/docs/developers/architecture.md) · [Website development](website/README.md)
 
 ## License
 
 OmniWM is licensed under the [GNU General Public License v2.0-only](LICENSE). Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM.
 
-Every OmniWM source file carries an SPDX license header. App-bundled third-party notices stay in `Resources/Licenses` and ship in `Contents/Resources/Licenses`. They cover the vendored Luau and Lua runtimes (MIT), generic colour palettes adapted through [Noctalia](https://github.com/noctalia-dev/noctalia) and [Wayle](https://github.com/wayle-rs/wayle) (MIT), and Google's Material Color Utilities (Apache 2.0).
-
-Optional styles keep their own notices in their folders. [Vitreus](styles/vitreus/README.md) retains its upstream MIT notice and the Space Grotesk font's OFL notice; [Celestial](styles/celestial/README.md) retains the notices of Rubik, Google Sans Flex and Material Symbols Rounded. Each style README lists its credits and licences. Forks and redistributions must retain the applicable notices and the `LICENSE` file, and remain GPL-2.0-only with source available.
+Every OmniWM source file carries an SPDX license header. App-bundled third-party notices stay in `Resources/Licenses` and ship in `Contents/Resources/Licenses`. They cover generic colour palettes adapted through [Noctalia](https://github.com/noctalia-dev/noctalia) and [Wayle](https://github.com/wayle-rs/wayle) (MIT), [Yams](https://github.com/jpsim/Yams) and [LibYAML](https://github.com/yaml/libyaml) (MIT).

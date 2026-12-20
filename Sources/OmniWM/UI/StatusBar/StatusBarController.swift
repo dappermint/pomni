@@ -18,11 +18,8 @@ final class StatusBarController: NSObject {
     private let cliManager: AppCLIManager?
     private let updateCoordinator: (any AppUpdateCoordinating)?
     private let statusItemDefaults: UserDefaults
-    private let communityService: CommunityCatalogService
     private let recordingPulseKey = "omniwm.recordingPulse"
     private weak var controller: WMController?
-    private(set) var communityBadge = StatusBadgeCache<StatusIconKey>()
-    private var communityUpdatesWaiting = false
 
     var settingsMenuModel: StatusMenuModel? {
         menuHost?.model
@@ -38,15 +35,13 @@ final class StatusBarController: NSObject {
         hiddenBarController: HiddenBarController,
         cliManager: AppCLIManager? = nil,
         updateCoordinator: (any AppUpdateCoordinating)? = nil,
-        statusItemDefaults: UserDefaults = .standard,
-        communityService: CommunityCatalogService = .shared
+        statusItemDefaults: UserDefaults = .standard
     ) {
         self.hiddenBarController = hiddenBarController
         self.settings = settings
         self.cliManager = cliManager
         self.updateCoordinator = updateCoordinator
         self.statusItemDefaults = statusItemDefaults
-        self.communityService = communityService
         self.controller = controller
         super.init()
     }
@@ -66,7 +61,7 @@ final class StatusBarController: NSObject {
             screenFrames: NSScreen.screens.map(\.frame)
         )
 
-        let model = StatusMenuModel(settings: settings, controller: controller, communityService: communityService)
+        let model = StatusMenuModel(settings: settings, controller: controller)
         model.ipcMenuEnabled = cliManager != nil
         model.cliManager = cliManager
         model.updateCoordinator = updateCoordinator
@@ -79,12 +74,6 @@ final class StatusBarController: NSObject {
                 || WorkspaceBarMenuButton.contains(NSApp.currentEvent, in: $0)
         }
         menuHost = host
-        communityUpdatesWaiting = communityService.updateCount > 0
-        communityService.onUpdateCountChange = { [weak self] count in
-            guard let self, communityUpdatesWaiting != (count > 0) else { return }
-            communityUpdatesWaiting = count > 0
-            refreshWorkspaces()
-        }
 
         hiddenBarController.setup()
         if settings.statusBar.enabled { installStatusItem() }
@@ -310,9 +299,7 @@ final class StatusBarController: NSObject {
     private func cleanupOwnedStatusItems() {
         dismissPanel()
         menuHost = nil
-        communityService.onUpdateCountChange = nil
         hiddenBarController.cleanup()
-        controller?.workspaceBarManager.menuBarIsDark = false
         removeStatusItem()
     }
 }
@@ -383,7 +370,6 @@ extension StatusBarController {
         let pills: [StatusBarWorkspacePill]
         let icon: StatusIconKey
         let appearance: NSAppearance.Name
-        let communityUpdatesWaiting: Bool
     }
 
     private func workspacePillImage(
@@ -394,7 +380,7 @@ extension StatusBarController {
             return statusIconImage(icon)
         }
         let key = WorkspacePillImageKey(
-            pills: pills, icon: icon, appearance: appearance.name, communityUpdatesWaiting: communityUpdatesWaiting
+            pills: pills, icon: icon, appearance: appearance.name
         )
         if let cached = workspacePillImageCache, cached.key == key { return cached.image }
         let leadingImage = icon.hasStateIcon || icon.showIcon || icon.layout != nil ? statusIconImage(icon) : nil
@@ -404,7 +390,7 @@ extension StatusBarController {
     }
 
     private func statusIconImage(_ icon: StatusIconKey) -> NSImage? {
-        communityUpdatesWaiting ? communityBadge.badged(key: icon) { Self.statusImage(icon) } : Self.statusImage(icon)
+        Self.statusImage(icon)
     }
 
     struct StatusIconKey: Equatable {

@@ -22,7 +22,6 @@ extension KeyedDecodingContainer where Key == IPCCommandCodingKeys {
     func commandArguments(for name: IPCCommandName) throws -> [IPCCommandArgumentValue] {
         switch try firstArgumentKind(for: name) {
         case nil: return []
-        case .appID: return try [.appID(decode(IPCAppIDArguments.self, forKey: .arguments).appId)]
         case .direction: return try [.direction(decode(IPCDirectionArguments.self, forKey: .arguments).direction)]
         case .layout: return try [.layout(decode(IPCLayoutArguments.self, forKey: .arguments).layout)]
         case .paletteMode: return try [.paletteMode(decode(IPCPaletteModeArguments.self, forKey: .arguments).mode)]
@@ -87,10 +86,6 @@ struct IPCCommandArgumentWriter {
     init(encoder: Encoder, name: String) throws {
         container = encoder.container(keyedBy: IPCCommandCodingKeys.self)
         try container.encode(name, forKey: .name)
-    }
-
-    mutating func encode(appID value: String) throws {
-        try container.encode(IPCAppIDArguments(appId: value), forKey: .arguments)
     }
 
     mutating func encode(direction value: IPCDirection) throws {

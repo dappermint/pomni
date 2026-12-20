@@ -18,7 +18,6 @@ struct QuakeTerminalSettingsTab: View {
             Section("Quake Terminal") {
                 Toggle("Enable Quake Terminal", isOn: Bindable(settings.quakeTerminal).enabled)
                     .id("Enable Quake Terminal")
-                    .settingsField(.quakeTerminalEnabled)
                     .onChange(of: settings.quakeTerminal.enabled) { _, newValue in
                         controller.setQuakeTerminalEnabled(newValue)
                     }
@@ -29,7 +28,6 @@ struct QuakeTerminalSettingsTab: View {
                     }
                 }
                 .id("Terminal")
-                .settingsField(.quakeTerminalProvider)
                 .onChange(of: settings.quakeTerminal.provider) { _, newValue in
                     controller.setQuakeTerminalProvider(newValue)
                 }
@@ -40,7 +38,7 @@ struct QuakeTerminalSettingsTab: View {
                     )
                     if settings.quakeTerminal.kitty.placement == nil {
                         SettingsCaption(
-                            "OmniWM reserves space for the OmniShell top bar. Increase Kitty's configured lines for more terminal rows."
+                            "OmniWM reserves space for a workspace bar at the top. Increase Kitty's configured lines for more terminal rows."
                         )
                     }
                     if let problem = controller.kittyQuickAccessTerminal.problem, problem != .opacityNeedsRestart {
@@ -86,7 +84,6 @@ struct QuakeTerminalSettingsTab: View {
                         }
                     }
                     .id("Position")
-                    .settingsField(.quakeTerminalPosition)
 
                     Picker("Show On", selection: Bindable(settings.quakeTerminal).monitorMode) {
                         ForEach(QuakeTerminalMonitorMode.allCases, id: \.self) { mode in
@@ -94,10 +91,8 @@ struct QuakeTerminalSettingsTab: View {
                         }
                     }
                     .id("Show On")
-                    .settingsField(.quakeTerminalMonitorMode)
 
                     SettingsSliderRow(
-                        field: .init(.quakeTerminalWidthPercent),
                         label: "Width",
                         value: Bindable(settings.quakeTerminal).widthPercent,
                         range: 10 ... 100,
@@ -107,7 +102,6 @@ struct QuakeTerminalSettingsTab: View {
                     .id("Width")
 
                     SettingsSliderRow(
-                        field: .init(.quakeTerminalHeightPercent),
                         label: "Height",
                         value: Bindable(settings.quakeTerminal).heightPercent,
                         range: 10 ... 100,
@@ -132,13 +126,11 @@ struct QuakeTerminalSettingsTab: View {
                         }
                     }
                     .id("Background Effect")
-                    .settingsField(.quakeTerminalBackgroundEffect)
                     .onChange(of: settings.quakeTerminal.backgroundEffect) { _, _ in
                         controller.reloadQuakeTerminalBackgroundEffect()
                     }
 
                     SettingsSliderRow(
-                        field: .init(.quakeTerminalOpacity),
                         label: "Quake Background Opacity",
                         value: Bindable(settings.quakeTerminal).opacity,
                         range: 0.1 ... 1.0,
@@ -151,7 +143,6 @@ struct QuakeTerminalSettingsTab: View {
                     }
 
                     SettingsSliderRow(
-                        field: .init(.quakeTerminalBackgroundBlurRadius),
                         label: "Background Blur",
                         value: Binding(
                             get: { [settings] in Double(settings.quakeTerminal.backgroundBlurRadius) },
@@ -191,7 +182,6 @@ struct QuakeTerminalSettingsTab: View {
 
                     Toggle("Auto-hide on Focus Loss", isOn: Bindable(settings.quakeTerminal).autoHide)
                         .id("Auto-hide on Focus Loss")
-                        .settingsField(.quakeTerminalAutoHide)
                 }
                 .id("Behavior")
             }
@@ -229,7 +219,6 @@ struct QuakeAnimationDurationRow: View {
 
     var body: some View {
         SettingsSliderRow(
-            field: .init(.quakeTerminalAnimationDuration),
             label: "Animation Duration",
             value: Bindable(quake).animationDuration,
             range: 0 ... 1,

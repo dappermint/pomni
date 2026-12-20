@@ -19,7 +19,6 @@ final class HostedSettingsWindowTests: XCTestCase {
         XCTAssertEqual(token, WindowToken(ownWindow: window))
         XCTAssertTrue(fixture.manager.windows[token] === window)
         XCTAssertTrue(window.delegate === fixture.manager)
-        XCTAssertNil(fixture.manager.runtime(for: token))
         let entry = try XCTUnwrap(fixture.controller.workspaceManager.entry(for: token))
         XCTAssertEqual(entry.mode, .floating)
         XCTAssertEqual(entry.workspaceId, fixture.second)
@@ -116,6 +115,11 @@ final class HostedSettingsWindowTests: XCTestCase {
         XCTAssertEqual(guardState.consulted, 2)
         XCTAssertNil(fixture.manager.windows[token])
         XCTAssertNil(fixture.controller.workspaceManager.entry(for: token))
+    }
+
+    private func presentationSubviews<T: NSView>(_ type: T.Type, in view: NSView) -> [T] {
+        let matches = (view as? T).map { [$0] } ?? []
+        return matches + view.subviews.flatMap { presentationSubviews(type, in: $0) }
     }
 
     func testSwitcherListsTheAdmittedSettingsWindowWithItsTitle() throws {

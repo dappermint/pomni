@@ -7,21 +7,11 @@ sidebar:
 
 ## Install
 
-The fastest path is Homebrew:
-
-```bash
-brew install --cask omniwm
-```
-
-Prefer Nix or a plain zip? The [installation guide](/guides/install/) covers every method plus the full requirements (macOS 26+ Tahoe on Apple Silicon).
-
-:::note[Documentation version]
-These guides follow current `main`. Features newer than the latest [GitHub release](https://github.com/OmniNull/OmniWM/releases/latest) are marked **Unreleased**.
-:::
+[Build this fork](/guides/install/) with the pinned Swift toolchain and Nix. Quit your current window manager before trying the new build.
 
 ## First launch
 
-1. Launch OmniWM from your Applications folder.
+1. Launch the built executable or open OmniWM Dev in your Applications folder.
 2. In **System Settings > Desktop & Dock > Mission Control**, turn **ON** `Displays have separate Spaces`, then log out of macOS and back in for the change to take effect (skip the logout if it was already on). OmniWM pauses window management until this setting is enabled.
 3. Grant **Accessibility** and **Input Monitoring** in the launch permissions window.
 4. Optionally grant **Screen Recording** for capture-derived visuals such as Overview thumbnails.
@@ -59,7 +49,7 @@ OmniWM is a menu-bar-only app: click its menu bar icon to open **Settings** or *
 
 ## The config file
 
-OmniWM configuration is stored at `${XDG_CONFIG_HOME:-$HOME/.config}/omniwm/settings.luau` (`~/.config/omniwm/settings.luau` by default). `XDG_CONFIG_HOME` is honored only when it is an absolute path beginning with `/`; otherwise the default applies. The file is live-reloaded when saved from an editor, so you can manage OmniWM from your dotfiles too. Start at Login and System-wide Window Corners are managed separately by macOS. See [Configuration](/config/configuration/).
+OmniWM configuration is stored at `${XDG_CONFIG_HOME:-$HOME/.config}/omniwm/settings.yaml` (`~/.config/omniwm/settings.yaml` by default). `XDG_CONFIG_HOME` is honored only when it is an absolute path beginning with `/`; otherwise the default applies. The file is live-reloaded when saved from an editor, so you can manage OmniWM from your dotfiles too. Start at Login and System-wide Window Corners are managed separately by macOS. See [Configuration](/config/configuration/).
 
 ## Next steps
 

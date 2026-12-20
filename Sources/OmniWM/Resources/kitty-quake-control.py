@@ -132,7 +132,7 @@ def managed_geometry(config, placement, request, xscale, yscale):
     if request["barBottom"] is not None:
         top = min(top, request["barBottom"])
     if top <= bottom:
-        reject("The OmniShell bar leaves no room for the Kitty Quake panel")
+        reject("The workspace bar leaves no room for the Kitty Quake panel")
     base_top = base["y"] + base["height"] + 2
     left_min = integer(math.ceil(left - base["x"]))
     top_min = integer(math.ceil(base_top - top))

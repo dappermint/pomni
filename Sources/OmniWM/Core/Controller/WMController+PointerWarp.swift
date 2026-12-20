@@ -124,7 +124,7 @@ extension WMController {
         }
         guard let entry = workspaceManager.entry(for: token) else { return }
         guard let frame = preferredFrame ?? entry.axRef.flatMap(AXWindowService.framePreferFast)
-            ?? shellAppWindowManager.frame(for: token)
+            ?? hostedWindowManager.frame(for: token)
         else { return }
 
         let center = frame.center

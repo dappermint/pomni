@@ -122,7 +122,7 @@ final class OverviewSettingsOwnerContractTests: XCTestCase {
     }
 
     private func saved(_ settings: SettingsStore) throws -> SettingsExport {
-        try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
     }
 
     private func makeSettings(directory: URL) -> SettingsStore {

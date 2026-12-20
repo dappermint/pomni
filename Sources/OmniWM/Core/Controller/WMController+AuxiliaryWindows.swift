@@ -62,7 +62,7 @@ extension WMController {
         manager.perform(enabled ? .on : .off)
     }
 
-    func performKeepAwake(_ command: ShellAwakeCommand, manager: SleepPreventionManager = .shared) {
+    func performKeepAwake(_ command: KeepAwakeCommand, manager: SleepPreventionManager = .shared) {
         manager.perform(command)
         if settings.preventSleepEnabled != manager.awake.indefinite {
             settings.preventSleepEnabled = manager.awake.indefinite
@@ -71,10 +71,7 @@ extension WMController {
 
     func toggleHiddenBarPanel(on monitorId: Monitor.ID? = nil, attachment: PopupAttachment? = nil) {
         statusBarController?.dismissPanel()
-        hiddenBarController.toggleDrawer(
-            on: hiddenBarMonitor(on: monitorId)?.id,
-            placement: hiddenBarPanelPlacement(on: monitorId, attachment: attachment)
-        )
+        hiddenBarController.togglePanel(placement: hiddenBarPanelPlacement(on: monitorId, attachment: attachment))
     }
 
     private func hiddenBarMonitor(on monitorId: Monitor.ID?) -> Monitor? {
@@ -231,15 +228,33 @@ extension WMController {
 
     func toggleSystemStats() {
         let monitors = workspaceManager.monitors
-        let pointer = NSEvent.mouseLocation.monitorApproximation(in: monitors)
-        let main = monitors.first(where: \.isMain)
-        _ = workspaceBarManager.toggleShellSystemStats(preferring: [pointer, main].compactMap(\.self) + monitors)
+        let target = SystemStatsPopupController.targetMonitor(
+            pointer: NSEvent.mouseLocation.monitorApproximation(in: monitors),
+            main: monitors.first(where: \.isMain),
+            monitors: monitors
+        ) { workspaceBarManager.statsAnchor(on: $0) != nil }
+        guard let target else { return }
+        toggleSystemStatsFromBar(on: target.id)
+    }
+
+    func toggleSystemStatsFromBar(on monitorId: Monitor.ID) {
+        guard let monitor = workspaceManager.monitors.first(where: { $0.id == monitorId }),
+              let attachment = workspaceBarManager.popupAttachment(on: monitorId, forStats: true)
+        else {
+            return
+        }
+        systemStatsPopupController.toggle(
+            attachment: attachment,
+            monitorId: monitorId,
+            screenVisibleFrame: monitor.visibleFrame
+        )
+    }
+
+    func dismissSystemStatsPopup(anchoredTo monitorId: Monitor.ID) {
+        systemStatsPopupController.dismissIfAnchored(to: monitorId)
     }
 
     func openCommandPalette(mode: CommandPaletteMode? = nil) {
-        #if OMNIWM_CONFIG_CALLBACK_TRACE
-            ConfigScriptLatencyTrace.mark(.nativeCommand)
-        #endif
         commandPaletteController.toggle(wmController: self, mode: mode)
     }
 
@@ -278,25 +293,6 @@ extension WMController {
 
     func openSponsorsWindow() {
         sponsorsWindowController.show()
-    }
-
-    func openCommunityWindow(showingUpdates: Bool = false) {
-        CommunityWindowController.shared.show(
-            configuration: workspaceBarManager.shellConfiguration, showingUpdates: showingUpdates,
-            openApp: { [weak self] id in
-                guard let self else { return false }
-                await shellAppCatalog.refresh()
-                return shellAppWindowManager.open(id)
-            },
-            flexRuntime: .running(in: self)
-        )
-    }
-
-    func checkCommunityUpdates(runtimeState: RuntimeStateStore) async {
-        await CommunityCatalogService.shared.checkAutomatically(
-            configuration: workspaceBarManager.shellConfiguration, runtimeState: runtimeState,
-            fetches: settings.updateChecksEnabled
-        )
     }
 
     func openMenuAnywhere() {

@@ -1,40 +1,27 @@
----
-import { version } from '../../data/site';
----
-
 <section class="section install" id="install">
   <div class="container">
     <div class="section-head">
       <h2>Install</h2>
-      <p>macOS 26+ (Tahoe) on Apple Silicon.</p>
+      <p>Building the fork requires macOS 27 and Xcode 27 on Apple Silicon.</p>
     </div>
     <div class="methods">
       <div class="method">
-        <h3>Homebrew</h3>
-        <pre class="mono" role="region" tabindex="0" aria-label="Homebrew install command">brew install --cask omniwm</pre>
-        <p>Install from the official cask. To upgrade, quit OmniWM and run <span class="mono">brew upgrade omniwm</span>.</p>
-        <p><a href="/guides/install/#homebrew">Upgrade and tap migration notes →</a></p>
+        <h3>Build from source</h3>
+        <pre class="mono" role="region" tabindex="0" aria-label="Build command">make setup &amp;&amp; make build</pre>
+        <p>Run this in a fork checkout with the pinned Swift toolchain and Nix installed.</p>
+        <p><a href="/guides/install/">Build and launch the fork →</a></p>
       </div>
       <div class="method">
-        <h3>Nix</h3>
-        <pre class="mono" role="region" tabindex="0" aria-label="Nix install command">nix profile install nixpkgs#omniwm</pre>
-        <p>Packaged in nixpkgs, with an official Home Manager module for launchd and declarative settings.</p>
-        <p><a href="/guides/install/#nix">Home Manager setup and channel notes →</a></p>
-      </div>
-      <div class="method">
-        <h3>Direct download</h3>
-        <p>
-          Grab <span class="mono">OmniWM-v{version}.zip</span> from GitHub Releases, unzip, and
-          drop <span class="mono">OmniWM.app</span> into <span class="mono">/Applications</span>.
-        </p>
-        <p><a href={`https://github.com/OmniNull/OmniWM/releases/tag/v${version}`}>Get v{version} on GitHub ↗</a></p>
+        <h3>Configure</h3>
+        <p>Edit <span class="mono">settings.yaml</span> or generate it with Nix. Choose a layout and place native controls on the workspace bar.</p>
+        <p><a href="/config/configuration/">Configuration guide →</a></p>
       </div>
     </div>
     <div class="perms">
       <b>First launch</b> · Grant <i>Accessibility</i> and <i>Input Monitoring</i>.
       If <i>Displays have separate Spaces</i> is off, turn it on, then log out and back in.
       <i>Screen Recording</i> enables previews such as Overview thumbnails.
-      <i>Full Disk Access</i> is only needed for Hidden Bar concealment and the OmniShell Notifications widget.
+      <i>Full Disk Access</i> is only needed for Hidden Bar concealment.
       See the <a href="/guides/install/">installation guide</a> for details.
     </div>
   </div>

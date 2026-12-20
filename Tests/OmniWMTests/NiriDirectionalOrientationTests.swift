@@ -478,7 +478,7 @@ final class NiriDirectionalOrientationTests: XCTestCase {
         )
     }
 
-    func testMoveLeftLuauBindingRoundTripsAndExecutes() throws {
+    func testMoveLeftYAMLBindingRoundTripsAndExecutes() throws {
         let customTrigger = try XCTUnwrap(
             HotkeyTrigger.fromHumanReadable("Control+Option+M")
         )
@@ -492,8 +492,8 @@ final class NiriDirectionalOrientationTests: XCTestCase {
                 )
                 : binding
         }
-        let data = try SettingsLuauDocument.initialSource(export)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let decoded = try SettingsYAMLFixture.decode(data)
         let binding = try XCTUnwrap(
             decoded.hotkeyBindings.first { $0.id == "move.left" }
         )

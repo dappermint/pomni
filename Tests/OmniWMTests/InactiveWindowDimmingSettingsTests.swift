@@ -20,7 +20,7 @@ final class InactiveWindowDimmingSettingsTests: XCTestCase {
         )
     }
 
-    func testDimmingDefaultsOffTowardDarkAndRoundTripsThroughLuau() throws {
+    func testDimmingDefaultsOffTowardDarkAndRoundTripsThroughYAML() throws {
         let defaults = try XCTUnwrap(SettingsExport.defaults().borders.inactiveWindowDimming)
         XCTAssertFalse(defaults.enabled)
         XCTAssertEqual(defaults.direction, .dark)
@@ -30,19 +30,19 @@ final class InactiveWindowDimmingSettingsTests: XCTestCase {
         )
         export.borders.inactiveWindowDimming = custom
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        XCTAssertNotNil(try SettingsLuauFixture.fields(in: data)["borders"]?["inactiveWindowDimming"])
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).borders.inactiveWindowDimming, custom)
+        XCTAssertNotNil(try SettingsYAMLFixture.fields(in: data)["borders"]?["inactiveWindowDimming"])
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).borders.inactiveWindowDimming, custom)
     }
 
     func testPartialDimmingTableTakesTheOtherValuesFromDefaults() throws {
-        var root = try SettingsLuauValue.record(SettingsLuauFixture.fields())
+        var root = try SettingsValue.record(SettingsYAMLFixture.fields())
         root.set(.record(["enabled": .boolean(true)]), at: ["borders", "inactiveWindowDimming"][...])
         guard case let .record(fields) = root else { return XCTFail("Expected a settings record") }
 
         let decoded = try XCTUnwrap(
-            SettingsLuauFixture.decode(SettingsLuauFixture.source(fields)).borders.inactiveWindowDimming
+            SettingsYAMLFixture.decode(SettingsYAMLFixture.source(fields)).borders.inactiveWindowDimming
         )
 
         var expected = InactiveWindowDimming.default
@@ -80,8 +80,8 @@ final class InactiveWindowDimmingSettingsTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.monitorBorderSettings = [row, MonitorBorderSettings(monitorName: display.name)]
 
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).monitorBorderSettings, export.monitorBorderSettings)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).monitorBorderSettings, export.monitorBorderSettings)
 
         let directory = temporaryDirectory()
         let settings = SettingsStore(

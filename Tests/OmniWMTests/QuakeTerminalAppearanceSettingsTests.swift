@@ -49,12 +49,12 @@ final class QuakeTerminalAppearanceSettingsTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.quakeTerminal.backgroundBlurRadius = 35
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let source = String(decoding: data, as: UTF8.self)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let decoded = try SettingsYAMLFixture.decode(data)
 
-        XCTAssertTrue(source.contains("quakeTerminal = {"))
-        XCTAssertTrue(source.contains("backgroundBlurRadius = 35"))
+        XCTAssertTrue(source.contains("quakeTerminal:"))
+        XCTAssertTrue(source.contains("backgroundBlurRadius: 35"))
         XCTAssertEqual(decoded.quakeTerminal.backgroundBlurRadius, 35)
     }
 
@@ -63,18 +63,18 @@ final class QuakeTerminalAppearanceSettingsTests: XCTestCase {
             var export = SettingsExport.defaults()
             export.quakeTerminal.backgroundEffect = effect
 
-            let data = try SettingsLuauDocument.initialSource(export)
+            let data = try SettingsYAMLFixture.initialSource(export)
             let source = String(decoding: data, as: UTF8.self)
-            let decoded = try SettingsLuauFixture.decode(data)
+            let decoded = try SettingsYAMLFixture.decode(data)
 
-            XCTAssertTrue(source.contains("backgroundEffect = \"\(effect.rawValue)\""))
+            XCTAssertTrue(source.contains("backgroundEffect: \(effect.rawValue)"))
             XCTAssertEqual(decoded.quakeTerminal.backgroundEffect, effect)
         }
     }
 
     @MainActor
     func testConfigWithoutBackgroundBlurRadiusDecodesToOff() throws {
-        let decoded = try SettingsLuauFixture.decode(Data("return { quakeTerminal = {} }".utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data("{ quakeTerminal: {} }".utf8))
         XCTAssertEqual(
             decoded.quakeTerminal.backgroundBlurRadius,
             SettingsExport.defaults().quakeTerminal.backgroundBlurRadius
@@ -88,8 +88,8 @@ final class QuakeTerminalAppearanceSettingsTests: XCTestCase {
     }
 
     func testMalformedBackgroundBlurRadiusRejectsDecode() throws {
-        let invalid = Data("return { quakeTerminal = { backgroundBlurRadius = 'heavy' } }".utf8)
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(invalid)) { error in
+        let invalid = Data("{ quakeTerminal: { backgroundBlurRadius: 'heavy' } }".utf8)
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(invalid)) { error in
             XCTAssertTrue(error.localizedDescription.contains("quakeTerminal.backgroundBlurRadius"))
         }
     }
@@ -110,15 +110,15 @@ final class QuakeTerminalAppearanceSettingsTests: XCTestCase {
     }
 
     func testUnknownBackgroundEffectRejectsDecode() throws {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
             .replacingOccurrences(
-                of: "backgroundEffect = \"\(QuakeTerminalBackgroundEffect.standardBlur.rawValue)\"",
-                with: "backgroundEffect = \"futureGlass\""
+                of: "backgroundEffect: \(QuakeTerminalBackgroundEffect.standardBlur.rawValue)",
+                with: "backgroundEffect: futureGlass"
             )
 
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(Data(source.utf8))) { error in
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(source.utf8))) { error in
             XCTAssertTrue(
-                SettingsLuauError.diagnosticDescription(for: error)
+                SettingsFileError.diagnosticDescription(for: error)
                     .contains("quakeTerminal.backgroundEffect")
             )
         }
@@ -159,7 +159,7 @@ final class QuakeTerminalAppearanceSettingsTests: XCTestCase {
         settings.quakeTerminal.backgroundBlurRadius = 40
         settings.quakeTerminal.backgroundEffect = .glassClear
 
-        let persisted = try SettingsLuauDocument(Data(contentsOf: persistence.fileURL)).export
+        let persisted = try SettingsDocument(Data(contentsOf: persistence.fileURL)).export
         XCTAssertEqual(persisted.quakeTerminal.backgroundBlurRadius, 40)
         XCTAssertEqual(persisted.quakeTerminal.backgroundEffect, .glassClear)
     }

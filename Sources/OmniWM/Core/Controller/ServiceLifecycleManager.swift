@@ -48,7 +48,6 @@ final class ServiceLifecycleManager {
             displaySleepObservation = DisplaySleepObservation { [weak controller] asleep in
                 guard let controller else { return }
                 controller.displaysAsleep = asleep
-                controller.workspaceBarManager.shellHost?.setDisplaysAsleep(asleep)
             }
         }
         controller.startAppTheming()
@@ -124,7 +123,6 @@ final class ServiceLifecycleManager {
             controller.syncMonitorsToNiriEngine()
         }
         controller.hasStartedServices = true
-        controller.appVolumeMixer.start()
         controller.updateWorkspaceBarNotificationBadgeSettings()
         controller.reconcileEnabledAndHotkeysState()
         controller.eventIntake.open(sink: controller.eventInterpreter)
@@ -163,8 +161,8 @@ final class ServiceLifecycleManager {
 
         controller.spaceTracker.start()
         startLockScreenObserver()
-        controller.shellAppWindowManager.reconcileManagementResume()
-        controller.shellAppWindowManager.admitPendingSettingsWindow()
+        controller.hostedWindowManager.reconcileManagementResume()
+        controller.hostedWindowManager.admitPendingSettingsWindow()
         controller.surfaceReconciler.retryInactiveDimmingRestores()
         performStartupRefresh()
         startSecureInputMonitor()
@@ -248,7 +246,7 @@ final class ServiceLifecycleManager {
         controller.retryInputTaps()
         _ = controller.workspaceManager.recordReconcileEvent(.systemWake(source: .service))
         controller.axEventHandler.reconcileHiddenApplications()
-        controller.workspaceBarManager.cleanup(keepingShell: true)
+        controller.workspaceBarManager.cleanup()
         topologyInventory.schedule(reason: .unlock)
         controller.mouseEventHandler.requestMultitouchRevalidation(.wake)
     }
@@ -284,7 +282,7 @@ final class ServiceLifecycleManager {
             controller.cancelManagedFocusRequestAndRestoreSource(request)
         }
         controller.hasStartedServices = false
-        let hostedRestorations = controller.shellAppWindowManager.prepareManagementStop()
+        let hostedRestorations = controller.hostedWindowManager.prepareManagementStop()
         controller.updateWorkspaceBarNotificationBadgeSettings()
         controller.invalidateOverviewDeferredActionsForServiceStop()
         topologyInventory.cancel()
@@ -302,7 +300,7 @@ final class ServiceLifecycleManager {
 
         controller.mouseEventHandler.cleanup()
         controller.layoutRefreshController.resetState()
-        controller.shellAppWindowManager.restoreForManagementStop(hostedRestorations)
+        controller.hostedWindowManager.restoreForManagementStop(hostedRestorations)
         controller.resetMouseWarpPolicy()
         controller.axEventHandler.cleanup()
 

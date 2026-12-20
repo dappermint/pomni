@@ -42,7 +42,7 @@ final class SettingsDomainOwnerTests: XCTestCase {
         XCTAssertEqual(settings.toExport(), values)
         XCTAssertEqual(try Data(contentsOf: settings.settingsFileURL), savedBeforeImport)
         settings.focus.followsMouse.toggle()
-        XCTAssertEqual(try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export, settings.toExport())
+        XCTAssertEqual(try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export, settings.toExport())
     }
 
     func testDomainBindingTracksImportsAndPersistsEdits() throws {
@@ -59,7 +59,7 @@ final class SettingsDomainOwnerTests: XCTestCase {
 
         XCTAssertFalse(settings.focus.followsMouse)
         XCTAssertEqual(
-            try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export,
+            try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export,
             settings.toExport()
         )
     }
@@ -83,7 +83,7 @@ final class SettingsDomainOwnerTests: XCTestCase {
         let explicit = WorkspaceConfiguration(name: "1", layoutType: .niri)
         values.workspaceConfigurations = [inherited, explicit, inherited]
 
-        try SettingsLuauDocument.initialSource(values).write(to: settings.settingsFileURL, options: .atomic)
+        try SettingsYAMLFixture.initialSource(values).write(to: settings.settingsFileURL, options: .atomic)
         persistence.handlePossibleSettingsFileChange()
 
         XCTAssertEqual(observed.withLock { $0 }, 1)
@@ -95,7 +95,7 @@ final class SettingsDomainOwnerTests: XCTestCase {
         XCTAssertEqual(settings.workspaces.displayName(for: "3"), "3")
         binding.wrappedValue = .niri
         XCTAssertEqual(settings.workspaces.layoutType(for: "2"), .niri)
-        let stored = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        let stored = try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
         XCTAssertEqual(stored.defaultLayoutType, settings.workspaces.defaultLayoutType)
         XCTAssertEqual(stored.workspaceConfigurations, values.workspaceConfigurations)
     }
@@ -111,11 +111,11 @@ final class SettingsDomainOwnerTests: XCTestCase {
         XCTAssertTrue(settings.focus === focus)
         XCTAssertTrue(focus.followsMouseOnlyFullyVisible)
         focus.followsMouseOnlyFullyVisible = false
-        let saved = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        let saved = try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
         XCTAssertFalse(saved.focus.followsMouseOnlyFullyVisible)
         focus.followsMouseOnlyFullyVisible = true
         XCTAssertTrue(
-            try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+            try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
                 .focus.followsMouseOnlyFullyVisible,
             "Settings notice: \(String(describing: settings.configNotice))"
         )
@@ -132,11 +132,11 @@ final class SettingsDomainOwnerTests: XCTestCase {
         XCTAssertTrue(settings.focus === focus)
         XCTAssertTrue(focus.clickFocusWithoutScrolling)
         focus.clickFocusWithoutScrolling = false
-        let saved = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        let saved = try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
         XCTAssertFalse(saved.focus.clickFocusWithoutScrolling)
         focus.clickFocusWithoutScrolling = true
         XCTAssertTrue(
-            try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+            try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
                 .focus.clickFocusWithoutScrolling
         )
     }

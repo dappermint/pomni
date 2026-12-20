@@ -242,37 +242,3 @@ enum SettingsFileAccess {
         }
     }
 }
-
-struct SettingsFileEdit {
-    let target: URL
-    let previous: SettingsFileAccess.Fingerprint?
-    let patch: SettingsLuauEdit
-    var modules: SettingsFileVersions = [:]
-
-    static let formulaRequiresConfirmation = SettingsLuauError(
-        message: "Changing a formula requires confirmation in Settings. Edit the file directly or choose the value in the Settings window."
-    )
-
-    func verify(at fileURL: URL, originalSource: Data?, approved: Bool) throws {
-        if patch.question != nil, !approved {
-            throw Self.formulaRequiresConfirmation
-        }
-        guard modules.isCurrent else { throw SettingsLuauError.changedHelper }
-        if let revision = previous {
-            let current = try SettingsFileAccess.readContents(
-                at: target,
-                maximumBytes: ConfigScriptLoader.sourceLimit
-            )
-            guard current.fingerprint == revision, current.data == originalSource else {
-                throw SettingsLuauError(
-                    message: "settings.luau was edited externally. Read the latest file before saving."
-                )
-            }
-        }
-        guard SettingsFileAccess.currentFingerprint(at: fileURL) == previous,
-              try SettingsFileAccess.settingsTarget(for: fileURL) == target
-        else {
-            throw SettingsLuauError(message: "settings.luau changed during this edit. Try again with the latest file.")
-        }
-    }
-}

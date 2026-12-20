@@ -14,7 +14,7 @@ final class AppThemingSettingsTests: XCTestCase {
         XCTAssertTrue(defaults.targets(configHome: URL(fileURLWithPath: "/Users/x/.config")).isEmpty)
     }
 
-    func testSettingsRoundTripThroughLuau() throws {
+    func testSettingsRoundTripThroughYAML() throws {
         var settings = SettingsExport.defaults()
         settings.appTheming.ghostty.enabled = true
         settings.appTheming.custom = [
@@ -27,30 +27,30 @@ final class AppThemingSettingsTests: XCTestCase {
                 reload: .kitty
             )
         ]
-        let data = try SettingsLuauDocument.initialSource(settings)
+        let data = try SettingsYAMLFixture.initialSource(settings)
         let text = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(text.contains("ghostty = {"), text)
-        XCTAssertTrue(text.contains("custom = {"), text)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).appTheming, settings.appTheming)
+        XCTAssertTrue(text.contains("ghostty:"), text)
+        XCTAssertTrue(text.contains("custom:"), text)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).appTheming, settings.appTheming)
     }
 
     func testTerminalColorsSettingRoundTripsAndDefaultsToPalette() throws {
         XCTAssertEqual(SettingsExport.defaults().appTheming.terminalColors, .palette)
         var settings = SettingsExport.defaults()
         settings.appTheming.terminalColors = .standard
-        let data = try SettingsLuauDocument.initialSource(settings)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("terminalColors = \"standard\""))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).appTheming.terminalColors, .standard)
-        let missing = "return { appTheming = {} }"
-        XCTAssertEqual(try SettingsLuauFixture.decode(Data(missing.utf8)).appTheming.terminalColors, .palette)
-        let unknown = #"return { appTheming = { terminalColors = "sepia" } }"#
-        XCTAssertEqual(try SettingsLuauFixture.decode(Data(unknown.utf8)).appTheming.terminalColors, .palette)
+        let data = try SettingsYAMLFixture.initialSource(settings)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("terminalColors: standard"))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).appTheming.terminalColors, .standard)
+        let missing = "{ appTheming: {} }"
+        XCTAssertEqual(try SettingsYAMLFixture.decode(Data(missing.utf8)).appTheming.terminalColors, .palette)
+        let unknown = #"{ appTheming: { terminalColors: "sepia" } }"#
+        XCTAssertEqual(try SettingsYAMLFixture.decode(Data(unknown.utf8)).appTheming.terminalColors, .palette)
     }
 
     func testMissingSectionAndKeysDecodeToSafeDefaults() throws {
-        XCTAssertEqual(try SettingsLuauFixture.decode(Data("return {}".utf8)).appTheming, SettingsExport.AppTheming())
-        let partial = #"return { appTheming = { kitty = { enabled = true }, custom = { { name = "Foot" } } } }"#
-        let decoded = try SettingsLuauFixture.decode(Data(partial.utf8)).appTheming
+        XCTAssertEqual(try SettingsYAMLFixture.decode(Data("{}".utf8)).appTheming, SettingsExport.AppTheming())
+        let partial = #"{ appTheming: { kitty: { enabled: true }, custom: [{name: "Foot"}] } }"#
+        let decoded = try SettingsYAMLFixture.decode(Data(partial.utf8)).appTheming
         XCTAssertTrue(decoded.kitty.enabled)
         XCTAssertFalse(decoded.ghostty.enabled)
         XCTAssertEqual(decoded.custom.first?.name, "Foot")
@@ -109,10 +109,10 @@ final class AppThemeServiceTests: XCTestCase {
     }
 
     @MainActor
-    private func theme(background: NSColor) -> ShellTheme {
-        var theme = ShellTheme.native
-        theme.dark[ShellRole.background.rawValue] = background
-        theme.light[ShellRole.background.rawValue] = background
+    private func theme(background: NSColor) -> Theme {
+        var theme = Theme.native
+        theme.dark[ThemeRole.background.rawValue] = background
+        theme.light[ThemeRole.background.rawValue] = background
         return theme
     }
 
@@ -153,18 +153,13 @@ final class AppThemeServiceTests: XCTestCase {
     }
 
     @MainActor
-    func testWithEveryAppOffNoPaletteIsBuilt() {
+    func testWithEveryAppOffNoRunIsScheduled() {
         let settings = AppThemingSettings()
         let service = sandbox.service(settings, fake) { true }
-        let asked = AppThemeTestCounter()
-        service.useThemeWhileShellIsOff {
-            asked.value += 1
-            return .native
-        }
+        service.setTheme(.native)
         service.applyNow()
         service.settingsDidChange()
         service.appearanceDidChange()
-        XCTAssertEqual(asked.value, 0)
         XCTAssertFalse(service.isRunning)
     }
 
@@ -523,10 +518,10 @@ final class AppThemeServiceTests: XCTestCase {
         settings.values.kitty.enabled = true
         let service = sandbox.service(settings, fake) { true }
         settings.onValuesChange = { service.settingsDidChange() }
-        var wallpaper = ShellTheme.native
-        for (role, hex) in [(ShellRole.accent, "#4FD8EB"), (.background, "#0E1415"), (.foreground, "#DDE4E5")] {
-            wallpaper.dark[role.rawValue] = NSColor(shellHex: hex)!
-            wallpaper.light[role.rawValue] = NSColor(shellHex: hex)!
+        var wallpaper = Theme.native
+        for (role, hex) in [(ThemeRole.accent, "#4FD8EB"), (.background, "#0E1415"), (.foreground, "#DDE4E5")] {
+            wallpaper.dark[role.rawValue] = NSColor(hex: hex)!
+            wallpaper.light[role.rawValue] = NSColor(hex: hex)!
         }
         service.paletteDidChange(wallpaper)
         let followed = try XCTUnwrap(service.palette).dark.ansi
@@ -629,40 +624,16 @@ final class AppThemeServiceTests: XCTestCase {
     }
 
     @MainActor
-    func testWithTheShellOffTheRealThemeIsUsed() throws {
+    func testSettingThePaletteUsesTheProvidedTheme() throws {
         let settings = AppThemingSettings()
         settings.values.kitty.enabled = true
         let service = sandbox.service(settings, fake) { true }
         let catppuccin = theme(background: NSColor(srgbRed: 0x11 / 255, green: 0x11 / 255, blue: 0x1B / 255, alpha: 1))
-        var asked = 0
-        service.useThemeWhileShellIsOff {
-            asked += 1
-            return catppuccin
-        }
+        service.setTheme(catppuccin)
         XCTAssertEqual(service.palette, AppThemePalette(theme: catppuccin))
         XCTAssertNotEqual(service.palette, AppThemePalette(theme: .native))
-        service.useThemeWhileShellIsOff { .native }
-        XCTAssertEqual(service.palette, AppThemePalette(theme: catppuccin))
-        service.useThemeWhileShellIsOff({ .native }, refresh: true)
+        service.setTheme(.native)
         XCTAssertEqual(service.palette, AppThemePalette(theme: .native))
-        XCTAssertEqual(asked, 1)
-    }
-
-    @MainActor
-    func testWorkspaceBarManagerOffersTheConfiguredThemeWhenTheShellIsOff() throws {
-        let directory = sandbox.root.appendingPathComponent("omniwm-config", isDirectory: true)
-        let shell = directory.appendingPathComponent("shell", isDirectory: true)
-        try FileManager.default.createDirectory(at: shell, withIntermediateDirectories: true)
-        try Data("return { profiles = { default = { theme = \"catppuccin\" } } }\n".utf8)
-            .write(to: shell.appendingPathComponent("shell.luau"))
-        let manager = WorkspaceBarManager(
-            configDirectory: directory,
-            motionPolicy: MotionPolicy(animationsEnabled: false)
-        )
-        XCTAssertNil(manager.shellHost)
-        let palette = AppThemePalette(theme: manager.appThemeFallbackTheme())
-        XCTAssertEqual(palette.dark.roles[.background], AppThemeColor(hex: "#11111B"))
-        XCTAssertEqual(palette.light.roles[.background], AppThemeColor(hex: "#EFF1F5"))
     }
 
     @MainActor

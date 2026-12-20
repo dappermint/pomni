@@ -76,7 +76,6 @@ struct RuntimeState: Codable, Equatable, Sendable {
     var screenRecordingPromptDeclined: Bool?
     var monitorSetupStatus: MonitorSetupStatus?
     var launchOverlayPlayedVersion: String?
-    var appVolumes: [String: AppVolumeSetting]?
     var menuBarHideHold: MenuBarHideHold?
     var statusItemDisplay: CGDirectDisplayID?
     var inactiveDimmingRecords: [InactiveDimmingRecord]?
@@ -347,16 +346,6 @@ final class RuntimeStateStore {
         set {
             guard state.launchOverlayPlayedVersion != newValue else { return }
             state.launchOverlayPlayedVersion = newValue
-            scheduleSave()
-        }
-    }
-
-    var appVolumes: [String: AppVolumeSetting] {
-        get { state.appVolumes ?? [:] }
-        set {
-            let stored = newValue.isEmpty ? nil : newValue
-            guard state.appVolumes != stored else { return }
-            state.appVolumes = stored
             scheduleSave()
         }
     }

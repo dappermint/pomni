@@ -211,7 +211,6 @@ final class CommandPaletteCommandSearchTests: XCTestCase {
             controller.mouseEventHandler.cleanup()
             controller.surfaceReconciler.cleanup()
             controller.axManager.cleanup()
-            await controller.workspaceBarManager.flushShellForQuit()
             try FileManager.default.removeItem(at: root)
         }
         return controller

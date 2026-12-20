@@ -11,8 +11,6 @@ extension CommandPaletteController {
         switch Int(keyCode) {
         case kVK_Delete where searchText.isEmpty && selectedLauncherChipID != nil:
             clearLauncherChip()
-        case kVK_Escape where launcherQuickLook != nil:
-            closeLauncherQuickLook()
         case kVK_Escape where isLauncherPreviewVisible:
             isLauncherPreviewVisible = false
         case kVK_LeftArrow where launcherResultsFocused:
@@ -46,15 +44,8 @@ extension CommandPaletteController {
     }
 
     func handleLauncherPreviewShortcut(_ action: PaletteShortcut) -> Bool {
-        if action == .quickLook {
-            if launcherQuickLook != nil {
-                closeLauncherQuickLook()
-            } else if launcherResultsFocused {
-                openLauncherQuickLook()
-            } else {
-                return false
-            }
-        } else if isLauncherPreviewVisible || selectedLauncherFileResult != nil {
+        if action == .quickLook, !launcherResultsFocused { return false }
+        if isLauncherPreviewVisible || selectedLauncherFileResult != nil {
             isLauncherPreviewVisible.toggle()
         }
         return true

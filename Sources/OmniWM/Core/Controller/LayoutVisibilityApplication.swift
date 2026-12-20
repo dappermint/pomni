@@ -346,13 +346,13 @@ extension LayoutVisibilityApplication {
     }
 
     private func applyHostedFrame(_ change: LayoutFrameChange, entry: WindowState) {
-        guard controller.shellAppWindowManager.setFrame(
+        guard controller.hostedWindowManager.setFrame(
             change.applicationFrame,
             for: entry.token,
             components: change.components
         )
         else { return }
-        controller.shellAppWindowManager.setHidden(false, for: entry.token)
+        controller.hostedWindowManager.setHidden(false, for: entry.token)
         guard isDeferredReveal(entry.token) else { return }
         let hides = diff.deferredHides.filter { $0.revealToken == entry.token }.compactMap { hide in
             controller.workspaceManager.entry(for: hide.token).map { ($0, hide.side) }

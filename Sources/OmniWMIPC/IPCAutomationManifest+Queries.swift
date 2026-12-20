@@ -162,10 +162,6 @@ extension IPCAutomationManifest {
         IPCQueryDescriptor(
             name: .capabilities,
             summary: "Return protocol, command, query, selector, and subscription capabilities."
-        ),
-        IPCQueryDescriptor(
-            name: .shellWidgets,
-            summary: "Return the Luau shell's widgets with their state, placement and any error."
         )
     ]
 

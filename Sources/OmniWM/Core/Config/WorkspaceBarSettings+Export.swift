@@ -20,6 +20,7 @@ extension WorkspaceBarSettings {
             fullWidth: fullWidth,
             fullWidthNotchMode: fullWidthNotchMode,
             fullWidthIgnoresDock: fullWidthIgnoresDock,
+            layout: layout,
             systemStatsButton: systemStatsButton,
             deduplicateAppIcons: deduplicateAppIcons,
             hideEmptyWorkspaces: hideEmptyWorkspaces,

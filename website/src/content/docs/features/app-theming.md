@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-App theming writes OmniWM's palette into other apps' theme files and asks those apps to reload. It works with every OmniWM palette: the native colors, a bundled or custom [theme](/omnishell/configuration/profiles-palettes/#palettes-and-wallpaper-colors), and the wallpaper palette. With the bar and island turned off, it uses the theme your shell configuration selects. Open **Settings → App Theming**. Nothing is on until you turn it on, and while every app is off, app theming runs nothing: it starts when you turn the first app on and stops when you turn the last one off.
+App theming writes the current palette into other apps' theme files and asks those apps to reload.
 
 When the palette changes, or macOS switches between light and dark, OmniWM renders every app you turned on straight away. A file is only written when its contents change, each write replaces the file in one step, and one app failing never stops the others. Each app's row shows the files it writes, how it reloads, and the result of the last update.
 
@@ -33,23 +33,11 @@ Turning on **Neovim** writes `~/.config/nvim/lua/omniwm.lua` (under `$XDG_CONFIG
 
 The module listens for `SIGUSR1` through Neovim's own `Signal` event, in an autocommand group it clears on every load, so reloads never stack up. After each write, OmniWM sends `SIGUSR1` to every process of yours named exactly `nvim`, so every Neovim you are running reloads the module; Neovim [handles that signal itself](https://neovim.io/doc/user/autocmd.html#Signal) and runs every `Signal` autocommand for `SIGUSR1`, so if your own config already uses `SIGUSR1` for something else, that runs on each palette change too. If you switch to another colorscheme, reloads and `'background'` changes leave it alone until you run `:colorscheme omniwm` again. Neovim reloads after the terminals. OmniWM never edits your Neovim config or creates plugin files; it only writes those two files of its own. Add these two lines yourself; the App Theming page has them with a Copy button:
 
-```lua
-{ "RRethy/base16-nvim" }, -- in your lazy.nvim plugin list
-local ok, omniwm = pcall(require, "omniwm") if ok then omniwm.setup() end -- in init.lua, after your plugins
-```
+Install [base16-nvim](https://github.com/RRethy/base16-nvim), then run `:colorscheme omniwm` in Neovim.
 
 `setup({ transparent = true })` clears the background of `Normal`, `NormalNC`, `SignColumn`, `EndOfBuffer`, `LineNr`, `FoldColumn`, `CursorLineNr`, `CursorLineSign` and `CursorLineFold`, so a translucent terminal shows through, like catppuccin.nvim's `transparent_background`. The module remembers the options from your first `setup` call, so every reload keeps them.
 
 Each time the colors are applied, including after a reload or a change of `'background'`, the module sets `vim.g.colors_name = "omniwm"`, fires `ColorScheme` when base16-nvim didn't, and fires a `User` event named `OmniWMColors`. Its `data` holds `base00` to `base0F` and the named colors `bg`, `surface`, `text`, `accent`, `secondary`, `tertiary`, `error`, `red`, `green`, `yellow`, `blue`, `magenta` and `cyan`, all as `#rrggbb`, so you can reapply your own overrides on every recolor:
-
-```lua
-vim.api.nvim_create_autocmd("User", {
-  pattern = "OmniWMColors",
-  callback = function(event)
-    vim.api.nvim_set_hl(0, "WinSeparator", { fg = event.data.accent })
-  end,
-})
-```
 
 For each palette, `base00` is `background`, `base01` `surface`, `base02` `elevatedSurface`, `base03` and `base04` the muted and secondary text (terminal colors 8 and 7), and `base05` to `base07` the foreground. `base08` to `base0F` take base16's usual roles from the terminal colors in the same positions: red (`ansi1`), orange (between `ansi1` and `ansi3`), yellow (`ansi3`), green (`ansi2`), cyan (`ansi6`), blue (`ansi4`), magenta (`ansi5`) and bright red (`ansi9`). They follow **Terminal Colors** with the terminal, so with **Follow Palette** and a wallpaper palette they carry the wallpaper's accents, and Neovim always matches the terminal. All eight keep at least 4.5:1 contrast with the background.
 

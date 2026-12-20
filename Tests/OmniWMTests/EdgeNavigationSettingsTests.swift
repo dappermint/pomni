@@ -49,7 +49,7 @@ final class EdgeNavigationSettingsTests: XCTestCase {
         XCTAssertEqual(focus.edgeNavigationInterval, 0.5)
         focus.edgeNavigationInterval = 1.25
         XCTAssertEqual(settings.toExport().focus.edgeNavigationInterval, 1.25)
-        let saved = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        let saved = try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
         XCTAssertFalse(saved.focus.edgeNavigationEnabled)
         XCTAssertEqual(saved.focus.edgeNavigationInterval, 1.25)
         let reloaded = SettingsStore(

@@ -409,18 +409,18 @@ final class KittyQuickAccessTerminalTests: XCTestCase {
         XCTAssertEqual(fake.controls.count, 1)
     }
 
-    func testProviderDefaultsToGhosttyAndRoundTripsThroughLuau() throws {
+    func testProviderDefaultsToGhosttyAndRoundTripsThroughYAML() throws {
         XCTAssertEqual(SettingsExport.QuakeTerminal.defaults().provider, .ghostty)
         var export = SettingsExport.defaults()
         export.quakeTerminal.provider = .kitty
         export.quakeTerminal.kitty = KittyQuakeSettings(autoHide: true, opacity: 0.5)
-        let data = try SettingsLuauDocument.initialSource(export)
-        let tree = try SettingsLuauFixture.fields(in: data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let tree = try SettingsYAMLFixture.fields(in: data)
         guard case let .record(quake) = try XCTUnwrap(tree["quakeTerminal"])
         else { return XCTFail("Expected quakeTerminal table") }
         XCTAssertNotNil(quake["provider"])
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("provider = \"kitty\""))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("provider: kitty"))
     }
 
     func testMissingProviderImportsAsGhostty() throws {
@@ -428,7 +428,7 @@ final class KittyQuickAccessTerminalTests: XCTestCase {
         settings.quakeTerminal.provider = .kitty
         var export = SettingsExport.defaults()
         export.quakeTerminal.provider = nil
-        settings.applyExport(try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export)))
+        settings.applyExport(try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export)))
         XCTAssertEqual(settings.quakeTerminal.provider, .ghostty)
     }
 
@@ -491,7 +491,6 @@ final class KittyQuickAccessTerminalTests: XCTestCase {
             controller.mouseEventHandler.cleanup()
             controller.surfaceReconciler.cleanup()
             controller.axManager.cleanup()
-            await controller.workspaceBarManager.flushShellForQuit()
         }
         return (controller, root)
     }

@@ -28,7 +28,6 @@ final class SystemStatsCommandTests: XCTestCase {
             controller.mouseEventHandler.cleanup()
             controller.surfaceReconciler.cleanup()
             controller.axManager.cleanup()
-            await controller.workspaceBarManager.flushShellForQuit()
         }
         let router = IPCCommandRouter(controller: controller, sessionToken: "test")
 
@@ -40,9 +39,9 @@ final class SystemStatsCommandTests: XCTestCase {
 
         var export = SettingsExport.defaults()
         export.workspaceBar.systemStatsButton = true
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("systemStatsButton = true"))
-        XCTAssertTrue(try SettingsLuauFixture.decode(data).workspaceBar.systemStatsButton)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("systemStatsButton: true"))
+        XCTAssertTrue(try SettingsYAMLFixture.decode(data).workspaceBar.systemStatsButton)
     }
 
     @MainActor

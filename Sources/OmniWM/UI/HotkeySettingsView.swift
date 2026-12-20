@@ -24,31 +24,15 @@ struct HotkeySettingsView: View {
         let groups = HotkeySettingsDisplayModel.search(
             searchText, bindings: settings.hotkeyBindings, presentationShortcuts: presentationShortcuts
         )
-        let scriptBindings = HotkeySettingsDisplayModel.search(
-            searchText,
-            scriptBindings: controller.configScript?.acceptedBindings ?? []
-        )
-        let scriptCommands = HotkeySettingsDisplayModel.search(
-            searchText,
-            scriptCommands: controller.configScript?.acceptedCommands ?? []
-        )
         let shiftedCharacters = SecureInputShortcutRisk.currentLayoutShiftedCharacters()
         let hotkeyMouseButtons = OverviewInputSettingsValidation.hotkeyMouseButtons(settings.hotkeyBindings)
         let modeKeyFailures = KeyboardModeTable(
             bindings: settings.hotkeyBindings.filter { !$0.command.isPresentationLocal }
         ).failures
-        let modeLeaderAssigned = Self.hasAssignedModeLeader(
-            settings.hotkeyBindings,
-            scriptBindings: controller.configScript?.effectiveBindings ?? []
-        )
+        let modeLeaderAssigned = Self.hasAssignedModeLeader(settings.hotkeyBindings)
         HotkeySettingsPage(
             subtitle: "Search commands, edit shortcuts, and review registration problems without leaving the settings window."
         ) {
-            if let diagnostic = controller.configScriptDiagnostic {
-                Section {
-                    Text(verbatim: diagnostic).textSelection(.enabled)
-                }
-            }
             Section("Controls") {
                 LabeledContent("System Hyper Trigger") {
                     Picker("System Hyper Trigger", selection: systemHyperTriggerBinding) {
@@ -72,7 +56,6 @@ struct HotkeySettingsView: View {
                     .accessibilityLabel("System Hyper trigger")
                     .accessibilityValue(settings.systemHyperTrigger.humanReadableString)
                 }
-                .settingsField(.generalSystemHyperTrigger)
                 if let hyperTriggerError {
                     SettingsCaption(hyperTriggerError)
                 }
@@ -95,7 +78,6 @@ struct HotkeySettingsView: View {
                         controller.updateHotkeyBindings(settings.hotkeyBindings, force: true)
                     }
                 }
-                .settingsField(.generalHyperKeyModifiers)
                 SettingsCaption(
                     "Modifiers that make up the Hyper chord. Unchecked modifiers stay free to combine with Hyper in shortcuts, such as Hyper+Shift when Shift is excluded."
                 )
@@ -113,21 +95,18 @@ struct HotkeySettingsView: View {
 
                 Toggle("Pause Palette Paste During Secure Input", isOn: $settings.pausePalettePasteDuringSecureInput)
                     .id("Pause Palette Paste During Secure Input")
-                    .settingsField(.generalPausePalettePasteDuringSecureInput)
                 SettingsCaption(
                     "While macOS Secure Input is on, the command palette doesn’t paste clipboard entries. Turn off if an app holds Secure Input in the background. Keyboard modes and shortcuts marked “Paused during Secure Input” stay paused either way."
                 )
 
                 Toggle("Automatically Show Secure Input Explanation", isOn: $settings.showSecureInputExplanation)
                     .id("Automatically Show Secure Input Explanation")
-                    .settingsField(.generalShowSecureInputExplanation)
 
                 LabeledContent("Defaults") {
                     Button("Reset to Defaults", role: .destructive) {
                         confirmsResetToDefaults = true
                     }
                     .id("Reset to Defaults")
-                    .settingsField(.hotkeys)
                 }
             }
             .id("Controls")
@@ -161,24 +140,13 @@ struct HotkeySettingsView: View {
                 )
                 SettingsCaption(HotkeyBindingRow.secureInputTip)
 
-                if groups.isEmpty, scriptBindings.isEmpty, scriptCommands.isEmpty {
+                if groups.isEmpty {
                     Text("No matching hotkeys.")
                         .foregroundStyle(.secondary)
                 }
             }
             .id("Shortcuts")
         } results: {
-            if !scriptBindings.isEmpty {
-                ScriptShortcutSection(
-                    bindings: scriptBindings,
-                    masked: controller.configScript?.maskedBindingChords ?? []
-                )
-            }
-
-            if !scriptCommands.isEmpty {
-                ScriptCommandSection(commands: scriptCommands)
-            }
-
             ForEach(groups) { group in
                 Section(group.category.localizedDisplayName) {
                     ForEach(group.bindings) { binding in
@@ -199,9 +167,6 @@ struct HotkeySettingsView: View {
                             resolvedDefaultLabel: binding.binding == .presentationDefault
                                 ? presentationShortcuts.label(for: binding.command) : nil,
                             shortcutNotes: presentationShortcuts.notes(for: binding, globalBindings: globalBindings),
-                            scriptOverrides: settings.configScriptShortcutConflicts?.overrides.compactMap {
-                                $0.bindingID == binding.id ? $0.field : nil
-                            } ?? [],
                             isHyperActive: {
                                 controller.isHyperTriggerActive
                             },
@@ -377,12 +342,11 @@ extension HotkeySettingsView {
         return (defaultPauseTimeoutChoices + [current]).sorted()
     }
 
-    static func hasAssignedModeLeader(_ configured: [HotkeyBinding], scriptBindings: [HotkeyBinding]) -> Bool {
-        func isAssigned(_ binding: HotkeyBinding) -> Bool {
-            (binding.command == .keyboardMode(.beginPrefix) || binding.command == .keyboardMode(.toggleWindowMode))
-                && !binding.binding.isUnassigned
+    static func hasAssignedModeLeader(_ configured: [HotkeyBinding]) -> Bool {
+        configured.contains {
+            ($0.command == .keyboardMode(.beginPrefix) || $0.command == .keyboardMode(.toggleWindowMode))
+                && !$0.binding.isUnassigned
         }
-        return configured.contains(where: isAssigned) || scriptBindings.contains(where: isAssigned)
     }
 
     private var keyboardModesSection: some View {
@@ -404,7 +368,6 @@ extension HotkeySettingsView {
                 .labelsHidden()
                 .frame(minWidth: 160)
             }
-            .settingsField(.keyboardModesPauseTimeoutSeconds)
             SettingsCaption(
                 "While paused, only Pause or Resume Shortcuts and Leave Keyboard Mode keep working."
             )
@@ -455,22 +418,5 @@ extension HotkeySettingsView {
                 controller.updateKeyboardModeSettings()
             }
         )
-    }
-}
-
-private struct ScriptCommandSection: View {
-    let commands: [ConfigScriptNamedCommand]
-
-    var body: some View {
-        Section(HotkeyCategory.script.localizedDisplayName) {
-            ForEach(commands, id: \.name) { command in
-                LabeledContent {
-                    Text(verbatim: command.sourceLocation)
-                } label: {
-                    Text(verbatim: command.name)
-                }
-                .textSelection(.enabled)
-            }
-        }
     }
 }

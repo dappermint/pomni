@@ -42,7 +42,6 @@ struct AppearanceSettingsPage: View {
                     Text("Hidden").tag(TabRailMode.hidden)
                 }
                 .id("Tab Rails")
-                .settingsField(.appearanceTabRailMode)
                 SettingsCaption(
                     "Over Windows and Hidden give grouped windows the rail’s width. Applies to Niri and Dwindle."
                 )
@@ -53,13 +52,11 @@ struct AppearanceSettingsPage: View {
                 ))
                 .id("Show app icons in tab rails")
                 .disabled(settings.tabRailMode == .hidden)
-                .settingsField(.appearanceTabRailAppIcons)
                 SettingsCaption("Replaces compact markers with app icons. Applies to Niri and Dwindle.")
 
                 Toggle("Enable Animations", isOn: animationsEnabled)
                     .id("Enable Animations")
                     .disabled(controller.motionPolicy.systemReducesMotion)
-                    .settingsField(.generalAnimationsEnabled)
                 SettingsCaption(
                     controller.motionPolicy.systemReducesMotion
                         ? "Off while macOS Reduce Motion is on."
@@ -69,7 +66,6 @@ struct AppearanceSettingsPage: View {
                 Toggle("Slide Workspace Switches", isOn: $settings.slideWorkspaceSwitches)
                     .id("Slide Workspace Switches")
                     .disabled(!controller.motionPolicy.animationsEnabled)
-                    .settingsField(.generalSlideWorkspaceSwitches)
                 SettingsCaption(
                     "Workspace switches from shortcuts, the command palette and omniwmctl slide like a trackpad swipe. Needs Screen Recording."
                 )
@@ -81,11 +77,9 @@ struct AppearanceSettingsPage: View {
                 }
                 .id("Slide Direction")
                 .disabled(!controller.motionPolicy.animationsEnabled || !settings.slideWorkspaceSwitches)
-                .settingsField(.generalWorkspaceSlideDirection)
                 SettingsCaption("Applies to the switches above. Trackpad swipes follow your fingers.")
 
                 SettingsSliderRow(
-                    field: .init(.generalAnimationSpeed),
                     label: "Tiling Animation Speed",
                     value: Binding(
                         get: { controller.motionPolicy.animationSpeed },

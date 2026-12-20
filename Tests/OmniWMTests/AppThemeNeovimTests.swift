@@ -152,9 +152,9 @@ final class AppThemeNeovimTests: XCTestCase {
         XCTAssertFalse(SettingsExport.defaults().appTheming.neovim.enabled)
         var settings = SettingsExport.defaults()
         settings.appTheming.neovim.enabled = true
-        let data = try SettingsLuauDocument.initialSource(settings)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("neovim = {"))
-        XCTAssertTrue(try SettingsLuauFixture.decode(data).appTheming.neovim.enabled)
+        let data = try SettingsYAMLFixture.initialSource(settings)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("neovim:"))
+        XCTAssertTrue(try SettingsYAMLFixture.decode(data).appTheming.neovim.enabled)
     }
 
     func testModuleCarriesBothPalettesAndFollowsTheBackgroundOption() throws {

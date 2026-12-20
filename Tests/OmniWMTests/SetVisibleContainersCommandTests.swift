@@ -41,7 +41,7 @@ final class SetVisibleContainersCommandTests: XCTestCase {
         }
     }
 
-    func testOneCommandReachesShortcutsThePaletteTheCLIAndLuau() async throws {
+    func testOneCommandReachesShortcutsThePaletteAndTheCLI() throws {
         let count = counts.upperBound
         let request = IPCCommandRequest(.sizing(.setVisibleContainers(count: count)))
         XCTAssertEqual(HotkeyCommand(direct: request.command), .sizing(.setVisibleContainers(count)))
@@ -61,11 +61,5 @@ final class SetVisibleContainersCommandTests: XCTestCase {
             XCTAssertEqual(spec.visibility, .normal, spec.id)
             XCTAssertEqual(spec.ipcCommandName, .sizing(.setVisibleContainers), spec.id)
         }
-
-        let evaluation = try await ConfigScriptLoader().evaluate(
-            Data("omniwm.keymap.set('Hyper+\(count)', omniwm.cmd.setVisibleContainers('\(count)'))".utf8),
-            hyperMask: HyperKeyModifiers.default.carbonMask
-        )
-        XCTAssertEqual(evaluation.bindings.map(\.command), [.sizing(.setVisibleContainers(count))])
     }
 }

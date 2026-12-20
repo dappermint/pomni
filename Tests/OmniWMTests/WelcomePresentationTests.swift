@@ -106,13 +106,13 @@ final class WelcomePresentationTests: XCTestCase {
         defer { fixture.cleanup() }
         fixture.finishLaunchOverlay()
 
-        try fixture.view().onOpenSettings(.styles)
+        try fixture.view().onOpenSettings(.bar)
         try fixture.view().onOpenSettings(.hotkeys)
         fixture.delegate.scheduleMonitorSetupEvaluation()
 
         XCTAssertNotNil(fixture.presenter.window)
         XCTAssertEqual(fixture.recorder.routes, [
-            .init(section: .styles, welcomeVisible: true),
+            .init(section: .bar, welcomeVisible: true),
             .init(section: .hotkeys, welcomeVisible: true)
         ])
         XCTAssertNotNil(fixture.delegate.monitorSetupScreenObserver)
@@ -314,8 +314,8 @@ final class WelcomePresentationTests: XCTestCase {
         let fixture = Fixture()
         defer { fixture.cleanup() }
         let url = fixture.settings.settingsFileURL
-        let formula = Data("return { gaps = { size = 4 * 3 } }".utf8)
-        try formula.write(to: url, options: .atomic)
+        let invalid = Data("gaps: {size: wrong}".utf8)
+        try invalid.write(to: url, options: .atomic)
         let store = fixture.reloadSettings()
         let before = store.toExport()
         let setup = WelcomeSetup(settings: store)
@@ -324,14 +324,14 @@ final class WelcomePresentationTests: XCTestCase {
         XCTAssertNotNil(setup.errorMessage)
         XCTAssertFalse(setup.canUndo)
         XCTAssertEqual(store.toExport(), before)
-        XCTAssertEqual(try Data(contentsOf: url), formula)
+        XCTAssertEqual(try Data(contentsOf: url), invalid)
     }
 
     func testEachControlKeepsTheWelcomeOpenAndRoutesToItsSettingsSection() throws {
-        XCTAssertEqual(WelcomeFeature.allCases.map(\.destination), [nil, .hotkeys, .quakeTerminal, .network])
+        XCTAssertEqual(WelcomeFeature.allCases.map(\.destination), [nil, .hotkeys, .quakeTerminal])
         let fixture = Fixture()
         defer { fixture.cleanup() }
-        let sections: [SettingsSection] = [.styles, .hotkeys, .quakeTerminal, .network]
+        let sections: [SettingsSection] = [.bar, .hotkeys, .quakeTerminal]
 
         fixture.reopen()
         for section in sections {
@@ -367,13 +367,6 @@ final class WelcomePresentationTests: XCTestCase {
             WelcomeFeatureContent(
                 shortcut: .assigned(quake),
                 detail: "A terminal that drops down over any app, on any Space. Choose Ghostty, Kitty or foot. Press \(quake) to try it now."
-            )
-        )
-        XCTAssertEqual(
-            content(.widgetPermissions, bindings),
-            WelcomeFeatureContent(
-                shortcut: nil,
-                detail: "Widgets ask the first time they contact a server, and programs ask before they run. Weather and Lyrics have their own switches."
             )
         )
     }

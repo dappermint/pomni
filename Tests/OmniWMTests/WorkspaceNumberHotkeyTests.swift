@@ -58,17 +58,17 @@ final class WorkspaceNumberHotkeyTests: XCTestCase {
         XCTAssertNil(bindings.first { $0.id == "switchWorkspace.14" })
     }
 
-    func testLuauAcceptsWorkspaceActionsAboveNineAndDoesNotRequireThem() throws {
+    func testYAMLAcceptsWorkspaceActionsAboveNineAndDoesNotRequireThem() throws {
         var export = SettingsExport.defaults()
         let chord = HotkeyTrigger.chord(KeyBinding(keyCode: UInt32(kVK_ANSI_0), modifiers: UInt32(optionKey)))
         try export.hotkeyBindings.append(XCTUnwrap(
             HotkeyBindingRegistry.makeBinding(id: "switchWorkspace.9", trigger: chord)
         ))
 
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         XCTAssertEqual(decoded.hotkeyBindings.first { $0.id == "switchWorkspace.9" }?.binding, chord)
 
-        let withoutDynamic = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(.defaults()))
+        let withoutDynamic = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(.defaults()))
         XCTAssertEqual(withoutDynamic.hotkeyBindings, HotkeyBindingRegistry.defaults())
     }
 
@@ -148,7 +148,7 @@ final class WorkspaceNumberHotkeyTests: XCTestCase {
 
         settings.workspaces.configurations[settings.workspaces.configurations.startIndex].displayName = label
 
-        let saved = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        let saved = try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
         XCTAssertEqual(saved.workspaceConfigurations.first { $0.name == workspace.name }?.displayName, label)
     }
 

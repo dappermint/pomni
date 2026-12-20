@@ -20,7 +20,7 @@ final class HiddenBarOwnerContractTests: XCTestCase {
 
         XCTAssertEqual(settings.hiddenBar.hiddenBundleIDs, identifiers)
         XCTAssertEqual(settings.hiddenBar.rehideIntervalSeconds, 99)
-        let saved = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        let saved = try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
         XCTAssertEqual(saved.hiddenBar.hiddenBundleIDs, identifiers)
         XCTAssertEqual(saved.hiddenBar.rehideIntervalSeconds, 99)
         XCTAssertEqual(saved, settings.toExport())
@@ -76,7 +76,7 @@ final class HiddenBarOwnerContractTests: XCTestCase {
                 ["com.example.second", "com.example.first", "com.example.third"]
             )
             let data = try? Data(contentsOf: settings.settingsFileURL)
-            let saved = data.flatMap { try? SettingsLuauDocument($0).export }
+            let saved = data.flatMap { try? SettingsDocument($0).export }
             XCTAssertEqual(saved, settings.toExport())
         }
         XCTAssertEqual(reconciliations, 1)
@@ -90,10 +90,10 @@ final class HiddenBarOwnerContractTests: XCTestCase {
         let other = "com.example.other"
         settings.hiddenBar.hiddenBundleIDs = [selected, other]
         HiddenBarSettingsEdits.setNativeMenu(true, bundleID: selected, hiddenBar: settings.hiddenBar)
-        let saved = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        let saved = try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
         XCTAssertEqual(saved.hiddenBar.nativeMenuBundleIDs, [selected])
         HiddenBarSettingsEdits.setHidden(false, bundleID: selected, settings: settings) {}
-        let updated = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        let updated = try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
         XCTAssertEqual(updated.hiddenBar.hiddenBundleIDs, [other])
         XCTAssertTrue(updated.hiddenBar.nativeMenuBundleIDs.isEmpty)
     }

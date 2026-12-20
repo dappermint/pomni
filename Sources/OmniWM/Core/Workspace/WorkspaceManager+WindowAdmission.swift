@@ -65,26 +65,23 @@ extension WorkspaceManager {
             )
         )
         finishWindowAdmission(
-            token, isNew: existingIsAX == nil, isMinimized: isMinimized,
+            token, isMinimized: isMinimized,
             initialPlacement: placement?.niri, changedFocus: txn.plan.focusSession != nil
         )
         return token
     }
 
     private func finishWindowAdmission(
-        _ token: WindowToken, isNew: Bool, isMinimized: Bool,
+        _ token: WindowToken, isMinimized: Bool,
         initialPlacement: NiriInitialPlacement?, changedFocus: Bool
     ) {
         if let initialPlacement { niriEngine?.noteInitialPlacement(initialPlacement, for: token) }
-        let minimized = isMinimized && setWindowMinimized(
-            true, token: token, source: .workspaceManager, publishesEvent: !isNew
-        )
+        if isMinimized { setWindowMinimized(true, token: token, source: .workspaceManager) }
         publishNativeWindowPresence(token)
         if changedFocus {
             notifySessionStateChanged()
             drainPendingRuntimeMonitorOverrideClears()
         }
-        if isNew { publishInitialWindowState(token, minimized: minimized) }
     }
 
     private func publishNativeWindowPresence(_ token: WindowToken) {
@@ -92,16 +89,6 @@ extension WorkspaceManager {
         if let handle = windowQueries.handle(for: token) {
             onWindowPresenceObserved?(handle)
         }
-    }
-
-    private func publishInitialWindowState(_ token: WindowToken, minimized: Bool) {
-        reserveScriptWindowGeometry()
-        if scriptWindowOpenObserver != nil { publishOpenedWindow(token) }
-        if minimized, scriptWindowMinimizeObserver != nil { publishWindowState(
-            .windowMinimize,
-            token: token,
-            value: .minimized(true)
-        ) }
     }
 
     func addSteamUpdaterWindow(
@@ -127,7 +114,7 @@ extension WorkspaceManager {
             )
         )
         finishWindowAdmission(
-            token, isNew: true, isMinimized: false, initialPlacement: nil, changedFocus: false
+            token, isMinimized: false, initialPlacement: nil, changedFocus: false
         )
         return true
     }
@@ -169,11 +156,9 @@ extension WorkspaceManager {
                 initialFrame: initialFrame
             )
         )
-        reserveScriptWindowGeometry()
         if let handle = windowQueries.handle(for: token) {
             onWindowPresenceObserved?(handle)
         }
-        if scriptWindowOpenObserver != nil { publishOpenedWindow(token) }
         return token
     }
 

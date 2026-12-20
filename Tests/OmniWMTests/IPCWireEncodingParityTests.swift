@@ -46,7 +46,7 @@ final class IPCWireEncodingParityTests: XCTestCase {
 
     func testAllRequestModelsMatchReference() throws {
         let requests = try fixtures().filter { $0.kind == "request" }
-        XCTAssertEqual(requests.count, 376)
+        XCTAssertEqual(requests.count, 341)
         for fixture in requests {
             let request = try IPCWire.decodeRequest(from: fixture.data)
             XCTAssertEqual(try IPCWire.encodeRequestLine(request), try reference(request), fixture.name)
@@ -95,7 +95,7 @@ final class IPCWireEncodingParityTests: XCTestCase {
         let capabilities = IPCCapabilitiesQueryResult(
             appVersion: nil, authorizationRequired: true, windowIdScope: "session", queries: [],
             commands: [], captureActions: [], ruleActions: [], workspaceActions: [], windowActions: descriptors,
-            windowMarkActions: [], windowGatherActions: [], dwindleActions: [], shellActions: [], subscriptions: []
+            windowMarkActions: [], windowGatherActions: [], dwindleActions: [], subscriptions: []
         )
         let response = IPCResponse.success(
             id: fixture.lastPathComponent, kind: .query, result: IPCResult(capabilities: capabilities)
@@ -115,31 +115,12 @@ final class IPCWireEncodingParityTests: XCTestCase {
         let capabilities = IPCCapabilitiesQueryResult(
             appVersion: nil, authorizationRequired: true, windowIdScope: "session", queries: [],
             commands: descriptors, captureActions: [], ruleActions: [], workspaceActions: [], windowActions: [],
-            windowMarkActions: [], windowGatherActions: [], dwindleActions: [], shellActions: [], subscriptions: []
+            windowMarkActions: [], windowGatherActions: [], dwindleActions: [], subscriptions: []
         )
         let response = IPCResponse.success(
             id: fixture.lastPathComponent, kind: .query, result: IPCResult(capabilities: capabilities)
         )
         XCTAssertNotNil(try IPCWire.encodeResponseLine(response).range(of: Data(("\"commands\":" + expected).utf8)))
-    }
-
-    func testHostedAppRequestsEncodeAppIDAndRoundTrip() throws {
-        let fixtures: [(name: String, command: IPCCommandRequest)] = [
-            ("app-open", .init(.shellAppOpen(appID: "example"))),
-            ("app-new-window", .init(.shellAppNewWindow(appID: "example")))
-        ]
-        for fixture in fixtures {
-            let request = IPCRequest(id: fixture.name, command: fixture.command)
-            let line = try IPCWire.encodeRequestLine(request)
-            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: line) as? [String: Any])
-            let payload = try XCTUnwrap(object["payload"] as? [String: Any])
-            let arguments = try XCTUnwrap(payload["arguments"] as? [String: String])
-
-            XCTAssertEqual(payload["name"] as? String, fixture.name)
-            XCTAssertEqual(arguments, ["appId": "example"])
-            XCTAssertEqual(line, try reference(request))
-            XCTAssertEqual(try IPCWire.decodeRequest(from: line), request)
-        }
     }
 
     func testWindowSwitcherRequestsEncodeDirectionAndOptionalScope() throws {
@@ -165,7 +146,7 @@ final class IPCWireEncodingParityTests: XCTestCase {
 
     func testAllResponseAndEventModelsMatchReference() throws {
         let messages = try fixtures().filter { $0.kind != "request" }
-        XCTAssertEqual(messages.count, 265)
+        XCTAssertEqual(messages.count, 234)
         for fixture in messages {
             for pretty in [false, true] {
                 if fixture.kind == "event" {

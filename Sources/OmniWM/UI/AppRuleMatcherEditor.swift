@@ -17,7 +17,6 @@ struct AdvancedMatchersEditor: View {
                     Text(mode.displayName).tag(mode)
                 }
             }
-            .settingsField(.appRules, row: row, leaf: "titleRegex", "titleSubstring")
 
             switch draft.titleMatcherMode {
             case .none:
@@ -25,12 +24,10 @@ struct AdvancedMatchersEditor: View {
             case .substring:
                 TextField("Title contains", text: $draft.titleSubstring)
                     .textFieldStyle(.roundedBorder)
-                    .settingsField(.appRules, row: row, leaf: "titleSubstring")
             case .regex:
                 TextField("Title regex", text: $draft.titleRegex)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
-                    .settingsField(.appRules, row: row, leaf: "titleRegex")
                 if let regexError {
                     Text("Title regex is invalid: \(regexError)")
                         .font(.caption)
@@ -39,21 +36,17 @@ struct AdvancedMatchersEditor: View {
             }
 
             Toggle("AX Role", isOn: $draft.axRoleEnabled)
-                .settingsField(.appRules, row: row, leaf: "axRole")
             if draft.axRoleEnabled {
                 TextField("e.g. AXWindow", text: $draft.axRole)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
-                    .settingsField(.appRules, row: row, leaf: "axRole")
             }
 
             Toggle("AX Subrole", isOn: $draft.axSubroleEnabled)
-                .settingsField(.appRules, row: row, leaf: "axSubrole")
             if draft.axSubroleEnabled {
                 TextField("e.g. AXStandardWindow", text: $draft.axSubrole)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
-                    .settingsField(.appRules, row: row, leaf: "axSubrole")
             }
         }
         .padding(.vertical, 4)

@@ -20,14 +20,11 @@ public enum IPCCommand: Equatable, Sendable {
     case inactiveDimming(IPCInactiveDimmingCommand)
     case fullscreen(IPCFullscreenCommand)
     case presentation(IPCPresentationCommand)
-    case media(IPCMediaCommand)
     case keyboardMode(IPCKeyboardModeCommand)
     case windowState(IPCWindowStateCommand)
     case scratchpad(IPCScratchpadCommand)
     case openMenuAnywhere
     case openSettings
-    case shellAppOpen(appID: String)
-    case shellAppNewWindow(appID: String)
 
     public var name: IPCCommandName {
         switch self {
@@ -67,8 +64,6 @@ public enum IPCCommand: Equatable, Sendable {
             .fullscreen(command)
         case let .presentation(command):
             .presentation(command)
-        case let .media(command):
-            .media(command)
         case let .keyboardMode(command):
             .keyboardMode(command)
         case let .windowState(command):
@@ -79,10 +74,6 @@ public enum IPCCommand: Equatable, Sendable {
             .openMenuAnywhere
         case .openSettings:
             .openSettings
-        case .shellAppOpen:
-            .shellAppOpen
-        case .shellAppNewWindow:
-            .shellAppNewWindow
         }
     }
 
@@ -124,8 +115,6 @@ public enum IPCCommand: Equatable, Sendable {
             self = try .fullscreen(arguments.requireNoArguments(name))
         case let .presentation(name):
             self = try .presentation(arguments.requireNoArguments(name))
-        case let .media(name):
-            self = try .media(arguments.requireNoArguments(name))
         case let .keyboardMode(name):
             self = try .keyboardMode(arguments.requireNoArguments(name))
         case let .windowState(name):
@@ -134,10 +123,6 @@ public enum IPCCommand: Equatable, Sendable {
             self = try .scratchpad(IPCScratchpadCommand(name: name, arguments: arguments))
         case .openMenuAnywhere: self = try arguments.requireNoArguments(.openMenuAnywhere)
         case .openSettings: self = try arguments.requireNoArguments(.openSettings)
-        case .shellAppOpen:
-            self = try .shellAppOpen(appID: arguments.appID())
-        case .shellAppNewWindow:
-            self = try .shellAppNewWindow(appID: arguments.appID())
         }
     }
 }

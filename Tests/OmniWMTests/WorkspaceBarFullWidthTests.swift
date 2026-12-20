@@ -84,9 +84,9 @@ final class WorkspaceBarFullWidthTests: XCTestCase {
                 fullWidthIgnoresDock: false
             )
         ]
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("fullWidthIgnoresDock = true"))
-        let decoded = try SettingsLuauFixture.decode(data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("fullWidthIgnoresDock: true"))
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertEqual(decoded.workspaceBar, export.workspaceBar)
         XCTAssertEqual(decoded.monitorBarSettings.map(\.fullWidthIgnoresDock), [false])
 
@@ -132,7 +132,7 @@ final class WorkspaceBarFullWidthTests: XCTestCase {
         XCTAssertNil(zones(bar))
     }
 
-    func testFullWidthRoundTripsAndProfilesCanSetIt() throws {
+    func testFullWidthRoundTripsWithMonitorOverrides() throws {
         XCTAssertFalse(SettingsExport.defaults().workspaceBar.fullWidth)
         XCTAssertEqual(SettingsExport.defaults().workspaceBar.fullWidthNotchMode, .rightOfNotch)
 
@@ -143,42 +143,21 @@ final class WorkspaceBarFullWidthTests: XCTestCase {
             MonitorBarSettings(monitorName: "Built-in", fullWidth: false, fullWidthNotchMode: .leftOfNotch),
             MonitorBarSettings(monitorName: "External")
         ]
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let source = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(source.contains("fullWidthNotchMode = \"splitAroundNotch\""))
-        let decoded = try SettingsLuauFixture.decode(data)
+        XCTAssertTrue(source.contains("fullWidthNotchMode: splitAroundNotch"))
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertEqual(decoded.workspaceBar, export.workspaceBar)
         XCTAssertEqual(decoded.monitorBarSettings[0].fullWidth, false)
         XCTAssertEqual(decoded.monitorBarSettings[0].fullWidthNotchMode, .leftOfNotch)
         XCTAssertNil(decoded.monitorBarSettings[1].fullWidth)
 
-        let stripped = source.split(separator: "\n", omittingEmptySubsequences: false)
-            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("fullWidth") }
-            .joined(separator: "\n")
-        XCTAssertFalse(try SettingsLuauFixture.decode(Data(stripped.utf8)).workspaceBar.fullWidth)
+        let sparse = Data("workspaceBar: {fullWidthNotchMode: splitAroundNotch}".utf8)
+        XCTAssertFalse(try SettingsYAMLFixture.decode(sparse).workspaceBar.fullWidth)
 
         let applied = WorkspaceBarSettings()
         applied.applyIdentity(decoded.workspaceBar)
         XCTAssertTrue(applied.fullWidth)
         XCTAssertEqual(applied.export().fullWidthNotchMode, .splitAroundNotch)
-
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try Data(
-            """
-            return {
-                profiles = { default = { workspaceBar = { fullWidth = true, fullWidthNotchMode = "leftOfNotch" } } },
-            }
-
-            """.utf8
-        )
-        .write(to: root.appendingPathComponent("shell.luau"))
-        let override = try XCTUnwrap(ShellConfig.load(shellDirectory: root)?.barOverride)
-        XCTAssertEqual(override.overriddenKeys, ["accentColor", "fullWidth", "fullWidthNotchMode", "textColor"])
-        let bar = WorkspaceBarSettings()
-        bar.profileOverride = override
-        XCTAssertTrue(bar.resolved(for: monitor()).fullWidth)
-        XCTAssertEqual(bar.resolved(for: monitor()).fullWidthNotchMode, .leftOfNotch)
     }
 }

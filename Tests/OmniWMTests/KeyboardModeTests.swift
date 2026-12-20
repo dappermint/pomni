@@ -353,17 +353,6 @@ final class KeyboardModeTests: XCTestCase {
             to: HyperKeyModifiers.default
         )
         XCTAssertEqual(retargeted.first?.modeKey, modeKey)
-
-        let shellRow = HotkeyBinding(
-            id: "toggleShellWidget.clock",
-            command: .shellToggle("clock"),
-            trigger: .unassigned,
-            modeKey: modeKey
-        )
-        XCTAssertEqual(
-            HotkeyBindingRegistry.reconcilingShellToggleBindings([shellRow], names: []).map(\.id),
-            ["toggleShellWidget.clock"]
-        )
     }
 
     func testKeyboardModeCommandsAreNotBlockedByOverview() {

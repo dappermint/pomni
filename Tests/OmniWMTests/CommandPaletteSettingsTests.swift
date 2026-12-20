@@ -7,7 +7,7 @@ import XCTest
 
 final class CommandPaletteSettingsTests: XCTestCase {
     func testMissingTableTurnsUnifiedSearchOffWithDefaultSearchedModes() throws {
-        let decoded = try SettingsLuauFixture.decode(Data(removingCommandPaletteTable().utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data(removingCommandPaletteTable().utf8))
 
         XCTAssertFalse(decoded.commandPalette.unifiedSearch)
         XCTAssertFalse(decoded.commandPalette.openExpanded)
@@ -22,15 +22,15 @@ final class CommandPaletteSettingsTests: XCTestCase {
         settings.commandPalette.openExpanded = true
         settings.commandPalette.disabledModes = [.applications, .clipboard]
 
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(settings))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(settings))
 
         XCTAssertEqual(decoded.commandPalette, settings.commandPalette)
     }
 
     func testUnknownAndDuplicateSearchedModesAreDropped() throws {
-        let source = "return { commandPalette = { unifiedSearch = true, searchedModes = { 'files', 'everything', 'windows', 'files' } } }"
+        let source = "commandPalette: {unifiedSearch: true, searchedModes: [files, everything, windows, files]}"
 
-        let decoded = try SettingsLuauFixture.decode(Data(source.utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data(source.utf8))
 
         XCTAssertTrue(decoded.commandPalette.unifiedSearch)
         XCTAssertEqual(decoded.commandPalette.searchedModes, [.files, .windows])
@@ -60,8 +60,8 @@ final class CommandPaletteSettingsTests: XCTestCase {
     }
 
     private func removingCommandPaletteTable() throws -> String {
-        var fields = try SettingsLuauFixture.fields()
+        var fields = try SettingsYAMLFixture.fields()
         fields.removeValue(forKey: "commandPalette")
-        return String(decoding: SettingsLuauFixture.source(fields), as: UTF8.self)
+        return String(decoding: SettingsYAMLFixture.source(fields), as: UTF8.self)
     }
 }

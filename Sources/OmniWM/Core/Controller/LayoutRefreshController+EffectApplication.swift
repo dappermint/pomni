@@ -166,7 +166,7 @@ extension LayoutRefreshController {
         let workspaceId = target.workspaceId
         guard isCurrentKeyboardHandoff(action, target: target, swipe: swipe, controller: controller),
               let name = manager.workspaceCatalog.name(for: workspaceId),
-              manager.settings.workspaces.configScriptLayout(for: name) == .niri,
+              manager.settings.workspaces.layoutKind(for: name) == .niri,
               !manager.hasPendingNativeFullscreenTransition(in: workspaceId), !manager.isAppHidden(target.token)
         else { return false }
         return manager.withEntry(target.token) { entry in

@@ -2,9 +2,6 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import Foundation
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 struct NiriBatchRow {
     struct Assignment {
@@ -149,9 +146,6 @@ extension NiriLayoutEngine {
                 memberCount += nodeIds.count
             }
         }
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            script_arc_batch_projection(1, UInt32(columns.count), UInt32(memberCount))
-        #endif
         let wasSingleWindow = visibleCount == 1 && hasSingleWindowFitCandidate
             && effectiveSingleWindowFit(in: workspaceId).mode != .containerPrimarySpan
         return NiriBatchProjection(

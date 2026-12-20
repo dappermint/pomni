@@ -24,10 +24,6 @@ enum RuntimeDiagnosticsReport {
                 FullscreenPlaceholderDiagnosticsSnapshot.capture(controller).formatted()
             ),
             section("Interaction Monitor Writes", InteractionMonitorWriteRecorder.shared.dump()),
-            section(
-                "Shell Notifications",
-                controller.workspaceBarManager.shellHost?.resources.notifications.diagnosticsSummary ?? "host=unavailable"
-            ),
             reconcileSections(controller, traceLimit: traceLimit),
             section("AX Frame State", controller.axManager.frameStateDump()),
             section("Observed Sizing", observedSizingSection(controller)),
@@ -282,12 +278,13 @@ enum RuntimeDiagnosticsReport {
     private static func settingsSection(_ controller: WMController) -> String {
         let body: String
         do {
-            let encoded = try SettingsLuauDocument.initialSource(controller.settings.toExport())
-            body = String(bytes: encoded, encoding: .utf8) ?? ""
+            let export = controller.settings.toExport()
+            let encoded = try SettingsDocument(.record([:])).updating(from: .defaults(), to: export).data
+            body = String(decoding: encoded, as: UTF8.self)
         } catch {
             body = "settings encode failed: \(error.localizedDescription)"
         }
-        return section("Settings (Luau)", body)
+        return section("Settings (YAML)", body)
     }
 
     private static func format(_ rect: CGRect) -> String {

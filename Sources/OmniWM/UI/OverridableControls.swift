@@ -31,7 +31,6 @@ struct SettingsValueText: View {
 }
 
 struct SettingsSliderRow: View {
-    var field: SettingsFieldMark?
     let label: String
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -57,7 +56,6 @@ struct SettingsSliderRow: View {
                 }
             }
         }
-        .settingsField(field)
     }
 }
 
@@ -94,7 +92,6 @@ struct MonitorScopeSection<Row: MonitorSettingsType>: View where Row.ID == UUID 
     @Binding var selection: MonitorOverrideTarget.ID?
     let choices: [MonitorOverrideTarget]
     let rows: [Row]
-    let field: SettingsFieldID
     let reset: (MonitorOverrideTarget) -> Void
 
     var body: some View {
@@ -117,7 +114,6 @@ struct MonitorScopeSection<Row: MonitorSettingsType>: View where Row.ID == UUID 
                             .disabled(row == nil)
                     }
                 }
-                .settingsField(field, row: row)
             }
         }
     }
@@ -162,7 +158,6 @@ struct OverrideStatus: View {
 }
 
 struct OverridableToggle: View {
-    var field: SettingsFieldMark?
     let label: String
     let value: Bool?
     let globalValue: Bool
@@ -192,12 +187,10 @@ struct OverridableToggle: View {
         } label: {
             Text(label)
         }
-        .settingsField(field)
     }
 }
 
 struct OverridablePicker<T: Hashable & Identifiable>: View {
-    var field: SettingsFieldMark?
     let label: String
     let value: T?
     let globalValue: T
@@ -231,12 +224,10 @@ struct OverridablePicker<T: Hashable & Identifiable>: View {
                 OverrideStatus(label: label, isOverridden: isOverridden, onReset: onReset)
             }
         }
-        .settingsField(field)
     }
 }
 
 struct OverridableSlider: View {
-    var field: SettingsFieldMark?
     let label: String
     let value: Double?
     let globalValue: Double
@@ -260,10 +251,71 @@ struct OverridableSlider: View {
                 let displayValue = formatter(effectiveValue)
                 SettingsValueSlider(label: label, value: Binding(
                     get: { effectiveValue }, set: { onChange($0) }
-                ), range: range, step: step, valueText: displayValue, width: 48, formatDraft: formatter)
+                ), range: range, step: step, valueText: displayValue, width: 48)
                 OverrideStatus(label: label, isOverridden: isOverridden, onReset: onReset)
             }
         }
-        .settingsField(field)
+    }
+}
+
+struct OverridableStepper: View {
+    let label: String
+    let value: Double?
+    let globalValue: Double
+    let step: Double
+    let formatter: (Double) -> String
+    let onChange: (Double) -> Void
+    let onReset: () -> Void
+
+    private var effectiveValue: Double {
+        value ?? globalValue
+    }
+
+    private var isOverridden: Bool {
+        value != nil
+    }
+
+    private var binding: Binding<Double> {
+        Binding(
+            get: { effectiveValue },
+            set: { onChange($0) }
+        )
+    }
+
+    var body: some View {
+        LabeledContent(label) {
+            HStack {
+                let displayValue = formatter(effectiveValue)
+                Stepper(value: binding, step: step) {
+                    EmptyView()
+                }
+                .labelsHidden()
+                .accessibilityLabel(label)
+                .accessibilityValue(displayValue)
+
+                TextField(label, value: binding, format: .number)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 64)
+                    .multilineTextAlignment(.trailing)
+                    .accessibilityLabel(label)
+
+                SettingsValueText(text: displayValue, width: 60)
+                overrideStatus
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var overrideStatus: some View {
+        if isOverridden {
+            ResetIconButton(title: "Reset \(label) to global default", action: onReset)
+        } else {
+            Text("Global")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 45)
+                .accessibilityLabel("\(label) uses global default")
+        }
     }
 }

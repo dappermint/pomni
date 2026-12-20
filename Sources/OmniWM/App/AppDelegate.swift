@@ -78,7 +78,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsConfigNoticeController = nil
         statusBarController?.cleanup()
         if let controller = AppDelegate.sharedBootstrap?.controller {
-            controller.stopConfigScript()
             if !terminationPending { controller.serviceLifecycleManager.stop() }
             controller.workspaceManager.flushPersistedWindowRestoreCatalogNow()
         }
@@ -137,8 +136,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let storagePaths = OmniWMStoragePaths.live
 
-        let settings = TOMLImportLaunch.loadSettings(
-            configDirectory: storagePaths.configDirectory,
+        let settings = SettingsStore(
+            persistence: SettingsFilePersistence(directory: storagePaths.configDirectory),
             runtimeState: runtimeState
         )
         let menuBarHold = MenuBarAutohideHold(runtimeState: runtimeState)
@@ -156,7 +155,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.workspaceBarManager.installNativeObservers()
         controller.applyPersistedSettings(settings)
         controller.surfaceReconciler.replayInactiveDimmingRecords()
-        controller.shellAppCatalog.startObserving()
         startSystemPreferenceObservation(controller)
         let cliManager = AppCLIManager()
         let updateCoordinator = UpdateCoordinator(settings: settings, runtimeState: runtimeState)
@@ -185,7 +183,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         observeSettings(settings, controller: controller)
         statusBarController?.setup()
         startIPC(settings: settings, controller: controller)
-        updateCoordinator.startAutomaticChecks(alongside: controller.checkCommunityUpdates(runtimeState:))
+        updateCoordinator.startAutomaticChecks()
 
         beginLaunchPresentation(runtimeState: runtimeState, controller: controller)
     }
@@ -206,9 +204,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.commandHandler.openWelcome = { [weak self, weak controller] in
             if let controller { self?.presentWelcome(settings: settings, controller: controller, reason: .reopened) }
         }
-        let configDirectory = settings.settingsFileURL.deletingLastPathComponent()
-        ConfigAuthoringFiles.install(in: configDirectory)
-        controller.startConfigScript(at: configDirectory.appendingPathComponent(ConfigScriptController.fileName))
         settings.onIPCEnabledChanged = { [weak self, weak controller] isEnabled in
             guard let self, let controller else { return }
             do {
@@ -226,7 +221,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         settings.onExternalSettingsReloaded = { [weak controller] in
             guard let controller else { return }
             controller.applyPersistedSettings(settings)
-            controller.shellAppCatalog.requestRefresh()
         }
         controller.observeConfirmedSettingsEdits()
         observeConfigNotices(settings, controller: controller)
@@ -397,7 +391,6 @@ extension AppDelegate {
             controller?.refreshDiagnosticsIssues()
             self?.refreshConfigNotice()
         }
-        settings.onConfigScriptNoticeChanged = { [weak self] in self?.refreshConfigNotice() }
     }
 
     private func refreshConfigNotice() {
@@ -443,12 +436,8 @@ extension AppDelegate {
         ] {
             _ = NSWorkspace.shared.notificationCenter.addObserver(
                 forName: name, object: nil, queue: .main
-            ) { [weak controller] _ in
-                Task { @MainActor [weak controller] in
-                    guard let controller else { return }
-                    LauncherIconStore.shared.clear()
-                    controller.workspaceBarManager.refreshShellIcons()
-                }
+            ) { _ in
+                Task { @MainActor in LauncherIconStore.shared.clear() }
             }
         }
     }
@@ -458,7 +447,7 @@ extension AppDelegate {
         return deferTermination(
             stop: { completion in
                 Task { @MainActor in
-                    guard await self.prepareShellForQuit(
+                    guard await self.prepareForQuit(
                         controller: controller,
                         confirmDiscard: self.confirmQuitWithoutSavingClipboardHistory
                     ) else {
@@ -466,8 +455,6 @@ extension AppDelegate {
                         application.reply(toApplicationShouldTerminate: false)
                         return
                     }
-                    CommunityWindowController.shared.cancelRecipeConfirmation()
-                    await controller.stopConfigScriptForQuit()
                     controller.serviceLifecycleManager.stopRestoringWindows(forQuit: true, completion: completion)
                 }
             },

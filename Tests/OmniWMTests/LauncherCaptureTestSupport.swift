@@ -24,16 +24,6 @@ enum LauncherCaptureTestSupport {
         try [executable.path] + arguments
     }
 
-    static func luaArguments(_ arguments: [String]) -> String {
-        let escaped = arguments.map { argument in
-            let literal = argument.replacingOccurrences(of: "\\", with: "\\\\")
-                .replacingOccurrences(of: "\"", with: "\\\"")
-                .replacingOccurrences(of: "\n", with: "\\n")
-            return "\"" + literal + "\""
-        }
-        return "{ " + escaped.joined(separator: ", ") + " }"
-    }
-
     static func assertReaped(_ pid: pid_t, file: StaticString = #filePath, line: UInt = #line) {
         let probe = kill(pid, 0)
         let failure = errno

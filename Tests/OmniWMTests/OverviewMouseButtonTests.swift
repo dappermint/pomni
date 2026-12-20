@@ -166,7 +166,7 @@ final class OverviewMouseButtonTests: XCTestCase {
         var candidate = valid
         candidate.overview.mouseButton = 3
         candidate.systemHyperTrigger = .mouseButton(3)
-        let rejected = try SettingsLuauDocument.initialSource(candidate)
+        let rejected = try SettingsYAMLFixture.initialSource(candidate)
         try rejected.write(to: persistence.fileURL, options: .atomic)
         persistence.handlePossibleSettingsFileChange()
         XCTAssertEqual(settings.toExport(), valid)
@@ -176,7 +176,7 @@ final class OverviewMouseButtonTests: XCTestCase {
         candidate.overview.mouseButton = 4
         candidate.overview.invertScrollDirection = true
         candidate.overview.mouseScrollSpeed = 1.75
-        try SettingsLuauDocument.initialSource(candidate).write(to: persistence.fileURL, options: .atomic)
+        try SettingsYAMLFixture.initialSource(candidate).write(to: persistence.fileURL, options: .atomic)
         persistence.handlePossibleSettingsFileChange()
         XCTAssertNil(settings.configNotice)
         XCTAssertEqual(settings.overview.mouseButton, 4)

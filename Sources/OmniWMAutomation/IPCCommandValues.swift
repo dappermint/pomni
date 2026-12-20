@@ -84,7 +84,6 @@ public struct IPCSizeChange: Codable, Equatable, Sendable {
 
 public enum IPCCommandArgumentValue: Equatable, Sendable {
     case direction(IPCDirection)
-    case appID(String)
     case integer(Int)
     case layout(IPCWorkspaceLayout)
     case paletteMode(IPCCommandPaletteMode)
@@ -104,7 +103,6 @@ public enum IPCCommandRequestConstructionError: Error, Equatable, Sendable {
 }
 
 public enum IPCCommandArgumentKind: String, Codable, CaseIterable, Equatable, Sendable {
-    case appID = "app-id"
     case direction
     case workspaceNumber = "workspace-number"
     case columnIndex = "column-index"
@@ -135,8 +133,7 @@ public enum IPCCommandArgumentKind: String, Codable, CaseIterable, Equatable, Se
         case .visibleContainerCount: IPCVisibleContainerCounts.range.map(String.init)
         case .switchState: IPCSwitchState.allCases.map(\.rawValue)
         case .dimmingDirection: IPCInactiveDimmingDirection.allCases.map(\.rawValue)
-        case .appID,
-             .workspaceNumber,
+        case .workspaceNumber,
              .columnIndex,
              .windowIndex,
              .sizeChange,

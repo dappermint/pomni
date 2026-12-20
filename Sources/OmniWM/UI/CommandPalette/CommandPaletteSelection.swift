@@ -12,6 +12,44 @@ enum CommandPaletteFilteredItems {
 }
 
 extension CommandPaletteController {
+    var emptyStateSymbol: String {
+        switch selectedMode {
+        case .windows: "macwindow.on.rectangle"
+        case .menu: isMenuModeAvailable ? "text.magnifyingglass" : "menubar.rectangle"
+        case .clipboard: "clipboard"
+        case .commands: "command"
+        case .applications: "app.fill"
+        case .files: "folder"
+        }
+    }
+
+    var emptyStateText: String {
+        switch selectedMode {
+        case .windows:
+            searchText.isEmpty
+                ? "No windows available"
+                : "No windows found. Check the mark name or try a title, app, or workspace."
+        case .menu:
+            !isMenuModeAvailable ? menuStatusText
+                : searchText.isEmpty ? "No menu items available" : "No menu items found"
+        case .clipboard:
+            searchText.isEmpty ? "No clipboard items available" : "No clipboard items found"
+        case .commands:
+            searchText.isEmpty ? "No commands available" : "No commands found"
+        case .applications:
+            "No applications found"
+        case .files:
+            "No files found"
+        }
+    }
+
+    var clipboardStatusText: String {
+        if let clipboardErrorText { return clipboardErrorText }
+        guard isClipboardHistoryEnabled else { return "Clipboard history is disabled." }
+        if clipboardItems.isEmpty { return "Clipboard history is empty." }
+        return "Enter copies. Shift-Enter pastes."
+    }
+
     var isCurrentWorkspaceEmpty: Bool {
         guard let wmController, let workspaceId = focusSession.workspaceId else { return false }
         return wmController.workspaceManager.windowCount(in: workspaceId) == 0
@@ -246,7 +284,7 @@ extension CommandPaletteController {
         else {
             return nil
         }
-        let target = [.openSettings, .openWelcome, .openCommunity].contains(item.spec.command) ? nil : focusSession
+        let target = [.openSettings, .openWelcome].contains(item.spec.command) ? nil : focusSession
             .restoreFocusTarget
         return .command(wmController, item.spec.command, target)
     }
@@ -335,7 +373,6 @@ extension CommandPaletteController {
 
     func updateSelectionAfterFilterChange() {
         let selectionList = currentSelectionList()
-        updateShellSelectionIndex(selectionList)
         if isUnifiedSearch, let selectedItemID, !selectionList.contains(selectedItemID) {
             unifiedSelectionFollowsFirstRow = true
         }

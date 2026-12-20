@@ -187,9 +187,3 @@ enum WorkspaceBarFillWidth: Codable, Equatable {
         }
     }
 }
-
-extension WorkspaceBarFillWidth: SettingsWireVariants {
-    static var settingsWireVariants: [SettingsWireVariant] {
-        [.named("auto"), .sample(.number(1))]
-    }
-}

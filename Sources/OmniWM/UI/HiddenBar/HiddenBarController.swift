@@ -21,6 +21,7 @@ final class HiddenBarController {
     let hider: NativeMenuBarHider
     let itemService: MenuBarItemService
     let iconCache = HiddenBarIconCache()
+    private let panel = HiddenBarPanelController()
     private let forwarder: HiddenBarClickForwarder
     let setMenuAccess: (Bool) -> Bool
     let menuBarHiddenByBar: () -> Bool
@@ -70,6 +71,26 @@ final class HiddenBarController {
         iconCache.onChange = { [weak self] in
             self?.publishGlyphs()
         }
+        panel.onActivate = { [weak self] key in self?.activate(key) }
+        panel.isExemptWindow = { [weak self] window in self?.isExemptWindow(window) == true }
+    }
+
+    func configureMotion(_ motionPolicy: MotionPolicy) {
+        panel.motionPolicy = motionPolicy
+    }
+
+    var onPanelVisibilityChanged: (() -> Void)? {
+        get { panel.onVisibilityChanged }
+        set { panel.onVisibilityChanged = newValue }
+    }
+
+    var onWorkspaceBarJoin: ((HiddenBarPanelPlacement.Join?) -> Void)? {
+        get { panel.onWorkspaceBarJoin }
+        set { panel.onWorkspaceBarJoin = newValue }
+    }
+
+    func updatePanelPlacement(_ placement: (Monitor.ID) -> HiddenBarPanelPlacement?) {
+        panel.updateWorkspaceBarPlacement(placement)
     }
 
     func isExemptWindow(_ window: NSWindow) -> Bool {
@@ -150,17 +171,14 @@ final class HiddenBarController {
         applySettings()
     }
 
-    var shellDrawer: HiddenBarShellDrawer?
-
-    func toggleDrawer(on monitorId: Monitor.ID?, placement: HiddenBarPanelPlacement?) {
-        guard let shellDrawer, shellDrawer.isActive() else { return }
-        if shellDrawer.isOpen() {
-            shellDrawer.close(true)
+    func togglePanel(placement: HiddenBarPanelPlacement?) {
+        if panel.isVisible {
+            panel.dismiss()
             return
         }
         guard settings.effectiveHiddenBarEnabled, hider.available, let placement else { return }
         refreshItems()
-        shellDrawer.show(currentGlyphs(), monitorId, placement)
+        panel.toggle(placement: placement, items: currentGlyphs())
     }
 
     func activate(_ key: MenuBarItemKey, button: CGMouseButton = .left) {
@@ -222,7 +240,7 @@ final class HiddenBarController {
     private func releaseMenuReveal(_ bundleID: String) {
         concealRevealed([bundleID])
         if !temporarilyRevealed.isEmpty {
-            reconcealment.schedule(intervalSeconds: settings.hiddenBar.resolvedRehideIntervalSeconds)
+            reconcealment.schedule(intervalSeconds: settings.hiddenBar.rehideIntervalSeconds)
         }
     }
 
@@ -232,13 +250,12 @@ final class HiddenBarController {
 
     func dismissPanel() {
         menuSession.close()
-        if shellDrawer?.isOpen() == true {
-            shellDrawer?.close(false)
-        }
+        panel.dismiss()
     }
 
     func publishGlyphs() {
-        shellDrawer?.refresh(currentGlyphs())
+        guard panel.isVisible else { return }
+        panel.refresh(items: currentGlyphs())
     }
 
     func cleanup() {
@@ -258,10 +275,6 @@ final class HiddenBarController {
             itemService.stop()
         }
         iconCache.prune(keeping: [])
-    }
-
-    var isItemServiceRunningForTests: Bool {
-        itemService.isRunning
     }
 
     func refreshAvailabilityAndItems() {
@@ -309,7 +322,7 @@ extension HiddenBarController {
                 hasTemporaryReveals: !temporarilyRevealed.isEmpty,
                 activationInFlight: activationTask != nil
             ) {
-                reconcealment.schedule(intervalSeconds: settings.hiddenBar.resolvedRehideIntervalSeconds)
+                reconcealment.schedule(intervalSeconds: settings.hiddenBar.rehideIntervalSeconds)
             }
             return
         }
@@ -423,7 +436,7 @@ extension HiddenBarController {
         activeActivation = nil
         activationTask = nil
         if temporarilyRevealed.contains(activation.bundleID) {
-            reconcealment.schedule(intervalSeconds: settings.hiddenBar.resolvedRehideIntervalSeconds)
+            reconcealment.schedule(intervalSeconds: settings.hiddenBar.rehideIntervalSeconds)
         }
     }
 
@@ -464,7 +477,7 @@ extension HiddenBarController {
         activationTask = nil
         activeActivation = nil
         if !temporarilyRevealed.isEmpty {
-            reconcealment.schedule(intervalSeconds: settings.hiddenBar.resolvedRehideIntervalSeconds)
+            reconcealment.schedule(intervalSeconds: settings.hiddenBar.rehideIntervalSeconds)
         }
     }
 
@@ -480,15 +493,5 @@ extension HiddenBarController {
     func cancelReconcealIfNoTemporaryReveals() {
         guard temporarilyRevealed.isEmpty else { return }
         reconcealment.cancelIfRunning(reason: .noRevealedItems)
-    }
-
-    func startReconcealForTests(revealedBundleIDs: Set<String>) {
-        guard !temporarilyRevealed.isEmpty || revealedBundleIDs.isEmpty || takeMenuAccessForReveal() else { return }
-        temporarilyRevealed = revealedBundleIDs
-        reconcealment.schedule(intervalSeconds: settings.hiddenBar.resolvedRehideIntervalSeconds)
-    }
-
-    var temporarilyRevealedBundleIDsForTests: Set<String> {
-        temporarilyRevealed
     }
 }

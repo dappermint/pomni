@@ -12,11 +12,11 @@ final class WorkspaceBarExcludedAppsSettingsTests: XCTestCase {
 
         let canonical = try XCTUnwrap(
             String(
-                bytes: SettingsLuauDocument.initialSource(.defaults()),
+                bytes: SettingsYAMLFixture.initialSource(.defaults()),
                 encoding: .utf8
             )
         )
-        XCTAssertTrue(canonical.contains("excludedBundleIDs = {}"))
+        XCTAssertTrue(canonical.contains("excludedBundleIDs: []"))
     }
 
     func testCanonicalAndPreservingRoundTripsKeepBundleIDs() throws {
@@ -26,19 +26,19 @@ final class WorkspaceBarExcludedAppsSettingsTests: XCTestCase {
             "com.example.Offline"
         ]
 
-        let canonical = try SettingsLuauDocument.initialSource(export)
+        let canonical = try SettingsYAMLFixture.initialSource(export)
         XCTAssertEqual(
-            try SettingsLuauFixture.fields(in: canonical)["workspaceBar"]?["excludedBundleIDs"],
-            .list(export.workspaceBar.excludedBundleIDs.map(SettingsLuauValue.string))
+            try SettingsYAMLFixture.fields(in: canonical)["workspaceBar"]?["excludedBundleIDs"],
+            .list(export.workspaceBar.excludedBundleIDs.map(SettingsValue.string))
         )
         XCTAssertEqual(
-            try SettingsLuauFixture.decode(canonical).workspaceBar.excludedBundleIDs,
+            try SettingsYAMLFixture.decode(canonical).workspaceBar.excludedBundleIDs,
             export.workspaceBar.excludedBundleIDs
         )
 
-        let preserving = try SettingsLuauFixture.editing(canonical, to: export)
+        let preserving = try SettingsYAMLFixture.editing(canonical, to: export)
         XCTAssertEqual(
-            try SettingsLuauFixture.decode(preserving).workspaceBar.excludedBundleIDs,
+            try SettingsYAMLFixture.decode(preserving).workspaceBar.excludedBundleIDs,
             export.workspaceBar.excludedBundleIDs
         )
     }

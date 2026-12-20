@@ -37,7 +37,6 @@ extension ActionCatalog {
             IPCWindowStateCommand.close.actionSpec(),
             openMenuAnywhereActionSpec,
             openSettingsActionSpec,
-            openCommunityActionSpec,
             openWelcomeActionSpec,
             setWindowMarkActionSpec,
             removeWindowMarkActionSpec,
@@ -111,19 +110,8 @@ extension ActionCatalog {
         "Open Settings"
     }
 
-    static var openCommunityTitle: String {
-        "Open Community"
-    }
-
     static var openWelcomeTitle: String {
         "Welcome to OmniWM"
-    }
-
-    private static var openCommunityActionSpec: ActionSpec {
-        action(
-            id: "openCommunity", command: .openCommunity, category: .focus, binding: .unassigned,
-            keywords: ["community", "store", "styles", "widgets", "packages"]
-        )
     }
 
     private static var openWelcomeActionSpec: ActionSpec {

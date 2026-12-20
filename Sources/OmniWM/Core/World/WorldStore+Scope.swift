@@ -47,49 +47,12 @@ extension WorldStore {
         dwindleEngine?.isMutationSanctioned = sanctioned
     }
 
-    func withWindowMoveObserver(_ publish: (ConfigScriptEventObservers) -> Void) {
-        if let client = ConfigScriptEventObservers.borrowRegistration(&scriptWindowMoveObserver, publish) {
-            publish(client)
-        }
-    }
-
-    func publishMoves(
-        _ transaction: borrowing ReconcileTxn, in moves: ConfigScriptWindowMoves, depth: Int, wasTracked: Bool
-    ) {
-        guard moves.hasMoves(at: depth),
-              let manager = scriptWindowMoveObserver?.controller?.workspaceManager else { return }
-        let admission = if case .windowAdmitted = transaction.event { !wasTracked } else { false }
-        let hydrated = transaction.plan.persistedHydration != nil
-        withWindowMoveObserver { observer in
-            moves.publish(depth: depth, to: observer, in: manager, admission: admission, hydrated: hydrated)
-        }
-    }
-
     var isEngineMutationSanctioned: Bool {
         commitDepth > 0
     }
 
     func assertInCommit(_ operation: StaticString) {
         assert(commitDepth > 0, "\(operation) must run inside WorldStore.commit")
-    }
-
-    @inline(__always)
-    func borrowWindowStateObserver(
-        _ kind: ConfigScriptEventKind, _ publish: (ConfigScriptEventObservers) -> Void
-    ) -> ConfigScriptEventObservers? {
-        switch kind {
-        case .windowMinimize: ConfigScriptEventObservers.borrowRegistration(&scriptWindowMinimizeObserver, publish)
-        case .windowUpdateState: ConfigScriptEventObservers.borrowRegistration(&scriptWindowModeObserver, publish)
-        default: preconditionFailure()
-        }
-    }
-
-    func settleScriptWindowState(_ observer: ConfigScriptEventObservers) {
-        if isEngineMutationSanctioned {
-            pendingScriptWindowState = observer
-        } else {
-            observer.publishSettledWindowStates()
-        }
     }
 
     func commitScope(

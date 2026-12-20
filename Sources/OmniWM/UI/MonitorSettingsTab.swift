@@ -154,12 +154,10 @@ struct MonitorSettingsTab: View {
                 Text("Custom Arrangement").tag(MonitorRoutingMode.custom)
             }
             .id("Arrangement")
-            .settingsField(.routingMode)
             .pickerStyle(.segmented)
 
             if settings.monitors.routingMode == .custom {
                 let layout = routingEditorLayout
-                let row = layout.arrangementID?.uuidString
                 let tiles = routingTiles(layout: layout.settings, labels: labels)
                 if tiles.isEmpty {
                     Text(
@@ -176,7 +174,6 @@ struct MonitorSettingsTab: View {
                         onPlace: { placeRouting($0, column: $1, row: $2) },
                         alignment: settings.pointer.crossingAlignment
                     )
-                    .settingsField(.routingArrangements, row: row, leaf: "monitors")
 
                     let neighbors = layout.neighborPreview(
                         from: effectiveSelectedMonitorID, monitors: sortedMonitors, labels: labels
@@ -188,7 +185,6 @@ struct MonitorSettingsTab: View {
                     }
 
                     RoutingAccessibleEditor(rows: routingRows(labels: labels), onMove: { moveRouting($0, $1) })
-                        .settingsField(.routingArrangements, row: row, leaf: "monitors")
                 }
 
                 if !sortedMonitors.isEmpty {
@@ -210,7 +206,6 @@ struct MonitorSettingsTab: View {
 
                 Button("Reset Custom Arrangement to macOS Layout") { seedFromMacOS() }
                     .id("Reset Custom Arrangement to macOS Layout")
-                    .settingsField(.routingArrangements, row: row, leaf: "monitors")
 
                 SettingsCaption(
                     "Make this look like your real desk. Displays in the same row or column can exchange focus, windows, and the pointer. OmniWM remembers an arrangement for each set of connected displays. This does not change where macOS places windows."
@@ -236,29 +231,23 @@ struct MonitorSettingsTab: View {
         Section("Cross-Monitor Behavior") {
             Toggle("Focus Across Monitor at Edge", isOn: Bindable(settings.focus).crossesMonitorAtEdge)
                 .id("Focus Across Monitor at Edge")
-                .settingsField(.focusCrossesMonitorAtEdge)
             Toggle("Move Window Across Monitor at Edge", isOn: Bindable(settings.focus).moveCrossesMonitorAtEdge)
                 .id("Move Window Across Monitor at Edge")
-                .settingsField(.focusMoveCrossesMonitorAtEdge)
             Toggle("Follow Window to Monitor", isOn: Bindable(settings.focus).followsWindowToMonitor)
                 .id("Follow Window to Monitor")
-                .settingsField(.focusFollowsWindowToMonitor)
             Toggle(isOn: Bindable(settings.pointer).enabled) {
                 HStack(spacing: 8) {
                     Text("Mouse Warp")
                     MonitorBadge(text: "Recommended")
                 }
             }
-            .settingsField(.mouseWarpEnabled)
             Toggle("Constrain Cursor to Arrangement", isOn: Bindable(settings.pointer).constrainToArrangement)
                 .id("Constrain Cursor to Arrangement")
-                .settingsField(.mouseWarpConstrainToArrangement)
                 .disabled(!settings.pointer.enabled || settings.monitors.routingMode != .custom)
             Picker("Line Up Displays", selection: Bindable(settings.pointer).crossingAlignment) {
                 ForEach(MouseWarpAlignment.allCases, id: \.self) { Text($0.title).tag($0) }
             }
             .id("Line Up Displays")
-            .settingsField(.mouseWarpCrossingAlignment)
             .disabled(!settings.pointer.enabled)
 
             LabeledContent("Mouse Warp Margin") {
@@ -269,7 +258,6 @@ struct MonitorSettingsTab: View {
                 }
             }
             .disabled(!settings.pointer.enabled)
-            .settingsField(.mouseWarpMargin)
 
             SettingsCaption(
                 "Mouse Warp moves the pointer across matching display edges using the OmniWM routing arrangement. It is recommended when the macOS displays touch only at their corners."
@@ -411,7 +399,6 @@ private struct SelectedMonitorDetails: View {
 
     var body: some View {
         let stored = settings.monitors.orientationSettings(for: monitor)
-        let rowIndex = stored.flatMap { settings.monitors.orientationOverrides.firstIndex(of: $0) }
         LabeledContent("Monitor") {
             HStack(spacing: 8) {
                 Text(displayLabel.name)
@@ -444,7 +431,6 @@ private struct SelectedMonitorDetails: View {
             Text("Vertical").tag(Monitor.Orientation.vertical as Monitor.Orientation?)
         }
         .id("Orientation Override")
-        .settingsField(.monitorOrientationOverrides, index: rowIndex, leaf: "orientation")
         .pickerStyle(.segmented)
 
         if stored?.orientation != nil {
@@ -452,7 +438,6 @@ private struct SelectedMonitorDetails: View {
                 updateOrientation(nil)
             }
             .id("Reset to Auto")
-            .settingsField(.monitorOrientationOverrides, index: rowIndex, leaf: "orientation")
         }
 
         SettingsCaption("Vertical monitors scroll windows top-to-bottom instead of left-to-right.")

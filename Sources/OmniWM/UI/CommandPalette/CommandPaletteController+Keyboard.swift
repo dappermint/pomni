@@ -122,7 +122,7 @@ extension CommandPaletteController {
 
     func refreshPaletteShortcutsIfVisible() {
         guard isVisible, let wmController else { return }
-        if updatePaletteShortcuts(for: wmController) { publishShellData() }
+        updatePaletteShortcuts(for: wmController)
     }
 
     @discardableResult
@@ -131,7 +131,6 @@ extension CommandPaletteController {
         wmController.hotkeys.setPaletteShortcutChords(next.paletteChords)
         guard shortcuts != next else { return false }
         shortcuts = next
-        shellHeaderCache = nil
         return true
     }
 }

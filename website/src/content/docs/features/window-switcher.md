@@ -65,17 +65,14 @@ Thumbnails require Screen Recording permission. Without it, window titles and ke
 
 ## Configuration
 
-```lua
-return {
-    windowSwitcher = {
-        enabled = true,
-        commandTab = "activeWorkspace",
-        optionTab = "allWorkspaces",
-        showFooter = true,
-        order = "omniLayout",
-        scope = "allWorkspaces",
-    },
-}
+```yaml
+windowSwitcher:
+  enabled: true
+  commandTab: activeWorkspace
+  optionTab: allWorkspaces
+  showFooter: true
+  order: omniLayout
+  scope: allWorkspaces
 ```
 
 `commandTab` and `optionTab` accept `"activeWorkspace"`, `"visibleWorkspaces"`, `"allWorkspaces"`, `"remembered"`, or `"disabled"`. `scope` stores the last chosen workspace scope: `"activeWorkspace"`, `"visibleWorkspaces"`, or `"allWorkspaces"`. Changing shortcut assignments cancels an open switcher.

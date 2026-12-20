@@ -29,23 +29,23 @@ final class SettingsColorCodecTests: XCTestCase {
         ]
         let canonical = SettingsFileModel(export: export)
         let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(canonical))
-        let sourceData = try SettingsLuauDocument.initialSource(export)
-        let source = try SettingsLuauFixture.fields(in: sourceData)
+        let sourceData = try SettingsYAMLFixture.initialSource(export)
+        let source = try SettingsYAMLFixture.fields(in: sourceData)
 
         for (path, components) in expected {
             var jsonValue = json
-            var sourceValue = SettingsLuauValue.record(source)
+            var sourceValue = SettingsValue.record(source)
             for key in path.split(separator: ".").map(String.init) {
                 jsonValue = try XCTUnwrap((jsonValue as? [String: Any])?[key], path)
                 guard case let .record(table) = sourceValue else {
-                    return XCTFail("Expected Luau table at \(path)")
+                    return XCTFail("Expected YAML table at \(path)")
                 }
                 sourceValue = try XCTUnwrap(table[key], path)
             }
             XCTAssertEqual(jsonValue as? [String: Double], components, path)
-            XCTAssertEqual(sourceValue, .record(components.mapValues(SettingsLuauFixture.number)), path)
+            XCTAssertEqual(sourceValue, .record(components.mapValues(SettingsYAMLFixture.number)), path)
         }
-        XCTAssertEqual(SettingsFileModel(export: try SettingsLuauFixture.decode(sourceData)), canonical)
+        XCTAssertEqual(SettingsFileModel(export: try SettingsYAMLFixture.decode(sourceData)), canonical)
     }
 
     func testUnsetWorkspaceColorsRemainOmittedAndDecodeAsNil() throws {
@@ -60,14 +60,14 @@ final class SettingsColorCodecTests: XCTestCase {
         XCTAssertNil(workspaceBar["accentColor"])
         XCTAssertNil(workspaceBar["textColor"])
 
-        let sourceData = try SettingsLuauDocument.initialSource(export)
-        let source = try SettingsLuauFixture.fields(in: sourceData)
+        let sourceData = try SettingsYAMLFixture.initialSource(export)
+        let source = try SettingsYAMLFixture.fields(in: sourceData)
         guard case let .record(workspaceBarTable) = try XCTUnwrap(source["workspaceBar"]) else {
-            return XCTFail("Expected workspaceBar Luau table")
+            return XCTFail("Expected workspaceBar YAML table")
         }
         XCTAssertNil(workspaceBarTable["accentColor"])
         XCTAssertNil(workspaceBarTable["textColor"])
-        let decoded = try SettingsLuauFixture.decode(sourceData)
+        let decoded = try SettingsYAMLFixture.decode(sourceData)
         XCTAssertNil(decoded.workspaceBar.accentColor)
         XCTAssertNil(decoded.workspaceBar.textColor)
     }

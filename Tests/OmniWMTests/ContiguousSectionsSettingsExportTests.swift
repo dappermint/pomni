@@ -19,15 +19,15 @@ final class ContiguousSectionsSettingsExportTests: XCTestCase {
             "hiddenBar": ["enabled", "hiddenBundleIDs", "nativeMenuBundleIDs", "rehideIntervalSeconds"]
         ]
         for (section, keys) in sections {
-            try SettingsLuauFixture.assertRequiredFields(keys, in: section)
+            try SettingsYAMLFixture.assertRequiredFields(keys, in: section)
         }
     }
 
     @MainActor
     func testStatusBarIconStaysShownWhenOmittedAndRoundTripsWhenHidden() throws {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         let omitted = try removing(key: "showIcon", from: "statusBar", in: source)
-        let decoded = try SettingsLuauFixture.decode(Data(omitted.utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data(omitted.utf8))
         XCTAssertNotEqual(decoded.statusBar.showIcon, false)
         let settings = StatusBarSettings()
         settings.showIcon = false
@@ -37,16 +37,16 @@ final class ContiguousSectionsSettingsExportTests: XCTestCase {
         var hidden = SettingsExport.defaults()
         hidden.statusBar.showIcon = false
         XCTAssertEqual(
-            try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(hidden)).statusBar.showIcon,
+            try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(hidden)).statusBar.showIcon,
             false
         )
     }
 
     @MainActor
     func testStatusBarLayoutDefaultsOffForExistingFilesAndRoundTrips() throws {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         let omitted = try removing(key: "showLayout", from: "statusBar", in: source)
-        let decoded = try SettingsLuauFixture.decode(Data(omitted.utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data(omitted.utf8))
         let settings = StatusBarSettings()
         settings.showLayout = true
         settings.apply(decoded.statusBar)
@@ -58,7 +58,7 @@ final class ContiguousSectionsSettingsExportTests: XCTestCase {
             var export = SettingsExport.defaults()
             export.statusBar = settings.export()
             XCTAssertEqual(
-                try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export)).statusBar.showLayout,
+                try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export)).statusBar.showLayout,
                 enabled
             )
         }
@@ -66,12 +66,12 @@ final class ContiguousSectionsSettingsExportTests: XCTestCase {
 
     @MainActor
     func testStatusBarPillsDefaultOffAndRoundTrip() throws {
-        let defaults = try SettingsLuauDocument.initialSource(.defaults())
+        let defaults = try SettingsYAMLFixture.initialSource(.defaults())
         var source = String(decoding: defaults, as: UTF8.self)
         for key in ["pillStyle", "showAllMonitors", "showStateBadges"] {
             source = try removing(key: key, from: "statusBar", in: source)
         }
-        let decoded = try SettingsLuauFixture.decode(Data(source.utf8))
+        let decoded = try SettingsYAMLFixture.decode(Data(source.utf8))
         let settings = StatusBarSettings()
         settings.apply(decoded.statusBar)
         XCTAssertFalse(settings.pillStyle)
@@ -84,16 +84,16 @@ final class ContiguousSectionsSettingsExportTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.statusBar = settings.export()
         XCTAssertEqual(
-            try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export)).statusBar,
+            try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export)).statusBar,
             export.statusBar
         )
     }
 
     private func removing(key: String, from section: String, in source: String) throws -> String {
-        var tree = SettingsLuauValue.record(try SettingsLuauFixture.fields(in: Data(source.utf8)))
+        var tree = SettingsValue.record(try SettingsYAMLFixture.fields(in: Data(source.utf8)))
         let parts = section.split(separator: ".").map(String.init) + [key]
         XCTAssertNotNil(parts.reduce(Optional(tree)) { $0?[$1] })
         tree.set(nil, at: parts[...])
-        return "return " + tree.literal()
+        return tree.text
     }
 }

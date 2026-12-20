@@ -42,6 +42,10 @@ final class NiriSettings {
         }
     }
 
+    var firstPairRatio: Double? {
+        didSet { onChange?() }
+    }
+
     var opensNewWindowsAtAppWidth = NiriSettings.defaults.defaultContainerPrimarySpan == .app {
         didSet { onChange?() }
     }
@@ -176,6 +180,7 @@ final class NiriSettings {
             containerPrimarySpanPresets: containerPrimarySpanPresets,
             defaultContainerPrimarySpan: defaultContainerPrimarySpan.map { .custom($0) }
                 ?? (opensNewWindowsAtAppWidth ? .app : .auto),
+            firstPairRatio: firstPairRatio,
             edgeGaps: edgeGaps,
             resizeStepPercent: resizeStepPercent,
             moveWindowStacksIntoColumn: moveWindowStacksIntoColumn,
@@ -216,6 +221,7 @@ final class NiriSettings {
         )
         defaultContainerPrimarySpan = NiriSettings
             .validatedDefaultContainerPrimarySpan(niri.defaultContainerPrimarySpan?.customSpan)
+        firstPairRatio = niri.firstPairRatio
         opensNewWindowsAtAppWidth = niri.defaultContainerPrimarySpan == .app
         fitToVisibleContainerCount = niri.fitToVisibleContainerCount ?? baseline.fitToVisibleContainerCount ?? false
         keepExistingWindowWidth = niri.keepExistingWindowWidth ?? baseline.keepExistingWindowWidth ?? false

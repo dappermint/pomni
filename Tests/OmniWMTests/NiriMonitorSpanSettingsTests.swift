@@ -62,13 +62,13 @@ final class NiriMonitorSpanSettingsTests: XCTestCase {
             MonitorNiriSettings(monitorName: "App", defaultContainerPrimarySpan: .app),
             MonitorNiriSettings(monitorName: "Custom", defaultContainerPrimarySpan: .custom(0.6))
         ]
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
-        let tree = try SettingsLuauFixture.fields(in: data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
+        let tree = try SettingsYAMLFixture.fields(in: data)
         guard case let .list(overrides) = tree["monitorNiriOverrides"] else {
             return XCTFail("Missing monitor overrides")
         }
-        let spans = overrides.compactMap { node -> (String, SettingsLuauValue?)? in
+        let spans = overrides.compactMap { node -> (String, SettingsValue?)? in
             guard case let .record(table) = node, case let .string(name) = table["monitorName"] else { return nil }
             return (name, table["defaultContainerPrimarySpan"])
         }
@@ -87,13 +87,13 @@ final class NiriMonitorSpanSettingsTests: XCTestCase {
     func testInvalidMonitorSpanOverridesRejectDecode() throws {
         var export = SettingsExport.defaults()
         export.monitorNiriSettings = [MonitorNiriSettings(monitorName: "Auto", defaultContainerPrimarySpan: .auto)]
-        let source = String(decoding: try SettingsLuauDocument.initialSource(export), as: UTF8.self)
-        for invalid in ["\"unknown\"", "0.0", "1.5", "(0 / 0)", "true"] {
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
+        for invalid in ["\"unknown\"", "0.0", "1.5", ".nan", "true"] {
             let input = source.replacingOccurrences(
-                of: "defaultContainerPrimarySpan = \"auto\"",
-                with: "defaultContainerPrimarySpan = \(invalid)"
+                of: "defaultContainerPrimarySpan: auto",
+                with: "defaultContainerPrimarySpan: \(invalid)"
             )
-            XCTAssertThrowsError(try SettingsLuauFixture.decode(Data(input.utf8)), invalid)
+            XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(input.utf8)), invalid)
         }
     }
 }

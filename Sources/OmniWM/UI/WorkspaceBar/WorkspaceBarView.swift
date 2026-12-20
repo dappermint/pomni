@@ -8,13 +8,21 @@ import SwiftUI
 struct WorkspaceBarView: View {
     let model: WorkspaceBarModel
     var slice: WorkspaceBarIslandSlice = .all
+    var showsSystemStatsButton = false
     @Bindable var motionPolicy: MotionPolicy
-    var fitsOverflow = false
-    var shellSurface: ((String) -> NSView?)?
-    var shaderBackground: (() -> NSView?)?
+    let onFocusWorkspace: (WorkspaceBarItem) -> Void
+    let onFocusWindow: (WindowHandle) -> Void
+    let onActivateScratchpad: (Int) -> Void
+    var onOmniWMClick: (NSView, NSEvent?) -> Void = { _, _ in }
+    var onLaunch: () -> Void = {}
+    var onToggleSystemStats: () -> Void = {}
+    var onSystemStatsAnchorChange: (NSView?) -> Void = { _ in }
+    var interaction: WorkspaceBarIslandInteraction?
+    var dragPresentation: WorkspaceBarDragPresentation?
+    var notificationBadges: WorkspaceBarBadgeService?
 
     var body: some View {
-        if model.snapshot.orientation.isVertical, model.zones == nil {
+        if model.snapshot.orientation.isVertical {
             ScrollView(.vertical) {
                 content.fixedSize(horizontal: false, vertical: true)
             }
@@ -29,25 +37,27 @@ struct WorkspaceBarView: View {
         WorkspaceBarContentView(
             snapshot: model.snapshot,
             slice: slice,
+            showsSystemStatsButton: showsSystemStatsButton,
             hiddenBarJoinEdge: slice == .secondary ? nil : model.hiddenBarJoinEdge,
-            zones: model.zones,
-            fitsOverflow: fitsOverflow,
             animationsEnabled: motionPolicy.animationsEnabled,
-            shellSurface: shellSurface,
-            shaderBackground: shaderBackground
+            onFocusWorkspace: onFocusWorkspace,
+            onFocusWindow: onFocusWindow,
+            onActivateScratchpad: onActivateScratchpad,
+            onOmniWMClick: onOmniWMClick,
+            onLaunch: onLaunch,
+            onToggleSystemStats: onToggleSystemStats,
+            onSystemStatsAnchorChange: onSystemStatsAnchorChange
         )
+        .environment(\.workspaceBarInteraction, interaction)
+        .environment(model)
+        .environment(dragPresentation)
+        .environment(notificationBadges)
     }
 }
 
 extension WorkspaceBarView {
-    static func contentThickness(forBarHeight barHeight: CGFloat) -> CGFloat {
-        max(16, barHeight - 4) + 4
-    }
-
-    static func barShape(
-        joinedAt edge: PopupAttachment.Edge?,
-        radius: CGFloat = WorkspaceBarGeometry.cornerRadius
-    ) -> UnevenRoundedRectangle {
+    static func barShape(joinedAt edge: PopupAttachment.Edge?) -> UnevenRoundedRectangle {
+        let radius = WorkspaceBarGeometry.cornerRadius
         return UnevenRoundedRectangle(
             topLeadingRadius: edge == .above || edge == .left ? 0 : radius,
             bottomLeadingRadius: edge == .below || edge == .left ? 0 : radius,
@@ -62,10 +72,23 @@ extension WorkspaceBarView {
 struct WorkspaceBarMeasurementView: View {
     let snapshot: WorkspaceBarSnapshot
     var slice: WorkspaceBarIslandSlice = .all
+    var showsSystemStatsButton = false
 
     var body: some View {
-        WorkspaceBarContentView(snapshot: snapshot, slice: slice, animationsEnabled: false)
-            .fixedSize(horizontal: !snapshot.orientation.isVertical, vertical: snapshot.orientation.isVertical)
+        WorkspaceBarContentView(
+            snapshot: snapshot,
+            slice: slice,
+            showsSystemStatsButton: showsSystemStatsButton,
+            animationsEnabled: false,
+            onFocusWorkspace: { _ in },
+            onFocusWindow: { _ in },
+            onActivateScratchpad: { _ in },
+            onOmniWMClick: { _, _ in },
+            onLaunch: {},
+            onToggleSystemStats: {},
+            onSystemStatsAnchorChange: { _ in }
+        )
+        .fixedSize(horizontal: !snapshot.orientation.isVertical, vertical: snapshot.orientation.isVertical)
     }
 }
 
@@ -73,100 +96,183 @@ struct WorkspaceBarMeasurementView: View {
 private struct WorkspaceBarContentView: View {
     let snapshot: WorkspaceBarSnapshot
     var slice: WorkspaceBarIslandSlice = .all
+    var showsSystemStatsButton = false
     var hiddenBarJoinEdge: PopupAttachment.Edge?
-    var zones: WorkspaceBarZones?
-    var fitsOverflow = false
     let animationsEnabled: Bool
-    var shellSurface: ((String) -> NSView?)?
-    var shaderBackground: (() -> NSView?)?
+    let onFocusWorkspace: (WorkspaceBarItem) -> Void
+    let onFocusWindow: (WindowHandle) -> Void
+    let onActivateScratchpad: (Int) -> Void
+    let onOmniWMClick: (NSView, NSEvent?) -> Void
+    let onLaunch: () -> Void
+    let onToggleSystemStats: () -> Void
+    let onSystemStatsAnchorChange: (NSView?) -> Void
 
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-    @Environment(\.colorScheme) private var colorScheme
+
+    private var itemHeight: CGFloat {
+        max(16, snapshot.barHeight - 4)
+    }
+
+    private var iconSize: CGFloat {
+        max(12, itemHeight - 6)
+    }
+
+    private let workspaceSpacing: CGFloat = 8
+    private let windowSpacing: CGFloat = 2
+    private let cornerRadius: CGFloat = 6
+
+    private var accentColor: Color? {
+        snapshot.accentColor?.swiftUIColor ?? paletteColor("accent")
+    }
+
+    private var textColor: Color? {
+        snapshot.textColor?.swiftUIColor ?? paletteColor("foreground")
+    }
+
+    private func paletteColor(_ key: String) -> Color? {
+        guard let value = snapshot.layout?.palette?[key], let color = NSColor(hex: value) else { return nil }
+        return Color(nsColor: color)
+    }
 
     private var barShape: UnevenRoundedRectangle {
-        WorkspaceBarView.barShape(
-            joinedAt: hiddenBarJoinEdge,
-            radius: zones != nil || snapshot.backgroundStyle == .solidBlack ? 0 : WorkspaceBarGeometry.cornerRadius
-        )
+        WorkspaceBarView.barShape(joinedAt: hiddenBarJoinEdge)
     }
 
     var body: some View {
-        let thickness = WorkspaceBarView.contentThickness(forBarHeight: snapshot.barHeight)
-        widgets
-            .frame(
-                width: snapshot.orientation.isVertical ? thickness : nil,
-                height: snapshot.orientation.isVertical ? nil : thickness
-            )
-            .background { background }
-            .animation(
-                animationsEnabled && hiddenBarJoinEdge == nil ? .easeOut(duration: 0.12) : nil,
-                value: hiddenBarJoinEdge
-            )
-            .environment(\.layoutDirection, .leftToRight)
-    }
+        snapshot.orientation.stack(spacing: workspaceSpacing) {
+            if let layout = snapshot.layout {
+                region(layout.leading)
+                if !layout.center.isEmpty || !layout.trailing.isEmpty { Spacer(minLength: 0) }
+                region(layout.center)
+                if !layout.center.isEmpty { Spacer(minLength: 0) }
+                region(layout.trailing)
+            } else {
+                region([.omniwm, .workspaces, .scratchpads, .stats])
+            }
+        }
+        .environment(\.workspaceBarOrientation, snapshot.orientation)
+        .padding(snapshot.orientation.isVertical ? .vertical : .horizontal, 4)
+        .frame(maxWidth: snapshot.backgroundStyle == .solidBlack ? .infinity : nil, alignment: .leading)
+        .frame(
+            width: snapshot.orientation.isVertical ? itemHeight + 4 : nil,
+            height: snapshot.orientation.isVertical ? nil : itemHeight + 4
+        )
+        .background {
+            if snapshot.backgroundStyle == .solidBlack {
+                WorkspaceBarSurfaceFill(
+                    shape: Rectangle(),
+                    backgroundStyle: snapshot.backgroundStyle,
+                    backgroundOpacity: snapshot.backgroundOpacity
+                )
+            } else if snapshot.backgroundStyle == .material {
+                if let background = paletteColor("background") {
+                    barShape.fill(background)
+                } else {
+                    WorkspaceBarSurfaceFill(
+                        shape: barShape,
+                        backgroundStyle: snapshot.backgroundStyle,
+                        backgroundOpacity: snapshot.backgroundOpacity
+                    )
+                }
 
-    private var layoutZones: WorkspaceBarZones? {
-        if let zones { return zones }
-        return fitsOverflow ? WorkspaceBarZones(notch: nil, mode: .off) : nil
+                barShape.strokeBorder(
+                    colorSchemeContrast == .increased
+                        ? Color.primary.opacity(0.45)
+                        : Color.secondary.opacity(0.18),
+                    lineWidth: colorSchemeContrast == .increased ? 1 : 0.5
+                )
+            }
+        }
+        .animation(
+            animationsEnabled && hiddenBarJoinEdge == nil ? .easeOut(duration: 0.12) : nil,
+            value: hiddenBarJoinEdge
+        )
+        .environment(\.layoutDirection, .leftToRight)
     }
 
     @ViewBuilder
-    private var widgets: some View {
-        if let zones = layoutZones {
-            WorkspaceBarZoneLayout(zones: zones, vertical: snapshot.orientation.isVertical) {
-                slots
+    private func region(_ items: [WorkspaceBarLayout.Item]) -> some View {
+        ForEach(items, id: \.self) { item in
+            switch item {
+            case .omniwm:
+                if slice.showsOmniWMButton {
+                    WorkspaceBarMenuButton(
+                        iconSize: iconSize,
+                        textColor: textColor,
+                        isSecureInputActive: snapshot.secureInputActive,
+                        onClick: onOmniWMClick
+                    )
+                    .frame(width: itemHeight, height: itemHeight)
+                }
+
+            case .workspaces:
+                workspaces
+
+            case .scratchpads:
+                scratchpads
+
+            case .stats:
+                if showsSystemStatsButton {
+                    SystemStatsButtonView(
+                        itemHeight: itemHeight,
+                        showItemBackgrounds: snapshot.showItemBackgrounds,
+                        textColor: textColor,
+                        onToggle: onToggleSystemStats,
+                        onAnchorChange: onSystemStatsAnchorChange
+                    )
+                }
+
+            case .appleMenu,
+                 .appMenu,
+                 .launcher:
+                if slice != .secondary {
+                    WorkspaceBarActionButton(
+                        item: item,
+                        itemHeight: itemHeight,
+                        textColor: textColor,
+                        bundleID: snapshot.layout?.launcherBundleID,
+                        onLaunch: onLaunch
+                    )
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            snapshot.orientation.stack(spacing: 8) {
-                slots
-            }
-            .padding(snapshot.orientation.isVertical ? .vertical : .horizontal, 4)
-            .frame(maxWidth: snapshot.backgroundStyle == .solidBlack ? .infinity : nil, alignment: .leading)
         }
     }
 
-    private var slots: some View {
-        ForEach(ShellLane.allCases, id: \.self) { lane in
-            ForEach(slice.shellWidgets(in: snapshot, lane: lane)) { widget in
-                ShellWidgetSlot(widget: widget, view: shellSurface?(widget.id), cuttable: layoutZones != nil)
-                    .layoutValue(key: WorkspaceBarZoneLayout.Lane.self, value: lane)
-                    .layoutValue(key: WorkspaceBarZoneLayout.Priority.self, value: widget.priority)
-                    .layoutValue(key: WorkspaceBarZoneLayout.Stops.self, value: widget.stops)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var background: some View {
-        let style = snapshot.backgroundStyle
-        let outline = style.outline(contrast: colorSchemeContrast, colorScheme: colorScheme)
-        if style != .transparent {
-            WorkspaceBarSurfaceFill(
-                shape: barShape,
-                backgroundStyle: style,
-                backgroundOpacity: snapshot.backgroundOpacity
+    private var workspaces: some View {
+        ForEach(slice.items(in: snapshot), id: \.id) { item in
+            WorkspaceItemView(
+                item: item,
+                iconSize: iconSize,
+                itemHeight: itemHeight,
+                windowSpacing: windowSpacing,
+                cornerRadius: cornerRadius,
+                animationsEnabled: animationsEnabled,
+                showLabels: snapshot.showLabels,
+                showItemBackgrounds: snapshot.showItemBackgrounds,
+                showAccentHighlights: snapshot.showAccentHighlights,
+                inactiveIconOpacity: snapshot.inactiveIconOpacity,
+                accentColor: accentColor,
+                textColor: textColor,
+                onFocusWorkspace: { onFocusWorkspace(item) },
+                onFocusWindow: onFocusWindow
             )
-            if style != .solidBlack, snapshot.barShader != nil, let view = shaderBackground?() {
-                WorkspaceBarShaderBackground(view: view)
-                    .id(ObjectIdentifier(view))
-                    .clipShape(barShape)
-                    .opacity(snapshot.backgroundOpacity)
-            }
-            if let outline, zones == nil || style != .material {
-                barShape.strokeBorder(outline.color, lineWidth: outline.width)
-            }
         }
     }
-}
 
-@MainActor
-private struct WorkspaceBarShaderBackground: NSViewRepresentable {
-    let view: NSView
-
-    func makeNSView(context _: Context) -> NSView {
-        view
+    private var scratchpads: some View {
+        ForEach(slice.scratchpads(in: snapshot)) { scratchpad in
+            ScratchpadPillView(
+                item: scratchpad,
+                iconSize: iconSize,
+                itemHeight: itemHeight,
+                animationsEnabled: animationsEnabled,
+                showItemBackgrounds: snapshot.showItemBackgrounds,
+                showAccentHighlights: snapshot.showAccentHighlights,
+                inactiveIconOpacity: snapshot.inactiveIconOpacity,
+                accentColor: accentColor,
+                textColor: textColor,
+                onActivateScratchpad: onActivateScratchpad
+            )
+        }
     }
-
-    func updateNSView(_: NSView, context _: Context) {}
 }

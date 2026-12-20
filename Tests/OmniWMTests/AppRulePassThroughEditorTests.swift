@@ -15,7 +15,7 @@ final class AppRulePassThroughEditorTests: XCTestCase {
         let bindings = try chords.map { try XCTUnwrap(KeySymbolMapper.fromHumanReadable($0)) }
 
         var settings = SettingsExport.defaults()
-        let initial = try SettingsLuauDocument.initialSource(settings)
+        let initial = try SettingsYAMLFixture.initialSource(settings)
         var draft = AppRuleDraft(bundleId: bundle)
         let noEffect = try XCTUnwrap(draft.effectHint)
 
@@ -28,8 +28,8 @@ final class AppRulePassThroughEditorTests: XCTestCase {
 
         let saved = draft.makeRule()
         settings.appRules = [saved]
-        let source = try SettingsLuauFixture.editing(initial, to: settings)
-        let loaded = try XCTUnwrap(SettingsLuauFixture.decode(source).appRules.first)
+        let source = try SettingsYAMLFixture.editing(initial, to: settings)
+        let loaded = try XCTUnwrap(SettingsYAMLFixture.decode(source).appRules.first)
         XCTAssertEqual(loaded, saved)
 
         draft = AppRuleDraft(rule: loaded)
@@ -52,9 +52,9 @@ final class AppRulePassThroughEditorTests: XCTestCase {
         XCTAssertTrue(draft.isValid)
         let cleared = draft.makeRule()
         settings.appRules = [cleared]
-        let edited = try SettingsLuauFixture.editing(source, to: settings)
+        let edited = try SettingsYAMLFixture.editing(source, to: settings)
         XCTAssertFalse(String(decoding: edited, as: UTF8.self).contains("passThrough"))
-        let reopened = try XCTUnwrap(SettingsLuauFixture.decode(edited).appRules.first)
+        let reopened = try XCTUnwrap(SettingsYAMLFixture.decode(edited).appRules.first)
         XCTAssertEqual(reopened.id, saved.id)
         XCTAssertEqual(reopened.passThrough, .unspecified)
         XCTAssertTrue(AppRuleDraft(rule: reopened).passThroughShortcuts.isEmpty)

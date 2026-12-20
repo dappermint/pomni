@@ -252,7 +252,6 @@ final class SurfaceReconcileScopeTests: XCTestCase {
     private func parkedTitleFixture() throws -> ParkedTitleFixture {
         let controller = startedController()
         controller.settings.workspaceBar.enabled = true
-        controller.settings.island.enabled = false
         let manager = controller.workspaceManager
         let visible = try XCTUnwrap(manager.focusWorkspace(named: "1"))
         let parked = try XCTUnwrap(manager.createDynamicWorkspace(named: "91", on: visible.monitor.id))
@@ -380,24 +379,6 @@ final class SurfaceReconcileScopeTests: XCTestCase {
         XCTAssertEqual(reconciler.pendingReconcileScope, .fullScene)
         XCTAssertTrue(reconciler.forceOrderingOnNextReconcile)
         reconciler.reconcileNow()
-        XCTAssertEqual(fixture.presentedTitle, fixture.newTitle)
-    }
-
-    func testWorkspacePresentationWithPendingTitleWorkReconcilesAuxiliarySurfaces() throws {
-        let fixture = try parkedTitleFixture()
-        let reconciler = fixture.controller.surfaceReconciler
-        XCTAssertTrue(reconciler.appliedScene.islands.isEmpty)
-        fixture.sendTitleEvent()
-        XCTAssertEqual(reconciler.pendingReconcileScope, .barsOnly)
-
-        fixture.controller.settings.island.enabled = true
-        XCTAssertEqual(reconciler.pendingReconcileScope, .barsOnly)
-        reconciler.reconcileWorkspacePresentationNow()
-
-        XCTAssertEqual(
-            reconciler.appliedScene.islands.map(\.monitor.id),
-            fixture.controller.workspaceManager.monitors.map(\.id)
-        )
         XCTAssertEqual(fixture.presentedTitle, fixture.newTitle)
     }
 

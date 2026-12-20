@@ -11,7 +11,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
     func testAbsentOverviewKeysUseDefaultsWithoutEnumeratingMonitors() throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }
-        let data = Data("return { gestures = {} }".utf8)
+        let data = Data("gestures: {}".utf8)
         try data.write(to: fixture.fileURL)
         var monitorCalls = 0
         let persistence = SettingsFilePersistence(
@@ -32,7 +32,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         XCTAssertNil(outcome.notice)
         XCTAssertEqual(monitorCalls, 0)
         XCTAssertEqual(try Data(contentsOf: fixture.fileURL), data)
-        XCTAssertEqual(try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export)), export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export)), export)
     }
 
     func testMalformedOverviewTypesAndFingerCountsRejectDecode() throws {
@@ -45,7 +45,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
             ("overviewGestureFingerCount", "5")
         ] {
             let data = try canonicalData(replacing: [key: replacement])
-            XCTAssertThrowsError(try SettingsLuauFixture.decode(data), "\(key) = \(replacement)")
+            XCTAssertThrowsError(try SettingsYAMLFixture.decode(data), "\(key) = \(replacement)")
         }
     }
 
@@ -61,7 +61,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         for (export, monitors) in [(overviewExport(), [vertical]), (workspaceConflict, [])] {
             let fixture = try makeFixture()
             defer { fixture.remove() }
-            let data = try SettingsLuauDocument.initialSource(export)
+            let data = try SettingsYAMLFixture.initialSource(export)
             try data.write(to: fixture.fileURL)
             let persistence = makePersistence(in: fixture, monitors: monitors)
 
@@ -75,7 +75,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
             ])
             XCTAssertTrue(persistence.settingsWritesBlocked)
 
-            try SettingsLuauDocument.initialSource(.defaults()).write(to: fixture.fileURL, options: .atomic)
+            try SettingsYAMLFixture.initialSource(.defaults()).write(to: fixture.fileURL, options: .atomic)
             XCTAssertEqual(persistence.loadOutcome().export, .defaults())
             try data.write(to: fixture.fileURL, options: .atomic)
 
@@ -100,7 +100,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
                 orientation: .vertical
             )
         ]
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         try data.write(to: fixture.fileURL)
         let persistence = makePersistence(in: fixture, monitors: [monitor])
 
@@ -116,7 +116,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         let fixture = try makeFixture()
         defer { fixture.remove() }
         let export = overviewExport()
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         try data.write(to: fixture.fileURL)
         let persistence = makePersistence(in: fixture, monitors: [makeMonitor(vertical: false)])
 
@@ -135,7 +135,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         initial.gestures.scrollEnabled = false
         initial.gestures.workspaceSwipeEnabled = false
         initial.gaps.size = 17
-        try SettingsLuauDocument.initialSource(initial).write(to: fixture.fileURL)
+        try SettingsYAMLFixture.initialSource(initial).write(to: fixture.fileURL)
         let persistence = makePersistence(in: fixture, monitors: [makeMonitor(vertical: true)])
         let settings = SettingsStore(
             persistence: persistence,
@@ -157,7 +157,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         var candidate = overviewExport()
         candidate.gaps.size = 29
         candidate.ipcEnabled = !initial.ipcEnabled
-        let rejectedData = try SettingsLuauDocument.initialSource(candidate)
+        let rejectedData = try SettingsYAMLFixture.initialSource(candidate)
         try rejectedData.write(to: fixture.fileURL, options: .atomic)
 
         persistence.handlePossibleSettingsFileChange()
@@ -172,7 +172,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         XCTAssertEqual(noticeChanges, 1)
 
         candidate.gestures.fingerCount = .three
-        let repairedData = try SettingsLuauDocument.initialSource(candidate)
+        let repairedData = try SettingsYAMLFixture.initialSource(candidate)
         try repairedData.write(to: fixture.fileURL, options: .atomic)
         persistence.handlePossibleSettingsFileChange()
 
@@ -245,12 +245,12 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         removing keys: Set<String> = [],
         replacing replacements: [String: String] = [:]
     ) throws -> Data {
-        let canonical = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let canonical = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         let lines = canonical.components(separatedBy: "\n").compactMap { line -> String? in
-            guard let key = line.trimmingCharacters(in: .whitespaces).components(separatedBy: " = ").first
+            guard let key = line.trimmingCharacters(in: .whitespaces).components(separatedBy: ": ").first
             else { return line }
             if keys.contains(key) { return nil }
-            if let replacement = replacements[key] { return "\(key) = \(replacement)," }
+            if let replacement = replacements[key] { return "  \(key): \(replacement)" }
             return line
         }
         return Data(lines.joined(separator: "\n").utf8)

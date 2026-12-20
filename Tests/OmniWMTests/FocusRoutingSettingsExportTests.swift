@@ -8,8 +8,8 @@ import XCTest
 final class FocusRoutingSettingsExportTests: XCTestCase {
     func testDefaultSectionsKeepCanonicalTableShapeAndValues() throws {
         let defaults = SettingsExport.defaults()
-        let data = try SettingsLuauDocument.initialSource(defaults)
-        let tree = try SettingsLuauFixture.fields(in: data)
+        let data = try SettingsYAMLFixture.initialSource(defaults)
+        let tree = try SettingsYAMLFixture.fields(in: data)
 
         XCTAssertEqual(tree["focus"], .record([
             "followsMouse": .boolean(false),
@@ -33,20 +33,20 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
         ]))
         XCTAssertEqual(tree["routing"], .record([
             "mode": .string("macOS"),
-            "arrangements": .record([:])
+            "arrangements": .list([])
         ]))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), defaults)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), defaults)
     }
 
     func testEdgeNavigationCanBeDisabledAndDefaultsOnForExistingConfigurations() throws {
         var export = SettingsExport.defaults()
         export.focus.edgeNavigationEnabled = false
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
 
         let source = String(decoding: data, as: UTF8.self)
         let missing = try removing(key: "edgeNavigationEnabled", from: "focus", in: source)
-        let result = try SettingsLuauDocument(Data(missing.utf8))
+        let result = try SettingsDocument(Data(missing.utf8))
         XCTAssertTrue(result.export.focus.edgeNavigationEnabled)
     }
 
@@ -54,20 +54,20 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
         for alignment in MouseWarpAlignment.allCases {
             var export = SettingsExport.defaults()
             export.mouseWarp.crossingAlignment = alignment
-            let data = try SettingsLuauDocument.initialSource(export)
-            XCTAssertEqual(try SettingsLuauFixture.decode(data), export, alignment.rawValue)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data), export, alignment.rawValue)
         }
 
         var export = SettingsExport.defaults()
         export.mouseWarp.crossingAlignment = .center
-        let source = String(decoding: try SettingsLuauDocument.initialSource(export), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
         let missing = try removing(key: "crossingAlignment", from: "mouseWarp", in: source)
-        let result = try SettingsLuauDocument(Data(missing.utf8))
+        let result = try SettingsDocument(Data(missing.utf8))
         XCTAssertEqual(result.export.mouseWarp.crossingAlignment, SettingsExport.defaults().mouseWarp.crossingAlignment)
 
-        var values = try SettingsLuauValue.fields(of: .defaults())
+        var values = try SettingsValue.fields(of: .defaults())
         values.set(nil, at: ["mouseWarp", "crossingAlignment"][...])
-        let decoded = try SettingsFileModel(from: SettingsLuauDecoder(value: values))
+        let decoded = try SettingsFileModel(from: SettingsDecoder(value: values))
         XCTAssertEqual(decoded.mouseWarp.crossingAlignment, SettingsExport.defaults().mouseWarp.crossingAlignment)
     }
 
@@ -75,77 +75,77 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
         var export = SettingsExport.defaults()
         for interval in stride(from: 0.25, through: 2.0, by: 0.25) {
             export.focus.edgeNavigationInterval = interval
-            let data = try SettingsLuauDocument.initialSource(export)
-            let result = try SettingsLuauDocument(data)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            let result = try SettingsDocument(data)
             XCTAssertEqual(result.export, export)
 
-            XCTAssertNoThrow(try SettingsLuauFixture.decode(data))
+            XCTAssertNoThrow(try SettingsYAMLFixture.decode(data))
         }
     }
 
     func testFullyVisibleHoverSettingRoundTripsAndDefaultsForExistingConfigurations() throws {
         var export = SettingsExport.defaults()
         export.focus.followsMouseOnlyFullyVisible = true
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         let source = String(decoding: data, as: UTF8.self)
         let missing = try removing(key: "followsMouseOnlyFullyVisible", from: "focus", in: source)
-        let result = try SettingsLuauDocument(Data(missing.utf8))
+        let result = try SettingsDocument(Data(missing.utf8))
         XCTAssertFalse(result.export.focus.followsMouseOnlyFullyVisible)
 
         let malformed = source.replacingOccurrences(
-            of: "followsMouseOnlyFullyVisible = true", with: "followsMouseOnlyFullyVisible = \"true\""
+            of: "followsMouseOnlyFullyVisible: true", with: "followsMouseOnlyFullyVisible: \"true\""
         )
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(Data(malformed.utf8)))
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(malformed.utf8)))
     }
 
     func testClickFocusWithoutScrollingRoundTripsAndDefaultsForExistingConfigurations() throws {
         var export = SettingsExport.defaults()
         export.focus.clickFocusWithoutScrolling = true
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data), export)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         let source = String(decoding: data, as: UTF8.self)
         let missing = try removing(key: "clickFocusWithoutScrolling", from: "focus", in: source)
-        let result = try SettingsLuauDocument(Data(missing.utf8))
+        let result = try SettingsDocument(Data(missing.utf8))
         XCTAssertFalse(result.export.focus.clickFocusWithoutScrolling)
 
         let malformed = source.replacingOccurrences(
-            of: "clickFocusWithoutScrolling = true", with: "clickFocusWithoutScrolling = \"true\""
+            of: "clickFocusWithoutScrolling: true", with: "clickFocusWithoutScrolling: \"true\""
         )
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(Data(malformed.utf8)))
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(malformed.utf8)))
     }
 
-    func testEdgeNavigationIntervalNormalizesAtLuauBoundary() throws {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+    func testEdgeNavigationIntervalNormalizesAtYAMLBoundary() throws {
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         for (literal, expected) in [
             ("0", 0.25), ("-1.0", 0.25), ("0.374", 0.25), ("0.375", 0.5),
             ("1.375", 1.5), ("3.0", 2.0)
         ] {
             let data = Data(source.replacingOccurrences(
-                of: "edgeNavigationInterval = 1.5",
-                with: "edgeNavigationInterval = \(literal)"
+                of: "edgeNavigationInterval: 1.5",
+                with: "edgeNavigationInterval: \(literal)"
             ).utf8)
-            XCTAssertEqual(try SettingsLuauFixture.decode(data).focus.edgeNavigationInterval, expected, literal)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data).focus.edgeNavigationInterval, expected, literal)
         }
         var export = SettingsExport.defaults()
         for (value, expected) in [(Double.nan, 1.5), (.infinity, 1.5), (-2.0, 0.25), (1.375, 1.5), (4.0, 2.0)] {
             export.focus.edgeNavigationInterval = value
-            let data = try SettingsLuauDocument.initialSource(export)
-            XCTAssertEqual(try SettingsLuauFixture.decode(data).focus.edgeNavigationInterval, expected)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            XCTAssertEqual(try SettingsYAMLFixture.decode(data).focus.edgeNavigationInterval, expected)
         }
     }
 
     func testOmittedEdgeNavigationIntervalUsesDefaultAndMalformedValueFails() throws {
-        let source = String(decoding: try SettingsLuauDocument.initialSource(.defaults()), as: UTF8.self)
+        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         let missing = try removing(key: "edgeNavigationInterval", from: "focus", in: source)
-        let result = try SettingsLuauDocument(Data(missing.utf8))
+        let result = try SettingsDocument(Data(missing.utf8))
         XCTAssertEqual(result.export.focus.edgeNavigationInterval, 1.5)
 
         let malformed = source.replacingOccurrences(
-            of: "edgeNavigationInterval = 1.5",
-            with: "edgeNavigationInterval = \"1.5\""
+            of: "edgeNavigationInterval: 1.5",
+            with: "edgeNavigationInterval: \"1.5\""
         )
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(Data(malformed.utf8))) { error in
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(malformed.utf8))) { error in
             XCTAssertTrue(
                 error.localizedDescription.contains("focus.edgeNavigationInterval"),
                 error.localizedDescription
@@ -163,15 +163,15 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
             "routing": ["mode", "arrangements"]
         ]
         for (section, keys) in sections {
-            try SettingsLuauFixture.assertRequiredFields(keys, in: section)
+            try SettingsYAMLFixture.assertRequiredFields(keys, in: section)
         }
     }
 
     private func removing(key: String, from section: String, in source: String) throws -> String {
-        var tree = SettingsLuauValue.record(try SettingsLuauFixture.fields(in: Data(source.utf8)))
+        var tree = SettingsValue.record(try SettingsYAMLFixture.fields(in: Data(source.utf8)))
         let parts = section.split(separator: ".").map(String.init) + [key]
         XCTAssertNotNil(parts.reduce(Optional(tree)) { $0?[$1] })
         tree.set(nil, at: parts[...])
-        return "return " + tree.literal()
+        return tree.text
     }
 }

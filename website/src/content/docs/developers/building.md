@@ -11,4 +11,4 @@ It covers the required Xcode toolchain, automatic GhosttyKit and tool downloads,
 
 The same guide includes [everyday commands](/developers/contributing/#everyday-commands), [verification](/developers/contributing/#verification), and [troubleshooting](/developers/contributing/#troubleshooting). Build requirements can be newer than OmniWM's runtime requirements; check the guide before installing Xcode.
 
-For a normal installation without compiling, use the [installation guide](/guides/install/).
+See [installation](/guides/install/) for the shortest build and launch sequence.

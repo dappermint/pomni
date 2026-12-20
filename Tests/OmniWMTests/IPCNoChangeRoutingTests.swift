@@ -35,14 +35,6 @@ final class IPCNoChangeRoutingTests: XCTestCase {
         counted += 1
         XCTAssertEqual(controller.userActionCount, counted)
 
-        _ = await IPCApplicationBridge.shellResponse(
-            for: .toggle(widget: "clock"),
-            id: "test",
-            controller: fixture.controller
-        )
-        counted += 1
-        XCTAssertEqual(controller.userActionCount, counted)
-
         _ = IPCWindowGatherRequestExecutor(controller: fixture.controller, sessionToken: "")
             .response(for: IPCWindowGatherRequest(windowIds: [], from: .workspace), id: "test")
         counted += 1
@@ -202,32 +194,23 @@ final class IPCNoChangeRoutingTests: XCTestCase {
         XCTAssertEqual(fixture.controller.workspaceManager.workspace(for: token), fixture.workspace1)
     }
 
-    func testLoadedWorkspaceBindingsRejectTargetsRemovedAfterLoad() async throws {
+    func testWorkspaceCommandsRejectTargetsRemovedAfterConfigurationChange() throws {
         let fixture = try makeFixture()
         let controller = fixture.controller
         defer { controller.layoutRefreshController.resetState() }
         let manager = controller.workspaceManager
         let target = try XCTUnwrap(manager.descriptor(for: fixture.workspace2)?.name)
-        let source = """
-        local wm = omniwm
-        wm.keymap.set("Control+Option+W", wm.cmd.switchWorkspace("\(target)"))
-        wm.keymap.set("Control+Option+N", wm.cmd.switchWorkspace("anywhere", "\(target)"))
-        """
-        let loaded = try await ConfigScriptLoader().evaluate(
-            Data(source.utf8), hyperMask: controller.settings.hyperKeyModifiers.carbonMask
-        )
         let number = try XCTUnwrap(Int(target))
-        let requests: [IPCCommandRequest] = [
-            .init(.workspace(.switchTo(workspaceNumber: number))),
-            .init(.workspace(.switchAnywhere(workspaceNumber: number)))
+        let commands: [(WorkspaceAction, IPCCommandRequest)] = [
+            (.switchTo(number - 1), .init(.workspace(.switchTo(workspaceNumber: number)))),
+            (.switchAnywhere(number - 1), .init(.workspace(.switchAnywhere(workspaceNumber: number))))
         ]
-        XCTAssertEqual(loaded.bindings.count, requests.count)
         controller.settings.workspaces.configurations.removeAll { $0.name == target }
         controller.updateWorkspaceConfig()
         XCTAssertNil(manager.workspaceId(named: target))
 
-        for (binding, request) in zip(loaded.bindings, requests) {
-            XCTAssertEqual(controller.commandHandler.performCommand(binding.command), .notFound)
+        for (action, request) in commands {
+            XCTAssertEqual(controller.commandHandler.performCommand(.workspace(action)), .notFound)
             XCTAssertEqual(fixture.router.handle(request), .notFound)
         }
         XCTAssertEqual(controller.activeWorkspace()?.id, fixture.workspace1)

@@ -7,7 +7,6 @@ import Dispatch
 enum IntakeEvent: Sendable {
     case axWindow(AXWindowIntakeEvent)
     case application(ApplicationIntakeEvent)
-    case observedApplication(ApplicationIntakeEvent, ScriptApplicationIntake)
     case activationFactsResolved(ActivationFacts)
     case focusedAdmissionRetryFactRequestSuperseded(AdmissionRetryExecution)
     case activeSpaceChanged

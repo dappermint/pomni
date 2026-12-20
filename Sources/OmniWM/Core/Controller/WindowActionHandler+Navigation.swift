@@ -108,7 +108,7 @@ extension WindowActionHandler {
         guard entry.target.hostedMetadata != nil else { return entry.token }
         guard let root = controller.workspaceManager.hostedFamilyRoot(for: entry.token),
               controller.workspaceManager.entry(for: root)?.workspaceId == entry.workspaceId,
-              controller.shellAppWindowManager.restoreFamilyIfMinimized(for: entry.token)
+              controller.hostedWindowManager.restoreFamilyIfMinimized(for: entry.token)
         else { return nil }
         return root
     }

@@ -43,13 +43,6 @@ struct DesiredBarSurface: Equatable {
     }
 }
 
-struct DesiredIslandSurface: Equatable {
-    var monitor: Monitor
-    var fullscreen: Bool
-    var navigation: IslandNavigationSnapshot?
-    var reservedInsets = Struts.zero
-}
-
 struct ParkingEdgeMaskKey: Hashable {
     enum Side: String, Hashable {
         case left
@@ -99,10 +92,8 @@ struct DesiredSurfaceScene: Equatable {
     var tabRailStyle: TabRailStyle = .compact
     var placeholders: [NativeFullscreenPlaceholderUpdate] = []
     var bars: [DesiredBarSurface] = []
-    var islands: [DesiredIslandSurface] = []
     var parkingEdgeMasks: [DesiredParkingEdgeMask] = []
     var niriColumns: [WorkspaceDescriptor.ID: NiriColumnSummary] = [:]
-    var niriColumnsAreFlexOnly = false
 
     static let empty = DesiredSurfaceScene()
 }

@@ -56,7 +56,7 @@ final class AppRuleTests: XCTestCase {
         }
     }
 
-    func testBorderPlacementCountsAsAnEffectAndRoundTripsThroughJSONAndLuau() throws {
+    func testBorderPlacementCountsAsAnEffectAndRoundTripsThroughJSONAndYAML() throws {
         XCTAssertTrue(AppRule(bundleId: "com.test.app", borderPlacement: .below).hasEffect)
         let rule = AppRule(bundleId: "com.test.app", borderPlacement: .above)
         let json = try JSONDecoder().decode(AppRule.self, from: JSONEncoder().encode(rule))
@@ -64,11 +64,11 @@ final class AppRuleTests: XCTestCase {
 
         var export = SettingsExport.defaults()
         export.appRules = [rule]
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).appRules.first?.borderPlacement, .above)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).appRules.first?.borderPlacement, .above)
     }
 
-    func testDimmingExemptionCountsAsAnEffectOnlyWhenOnAndRoundTripsThroughJSONAndLuau() throws {
+    func testDimmingExemptionCountsAsAnEffectOnlyWhenOnAndRoundTripsThroughJSONAndYAML() throws {
         XCTAssertTrue(AppRule(bundleId: "com.test.app", exemptFromInactiveDimming: true).hasEffect)
         XCTAssertFalse(AppRule(bundleId: "com.test.app", exemptFromInactiveDimming: false).hasEffect)
         let rule = AppRule(bundleId: "com.test.app", exemptFromInactiveDimming: true)
@@ -77,46 +77,46 @@ final class AppRuleTests: XCTestCase {
 
         var export = SettingsExport.defaults()
         export.appRules = [rule]
-        let data = try SettingsLuauDocument.initialSource(export)
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).appRules.first?.exemptFromInactiveDimming, true)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).appRules.first?.exemptFromInactiveDimming, true)
     }
 
-    func testScratchpadRoundTripsThroughJSONAndLuau() throws {
+    func testScratchpadRoundTripsThroughJSONAndYAML() throws {
         let rule = AppRule(bundleId: "com.test.app", scratchpad: 3)
         let json = try JSONDecoder().decode(AppRule.self, from: JSONEncoder().encode(rule))
         XCTAssertEqual(json.scratchpad, 3)
 
         var export = SettingsExport.defaults()
         export.appRules = [rule]
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let source = try XCTUnwrap(String(data: data, encoding: .utf8))
-        XCTAssertTrue(source.contains("scratchpad = 3"))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).appRules.first?.scratchpad, 3)
+        XCTAssertTrue(source.contains("scratchpad: 3"))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).appRules.first?.scratchpad, 3)
     }
 
     @MainActor
-    func testWorkspaceAssignmentForAllWindowsRoundTripsThroughEditorAndLuau() throws {
+    func testWorkspaceAssignmentForAllWindowsRoundTripsThroughEditorAndYAML() throws {
         let oldRule = AppRule(bundleId: "com.test.app", assignToWorkspace: "32")
         var settings = SettingsExport.defaults()
         settings.appRules = [oldRule]
-        let original = try SettingsLuauDocument.initialSource(settings)
-        let loaded = try XCTUnwrap(SettingsLuauFixture.decode(original).appRules.first)
+        let original = try SettingsYAMLFixture.initialSource(settings)
+        let loaded = try XCTUnwrap(SettingsYAMLFixture.decode(original).appRules.first)
         var draft = AppRuleDraft(rule: loaded)
         XCTAssertFalse(draft.assignToWorkspaceForAllWindows)
 
         draft.assignToWorkspaceForAllWindows = true
         XCTAssertFalse(draft.represents(loaded))
         settings.appRules = [draft.makeRule()]
-        let enabled = try SettingsLuauFixture.editing(original, to: settings)
-        let enabledRule = try XCTUnwrap(SettingsLuauFixture.decode(enabled).appRules.first)
+        let enabled = try SettingsYAMLFixture.editing(original, to: settings)
+        let enabledRule = try XCTUnwrap(SettingsYAMLFixture.decode(enabled).appRules.first)
         XCTAssertTrue(AppRuleDraft(rule: enabledRule).assignToWorkspaceForAllWindows)
         XCTAssertEqual(IPCRuleProjection.definition(from: enabledRule).assignToWorkspaceForAllWindows, true)
 
         draft.assignToWorkspaceForAllWindows = false
         settings.appRules = [draft.makeRule()]
-        let disabled = try SettingsLuauFixture.editing(enabled, to: settings)
+        let disabled = try SettingsYAMLFixture.editing(enabled, to: settings)
         XCTAssertFalse(String(decoding: disabled, as: UTF8.self).contains("assignToWorkspaceForAllWindows"))
-        XCTAssertEqual(try SettingsLuauFixture.decode(disabled).appRules.first, loaded)
+        XCTAssertEqual(try SettingsYAMLFixture.decode(disabled).appRules.first, loaded)
     }
 
     func testValidScratchpadRequiresRangeAndNoConflict() {
@@ -161,17 +161,17 @@ final class AppRuleTests: XCTestCase {
         XCTAssertTrue(outOfRange.hasAnyRule)
     }
 
-    func testInitialContainerPrimarySpanRoundTripsThroughLuau() throws {
+    func testInitialContainerPrimarySpanRoundTripsThroughYAML() throws {
         var export = SettingsExport.defaults()
         export.appRules = [AppRule(bundleId: "com.test.app", initialContainerPrimarySpan: 0.5)]
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
         let source = try XCTUnwrap(String(data: data, encoding: .utf8))
-        XCTAssertTrue(source.contains("initialContainerPrimarySpan = 0.5"))
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).appRules.first?.initialContainerPrimarySpan, 0.5)
+        XCTAssertTrue(source.contains("initialContainerPrimarySpan: 0.5"))
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).appRules.first?.initialContainerPrimarySpan, 0.5)
     }
 
-    func testNilInitialContainerPrimarySpanIsOmittedFromJSONAndLuau() throws {
+    func testNilInitialContainerPrimarySpanIsOmittedFromJSONAndYAML() throws {
         let rule = AppRule(bundleId: "com.test.app", layout: .float)
         let json = try XCTUnwrap(
             JSONSerialization.jsonObject(with: JSONEncoder().encode(rule)) as? [String: Any]
@@ -180,13 +180,13 @@ final class AppRuleTests: XCTestCase {
 
         var export = SettingsExport.defaults()
         export.appRules = [rule]
-        let sourceData = try SettingsLuauDocument.initialSource(export)
+        let sourceData = try SettingsYAMLFixture.initialSource(export)
         let source = try XCTUnwrap(String(data: sourceData, encoding: .utf8))
         XCTAssertFalse(source.contains("initialContainerPrimarySpan"))
-        XCTAssertNil(try SettingsLuauFixture.decode(sourceData).appRules.first?.initialContainerPrimarySpan)
+        XCTAssertNil(try SettingsYAMLFixture.decode(sourceData).appRules.first?.initialContainerPrimarySpan)
     }
 
-    func testLegacyInitialColumnWidthLuauKeyIsRejected() throws {
+    func testLegacyInitialColumnWidthYAMLKeyIsRejected() throws {
         var export = SettingsExport.defaults()
         export.appRules = [
             AppRule(
@@ -195,7 +195,7 @@ final class AppRuleTests: XCTestCase {
                 initialContainerPrimarySpan: 0.5
             )
         ]
-        let canonical = String(decoding: try SettingsLuauDocument.initialSource(export), as: UTF8.self)
+        let canonical = String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
         let legacy = Data(
             canonical.replacingOccurrences(
                 of: "initialContainerPrimarySpan",
@@ -203,7 +203,7 @@ final class AppRuleTests: XCTestCase {
             ).utf8
         )
 
-        XCTAssertThrowsError(try SettingsLuauFixture.decode(legacy)) { error in
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(legacy)) { error in
             XCTAssertTrue(
                 error.localizedDescription.contains("appRules[0].initialColumnWidth"),
                 error.localizedDescription
@@ -284,7 +284,7 @@ final class AppRuleTests: XCTestCase {
     }
 
     @MainActor
-    func testIPCProjectionReportsLuauLoadedInvalidScratchpadWithRawValue() throws {
+    func testIPCProjectionReportsYAMLLoadedInvalidScratchpadWithRawValue() throws {
         let cases: [(rule: AppRule, message: String)] = [
             (
                 AppRule(bundleId: "com.test.app", scratchpad: ScratchpadIndex.range.upperBound + 1),
@@ -303,7 +303,7 @@ final class AppRuleTests: XCTestCase {
             var export = SettingsExport.defaults()
             export.appRules = [testCase.rule]
             let loaded = try XCTUnwrap(
-                SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export)).appRules.first
+                SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export)).appRules.first
             )
 
             let snapshot = IPCRuleProjection.snapshot(from: loaded, position: 1, invalidRegexMessagesByRuleId: [:])

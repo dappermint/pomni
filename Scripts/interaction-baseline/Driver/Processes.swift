@@ -68,12 +68,10 @@ enum OmniWMProcess {
 
 enum BenchSeed {
     static func settings(bordersEnabled: Bool) -> String {
-        let borders = bordersEnabled ? "" : "\n    borders = { enabled = false },"
-        return """
-        return {
-            general = { ipcEnabled = true, slideWorkspaceSwitches = true },
-            workspaceBar = { showFloatingWindows = true },\(borders)
-        }
+        """
+        general: {ipcEnabled: true, slideWorkspaceSwitches: true}
+        workspaceBar: {showFloatingWindows: true}
+        borders: {enabled: \(bordersEnabled)}
 
         """
     }
@@ -107,7 +105,7 @@ struct BenchPaths {
     }
 
     var settings: URL {
-        configDirectory.appending(path: "settings.luau")
+        configDirectory.appending(path: "settings.yaml")
     }
 
     var log: URL {

@@ -94,12 +94,11 @@ extension NiriLayoutHandler {
             removalSeed: removalSeed,
             gap: gap,
             niriWorkingFrame: controller.niriWorkingFrame(
-                refreshInput.monitor.workingFrame, roomGapLimits: refreshInput.monitor.roomGapLimits, gap: gap
+                refreshInput.monitor.workingFrame, gap: gap
             ),
             fullscreenLayoutFrame: controller.niriFullscreenLayoutFrame(
                 refreshInput.monitor.fullscreenLayoutFrame,
                 workingFrame: refreshInput.monitor.workingFrame,
-                roomGapLimits: refreshInput.monitor.roomGapLimits,
                 monitor: monitor,
                 gap: gap
             ),

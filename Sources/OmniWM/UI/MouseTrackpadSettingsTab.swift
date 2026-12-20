@@ -88,7 +88,6 @@ struct MouseTrackpadSettingsTab: View {
                 ForEach(ModifierChord.allCases, id: \.self) { Text($0.localizedDisplayName).tag($0) }
             }
             .id("Right-Drag Resize Modifier")
-            .settingsField(.gesturesMouseResizeModifier)
 
             SettingsCaption("Hold this modifier and right-drag inside a tiled window to resize it.")
 
@@ -101,7 +100,6 @@ struct MouseTrackpadSettingsTab: View {
                 }
             }
             .id("Dwindle Group Across Displays")
-            .settingsField(.gesturesDwindleGroupDragAcrossDisplays)
 
             SettingsCaption(
                 "Choose what dragging a Dwindle group by its title bar moves onto another display. A whole group moved into Niri becomes one tabbed column. Dragging an individual group tab moves only that tab."
@@ -114,19 +112,16 @@ struct MouseTrackpadSettingsTab: View {
         Section("Focus Follows Mouse") {
             Toggle("Enable Focus Follows Mouse", isOn: Bindable(settings.focus).followsMouse)
                 .id("Enable Focus Follows Mouse")
-                .settingsField(.focusFollowsMouse)
                 .onChange(of: settings.focus.followsMouse) { _, newValue in
                     controller.setFocusFollowsMouse(newValue)
                 }
 
             Toggle("Raise Window When Focus Follows Mouse", isOn: Bindable(settings.focus).raiseOnMouseFocus)
                 .id("Raise Window When Focus Follows Mouse")
-                .settingsField(.focusRaiseOnMouseFocus)
                 .disabled(!settings.focus.followsMouse)
 
             Toggle("Only Focus Fully Visible Niri Windows", isOn: Bindable(settings.focus).followsMouseOnlyFullyVisible)
                 .id("Only Focus Fully Visible Niri Windows")
-                .settingsField(.focusFollowsMouseOnlyFullyVisible)
                 .disabled(!settings.focus.followsMouse)
 
             SettingsCaption(
@@ -139,7 +134,6 @@ struct MouseTrackpadSettingsTab: View {
                 }
             }
             .id("Focus Lock Modifier")
-            .settingsField(.focusLockModifier)
             .disabled(!settings.focus.followsMouse)
 
             SettingsCaption(
@@ -153,14 +147,11 @@ struct MouseTrackpadSettingsTab: View {
         let focus = settings.focus
         return Section {
             Toggle("Show Parking Edge Masks", isOn: Bindable(focus).parkingEdgeMasksEnabled)
-                .settingsField(.focusParkingEdgeMasksEnabled)
 
             Toggle("Niri Edge Navigation", isOn: Bindable(focus).edgeNavigationEnabled)
                 .id("Niri Edge Navigation")
-                .settingsField(.focusEdgeNavigationEnabled)
 
             SettingsSliderRow(
-                field: .init(.focusEdgeNavigationInterval),
                 label: "Edge navigation interval",
                 value: Bindable(settings.focus).edgeNavigationInterval,
                 range: FocusSettings.edgeNavigationIntervalRange,

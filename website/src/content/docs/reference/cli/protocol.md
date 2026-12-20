@@ -13,7 +13,7 @@ sidebar:
 {
   "version": 25,
   "id": "<uuid>",
-  "kind": "<ping|version|command|capture|query|rule|workspace|window|window-mark|window-gather|dwindle|shell|subscribe>",
+  "kind": "<ping|version|command|capture|query|rule|workspace|window|window-mark|window-gather|dwindle|subscribe>",
   "authorizationToken": "<token>",
   "payload": { ... }
 }
@@ -27,17 +27,6 @@ sidebar:
   "name": "focus",
   "arguments": {
     "direction": "left"
-  }
-}
-```
-
-To open an [OmniShell app](/reference/cli/commands/#omnishell-apps), use its folder name as `appId`. Use `app-new-window` with the same arguments for another window.
-
-```json
-{
-  "name": "app-open",
-  "arguments": {
-    "appId": "example"
   }
 }
 ```
@@ -217,18 +206,6 @@ Both fields are required. `from` is `workspace`, `monitor`, or `all`; `omniwmctl
 
 `tree` has the same shape as the `tree` of the [`dwindle-tree` query](/reference/cli/queries/#dwindle-tree), and `preselect` is optional. There is no `omniwmctl` command for this request.
 
-**Shell widget values:**
-
-```json
-{
-  "name": "set",
-  "key": "weather",
-  "value": "12° sunny"
-}
-```
-
-`unset` sends only `name` and `key`; a `value` field on `unset` is rejected. `toggle` sends `name` and `widget`. All three return `status: "executed"` without a result payload. `eject` and `init` also send `name` and `widget`, `profile` and `theme` send the profile or theme name as `key`, and `trigger` sends `widget`, the event name as `key` and an optional `value`; their statuses are listed under [Shell Widgets](/reference/cli/actions/#shell-widgets).
-
 ### Response Format
 
 ```json
@@ -236,10 +213,10 @@ Both fields are required. `from` is `workspace`, `monitor`, or `all`; `omniwmctl
   "version": 25,
   "id": "<request-id>",
   "ok": true,
-  "kind": "<ping|version|command|capture|query|rule|workspace|window|window-mark|window-gather|dwindle|shell|subscribe>",
+  "kind": "<ping|version|command|capture|query|rule|workspace|window|window-mark|window-gather|dwindle|subscribe>",
   "status": "<success|executed|ignored|error|subscribed>",
   "result": {
-    "kind": "<pong|version|capture|workspace-bar|active-workspace|focused-monitor|apps|metrics|focused-window|windows|workspaces|displays|dwindle-tree|rules|rule-actions|queries|commands|subscriptions|capabilities|subscribed|window-marks|window-gather|shell-widgets|inactive-dimming>",
+    "kind": "<pong|version|capture|workspace-bar|active-workspace|focused-monitor|apps|metrics|focused-window|windows|workspaces|displays|dwindle-tree|rules|rule-actions|queries|commands|subscriptions|capabilities|subscribed|window-marks|window-gather|inactive-dimming>",
     "payload": { ... }
   }
 }

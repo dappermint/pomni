@@ -387,19 +387,19 @@ extension ParkingEdgeNavigationTests {
                     navigationEdges[index].drawsMask = false
                 }
 
-                let hidden = try SettingsLuauFixture
-                    .decode(Data("return { focus = { parkingEdgeMasksEnabled = false } }".utf8))
+                let hidden = try SettingsYAMLFixture
+                    .decode(Data("focus: { parkingEdgeMasksEnabled: false }".utf8))
                 controller.settings.focus.apply(hidden.focus)
                 XCTAssertEqual(view.parkingEdgeMasks(), navigationEdges)
                 XCTAssertFalse(controller.settings.toExport().focus.parkingEdgeMasksEnabled)
 
-                let hiddenWithoutNavigation = try SettingsLuauFixture.decode(Data(
-                    "return { focus = { parkingEdgeMasksEnabled = false, edgeNavigationEnabled = false } }".utf8
+                let hiddenWithoutNavigation = try SettingsYAMLFixture.decode(Data(
+                    "focus: { parkingEdgeMasksEnabled: false, edgeNavigationEnabled: false }".utf8
                 ))
                 controller.settings.focus.apply(hiddenWithoutNavigation.focus)
                 XCTAssertTrue(view.parkingEdgeMasks().isEmpty)
 
-                let defaults = try SettingsLuauFixture.decode(Data("return { focus = {} }".utf8))
+                let defaults = try SettingsYAMLFixture.decode(Data("focus: {}".utf8))
                 controller.settings.focus.apply(defaults.focus)
                 XCTAssertEqual(view.parkingEdgeMasks(), original)
             }

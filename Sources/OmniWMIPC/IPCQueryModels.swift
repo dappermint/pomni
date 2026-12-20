@@ -20,7 +20,6 @@ public enum IPCQueryName: String, Codable, CaseIterable, Equatable, Sendable {
     case subscriptions
     case capabilities
     case metrics
-    case shellWidgets = "shell-widgets"
     case dwindleTree = "dwindle-tree"
     case inactiveDimming = "inactive-dimming"
 }

@@ -17,7 +17,6 @@ struct MonitorNiriSettingsSection: View {
 
     var body: some View {
         let ms = monitor.settings(in: settings.niri.monitorOverrides)
-        let row = ms?.id.uuidString
         let resolved = settings.niri.resolved(override: ms)
         let effectiveSpan = resolved.defaultContainerPrimarySpan ?? 1.0 / Double(resolved.visibleContainerCount)
         let spanMode = Binding<NiriDefaultSpanSettingsSection.Mode>(
@@ -50,12 +49,6 @@ struct MonitorNiriSettingsSection: View {
 
         Section("Niri Layout") {
             OverridableSlider(
-                field: .init(
-                    .monitorNiriOverrides,
-                    row: row,
-                    leaf: "visibleContainerCount",
-                    "fitToVisibleContainerCount"
-                ),
                 label: "Visible Containers",
                 value: ms?.visibleContainerCount == nil && ms?.fitToVisibleContainerCount == nil
                     ? nil
@@ -88,7 +81,6 @@ struct MonitorNiriSettingsSection: View {
             }
 
             OverridableToggle(
-                field: .init(.monitorNiriOverrides, row: row, leaf: "infiniteLoop"),
                 label: "Infinite Loop Navigation",
                 value: ms?.infiniteLoop,
                 globalValue: settings.niri.infiniteLoop,
@@ -97,7 +89,6 @@ struct MonitorNiriSettingsSection: View {
             )
 
             OverridablePicker(
-                field: .init(.monitorNiriOverrides, row: row, leaf: "centerFocusedColumn"),
                 label: "Center Focused Column",
                 value: ms?.centerFocusedColumn,
                 globalValue: settings.niri.centerFocusedColumn,
@@ -108,7 +99,6 @@ struct MonitorNiriSettingsSection: View {
             )
 
             OverridableToggle(
-                field: .init(.monitorNiriOverrides, row: row, leaf: "alwaysCenterSingleColumn"),
                 label: "Always Center Single Column",
                 value: ms?.alwaysCenterSingleColumn,
                 globalValue: settings.niri.alwaysCenterSingleColumn,
@@ -117,7 +107,6 @@ struct MonitorNiriSettingsSection: View {
             )
 
             OverridableToggle(
-                field: .init(.monitorNiriOverrides, row: row, leaf: "allowOverscroll"),
                 label: "Allow Overscroll",
                 value: ms?.allowOverscroll,
                 globalValue: settings.niri.allowOverscroll,
@@ -126,7 +115,6 @@ struct MonitorNiriSettingsSection: View {
             )
 
             OverridableSlider(
-                field: .init(.monitorNiriOverrides, row: row, leaf: "overscrollVisibleStripPercent"),
                 label: "Overscroll Visible Strip",
                 value: ms?.overscrollVisibleStripPercent.map(Double.init),
                 globalValue: Double(settings.niri.overscrollVisibleStripPercent),
@@ -143,8 +131,6 @@ struct MonitorNiriSettingsSection: View {
 
             SingleWindowFitControls(
                 label: "Single Window",
-                field: .monitorNiriOverrides,
-                row: row,
                 fit: ms?.singleWindowFit ?? settings.niri.singleWindowFit,
                 modes: SingleWindowFit.niriModes,
                 isOverridden: ms?.singleWindowFit != nil,
@@ -153,7 +139,6 @@ struct MonitorNiriSettingsSection: View {
             )
 
             OverridableSlider(
-                field: .init(.monitorNiriOverrides, row: row, leaf: "edgePeekPercent"),
                 label: "Peripheral Vision",
                 value: ms?.edgePeekPercent,
                 globalValue: settings.niri.edgePeekPercent,
@@ -170,6 +155,6 @@ struct MonitorNiriSettingsSection: View {
         }
         .id("Niri Layout")
 
-        NiriDefaultSpanSettingsSection(allowsGlobal: true, row: row, mode: spanMode, percent: spanPercent)
+        NiriDefaultSpanSettingsSection(allowsGlobal: true, mode: spanMode, percent: spanPercent)
     }
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
-import Foundation
+import AppKit
 
 @MainActor @Observable
 final class AppThemingHost {
@@ -56,11 +56,9 @@ extension WMController {
 
     private func updateAppThemeService(reloadsEnabledApps: Bool) {
         guard settings.appTheming.values.anyEnabled else {
-            let wasEnabled = appThemeService != nil
             appThemeService?.stop()
             appThemeService = nil
             pendingAppThemeApprovals = []
-            if wasEnabled { workspaceBarManager.stopShellThemeObservationIfUnused() }
             return
         }
         guard appThemeService == nil else { return }
@@ -70,7 +68,7 @@ extension WMController {
         }
         service.approve(pendingAppThemeApprovals)
         pendingAppThemeApprovals = []
-        workspaceBarManager.offerAppTheme(to: service)
+        service.setTheme(appTheme)
         appThemeService = service
         service.start()
         service.settingsDidChange()
@@ -83,9 +81,7 @@ extension WMController {
             engine: appThemeEngine,
             dark: AppThemeService.liveSystemIsDark()
         ) { [weak self] in
-            self
-                .map { AppThemePalette(theme: $0.workspaceBarManager.appTheme(), terminalColors: values.terminalColors)
-                }
+            self.map { AppThemePalette(theme: $0.appTheme, terminalColors: values.terminalColors) }
         }
     }
 
@@ -98,12 +94,22 @@ extension WMController {
         settings.appTheming.values.setEnabled(app, true)
     }
 
-    func appThemePaletteDidChange(_ theme: ShellTheme) {
+    func appThemePaletteDidChange(_ theme: Theme) {
         appThemeService?.paletteDidChange(theme)
     }
 
-    func appThemeShellIsOff(theme: @escaping @MainActor () -> ShellTheme, refresh: Bool = false) {
-        appThemeService?.useThemeWhileShellIsOff(theme, refresh: refresh)
+    var appTheme: Theme {
+        let bar = settings.workspaceBar
+        let palette = bar.layout?.palette ?? [:]
+        var problems: [String] = []
+        var theme = Theme(light: palette, dark: palette, name: "workspaceBar", problems: &problems)
+        for (role, value) in [(ThemeRole.accent, bar.accentColor), (.foreground, bar.textColor)] {
+            guard let value else { continue }
+            let color = NSColor(srgbRed: value.red, green: value.green, blue: value.blue, alpha: value.alpha)
+            theme.light[role.rawValue] = color
+            theme.dark[role.rawValue] = color
+        }
+        return theme
     }
 
     private func reloadQuakeTerminalThemes() {

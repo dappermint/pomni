@@ -15,7 +15,6 @@ struct TapFilterSnapshot: Sendable {
     var minGestureFingers: Int = 3
     var gestureActiveOrLatched: Bool = false
     var isInputSuppressed: Bool = false
-    var scriptGeometryGeneration: UInt64 = 0
     var fusionDoubleClickArmedAt: CGPoint?
 }
 
@@ -353,7 +352,6 @@ extension InputTapThread {
         timestamp: CGEventTimestamp,
         clickCount: Int64 = 1,
         snapshot: TapFilterSnapshot,
-        scriptGeometryWindowID: UInt32 = 0,
         captureWindowFrames: () -> [WindowToken: CGRect]
     ) {
         let needsNativeResizeBaseline = snapshot.capturesNativeResizeBaseline
@@ -364,9 +362,7 @@ extension InputTapThread {
             modifiers: modifiers,
             timestamp: timestamp,
             windowServerFrames: windowServerFrames,
-            clickCount: clickCount,
-            scriptGeometryGeneration: snapshot.scriptGeometryGeneration,
-            scriptGeometryWindowID: scriptGeometryWindowID
+            clickCount: clickCount
         )))
     }
 
@@ -406,20 +402,12 @@ extension InputTapThread {
             )
             return suppress ? nil : event
         }
-        let scriptGeometryWindowID: UInt32 = if snap.scriptGeometryGeneration != 0,
-                                                let id = MouseEventHandler.eventWindowIdUnderPointer(event)
-        {
-            UInt32(id)
-        } else {
-            0
-        }
         evaluateLeftMouseDown(
             at: location,
             modifiers: flags,
             timestamp: event.timestamp,
             clickCount: clickCount,
             snapshot: snap,
-            scriptGeometryWindowID: scriptGeometryWindowID,
             captureWindowFrames: Self.captureWindowFrames
         )
         return event

@@ -77,7 +77,6 @@ struct AppRuleDetailView: View {
                 Button(role: .destructive, action: onDelete) {
                     Label("Delete Rule", systemImage: "trash")
                 }
-                .settingsField(.appRules, row: rule.id.uuidString)
             }
         }
         .formStyle(.grouped)
@@ -113,7 +112,6 @@ struct AppRuleDetailView: View {
             .keyboardShortcut("s", modifiers: .command)
             .buttonStyle(.borderedProminent)
             .disabled(!isDirty || !draft.isValid)
-            .settingsField(.appRules, row: rule.id.uuidString)
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
@@ -189,7 +187,6 @@ struct AppRuleAddSheet: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!draft.isValid)
-                .settingsField(.appRules, row: nil)
             }
         }
         .padding()
@@ -211,7 +208,6 @@ struct RuleWindowBehaviorSection: View {
                 }
             }
             .pickerStyle(.segmented)
-            .settingsField(.appRules, row: row, leaf: "layout")
 
             SettingsCaption(
                 "Settings left on Automatic or off can come from other rules that match the same window."
@@ -222,7 +218,6 @@ struct RuleWindowBehaviorSection: View {
                     guard enabled else { return }
                     seedWorkspaceIfNeeded()
                 }
-                .settingsField(.appRules, row: row, leaf: "assignToWorkspace")
 
             if draft.assignToWorkspaceEnabled {
                 Picker("Workspace", selection: $draft.assignToWorkspace) {
@@ -234,7 +229,6 @@ struct RuleWindowBehaviorSection: View {
                     }
                 }
                 .disabled(workspaceNames.isEmpty)
-                .settingsField(.appRules, row: row, leaf: "assignToWorkspace")
 
                 if workspaceNames.isEmpty {
                     SettingsCaption("No workspaces configured. Add workspaces in Settings.")
@@ -245,11 +239,9 @@ struct RuleWindowBehaviorSection: View {
                 }
 
                 Toggle("Apply to Every New Matching Window", isOn: $draft.assignToWorkspaceForAllWindows)
-                    .settingsField(.appRules, row: row, leaf: "assignToWorkspaceForAllWindows")
             }
 
             Toggle("Assign to Scratchpad", isOn: scratchpadEnabled)
-                .settingsField(.appRules, row: row, leaf: "scratchpad")
 
             if draft.scratchpadEnabled {
                 Picker("Scratchpad Slot", selection: $draft.scratchpad) {
@@ -260,7 +252,6 @@ struct RuleWindowBehaviorSection: View {
                         Text("Slot \(draft.scratchpad)").tag(draft.scratchpad)
                     }
                 }
-                .settingsField(.appRules, row: row, leaf: "scratchpad")
 
                 if let error = draft.scratchpadError {
                     Text(error)
@@ -270,7 +261,6 @@ struct RuleWindowBehaviorSection: View {
             }
 
             Toggle("Initial Container Primary Span", isOn: $draft.initialContainerPrimarySpanEnabled)
-                .settingsField(.appRules, row: row, leaf: "initialContainerPrimarySpan")
             if draft.initialContainerPrimarySpanEnabled {
                 LabeledContent("Primary Span") {
                     HStack {
@@ -290,7 +280,6 @@ struct RuleWindowBehaviorSection: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                .settingsField(.appRules, row: row, leaf: "initialContainerPrimarySpan")
 
                 if let error = draft.initialContainerPrimarySpanError {
                     Text(error)
@@ -376,7 +365,6 @@ struct RuleBorderPlacementSection: View {
                 Text("Below Window").tag(BorderPlacement?.some(.below))
             }
             .pickerStyle(.segmented)
-            .settingsField(.appRules, row: row, leaf: "borderPlacement")
             SettingsCaption("No Override: another matching rule or Draw Border Above Windows decides.")
             SettingsCaption(
                 "Above: the settled border draws above the window’s shadow. Webex may switch to its "
@@ -397,26 +385,22 @@ struct RuleMinimumSizeSection: View {
     var body: some View {
         Section("Minimum Size (Layout Constraint)") {
             Toggle("Minimum Width", isOn: $draft.minWidthEnabled)
-                .settingsField(.appRules, row: row, leaf: "minWidth")
             if draft.minWidthEnabled {
                 HStack {
                     TextField("Width", value: $draft.minWidth, format: .number)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 100)
-                        .settingsField(.appRules, row: row, leaf: "minWidth")
                     Text("px")
                         .foregroundStyle(.secondary)
                 }
             }
 
             Toggle("Minimum Height", isOn: $draft.minHeightEnabled)
-                .settingsField(.appRules, row: row, leaf: "minHeight")
             if draft.minHeightEnabled {
                 HStack {
                     TextField("Height", value: $draft.minHeight, format: .number)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 100)
-                        .settingsField(.appRules, row: row, leaf: "minHeight")
                     Text("px")
                         .foregroundStyle(.secondary)
                 }

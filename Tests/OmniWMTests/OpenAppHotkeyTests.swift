@@ -178,11 +178,11 @@ final class OpenAppHotkeyTests: XCTestCase {
         XCTAssertEqual(warnings, [false, true])
         XCTAssertEqual(changes, [actionID, actionID])
 
-        try SettingsLuauDocument.initialSource(settings.toExport()).write(
+        try SettingsYAMLFixture.initialSource(settings.toExport()).write(
             to: settings.settingsFileURL,
             options: .atomic
         )
-        let saved = try SettingsLuauDocument(Data(contentsOf: settings.settingsFileURL)).export
+        let saved = try SettingsDocument(Data(contentsOf: settings.settingsFileURL)).export
         XCTAssertFalse(saved.hotkeyBindings.contains { $0.id == actionID })
         let reloaded = makeSettings(root)
         XCTAssertNil(reloaded.configNotice)
@@ -252,7 +252,7 @@ final class OpenAppHotkeyTests: XCTestCase {
         entry.kind = .application
         entry.path = bundleURL.path
         settings.launcher.entries = [entry]
-        try SettingsLuauDocument.initialSource(settings.toExport()).write(
+        try SettingsYAMLFixture.initialSource(settings.toExport()).write(
             to: settings.settingsFileURL,
             options: .atomic
         )

@@ -6,7 +6,7 @@ import XCTest
 
 @MainActor
 final class BorderAppearanceTests: XCTestCase {
-    func testGradientAndGlowRoundTripThroughLuau() throws {
+    func testGradientAndGlowRoundTripThroughYAML() throws {
         let cases: [(BorderGradient?, BorderGlow?)] = [
             (
                 BorderGradient(enabled: true, start: solidRed, end: solidBlue, direction: .topRightToBottomLeft),
@@ -28,9 +28,9 @@ final class BorderAppearanceTests: XCTestCase {
             var export = SettingsExport.defaults()
             export.borders.gradient = gradient
             export.borders.glow = glow
-            let data = try SettingsLuauDocument.initialSource(export)
-            let fields = try SettingsLuauFixture.fields(in: data)
-            let decoded = try SettingsLuauFixture.decode(data)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            let fields = try SettingsYAMLFixture.fields(in: data)
+            let decoded = try SettingsYAMLFixture.decode(data)
             XCTAssertEqual((fields["borders"]?["gradient"] != nil), gradient != nil)
             XCTAssertEqual((fields["borders"]?["glow"] != nil), glow != nil)
             XCTAssertNil(fields["borders"]?["gradient"]?["dark"])
@@ -40,19 +40,19 @@ final class BorderAppearanceTests: XCTestCase {
         }
     }
 
-    func testAbsentGradientAndGlowRemainAbsentInLuau() throws {
+    func testAbsentGradientAndGlowRemainAbsentInYAML() throws {
         let defaults = SettingsExport.defaults().borders
         XCTAssertNil(defaults.gradient)
         XCTAssertNil(defaults.glow)
         XCTAssertNil(defaults.darkColor)
         XCTAssertTrue(defaults.enabled)
         XCTAssertEqual(defaults.width, 5)
-        let data = try SettingsLuauDocument.initialSource(.defaults())
-        let fields = try SettingsLuauFixture.fields(in: data)
+        let data = try SettingsYAMLFixture.initialSource(.defaults())
+        let fields = try SettingsYAMLFixture.fields(in: data)
         XCTAssertNil(fields["borders"]?["gradient"])
         XCTAssertNil(fields["borders"]?["glow"])
         XCTAssertNil(fields["borders"]?["darkColor"])
-        let decoded = try SettingsLuauFixture.decode(data)
+        let decoded = try SettingsYAMLFixture.decode(data)
         XCTAssertNil(decoded.borders.gradient)
         XCTAssertNil(decoded.borders.glow)
         XCTAssertNil(decoded.borders.darkColor)
@@ -110,28 +110,28 @@ final class BorderAppearanceTests: XCTestCase {
         }
     }
 
-    func testDarkBorderColorRoundTripsThroughLuau() throws {
+    func testDarkBorderColorRoundTripsThroughYAML() throws {
         var export = SettingsExport.defaults()
         export.borders.darkColor = solidBlue
 
-        let data = try SettingsLuauDocument.initialSource(export)
-        let fields = try SettingsLuauFixture.fields(in: data)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let fields = try SettingsYAMLFixture.fields(in: data)
+        let decoded = try SettingsYAMLFixture.decode(data)
 
         XCTAssertTrue((fields["borders"]?["darkColor"] != nil))
         XCTAssertEqual(decoded.borders.darkColor, solidBlue)
     }
 
-    func testGradientDarkColorsRoundTripThroughLuau() throws {
+    func testGradientDarkColorsRoundTripThroughYAML() throws {
         for end in [solidRed, nil] {
             var export = SettingsExport.defaults()
             var gradient = BorderGradient.default
             gradient.enabled = true
             gradient.dark = BorderGradientColors(start: solidBlue, end: end)
             export.borders.gradient = gradient
-            let data = try SettingsLuauDocument.initialSource(export)
-            let fields = try SettingsLuauFixture.fields(in: data)
-            let decoded = try SettingsLuauFixture.decode(data)
+            let data = try SettingsYAMLFixture.initialSource(export)
+            let fields = try SettingsYAMLFixture.fields(in: data)
+            let decoded = try SettingsYAMLFixture.decode(data)
             XCTAssertTrue((fields["borders"]?["gradient"]?["dark"] != nil))
             XCTAssertEqual(decoded.borders.gradient?.dark, gradient.dark)
             if end == nil {
@@ -146,7 +146,7 @@ final class BorderAppearanceTests: XCTestCase {
         }
     }
 
-    func testEditingDarkGradientStartKeepsEndInheritedThroughLuau() throws {
+    func testEditingDarkGradientStartKeepsEndInheritedThroughYAML() throws {
         let settings = BorderSettings()
         settings.gradient = .default
         settings.setDarkGradientColor(solidBlue, at: \.start)
@@ -154,11 +154,11 @@ final class BorderAppearanceTests: XCTestCase {
 
         var export = SettingsExport.defaults()
         export.borders = settings.export()
-        let data = try SettingsLuauDocument.initialSource(export)
-        let fields = try SettingsLuauFixture.fields(in: data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let fields = try SettingsYAMLFixture.fields(in: data)
         XCTAssertTrue((fields["borders"]?["gradient"]?["dark"] != nil))
         XCTAssertNil(fields["borders"]?["gradient"]?["dark"]?["end"])
-        let decoded = try SettingsLuauFixture.decode(data)
+        let decoded = try SettingsYAMLFixture.decode(data)
         let gradient = try XCTUnwrap(decoded.borders.gradient)
         let resolved = BorderConfig.resolvedGradient(gradient, isDark: true)
 
@@ -169,7 +169,7 @@ final class BorderAppearanceTests: XCTestCase {
         XCTAssertNil(resolved.dark)
     }
 
-    func testEditingDarkGradientEndKeepsStartInheritedThroughLuau() throws {
+    func testEditingDarkGradientEndKeepsStartInheritedThroughYAML() throws {
         let settings = BorderSettings()
         settings.gradient = .default
         settings.setDarkGradientColor(solidRed, at: \.end)
@@ -177,7 +177,7 @@ final class BorderAppearanceTests: XCTestCase {
 
         var export = SettingsExport.defaults()
         export.borders = settings.export()
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         let gradient = try XCTUnwrap(decoded.borders.gradient)
         let resolved = BorderConfig.resolvedGradient(gradient, isDark: true)
 
@@ -187,7 +187,7 @@ final class BorderAppearanceTests: XCTestCase {
         XCTAssertEqual(resolved.end, solidRed)
     }
 
-    func testResettingDarkGradientEndpointsRestoresInheritanceThroughLuau() throws {
+    func testResettingDarkGradientEndpointsRestoresInheritanceThroughYAML() throws {
         let settings = BorderSettings()
         settings.gradient = .default
         settings.setDarkGradientColor(solidBlue, at: \.start)
@@ -200,18 +200,18 @@ final class BorderAppearanceTests: XCTestCase {
         settings.setDarkGradientColor(nil, at: \.end)
         var export = SettingsExport.defaults()
         export.borders = settings.export()
-        let data = try SettingsLuauDocument.initialSource(export)
-        let decoded = try SettingsLuauFixture.decode(data)
+        let data = try SettingsYAMLFixture.initialSource(export)
+        let decoded = try SettingsYAMLFixture.decode(data)
         let gradient = try XCTUnwrap(decoded.borders.gradient)
         let resolved = BorderConfig.resolvedGradient(gradient, isDark: true)
 
-        XCTAssertNil(try SettingsLuauFixture.fields(in: data)["borders"]?["gradient"]?["dark"])
+        XCTAssertNil(try SettingsYAMLFixture.fields(in: data)["borders"]?["gradient"]?["dark"])
         XCTAssertNil(gradient.dark)
         XCTAssertEqual(resolved.start, gradient.start)
         XCTAssertEqual(resolved.end, gradient.end)
     }
 
-    func testResettingBorderAndGlowColorsRestoresInheritanceThroughLuau() throws {
+    func testResettingBorderAndGlowColorsRestoresInheritanceThroughYAML() throws {
         let settings = BorderSettings()
         settings.color = solidRed
         settings.darkColor = solidBlue
@@ -223,7 +223,7 @@ final class BorderAppearanceTests: XCTestCase {
         settings.glow?.color = nil
         var export = SettingsExport.defaults()
         export.borders = settings.export()
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         let glow = try XCTUnwrap(decoded.borders.glow)
 
         XCTAssertNil(decoded.borders.darkColor)
@@ -368,40 +368,40 @@ final class BorderAppearanceTests: XCTestCase {
 
     func testFloatingBorderColorIsAbsentByDefault() throws {
         XCTAssertNil(SettingsExport.defaults().borders.floatingColor)
-        let data = try SettingsLuauDocument.initialSource(.defaults())
-        XCTAssertNil(try SettingsLuauFixture.fields(in: data)["borders"]?["floatingColor"])
-        XCTAssertNil(try SettingsLuauFixture.decode(data).borders.floatingColor)
+        let data = try SettingsYAMLFixture.initialSource(.defaults())
+        XCTAssertNil(try SettingsYAMLFixture.fields(in: data)["borders"]?["floatingColor"])
+        XCTAssertNil(try SettingsYAMLFixture.decode(data).borders.floatingColor)
     }
 
-    func testFloatingBorderColorRoundTripsThroughLuau() throws {
+    func testFloatingBorderColorRoundTripsThroughYAML() throws {
         var export = SettingsExport.defaults()
         export.borders.floatingColor = solidRed
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        XCTAssertNotNil(try SettingsLuauFixture.fields(in: data)["borders"]?["floatingColor"])
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).borders.floatingColor, solidRed)
+        XCTAssertNotNil(try SettingsYAMLFixture.fields(in: data)["borders"]?["floatingColor"])
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).borders.floatingColor, solidRed)
     }
 
-    func testFloatingDarkBorderColorRoundTripsThroughLuau() throws {
+    func testFloatingDarkBorderColorRoundTripsThroughYAML() throws {
         var export = SettingsExport.defaults()
         export.borders.floatingDarkColor = solidBlue
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        XCTAssertNotNil(try SettingsLuauFixture.fields(in: data)["borders"]?["floatingDarkColor"])
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).borders.floatingDarkColor, solidBlue)
+        XCTAssertNotNil(try SettingsYAMLFixture.fields(in: data)["borders"]?["floatingDarkColor"])
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).borders.floatingDarkColor, solidBlue)
     }
 
-    func testAboveWindowsDefaultsOffAndRoundTripsThroughLuau() throws {
+    func testAboveWindowsDefaultsOffAndRoundTripsThroughYAML() throws {
         XCTAssertEqual(SettingsExport.defaults().borders.aboveWindows, false)
         var export = SettingsExport.defaults()
         export.borders.aboveWindows = true
 
-        let data = try SettingsLuauDocument.initialSource(export)
+        let data = try SettingsYAMLFixture.initialSource(export)
 
-        XCTAssertNotNil(try SettingsLuauFixture.fields(in: data)["borders"]?["aboveWindows"])
-        XCTAssertEqual(try SettingsLuauFixture.decode(data).borders.aboveWindows, true)
+        XCTAssertNotNil(try SettingsYAMLFixture.fields(in: data)["borders"]?["aboveWindows"])
+        XCTAssertEqual(try SettingsYAMLFixture.decode(data).borders.aboveWindows, true)
     }
 
     @MainActor

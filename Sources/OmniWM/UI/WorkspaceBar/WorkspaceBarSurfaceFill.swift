@@ -9,7 +9,6 @@ struct WorkspaceBarSurfaceFill<Surface: Shape>: View {
     let backgroundOpacity: Double
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         switch backgroundStyle {
@@ -23,8 +22,6 @@ struct WorkspaceBarSurfaceFill<Surface: Shape>: View {
             } else {
                 shape.fill(Color.white.opacity(backgroundOpacity)).background(.ultraThinMaterial, in: shape)
             }
-        case let .palette(fill, _):
-            shape.fill(Color(nsColor: fill.color(dark: colorScheme == .dark)).opacity(backgroundOpacity))
         }
     }
 }
@@ -34,8 +31,6 @@ extension WorkspaceBarSnapshot.BackgroundStyle {
         switch self {
         case .material:
             contrast == .increased ? (Color.primary.opacity(0.45), 1) : (Color.secondary.opacity(0.18), 0.5)
-        case let .palette(_, border?):
-            (Color(nsColor: border.color(dark: colorScheme == .dark)), 1)
         default:
             nil
         }

@@ -1,6 +1,5 @@
 ---
 import markSvg from '../../assets/brand/omniwm-mark.svg';
-import { version } from '../../data/site';
 ---
 
 <section class="hero">
@@ -15,20 +14,20 @@ import { version } from '../../data/site';
       </span>
     </h1>
     <p class="sub">
-      OmniWM brings the <b>Hyprland and Niri experience to macOS</b> — scrolling columns, BSP tiling, a built-in
+      This OmniWM fork brings the <b>Hyprland and Niri experience to macOS</b> — scrolling columns, BSP tiling, a built-in
       Ghostty quake terminal, a unified command palette, and full IPC/CLI automation, with display-synced animations
-      that feel native because they are.
+      and a native bar configured in YAML.
     </p>
     <div class="brew mono">
-      <span>brew install --cask omniwm</span>
-      <button class="copy" type="button" aria-label="Copy install command">⧉</button>
+      <span>make setup && make build</span>
+      <button class="copy" type="button" aria-label="Copy build command">⧉</button>
       <span class="copy-status visually-hidden" role="status"></span>
     </div>
     <div class="ctas">
       <a class="btn btn-primary" href="/guides/quick-start/">Get started</a>
       <a class="btn btn-ghost" href="https://www.youtube.com/watch?v=SWzGMEKtdbI">Watch the demo ↗</a>
     </div>
-    <p class="badges">v{version} · macOS 26+ (Tahoe) · Apple Silicon · GPL-2.0-only · Free forever</p>
+    <p class="badges">Source build · macOS 26+ (Tahoe) · Apple Silicon · GPL-2.0-only · Free forever</p>
   </div>
 </section>
 
@@ -211,7 +210,7 @@ import { version } from '../../data/site';
   const status = document.querySelector('.brew .copy-status');
   button?.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText('brew install --cask omniwm');
+      await navigator.clipboard.writeText('make setup && make build');
       button.classList.add('copied');
       if (status) status.textContent = 'Copied';
     } catch {

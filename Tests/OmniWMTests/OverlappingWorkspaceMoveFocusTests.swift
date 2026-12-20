@@ -8,26 +8,6 @@ import XCTest
 
 @MainActor
 final class OverlappingWorkspaceMoveFocusTests: XCTestCase {
-    func testHostedSelectionThenMoveKeepsSourceSiblingFocusRequest() async throws {
-        let fixture = try HostedManagementFixture(layout: .niri, follows: false)
-        defer { fixture.close() }
-        let moving = try fixture.open()
-        let sibling = try fixture.open()
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        try await exercise(
-            controller: fixture.controller, moving: moving.token, sibling: sibling.token,
-            source: fixture.source, destination: fixture.sourceOther
-        ) {
-            XCTAssertNotNil(fixture.controller.focusWindow(moving.token))
-            fixture.manager.windowDidBecomeKey(
-                Notification(name: NSWindow.didBecomeKeyNotification, object: moving.window)
-            )
-        }
-        fixture.close()
-        await ShellWidgetHost.flushRetiredWork()
-    }
-
     func testAXSelectionThenMoveKeepsSourceSiblingFocusRequest() async throws {
         let fixture = try ExternalFixture()
         defer { fixture.close() }

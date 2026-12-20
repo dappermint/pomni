@@ -77,15 +77,14 @@ final class FullRescanWindowAdmissionTests: XCTestCase {
         let focusedWorkspace = try XCTUnwrap(manager.workspaceId(for: "1", createIfMissing: true))
         let focusedMonitor = try XCTUnwrap(manager.monitor(for: focusedWorkspace))
         let bundleId = "com.microsoft.VSCode"
-        var settings = SettingsExport.defaults()
-        settings.appRules = [AppRule(bundleId: bundleId, assignToWorkspace: "32")]
-        let original = String(decoding: try SettingsLuauDocument.initialSource(settings), as: UTF8.self)
-        let workspaceAssignment = #"assignToWorkspace = "32""#
-        let configured = original.replacingOccurrences(
-            of: workspaceAssignment,
-            with: workspaceAssignment + ",\nassignToWorkspaceForAllWindows = true"
-        )
-        let rules = try SettingsLuauFixture.decode(Data(configured.utf8)).appRules
+        let configured = """
+        appRules:
+          - bundleId: \(bundleId)
+            assignToWorkspace: "32"
+            assignToWorkspaceForAllWindows: true
+        """
+        let rules = try SettingsYAMLFixture.decode(Data(configured.utf8)).appRules
+        XCTAssertEqual(rules.first?.assignToWorkspaceForAllWindows, true)
         controller.windowRuleEngine.rebuild(rules: rules)
 
         let frame = CGRect(

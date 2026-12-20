@@ -18,7 +18,6 @@ struct HotkeyBindingRow: View {
     let pausedDuringSecureInput: Bool
     var resolvedDefaultLabel: String?
     var shortcutNotes: [String] = []
-    var scriptOverrides: [ConfigScriptShortcutOverride.Field] = []
     let isHyperActive: () -> Bool
     let onStartChordRecording: (String) -> Void
     let onChordCaptured: (String, HotkeyTrigger) -> Void
@@ -64,7 +63,6 @@ struct HotkeyBindingRow: View {
                         onSetSide(binding.id, side)
                     }
                 )
-                .settingsField(.hotkeys, row: binding.id, leaf: "binding")
 
                 if showsModeKey {
                     HotkeyModeKeyControl(
@@ -76,14 +74,12 @@ struct HotkeyBindingRow: View {
                         onCancel: onCancelRecording,
                         onClear: { onClearModeKey(binding.id) }
                     )
-                    .settingsField(.hotkeys, row: binding.id, leaf: "modeKey")
                 }
 
                 ResetIconButton(title: "Reset \(binding.command.displayName) to default") {
                     recordingTarget = nil
                     onResetBindings(binding.id)
                 }
-                .settingsField(.hotkeys, row: binding.id)
             }
         } label: {
             VStack(alignment: .leading, spacing: 4) {
@@ -113,12 +109,6 @@ struct HotkeyBindingRow: View {
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                }
-
-                ForEach(scriptOverrideNotes, id: \.self) { note in
-                    Label(note, systemImage: "info.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
 
                 ForEach(shortcutNotes, id: \.self) { note in
@@ -160,18 +150,8 @@ struct HotkeyBindingRow: View {
         if let failureReason {
             parts.append(failureMessage(for: failureReason))
         }
-        parts += scriptOverrideNotes
         parts += shortcutNotes
         return parts.joined(separator: ", ")
-    }
-
-    private var scriptOverrideNotes: [String] {
-        scriptOverrides.map {
-            switch $0 {
-            case .shortcut: "Shortcut overridden by init.luau"
-            case .modeKey: "Mode key overridden by init.luau"
-            }
-        }
     }
 
     static var secureInputTip: String {

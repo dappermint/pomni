@@ -5,9 +5,6 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
-#if OMNIWM_SCRIPT_ARC_AUDIT
-    import ScriptARCCounters
-#endif
 
 extension AXManager {
     func isWindowNativeSuppressed(_ token: WindowToken) -> Bool {
@@ -153,9 +150,6 @@ extension AXManager {
         tracingPark: Bool = false
     ) -> SkyLight.TransactionSubmissionResult {
         let filtered = positionsAllowedToWrite(positions, allowInactive: allowInactive)
-        #if OMNIWM_SCRIPT_ARC_AUDIT
-            if !filtered.isEmpty, script_arc_placement_skylight(UInt32(filtered.count)) { return .submitted }
-        #endif
         if let windowId = borderBoundsObservation.token?.windowId {
             let positions = filtered.span
             for index in positions.indices where positions[index].token.windowId == windowId {

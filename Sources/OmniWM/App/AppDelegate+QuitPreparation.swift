@@ -2,7 +2,7 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 extension AppDelegate {
-    func prepareShellForQuit(
+    func prepareForQuit(
         controller: WMController,
         confirmDiscard: (Error) -> Bool
     ) async -> Bool {
@@ -14,8 +14,7 @@ extension AppDelegate {
                 return false
             }
         }
-        controller.shellAppWindowManager.shutdown()
-        await controller.workspaceBarManager.flushShellForQuit()
+        controller.hostedWindowManager.shutdown()
         return true
     }
 }

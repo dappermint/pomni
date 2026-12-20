@@ -643,7 +643,6 @@ final class FootQuickAccessTerminalTests: XCTestCase {
             controller.mouseEventHandler.cleanup()
             controller.surfaceReconciler.cleanup()
             controller.axManager.cleanup()
-            await controller.workspaceBarManager.flushShellForQuit()
         }
         return (controller, root)
     }

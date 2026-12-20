@@ -663,14 +663,6 @@ final class MenuBarAutohideHoldTests: XCTestCase {
         XCTAssertTrue(menuBarHidden)
         XCTAssertTrue(WorkspaceBarManager.coversAppMenus(sideResolved, menuBarHidden: menuBarHidden))
 
-        let snapshot = WorkspaceBarSnapshot(
-            projection: .init(items: [], scratchpads: []), backgroundOpacity: 1, barHeight: 60
-        )
-        XCTAssertTrue(
-            ShellBarStyle(sideResolved, settings: sideBar, snapshot: snapshot, menuBarHidden: menuBarHidden)
-                .hidesMenuBar
-        )
-
         XCTAssertFalse(WorkspaceBarManager.coversAppMenus(sideResolved, menuBarHidden: false))
     }
 
@@ -715,10 +707,11 @@ final class MenuBarAutohideHoldTests: XCTestCase {
             rootView: WorkspaceBarView(
                 model: WorkspaceBarModel(snapshot: WorkspaceBarSnapshot(
                     projection: WorkspaceBarProjection(items: [], scratchpads: []),
-                    backgroundOpacity: 0.1,
-                    barHeight: 24
+                    showLabels: true, showSystemStatsButton: false, backgroundOpacity: 0.1,
+                    barHeight: 24, accentColor: nil, textColor: nil
                 )),
-                motionPolicy: MotionPolicy(animationsEnabled: false)
+                motionPolicy: MotionPolicy(animationsEnabled: false),
+                onFocusWorkspace: { _ in }, onFocusWindow: { _ in }, onActivateScratchpad: { _ in }
             ),
             resolved: settings.resolved(for: monitor),
             monitor: monitor,

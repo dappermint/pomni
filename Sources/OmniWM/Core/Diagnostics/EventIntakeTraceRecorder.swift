@@ -58,8 +58,7 @@ enum EventIntakeTrace {
             cgsIdentity(event)
         case let .axWindow(event):
             axIdentity(event)
-        case let .application(event),
-             let .observedApplication(event, _):
+        case let .application(event):
             applicationIdentity(event)
         case let .activationFactsResolved(facts):
             Identity(kind: "activation-facts", pid: facts.pid, windowId: facts.focusedWindow?.axRef.windowId ?? 0)

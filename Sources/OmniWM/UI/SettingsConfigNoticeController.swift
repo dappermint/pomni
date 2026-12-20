@@ -32,11 +32,7 @@ final class SettingsConfigNoticeController {
     func refresh() {
         let nextIssue = SettingsConfigDiagnostics.issues(
             directoryURL: settings.settingsFileURL.deletingLastPathComponent(),
-            notice: settings.configNotice,
-            tomlImport: settings.tomlImportNotice,
-            scriptLoadError: settings.configScriptLoadError,
-            scriptCallbackError: settings.configScriptCallbackError,
-            scriptShortcutConflict: settings.configScriptShortcutConflicts?.message
+            notice: settings.configNotice
         ).first
         guard nextIssue != issue else { return }
         issue = nextIssue
@@ -58,12 +54,7 @@ final class SettingsConfigNoticeController {
     }
 
     func dismiss() {
-        if case .tomlImported? = issue?.kind {
-            settings.tomlImportNotice = nil
-            refresh()
-        } else {
-            surface?.panel.orderOut(nil)
-        }
+        surface?.panel.orderOut(nil)
     }
 
     func close() {
@@ -140,9 +131,7 @@ private struct SettingsConfigNoticeView: View {
                     .lineLimit(2)
             }
             HStack {
-                if issue.isScriptConfigIssue {
-                    Button("Edit init.luau", action: openFile)
-                } else if issue.opensConfigFileDirectly, let name = issue.configFileURL?.lastPathComponent {
+                if issue.opensConfigFileDirectly, let name = issue.configFileURL?.lastPathComponent {
                     Button("Open \(name)", action: openFile)
                 } else {
                     Button("Edit Settings File", action: openFile)

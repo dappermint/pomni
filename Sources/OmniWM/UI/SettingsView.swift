@@ -10,7 +10,6 @@ struct SettingsView: View {
     @Bindable var windowCornerPreferences: GlobalWindowCornerPreferences
     let updateCoordinator: (any AppUpdateCoordinating)?
     @Bindable var navigation: SettingsNavigationModel
-    @State private var refreshError: String?
 
     var body: some View {
         NavigationSplitView {
@@ -23,9 +22,17 @@ struct SettingsView: View {
                 updateCoordinator: updateCoordinator, navigation: navigation
             )
         }
+        .safeAreaInset(edge: .top) {
+            if settings.settingsFileIsManaged {
+                Label("settings.yaml is read-only. Changes here last only for this session.", systemImage: "lock")
+                    .font(.callout)
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
+            }
+        }
         .environment(navigation)
         .environment(settings)
-        .modifier(SettingsFormulaSheet(settings: settings))
         .frame(minWidth: 760, minHeight: 560)
         .confirmationDialog("Discard unsaved changes?", isPresented: Binding(
             get: { navigation.pendingRoute != nil },
@@ -36,19 +43,9 @@ struct SettingsView: View {
         } message: {
             Text("You have unsaved changes to this app rule.")
         }
-        .task {
-            controller.workspaceBarManager.shellConfiguration.startObserving()
-            controller.refreshDiagnosticsIssues()
-        }
-        .onDisappear { controller.workspaceBarManager.shellConfiguration.stopObserving() }
+        .task { controller.refreshDiagnosticsIssues() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             controller.refreshDiagnosticsIssues()
-            guard [.styles, .menuBar, .advanced].contains(navigation.section) else { return }
-            Task {
-                do { try await controller.workspaceBarManager.shellConfiguration.refresh() }
-                catch { refreshError = error.localizedDescription }
-            }
         }
-        .shellSettingsError($refreshError, title: "Unable to Refresh Shell Settings")
     }
 }

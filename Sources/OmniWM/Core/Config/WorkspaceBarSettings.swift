@@ -78,6 +78,10 @@ final class WorkspaceBarSettings {
         didSet { onChange?() }
     }
 
+    var layout: WorkspaceBarLayout? {
+        didSet { onChange?() }
+    }
+
     var systemStatsButton = WorkspaceBarSettings.defaults.systemStatsButton {
         didSet { onChange?() }
     }
@@ -203,13 +207,6 @@ final class WorkspaceBarSettings {
             onChange?()
         }
     }
-
-    var profileOverride: WorkspaceBarProfileOverride? {
-        didSet {
-            guard profileOverride != oldValue else { return }
-            onChange?()
-        }
-    }
 }
 
 extension WorkspaceBarSettings {
@@ -228,6 +225,7 @@ extension WorkspaceBarSettings {
         fullWidth = bar.fullWidth
         fullWidthNotchMode = bar.fullWidthNotchMode
         fullWidthIgnoresDock = bar.fullWidthIgnoresDock
+        layout = bar.layout
         systemStatsButton = bar.systemStatsButton
         deduplicateAppIcons = bar.deduplicateAppIcons
         hideEmptyWorkspaces = bar.hideEmptyWorkspaces
@@ -268,15 +266,6 @@ extension WorkspaceBarSettings {
         self.monitorOverrides = monitorOverrides
     }
 
-    func isolated(profileOverride: WorkspaceBarProfileOverride?) -> WorkspaceBarSettings {
-        let isolated = WorkspaceBarSettings()
-        let values = export()
-        isolated.applyIdentity(values)
-        isolated.applyAppearance(values, monitorOverrides: monitorOverrides)
-        isolated.profileOverride = profileOverride
-        return isolated
-    }
-
     func settings(for monitor: Monitor) -> MonitorBarSettings? {
         MonitorSettingsStore.get(for: monitor, in: monitorOverrides)
     }
@@ -289,58 +278,8 @@ extension WorkspaceBarSettings {
         MonitorSettingsStore.remove(for: monitor, from: &monitorOverrides)
     }
 
-    var resolvedHoverPreviewsEnabled: Bool {
-        access(keyPath: \.profileOverride)
-        return _profileOverride?.hoverPreviewsEnabled ?? hoverPreviewsEnabled
-    }
-
-    var resolvedHideInNativeFullscreen: Bool {
-        access(keyPath: \.profileOverride)
-        return _profileOverride?.hideInNativeFullscreen ?? hideInNativeFullscreen
-    }
-
-    var resolvedNotificationBadges: WorkspaceBarNotificationBadgeMode {
-        access(keyPath: \.profileOverride)
-        return _profileOverride?.notificationBadges ?? notificationBadges
-    }
-
-    var resolvedNotificationBadgeRefreshIntervalSeconds: Double {
-        access(keyPath: \.profileOverride)
-        return _profileOverride?.notificationBadgeRefreshIntervalSeconds ?? notificationBadgeRefreshIntervalSeconds
-    }
-
-    var resolvedAutoHideRevealDelayMilliseconds: Double {
-        access(keyPath: \.profileOverride)
-        return _profileOverride?.autoHideRevealDelayMilliseconds ?? autoHideRevealDelayMilliseconds
-    }
-
-    var resolvedAutoHideHideDelayMilliseconds: Double {
-        access(keyPath: \.profileOverride)
-        return _profileOverride?.autoHideHideDelayMilliseconds ?? autoHideHideDelayMilliseconds
-    }
-
-    var resolvedRevealModifier: ModifierChord {
-        access(keyPath: \.profileOverride)
-        return _profileOverride?.revealModifier ?? revealModifier
-    }
-
-    var resolvedRevealHoldMilliseconds: Double {
-        access(keyPath: \.profileOverride)
-        return _profileOverride?.revealHoldMilliseconds ?? revealHoldMilliseconds
-    }
-
-    func resolved(for monitor: Monitor, includingProfileMonitor: Bool = true) -> ResolvedBarSettings {
-        let monitorOverride = settings(for: monitor)
-        access(keyPath: \.profileOverride)
-        guard let profileSettings = _profileOverride?.settings else { return resolved(override: monitorOverride) }
-        var combined = monitorOverride?.overlaid(by: profileSettings) ?? profileSettings
-        if includingProfileMonitor,
-           let monitorOverrides = _profileOverride?.monitorOverrides,
-           let override = MonitorSettingsStore.get(for: monitor, in: monitorOverrides)
-        {
-            combined = combined.overlaid(by: override)
-        }
-        return resolved(override: combined)
+    func resolved(for monitor: Monitor) -> ResolvedBarSettings {
+        resolved(override: settings(for: monitor))
     }
 
     private func resolved(override: MonitorBarSettings?) -> ResolvedBarSettings {
@@ -353,7 +292,6 @@ extension WorkspaceBarSettings {
             fullWidth: fullWidth,
             fullWidthNotchMode: fullWidthNotchMode
         )
-        let usesThemeColors = _profileOverride?.usesThemeColors == true
         return ResolvedBarSettings(
             enabled: enabled && (override?.enabled ?? true),
             showLabels: override?.showLabels ?? showLabels,
@@ -363,14 +301,14 @@ extension WorkspaceBarSettings {
             excludedBundleIDs: excludedBundleIDs,
             reserveLayoutSpace: override?.reserveLayoutSpace ?? reserveLayoutSpace,
             autoHide: override?.autoHide ?? autoHide,
-            edgeReveal: _profileOverride?.edgeReveal ?? edgeReveal,
+            edgeReveal: edgeReveal,
             notchMode: notchMode,
             notchActiveZoneWidth: override?.notchActiveZoneWidth ?? notchActiveZoneWidth,
             fillLeftOfNotchWidth: override?.fillLeftOfNotchWidth ?? _fillLeftOfNotchWidth,
             fullWidth: fullWidth,
             fullWidthNotchMode: fullWidthNotchMode,
             fullWidthIgnoresDock: override?.fullWidthIgnoresDock ?? fullWidthIgnoresDock,
-            systemStatsButton: _profileOverride?.systemStatsButton ?? systemStatsButton,
+            systemStatsButton: systemStatsButton,
             position: position,
             windowLevel: override?.windowLevel ?? windowLevel,
             height: override?.height ?? height,
@@ -382,10 +320,8 @@ extension WorkspaceBarSettings {
             showAccentHighlights: override?.showAccentHighlights ?? showAccentHighlights,
             xOffset: override?.xOffset ?? xOffset,
             yOffset: override?.yOffset ?? yOffset,
-            accentColor: _profileOverride?.accentColor ?? (usesThemeColors ? nil : accentColor),
-            textColor: _profileOverride?.textColor ?? (usesThemeColors ? nil : textColor),
-            barFill: _profileOverride?.barFill,
-            barBorder: _profileOverride?.barBorder
+            accentColor: accentColor,
+            textColor: textColor
         )
     }
 

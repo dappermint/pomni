@@ -131,14 +131,21 @@ final class WorkspaceBarPanelPolicyTests: XCTestCase {
     private func makeIsland(resolved: ResolvedBarSettings) -> WorkspaceBarIslandPanel {
         let snapshot = WorkspaceBarSnapshot(
             projection: WorkspaceBarProjection(items: [], scratchpads: []),
+            showLabels: true,
+            showSystemStatsButton: false,
             backgroundOpacity: 0.6,
-            barHeight: 24
+            barHeight: 24,
+            accentColor: nil,
+            textColor: nil
         )
         return WorkspaceBarIslandPanel(
             panel: WorkspaceBarPanel.defaultPanel(),
             rootView: WorkspaceBarView(
                 model: WorkspaceBarModel(snapshot: snapshot),
-                motionPolicy: MotionPolicy(animationsEnabled: false)
+                motionPolicy: MotionPolicy(animationsEnabled: false),
+                onFocusWorkspace: { _ in },
+                onFocusWindow: { _ in },
+                onActivateScratchpad: { _ in }
             ),
             resolved: resolved,
             monitor: monitor,

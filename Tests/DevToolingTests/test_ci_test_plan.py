@@ -24,10 +24,10 @@ SUITES = {
     "DeltaTests.swift": "final class DeltaTests: GammaBase {}\nclass GammaBase: XCTestCase {}\n",
     "EpsilonTests.swift": "final class EpsilonTests: XCTestCase {}\nprivate extension String {}\n",
     "Helpers.swift": "import XCTest\n\nfunc helper() {}\n",
-    "ShellGlassSceneTests.swift": "final class ShellGlassSceneTests: XCTestCase {}\n",
-    "ShellGlassRimTests.swift": "final class ShellGlassRimTests: XCTestCase {\n    let scene = ShellGlassSceneTests()\n}\n",
-    "ShellVitreusBarTests.swift": "final class ShellVitreusBarTests: XCTestCase {\n    let scene = ShellGlassSceneTests()\n}\n",
-    "ShellThemeTests.swift": "final class ShellThemeTests: XCTestCase {\n    let scene = ShellGlassSceneTests()\n}\n",
+    "GlassSceneTests.swift": "final class GlassSceneTests: XCTestCase {}\n",
+    "GlassRimTests.swift": "final class GlassRimTests: XCTestCase {\n    let scene = GlassSceneTests()\n}\n",
+    "WorkspaceBarTests.swift": "final class WorkspaceBarTests: XCTestCase {\n    let scene = GlassSceneTests()\n}\n",
+    "ThemeTests.swift": "final class ThemeTests: XCTestCase {\n    let scene = GlassSceneTests()\n}\n",
     "ZetaTests.swift": "final class ZetaTests: XCTestCase {}\nextension ZetaTests: CustomStringConvertible {}\n",
     "PreviewSupport.swift": "struct PreviewFixture {}\nfunc makePreviewFrame() {}\n",
     "PreviewSizeTests.swift": "final class PreviewSizeTests: XCTestCase {\n    let fixture = PreviewFixture()\n}\n",
@@ -92,7 +92,7 @@ class CITestPlanTests(unittest.TestCase):
     def test_only_relevant_selections_add_the_desktop_group(self):
         for groups in ([], self.plan("Tests/OmniWMTests/AlphaTests.swift")):
             self.assertEqual(plan_module.with_unlocked_desktop(groups), groups)
-        for suite in ("StatusMenuPanelTests", "ShellSurfaceDesktopTests"):
+        for suite in ("StatusMenuPanelTests",):
             path = f"Tests/OmniWMTests/{suite}.swift"
             (self.root / path).write_text(f"final class {suite}: XCTestCase {{}}\n")
             groups = self.plan(path)
@@ -100,18 +100,16 @@ class CITestPlanTests(unittest.TestCase):
             self.assertEqual(regular, groups)
             self.assertTrue(desktop["unlocked"])
 
-    def test_desktop_run_requires_both_unlocked_markers_and_each_pass_once(self):
-        widget = "Hidden menu Flex delivery, desktop locked=false"
+    def test_desktop_run_requires_the_unlocked_marker_and_each_pass_once(self):
         menu = "Status menu reentry after Escape, session allows key window=true"
         cases = [f"Test Case '-[{case.replace('/', ' ')}]' passed (" for case in plan_module.UNLOCKED_TESTS]
-        plan_module.verify_unlocked("\n".join([widget, menu, *reversed(cases)]))
-        for markers in ([widget], [menu], [widget.replace("false", "true"), menu],
-                        [widget, menu.replace("true", "false")], [widget, menu, widget.replace("false", "true")]):
+        plan_module.verify_unlocked("\n".join([menu, *reversed(cases)]))
+        for markers in ([], [menu, menu], [menu.replace("true", "false")]):
             with self.assertRaisesRegex(SystemExit, "unlocked desktop"):
                 plan_module.verify_unlocked("\n".join([*markers, *cases]))
         for wrong in (cases[1:], [*cases, cases[0]], [*cases[1:], cases[-1]], [*cases[1:], "Test Case '-[Other test]' passed ("]):
             with self.assertRaisesRegex(SystemExit, "exactly"):
-                plan_module.verify_unlocked("\n".join([widget, menu, *wrong]))
+                plan_module.verify_unlocked("\n".join([menu, *wrong]))
 
     def test_test_only_changes_run_the_suites_that_reach_them(self):
         self.assertEqual(self.selected("Tests/OmniWMTests/AlphaTests.swift"), r"OmniWMTests\.(AlphaTests|BetaTests)/")
@@ -120,18 +118,19 @@ class CITestPlanTests(unittest.TestCase):
         self.assertEqual(self.selected("Tests/OmniWMTests/DeltaTests.swift"), r"OmniWMTests\.(DeltaTests|GammaBase)/")
         self.assertEqual(self.selected("Tests/OmniWMTests/ThetaTests.swift"), r"OmniWMTests\.(IotaTests|ThetaTests)/")
 
-    def test_catalog_suite_selection_keeps_same_named_suites_in_separate_targets(self):
-        path = "Tests/OmniWMCatalogTests/AlphaTests.swift"
+    @mock.patch.object(plan_module, "TEST_TARGETS", ("OmniWMTests", "ExtraTests"))
+    def test_suite_selection_keeps_same_named_suites_in_separate_targets(self):
+        path = "Tests/ExtraTests/AlphaTests.swift"
         local = self.root / path
         local.parent.mkdir()
         local.write_text("final class AlphaTests: XCTestCase {}\n")
-        catalog = "OmniWMCatalogTests.AlphaTests/testExample"
+        extra = "ExtraTests.AlphaTests/testExample"
         app = "OmniWMTests.AlphaTests/testExample"
         selection = self.selected(path)
-        self.assertIsNotNone(re.search(selection, catalog))
+        self.assertIsNotNone(re.search(selection, extra))
         self.assertIsNone(re.search(selection, app))
 
-        for specifier in (catalog, app):
+        for specifier in (extra, app):
             with self.subTest(specifier=specifier):
                 scheduled = [group for group in plan_module.full(self.root)
                              if bool(re.search(group["pattern"], specifier)) == (group["flag"] == "--filter")]
@@ -178,12 +177,12 @@ class CITestPlanTests(unittest.TestCase):
         self.assertTrue({"AlphaTests", "BetaTests"} <= flagged[0])
 
     def test_selected_suites_split_only_when_they_outweigh_one_shard(self):
-        with mock.patch.dict(plan_module.SECONDS, {"ShellGlassSceneTests": 30, "ShellGlassRimTests": 30}, clear=True):
-            groups = [self.names(group) for group in self.plan("Tests/OmniWMTests/ShellGlassSceneTests.swift")]
+        with mock.patch.dict(plan_module.SECONDS, {"GlassSceneTests": 30, "GlassRimTests": 30}, clear=True):
+            groups = [self.names(group) for group in self.plan("Tests/OmniWMTests/GlassSceneTests.swift")]
         self.assertGreater(len(groups), 1)
-        self.assertFalse(any({"ShellGlassSceneTests", "ShellGlassRimTests"} <= set(group) for group in groups))
+        self.assertFalse(any({"GlassSceneTests", "GlassRimTests"} <= set(group) for group in groups))
         self.assertEqual(sorted(name for group in groups for name in group),
-                         ["ShellGlassRimTests", "ShellGlassSceneTests", "ShellThemeTests", "ShellVitreusBarTests"])
+                         ["GlassRimTests", "GlassSceneTests", "ThemeTests", "WorkspaceBarTests"])
 
     def test_unresolved_or_wide_test_changes_run_every_group(self):
         self.assertEqual(self.plan("Tests/OmniWMTests/Helpers.swift"), plan_module.full(self.root))

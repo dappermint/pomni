@@ -20,9 +20,6 @@ extension WMController {
         }
         refreshStatusBar()
         refreshKeyboardModeIndicator()
-        if scriptModeObserver != nil {
-            ConfigScriptEventObservers.modeChanged(kind, controller: self)
-        }
     }
 
     var keyboardModeName: String? {
@@ -39,10 +36,7 @@ extension WMController {
         let guide = entries.map {
             KeyboardModeGuideEntry(
                 key: $0.binding.displayString,
-                title: keyboardModeIndicator.commandLabels[KeyboardModeLabelKey(
-                    modeID: named?.id,
-                    binding: $0.binding
-                )] ?? $0.command.displayName
+                title: $0.command.displayName
             )
         }
         keyboardModeIndicator.show(

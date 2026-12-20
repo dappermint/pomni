@@ -19,13 +19,9 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
         try fixture.assertOwnColumn(ordinary, displayMode: .normal)
         try fixture.focus(ordinary)
 
-        try await fixture.script.load("""
-        omniwm.placement({
-            match = {workspace = "\(Fixture.unconfiguredWorkspaceName)"},
-            workspace = "\(Fixture.secondaryName)",
-            niri = {otherwise = {kind = "focused-tab"}}
-        })
-        """)
+        fixture.setPlacements(.init(
+            workspaceMatch: Fixture.unconfiguredWorkspaceName, workspace: Fixture.secondaryName, niri: .focusedTab
+        ))
         let unmatched = fixture.window()
         await fixture.admit(unmatched)
         _ = try fixture.plan()
@@ -35,17 +31,16 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
         try fixture.assertOwnColumn(unmatched, displayMode: .normal)
     }
 
-    func testFirstMatchRedirectsFromOrdinaryWorkspaceBeforeFirstPlan() async throws {
+    func testFirstMatchRedirectsFromOrdinaryWorkspaceBeforeFirstPlan() throws {
         let fixture = try Fixture()
         defer { fixture.stop() }
-        try await fixture.script.load("""
-        omniwm.placement({
-            match = {workspace = "\(Fixture.primaryName)", display = "\(fixture.primary.name)"},
-            workspace = "\(Fixture.secondaryName)",
-            niri = {otherwise = {kind = "own-column", tabbed = true}}
-        })
-        omniwm.placement({workspace = "\(Fixture.primaryName)"})
-        """)
+        fixture.setPlacements(
+            .init(
+                workspaceMatch: Fixture.primaryName, displayMatch: fixture.primary.name,
+                workspace: Fixture.secondaryName, niri: .tabbedColumn
+            ),
+            .init(workspace: Fixture.primaryName)
+        )
 
         let incoming = fixture.window()
         let prepared = try fixture.prepareLiveAdmission(incoming)
@@ -62,7 +57,7 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
         try fixture.assertOwnColumn(incoming, displayMode: .tabbed, workspace: fixture.destination)
     }
 
-    func testConfiguredWorkspaceLabelsCanMatchAndRedirectAnOrdinaryCreate() async throws {
+    func testConfiguredWorkspaceLabelsCanMatchAndRedirectAnOrdinaryCreate() throws {
         let fixture = try Fixture()
         defer { fixture.stop() }
         let sourceLabel = "Reading"
@@ -74,9 +69,7 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
             fixture.controller.setWorkspaceDisplayName(destinationLabel, forWorkspaceNamed: Fixture.secondaryName),
             .executed
         )
-        try await fixture.script.load("""
-        omniwm.placement({match = {workspace = "\(sourceLabel)"}, workspace = "\(destinationLabel)"})
-        """)
+        fixture.setPlacements(.init(workspaceMatch: sourceLabel, workspace: destinationLabel))
 
         let incoming = fixture.window()
         let prepared = try fixture.prepareLiveAdmission(incoming)
@@ -92,13 +85,10 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
         let fixture = try Fixture()
         defer { fixture.stop() }
         let existingWorkspaces = Set(fixture.manager.workspaces.map(\.id))
-        try await fixture.script.load("""
-        omniwm.placement({
-            workspace = "\(Fixture.unconfiguredWorkspaceName)",
-            niri = {otherwise = {kind = "own-column", tabbed = true}}
-        })
-        omniwm.placement({workspace = "\(Fixture.secondaryName)"})
-        """)
+        fixture.setPlacements(
+            .init(workspace: Fixture.unconfiguredWorkspaceName, niri: .tabbedColumn),
+            .init(workspace: Fixture.secondaryName)
+        )
 
         let incoming = fixture.window()
         await fixture.admit(incoming)
@@ -114,11 +104,11 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
         defer { fixture.stop() }
         let assignedBundle = "org.omniwm.fixture.rule-assigned"
         let tileBundle = "org.omniwm.fixture.rule-tiled"
-        try await fixture.script.load("""
-        omniwm.rule({bundleId = "\(assignedBundle)", layout = "tile", assignToWorkspace = "\(Fixture.primaryName)"})
-        omniwm.rule({bundleId = "\(tileBundle)", layout = "tile"})
-        omniwm.placement({workspace = "\(Fixture.secondaryName)"})
-        """)
+        fixture.setRules(
+            .init(bundleId: assignedBundle, layout: .tile, assignToWorkspace: Fixture.primaryName),
+            .init(bundleId: tileBundle, layout: .tile)
+        )
+        fixture.setPlacements(.init(workspace: Fixture.secondaryName))
 
         let assigned = fixture.window(bundleId: assignedBundle)
         let tiled = fixture.window(bundleId: tileBundle, subrole: kAXDialogSubrole as String)
@@ -138,14 +128,11 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
         defer { fixture.stop() }
         let floatingBundle = "org.omniwm.fixture.floating"
         let scratchpadBundle = "org.omniwm.fixture.scratchpad"
-        try await fixture.script.load("""
-        omniwm.rule({bundleId = "\(floatingBundle)", layout = "float"})
-        omniwm.rule({bundleId = "\(scratchpadBundle)", scratchpad = 1})
-        omniwm.placement({
-            workspace = "\(Fixture.secondaryName)",
-            niri = {otherwise = {kind = "own-column", tabbed = true}}
-        })
-        """)
+        fixture.setRules(
+            .init(bundleId: floatingBundle, layout: .float),
+            .init(bundleId: scratchpadBundle, scratchpad: 1)
+        )
+        fixture.setPlacements(.init(workspace: Fixture.secondaryName, niri: .tabbedColumn))
 
         let floating = fixture.window(bundleId: floatingBundle)
         let scratchpad = fixture.window(bundleId: scratchpadBundle)
@@ -164,13 +151,9 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
     func testWorkspaceRedirectCanUseDwindleAndTheNiriActionDoesNothingThere() async throws {
         let fixture = try Fixture(layout: .dwindle)
         defer { fixture.stop() }
-        try await fixture.script.load("""
-        omniwm.placement({
-            match = {workspace = "\(Fixture.secondaryName)"},
-            workspace = "\(Fixture.primaryName)",
-            niri = {otherwise = {kind = "own-column", tabbed = true}}
-        })
-        """)
+        fixture.setPlacements(.init(
+            workspaceMatch: Fixture.secondaryName, workspace: Fixture.primaryName, niri: .tabbedColumn
+        ))
         _ = fixture.manager.focusWorkspace(id: fixture.destination)
         let incoming = fixture.window(on: fixture.secondary)
         await fixture.admit(incoming)
@@ -183,15 +166,10 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
         XCTAssertNil(fixture.engine.findNode(for: incoming.token, in: fixture.source))
     }
 
-    func testStartupInventoryWithoutCreateContextUsesOrdinaryPlacement() async throws {
+    func testStartupInventoryWithoutCreateContextUsesOrdinaryPlacement() throws {
         let fixture = try Fixture()
         defer { fixture.stop() }
-        try await fixture.script.load("""
-        omniwm.placement({
-            workspace = "\(Fixture.secondaryName)",
-            niri = {otherwise = {kind = "own-column", tabbed = true}}
-        })
-        """)
+        fixture.setPlacements(.init(workspace: Fixture.secondaryName, niri: .tabbedColumn))
         fixture.controller.layoutRefreshController.layoutState.hasCompletedInitialRefresh = false
         let incoming = fixture.window()
         XCTAssertNil(fixture.handler.pendingCreatePlacementContext(for: incoming.token.windowId))
@@ -221,14 +199,7 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
             let restoring = fixture.window()
             let incoming = fixture.window()
             let cap = [anchor, restoring].count
-            try await fixture.script.load("""
-            omniwm.placement({
-                niri = {
-                    otherwise = {kind = "own-column", tabbed = true},
-                    atColumnCount = {count = \(cap), action = {kind = "focused-tab"}}
-                }
-            })
-            """)
+            fixture.setPlacements(.init(niri: .capped(cap, tabbed: true)))
             fixture.beginCreate(incoming)
             fixture.beginCreate(restoring)
             await fixture.finishCreates()
@@ -270,12 +241,7 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
 
         let fixture = try Fixture(bootRestoreCatalog: catalog)
         defer { fixture.stop() }
-        try await fixture.script.load("""
-        omniwm.placement({
-            workspace = "\(Fixture.secondaryName)",
-            niri = {otherwise = {kind = "own-column", tabbed = true}}
-        })
-        """)
+        fixture.setPlacements(.init(workspace: Fixture.secondaryName, niri: .tabbedColumn))
         let restoring = fixture.window(bundleId: bundleId)
         let prepared = try fixture.prepareLiveAdmission(restoring)
         XCTAssertEqual(prepared.workspaceId, fixture.source)
@@ -290,9 +256,7 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
     func testManualTransferBeforeFirstSyncDropsTheInitialSlot() async throws {
         let fixture = try Fixture()
         defer { fixture.stop() }
-        try await fixture.script.load("""
-        omniwm.placement({niri = {otherwise = {kind = "own-column", tabbed = true}}})
-        """)
+        fixture.setPlacements(.init(niri: .tabbedColumn))
         let moving = fixture.window()
         await fixture.admit(moving)
         XCTAssertEqual(fixture.manager.workspace(for: moving.token), fixture.source)
@@ -308,14 +272,10 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
     func testLatestSuccessfulConfigDrivesNextCreateAndNeverReassignsExistingWindows() async throws {
         let fixture = try Fixture()
         defer { fixture.stop() }
-        try await fixture.script.load("""
-        omniwm.placement({niri = {otherwise = {kind = "own-column", tabbed = true}}})
-        """)
+        fixture.setPlacements(.init(niri: .tabbedColumn))
         let before = fixture.window()
         await fixture.admit(before)
-        try await fixture.script.load("""
-        omniwm.placement({workspace = "\(Fixture.secondaryName)"})
-        """)
+        fixture.setPlacements(.init(workspace: Fixture.secondaryName))
 
         _ = try fixture.plan()
         try fixture.assertOwnColumn(before, displayMode: .tabbed)

@@ -360,14 +360,14 @@ final class NiriShrinkToFitTests: XCTestCase {
         let settings = NiriSettings()
         settings.shrinkToFit = true
         settings.apply(
-            try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(legacy)).niri,
+            try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(legacy)).niri,
             baseline: .defaults()
         )
         XCTAssertFalse(settings.shrinkToFit)
 
         var export = SettingsExport.defaults()
         export.niri.shrinkToFit = true
-        let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+        let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
         XCTAssertEqual(decoded, export)
         settings.apply(decoded.niri, baseline: .defaults())
         XCTAssertTrue(settings.shrinkToFit)

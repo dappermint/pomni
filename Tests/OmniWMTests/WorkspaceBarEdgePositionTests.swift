@@ -22,7 +22,7 @@ final class WorkspaceBarEdgePositionTests: XCTestCase {
                 MonitorBarSettings(monitorName: monitor.name, position: position),
                 MonitorBarSettings(monitorName: "Inherited")
             ]
-            let decoded = try SettingsLuauFixture.decode(SettingsLuauDocument.initialSource(export))
+            let decoded = try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export))
             XCTAssertEqual(decoded.workspaceBar.position, position)
             XCTAssertEqual(decoded.monitorBarSettings.map(\.position), [position, nil])
         }

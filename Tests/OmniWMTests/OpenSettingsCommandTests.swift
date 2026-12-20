@@ -9,7 +9,7 @@ import XCTest
 
 @MainActor
 final class OpenSettingsCommandTests: XCTestCase {
-    func testOneCatalogCommandReachesShortcutsThePaletteTheCLIAndLuau() async throws {
+    func testOneCatalogCommandReachesShortcutsThePaletteTheCLI() throws {
         let request = try XCTUnwrap(IPCCommandRequest(commandWords: ["open-settings"]))
         XCTAssertEqual(request, .init(.openSettings))
         XCTAssertNil(IPCCommandRequest(commandWords: ["open-settings", "hotkeys"]))
@@ -25,12 +25,6 @@ final class OpenSettingsCommandTests: XCTestCase {
         let hyperComma = KeyBinding(keyCode: UInt32(kVK_ANSI_Comma), modifiers: HyperKeyModifiers.default.carbonMask)
         let savedBindings = try HotkeyBindingRegistry.resolve([.init(id: spec.id, binding: hyperComma)])
         XCTAssertEqual(savedBindings.first { $0.id == spec.id }?.binding, .chord(hyperComma))
-        let evaluation = try await ConfigScriptLoader().evaluate(
-            Data("omniwm.keymap.set('Hyper+Comma', omniwm.cmd.openSettings())".utf8),
-            hyperMask: HyperKeyModifiers.default.carbonMask
-        )
-        XCTAssertEqual(evaluation.bindings.map(\.command), [.openSettings])
-        XCTAssertEqual(evaluation.bindings.map(\.chord), [hyperComma])
     }
 
     func testTheCommandOpensSettingsAndBringsItBackFromAnotherWorkspace() async throws {
