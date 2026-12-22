@@ -254,17 +254,17 @@ enum AXWindowService {
     }
 
     static func processIdentifier(_ window: AXWindowRef) -> pid_t? {
-        return MainThreadAXSpanTrace.measure(.readProcessIdentifier, windowId: window.windowId) {
+        return {
             var pid: pid_t = 0
             guard AXUIElementGetPid(window.element, &pid) == .success else { return nil }
             return pid
-        } succeeded: { $0 != nil }
+        }()
     }
 
     static func sizeSettable(_ window: AXWindowRef) -> Bool? {
-        MainThreadAXSpanTrace.measure(.readSizeSettable, windowId: window.windowId) {
+        ({
             sizeSettable(window.element)
-        }
+        })()
     }
 
     static func sizeSettable(_ element: AXUIElement) -> Bool? {
@@ -278,16 +278,16 @@ enum AXWindowService {
     }
 
     static func subrole(_ window: AXWindowRef) -> String? {
-        MainThreadAXSpanTrace.measure(.readSubrole, windowId: window.windowId) {
+        ({
             var value: CFTypeRef?
             let result = AXUIElementCopyAttributeValue(window.element, kAXSubroleAttribute as CFString, &value)
             guard result == .success, let subrole = value as? String else { return nil }
             return subrole
-        } succeeded: { $0 != nil }
+        })()
     }
 
     static func roleAndSubrole(_ window: AXWindowRef) -> (role: String?, subrole: String?) {
-        MainThreadAXSpanTrace.measure(.readRoleAndSubrole, windowId: window.windowId) {
+        ({
             let attributes = [
                 kAXRoleAttribute as CFString,
                 kAXSubroleAttribute as CFString
@@ -299,17 +299,15 @@ enum AXWindowService {
                 AXAttributeValue.stringValue(AXAttributeValue.value(at: 0, in: values)),
                 AXAttributeValue.stringValue(AXAttributeValue.value(at: 1, in: values))
             )
-        } succeeded: { $0.role != nil }
+        })()
     }
 
     static func pinnedAXWindowRef(for windowId: UInt32, pid: pid_t) -> AXWindowRef? {
         guard let pinned = pinnedAXElement(for: windowId) else { return nil }
         var winId: CGWindowID = 0
-        let result = MainThreadAXSpanTrace.measure(.lookupPinnedWindowID, pid: pid, windowId: Int(windowId)) {
+        let result = {
             _AXUIElementGetWindow(pinned, &winId)
-        } succeeded: { $0 == .success } status: { $0.rawValue } resolvedWindowId: {
-            $0 == .success ? Int(winId) : nil
-        }
+        }()
         if result == .success, winId == windowId {
             return AXWindowRef(element: pinned, windowId: Int(winId))
         }
@@ -349,14 +347,14 @@ enum AXWindowService {
     }
 
     static func axWindowRef(for windowId: UInt32, pid: pid_t) -> AXWindowRef? {
-        MainThreadAXSpanTrace.measure(.lookupWindowRef, pid: pid, windowId: Int(windowId)) {
+        ({
             if let pinned = pinnedAXWindowRef(for: windowId, pid: pid) { return pinned }
 
             let appElement = AXUIElementCreateApplication(pid)
             var windowsRef: CFTypeRef?
-            let result = MainThreadAXSpanTrace.measure(.readApplicationWindows, pid: pid, windowId: Int(windowId)) {
+            let result = {
                 AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute as CFString, &windowsRef)
-            } succeeded: { $0 == .success } status: { $0.rawValue }
+            }()
 
             guard result == .success, let windows = windowsRef as? [AXUIElement] else {
                 return nil
@@ -364,19 +362,15 @@ enum AXWindowService {
 
             for window in windows {
                 var winId: CGWindowID = 0
-                let result = MainThreadAXSpanTrace.measure(
-                    .lookupCandidateWindowID, pid: pid, windowId: Int(windowId), count: windows.count
-                ) {
+                let result = {
                     _AXUIElementGetWindow(window, &winId)
-                } succeeded: { $0 == .success } status: { $0.rawValue } resolvedWindowId: {
-                    $0 == .success ? Int(winId) : nil
-                }
+                }()
                 if result == .success, winId == windowId {
                     return AXWindowRef(element: window, windowId: Int(winId))
                 }
             }
 
             return nil
-        } succeeded: { $0 != nil }
+        })()
     }
 }

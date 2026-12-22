@@ -2,7 +2,6 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import Foundation
-import PomniIPC
 
 struct CLINormalizedArguments {
     let arguments: [String]
@@ -10,22 +9,20 @@ struct CLINormalizedArguments {
 
     init(arguments: [String]) {
         let rawArguments = Array(arguments.dropFirst())
-        let execIndex = rawArguments.firstIndex(of: "--exec") ?? rawArguments.endIndex
-
         var filteredArguments: [String] = []
         var outputFormat: CLIOutputFormat?
         var index = 0
 
         while index < rawArguments.count {
             let argument = rawArguments[index]
-            if index < execIndex, argument == "--format", index + 1 < rawArguments.count,
+            if argument == "--format", index + 1 < rawArguments.count,
                let format = CLIOutputFormat(rawValue: rawArguments[index + 1])
             {
                 outputFormat = format
                 index += 2
                 continue
             }
-            if index < execIndex, argument == "--json" {
+            if argument == "--json" {
                 outputFormat = .json
                 index += 1
                 continue

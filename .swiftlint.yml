@@ -73,12 +73,12 @@ no_extension_access_modifier:
   severity: warning
 
 type_body_length:
-  warning: 300
-  error: 3500
+  warning: 1500
+  error: 2000
 
 file_length:
-  warning: 500
-  error: 4000
+  warning: 1500
+  error: 2000
 
 function_body_length:
   warning: 50

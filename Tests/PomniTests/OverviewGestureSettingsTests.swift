@@ -7,39 +7,6 @@ import XCTest
 
 @MainActor
 final class OverviewGestureSettingsTests: XCTestCase {
-    func testRejectedOverviewEnableDoesNotChangeSettingsOrNotify() {
-        withSettings { settings in
-            let monitor = makeMonitor(orientation: .vertical)
-            configureColumnAndOverview(settings, overviewEnabled: false)
-            let original = settings.gestures.export()
-            var changes = 0
-            var availability: [Bool] = []
-            settings.gestures.onChange = { changes += 1 }
-            settings.onTrackpadGestureAvailabilityChanged = { availability.append($0) }
-            var candidate = original
-            candidate.overviewGestureEnabled = true
-
-            let conflict = settings.updateGestureSettings(candidate, monitors: [monitor])
-
-            XCTAssertNotNil(conflict)
-            XCTAssertEqual(settings.gestures.export(), original)
-            XCTAssertEqual(changes, 0)
-            XCTAssertTrue(availability.isEmpty)
-        }
-    }
-
-    func testRejectedOverviewFingerChangeRetainsPreviouslyValidAssignment() {
-        withSettings { settings in
-            configureColumnAndOverview(settings)
-            settings.gestures.overviewGestureFingerCount = .three
-            var candidate = settings.gestures.export()
-            candidate.overviewGestureFingerCount = .four
-
-            XCTAssertNotNil(settings.updateGestureSettings(candidate, monitors: [makeMonitor(orientation: .vertical)]))
-            XCTAssertEqual(settings.gestures.overviewGestureFingerCount, .three)
-        }
-    }
-
     func testRejectedWorkspaceEditsRetainEnabledFingerAndAxisValues() {
         withSettings { settings in
             settings.gestures.scrollEnabled = false
@@ -96,60 +63,6 @@ final class OverviewGestureSettingsTests: XCTestCase {
 
             XCTAssertNil(settings.updateGestureSettings(candidate, monitors: [makeMonitor(orientation: .horizontal)]))
             XCTAssertEqual(settings.gestures.export(), candidate)
-        }
-    }
-
-    func testRejectedOrientationOverrideDoesNotChangeSettingsOrNotify() {
-        withSettings { settings in
-            let monitor = makeMonitor(orientation: .horizontal)
-            configureColumnAndOverview(settings)
-            let original = settings.monitors.orientationOverrides
-            var changes = 0
-            var availability: [Bool] = []
-            settings.monitors.onChange = { changes += 1 }
-            settings.gestures.onChange = { changes += 1 }
-            settings.onTrackpadGestureAvailabilityChanged = { availability.append($0) }
-
-            XCTAssertNotNil(settings.updateMonitorOrientation(.vertical, for: monitor, monitors: [monitor]))
-            XCTAssertEqual(settings.monitors.orientationOverrides, original)
-            XCTAssertEqual(changes, 0)
-            XCTAssertTrue(availability.isEmpty)
-        }
-    }
-
-    func testRejectedResetToAutoRetainsHorizontalOverride() {
-        withSettings { settings in
-            let monitor = makeMonitor(orientation: .vertical)
-            configureColumnAndOverview(settings)
-            settings.monitors.updateOrientationSettings(
-                MonitorOrientationSettings(monitorName: monitor.name, orientation: .horizontal),
-                for: monitor
-            )
-            let original = settings.monitors.orientationOverrides
-            var changes = 0
-            settings.monitors.onChange = { changes += 1 }
-
-            XCTAssertNotNil(settings.updateMonitorOrientation(nil, for: monitor, monitors: [monitor]))
-            XCTAssertEqual(settings.monitors.orientationOverrides, original)
-            XCTAssertEqual(changes, 0)
-        }
-    }
-
-    func testValidOrientationOverrideAndResetApplyOnceEach() {
-        withSettings { settings in
-            let monitor = makeMonitor(orientation: .horizontal)
-            configureColumnAndOverview(settings)
-            settings.gestures.overviewGestureFingerCount = .three
-            var changes = 0
-            settings.monitors.onChange = { changes += 1 }
-
-            XCTAssertNil(settings.updateMonitorOrientation(.vertical, for: monitor, monitors: [monitor]))
-            XCTAssertEqual(settings.monitors.effectiveOrientation(for: monitor), .vertical)
-            XCTAssertEqual(changes, 1)
-            XCTAssertNil(settings.updateMonitorOrientation(nil, for: monitor, monitors: [monitor]))
-            XCTAssertEqual(settings.monitors.effectiveOrientation(for: monitor), .horizontal)
-            XCTAssertTrue(settings.monitors.orientationOverrides.isEmpty)
-            XCTAssertEqual(changes, 2)
         }
     }
 

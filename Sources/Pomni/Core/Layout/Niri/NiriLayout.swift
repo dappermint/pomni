@@ -106,7 +106,6 @@ extension NiriLayoutEngine {
         isSettled: Bool = false,
         edgeTuck: NiriEdgeTuck = .settledOnly,
         excludedTokens: Set<WindowToken>? = nil,
-        edgePictures: NiriEdgePictureState = .none,
         recordsPresentationGeometry: Bool = false,
         projection: consuming [NiriProjectedColumn]? = nil
     ) {
@@ -124,13 +123,12 @@ extension NiriLayoutEngine {
         let context = NiriCalculationContext(
             geometry: geometry, time: animationTime ?? CACurrentMediaTime(),
             hiddenPlacementMonitor: hiddenPlacementMonitor,
-            hiddenPlacementMonitors: hiddenPlacementMonitors, edgePictures: edgePictures,
+            hiddenPlacementMonitors: hiddenPlacementMonitors,
             recordsPresentationGeometry: recordsPresentationGeometry
         )
         clearExcludedColumnFrames(
             in: workspaceId, excluding: excludedTokens, recordsPresentationGeometry: recordsPresentationGeometry
         )
-        applyEdgePeekCaps(in: workspaceId, workingFrame: context.area.workingFrame, gap: context.primaryGap)
         if animationTime == nil || fitSpans {
             reconcilePrimarySpanFit(
                 in: workspaceId,

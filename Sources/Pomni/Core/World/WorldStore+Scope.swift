@@ -12,21 +12,33 @@ extension WorldStore {
         #endif
     }
 
-    var scopeValidationRequested: Bool {
-        get { trace.scopeValidationRequested }
-        set { trace.scopeValidationRequested = newValue }
-    }
-
     var validatesEveryScope: Bool {
-        trace.validatesEveryScope
-    }
-
-    func traceRecords() -> [ReconcileTraceRecord] {
-        trace.snapshot()
+        validatesScopes || scopeValidationRequested
     }
 
     func invariantViolationCountsDump() -> String {
-        trace.invariantViolationCountsDump()
+        guard !invariantViolationCounts.isEmpty else { return "clean" }
+        return invariantViolationCounts.sorted { $0.key < $1.key }
+            .map { "\($0.key)=\($0.value)" }
+            .joined(separator: " ")
+    }
+
+    func recordInvariantViolations(
+        in snapshot: ReconcileSnapshot,
+        after event: WMEvent,
+        plan: inout ActionPlan
+    ) -> [ReconcileInvariantViolation] {
+        let violations = InvariantChecks.validate(snapshot: snapshot)
+        guard !violations.isEmpty else { return violations }
+        plan.notes.append(contentsOf: violations.map(\.traceNote))
+        for violation in violations {
+            invariantViolationCounts[violation.code, default: 0] += 1
+        }
+        assertionFailure(
+            "Reconcile invariants violated after \(event.summary): "
+                + violations.map(\.code).joined(separator: ",")
+        )
+        return violations
     }
 
     func isSeqCurrent(
@@ -44,7 +56,6 @@ extension WorldStore {
     func pushEngineSanction() {
         let sanctioned = isEngineMutationSanctioned
         niriEngine?.isMutationSanctioned = sanctioned
-        dwindleEngine?.isMutationSanctioned = sanctioned
     }
 
     var isEngineMutationSanctioned: Bool {
@@ -63,11 +74,14 @@ extension WorldStore {
         _ body: () -> Void
     ) {
         let event = WMEvent.userCommand(workspaceId: workspaceId, label: label, source: source)
-        let transactionsAtEntry = trace.transactionCount
+        let transactionsAtEntry = transactionCount
         inCommitFrame(event) { isOutermost in
             body()
-            let validates = isOutermost && (trace.validatesEveryScope || trace.transactionCount != transactionsAtEntry)
-            trace.recordScope(event: event, validating: validates ? snapshot() : nil)
+            if isOutermost && (validatesEveryScope || transactionCount != transactionsAtEntry) {
+                var plan = ActionPlan()
+                plan.notes = ActionPlan.userCommandNotes
+                _ = recordInvariantViolations(in: snapshot(), after: event, plan: &plan)
+            }
         }
     }
 }

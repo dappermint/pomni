@@ -44,7 +44,7 @@ final class HiddenBarActivationNotice {
                 .omniGlassEffect(in: RoundedRectangle(cornerRadius: 12))
         )
         panel.contentView = host
-        panel.setFrame(SecureInputIndicatorController.panelFrame(
+        panel.setFrame(Self.panelFrame(
             size: host.fittingSize, visibleFrame: screen.visibleFrame
         ), display: true)
         panel.orderFrontRegardless()
@@ -63,5 +63,15 @@ final class HiddenBarActivationNotice {
         OwnedWindowRegistry.shared.unregister(surfaceId: surfaceID)
         panel.close()
         self.panel = nil
+    }
+
+    private static func panelFrame(size: CGSize, visibleFrame: CGRect) -> CGRect {
+        let inset: CGFloat = 16
+        return CGRect(
+            x: visibleFrame.maxX - size.width - inset,
+            y: visibleFrame.maxY - size.height - inset,
+            width: size.width,
+            height: size.height
+        )
     }
 }

@@ -34,23 +34,6 @@ final class IPCNoChangeRoutingTests: XCTestCase {
         ))
         counted += 1
         XCTAssertEqual(controller.userActionCount, counted)
-
-        _ = IPCWindowGatherRequestExecutor(controller: fixture.controller, sessionToken: "")
-            .response(for: IPCWindowGatherRequest(windowIds: [], from: .workspace), id: "test")
-        counted += 1
-        XCTAssertEqual(controller.userActionCount, counted)
-
-        let marks = IPCWindowMarkRequestExecutor(controller: fixture.controller)
-        _ = marks.response(for: .focus(name: "missing"), id: "test")
-        counted += 1
-        XCTAssertEqual(controller.userActionCount, counted)
-
-        _ = marks.response(for: .list, id: "test")
-        XCTAssertEqual(controller.userActionCount, counted)
-
-        _ = await IPCRuleRouter(controller: fixture.controller, sessionToken: "").handle(.remove(id: "missing"))
-        counted += 1
-        XCTAssertEqual(controller.userActionCount, counted)
     }
 
     func testWorkspaceSwitchesDistinguishNoChangeFromAbsentTargets() throws {
@@ -113,8 +96,8 @@ final class IPCNoChangeRoutingTests: XCTestCase {
         controller.settings.workspaceBar.hideEmptyWorkspaces = false
         controller.settings.slideWorkspaceSwitches = true
         controller.motionPolicy.animationsEnabled = false
-        let source = WorkspaceSwipePresentation.Workspace(id: fixture.workspace1, items: [])
-        let destination = WorkspaceSwipePresentation.Workspace(id: fixture.workspace2, items: [])
+        let source = WorkspaceSwipePresentation.Workspace(id: fixture.workspace1)
+        let destination = WorkspaceSwipePresentation.Workspace(id: fixture.workspace2)
         let flight = WorkspaceSwipePresentation.Flight(
             preparation: .init(
                 monitor: monitor,
@@ -254,13 +237,11 @@ final class IPCNoChangeRoutingTests: XCTestCase {
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitor))
             ),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitor))
             )
         ]
         let controller = WMController(

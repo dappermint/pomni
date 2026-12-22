@@ -11,7 +11,7 @@ final class NiriInitialPlacementTests: XCTestCase {
     private typealias Fixture = NiriInitialPlacementFixture
 
     func testFirstPlansStackAtCapacityAndReuseCapacityAfterClosingAColumn() async throws {
-        for orientation in Monitor.Orientation.allCases {
+        for orientation: Monitor.Orientation in [.horizontal] {
             let fixture = try Fixture(orientation: orientation)
             defer { fixture.stop() }
             let anchor = fixture.window()

@@ -4,19 +4,387 @@
 import AppKit
 import Foundation
 import PomniAutomation
+import PomniIPC
+
+extension CommandHandler {
+    func perform(_ action: FocusNavigationAction, controller: WMController) -> ExternalCommandResult {
+        switch action {
+        case .previous:
+            controller.niriLayoutHandler.focusPreviousInNiri(observation: .init(
+                frontmostAppPidProvider: frontmostAppPidProvider,
+                frontmostFocusedWindowTokenProvider: frontmostFocusedWindowTokenProvider
+            ))
+        case .downOrLeft:
+            controller.niriLayoutHandler.focusDownOrLeftInNiri()
+        case .upOrRight:
+            controller.niriLayoutHandler.focusUpOrRightInNiri()
+        case let .windowInColumn(index):
+            controller.niriLayoutHandler.focusWindowInColumnInNiri(index: index)
+        case .windowTop:
+            controller.niriLayoutHandler.focusWindowTopInNiri()
+        case .windowBottom:
+            controller.niriLayoutHandler.focusWindowBottomInNiri()
+        case .windowDownOrTop:
+            focusWindowWrapping(direction: .down)
+        case .windowUpOrBottom:
+            focusWindowWrapping(direction: .up)
+        case .windowOrWorkspaceDown:
+            controller.niriLayoutHandler.focusWindowOrWorkspaceInNiri(direction: .down)
+        case .windowOrWorkspaceUp:
+            controller.niriLayoutHandler.focusWindowOrWorkspaceInNiri(direction: .up)
+        case .columnFirst:
+            controller.niriLayoutHandler.focusColumnFirstInNiri()
+        case .columnLast:
+            controller.niriLayoutHandler.focusColumnLastInNiri()
+        case let .column(index):
+            controller.niriLayoutHandler.focusColumnInNiri(index: index)
+        case let .alignColumn(alignment):
+            return controller.niriLayoutHandler.alignColumn(alignment) ? .executed : .noChange
+        case .centerVisibleColumns:
+            controller.niriLayoutHandler.centerVisibleColumns()
+        }
+        return .executed
+    }
+
+    func perform(_ action: WorkspaceAction, source: Source, controller: WMController) -> ExternalCommandResult {
+        if detachesWindow(action), let token = controller.focusedManagedTokenForCommand(),
+           controller.workspaceManager.entry(for: token)?.target.hostedMetadata?.role.parent != nil
+        {
+            return .attachedWindow
+        }
+        let navigation = controller.workspaceNavigationHandler
+        switch action {
+        case let .moveToMonitor(direction):
+            return navigation.moveWindowToMonitor(direction: direction)
+        case let .moveTo(index):
+            return navigation.moveFocusedWindow(toWorkspaceIndex: index)
+        case let .moveToOnMonitor(index, direction):
+            return navigation.moveFocusedWindow(toWorkspaceIndex: index, onMonitor: direction)
+        case .moveUp,
+             .moveDown:
+            return navigation.moveWindowToAdjacentWorkspace(direction: action == .moveUp ? .up : .down)
+        case let .switchTo(number),
+             let .switchSlot(number):
+            let autoBackAndForth = source == .shortcut && controller.settings.workspaces.autoBackAndForth
+            if case .switchTo = action {
+                return navigation.switchWorkspace(index: number, autoBackAndForth: autoBackAndForth)
+            }
+            return navigation.switchWorkspaceSlotResult(
+                number, autoBackAndForth: autoBackAndForth, on: source.originatingMonitor
+            )
+        case let .switchAnywhere(index):
+            return navigation.switchWorkspace(index: index, anywhere: true)
+        case let .moveToSlot(slot):
+            return navigation.moveFocusedWindowToWorkspaceSlot(slot, on: source.originatingMonitor)
+        case .next,
+             .previous,
+             .backAndForth:
+            if let monitorId = source.originatingMonitor {
+                return switchRelative(action, on: monitorId, navigation: navigation, controller: controller)
+            }
+            return switchRelative(action, navigation: navigation, controller: controller)
+        case let .moveWorkspaceToMonitor(direction):
+            moveActiveWorkspace(toMonitor: direction, on: source.originatingMonitor, controller: controller)
+        case let .swapWithMonitor(direction):
+            return navigation.swapCurrentWorkspaceWithMonitor(direction: direction, on: source.originatingMonitor)
+        case let .setLayout(layout):
+            return setWorkspaceLayout(layout, on: source.originatingMonitor)
+        }
+        return .executed
+    }
+
+    @inline(__always)
+    private func switchRelative(
+        _ action: WorkspaceAction,
+        navigation: WorkspaceNavigationHandler,
+        controller: WMController
+    ) -> ExternalCommandResult {
+        let origin = if action == .backAndForth {
+            navigation.workspaceBackAndForth()
+        } else {
+            navigation.switchWorkspaceRelative(
+                isNext: action == .next,
+                wrapAround: controller.settings.workspaces.switchWrapAroundUntracked,
+                interactionOrigin: .init(id: controller.activeWorkspace()?.id)
+            )
+        }
+        guard let origin else { return .noChange }
+        return controller.activeWorkspace()?.id == origin.id ? .noChange : .executed
+    }
+
+    private func switchRelative(
+        _ action: WorkspaceAction, on monitorId: Monitor.ID,
+        navigation: WorkspaceNavigationHandler, controller: WMController
+    ) -> ExternalCommandResult {
+        let workspaceManager = controller.workspaceManager
+        let origin = if action == .backAndForth {
+            navigation.workspaceBackAndForth(on: monitorId)
+        } else {
+            navigation.switchWorkspaceRelative(
+                isNext: action == .next,
+                wrapAround: controller.settings.workspaces.switchWrapAroundUntracked,
+                monitorId: monitorId,
+                interactionOrigin: .init(id: workspaceManager.activeWorkspaceOrFirst(on: monitorId)?.id)
+            )
+        }
+        guard let origin else { return .noChange }
+        return workspaceManager.activeWorkspaceOrFirst(on: monitorId)?.id == origin.id ? .noChange : .executed
+    }
+
+    private func detachesWindow(_ action: WorkspaceAction) -> Bool {
+        switch action {
+        case .moveToMonitor,
+             .moveTo,
+             .moveToOnMonitor,
+             .moveUp,
+             .moveDown,
+             .moveToSlot:
+            true
+        case .switchTo,
+             .switchAnywhere,
+             .setLayout,
+             .switchSlot,
+             .next,
+             .previous,
+             .moveWorkspaceToMonitor,
+             .swapWithMonitor,
+             .backAndForth:
+            false
+        }
+    }
+
+    private func moveActiveWorkspace(
+        toMonitor direction: Direction, on monitorId: Monitor.ID?, controller: WMController
+    ) {
+        guard let workspaceId = activeWorkspaceForCommand(controller: controller, on: monitorId)?.id else { return }
+        _ = controller.workspaceNavigationHandler.moveWorkspaceToMonitor(workspaceId, direction: direction, force: true)
+    }
+
+    func perform(
+        _ action: WindowMovementAction,
+        controller: WMController,
+        widening changeStart: inout NiriLayoutChangeStart?
+    ) -> ExternalCommandResult {
+        switch action {
+        case .down:
+            moveWindowWithinContainer(direction: .down)
+        case .up:
+            moveWindowWithinContainer(direction: .up)
+        case .downOrToWorkspaceDown:
+            controller.niriLayoutHandler.moveWindowOrToAdjacentWorkspace(direction: .down, widening: &changeStart)
+        case .upOrToWorkspaceUp:
+            controller.niriLayoutHandler.moveWindowOrToAdjacentWorkspace(direction: .up, widening: &changeStart)
+        case .consumeOrExpelLeft:
+            return controller.niriLayoutHandler.consumeOrExpelWindow(direction: .left) ? .executed : .noChange
+        case .consumeOrExpelRight:
+            return controller.niriLayoutHandler.consumeOrExpelWindow(direction: .right) ? .executed : .noChange
+        case .consumeIntoColumn:
+            return controller.niriLayoutHandler.consumeWindowIntoColumn() ? .executed : .noChange
+        case .expelFromColumn:
+            return controller.niriLayoutHandler.expelWindowFromColumn() ? .executed : .noChange
+        }
+        return .executed
+    }
+
+    func perform(_ action: ColumnAction, controller: WMController) -> ExternalCommandResult {
+        switch action {
+        case let .moveToWorkspace(index):
+            controller.workspaceNavigationHandler.moveColumnToWorkspaceByIndex(index: index)
+        case .moveToWorkspaceUp:
+            controller.workspaceNavigationHandler.moveColumnToAdjacentWorkspace(direction: .up)
+        case .moveToWorkspaceDown:
+            controller.workspaceNavigationHandler.moveColumnToAdjacentWorkspace(direction: .down)
+        case .moveToFirst:
+            controller.niriLayoutHandler.moveColumnToFirst()
+        case .moveToLast:
+            controller.niriLayoutHandler.moveColumnToLast()
+        case let .moveToIndex(index):
+            controller.niriLayoutHandler.moveColumn(toOneBasedIndex: index)
+        case .toggleTabbed:
+            toggleColumnTabbedInNiri()
+        }
+        return .executed
+    }
+
+    func perform(_ action: IPCMonitorFocusCommand, source: Source, controller: WMController) -> ExternalCommandResult {
+        let navigation = controller.workspaceNavigationHandler
+        let changed = switch action {
+        case .previous: navigation.focusMonitorCyclic(previous: true, from: source.originatingMonitor)
+        case .next: navigation.focusMonitorCyclic(previous: false, from: source.originatingMonitor)
+        case .last: navigation.focusLastMonitor()
+        }
+        return changed ? .executed : .noChange
+    }
+
+    func perform(_ action: IPCFullscreenCommand, controller: WMController) -> ExternalCommandResult {
+        if let token = controller.focusedManagedTokenForCommand(),
+           controller.workspaceManager.entry(for: token)?.target.hostedMetadata?.role.parent != nil
+        {
+            return .attachedWindow
+        }
+        switch action {
+        case .managed:
+            toggleFullscreen()
+        case .native:
+            toggleNativeFullscreenForFocused()
+        }
+        return .executed
+    }
+
+    func perform(_ action: SizingAction, controller: WMController) -> ExternalCommandResult {
+        switch action {
+        case .cycleSizeForward:
+            controller.niriLayoutHandler.cycleSize(forward: true)
+        case .cycleSizeBackward:
+            controller.niriLayoutHandler.cycleSize(forward: false)
+        case .cycleWindowPrimarySpanForward:
+            controller.niriLayoutHandler.cycleWindowPrimarySpan(forward: true)
+        case .cycleWindowPrimarySpanBackward:
+            controller.niriLayoutHandler.cycleWindowPrimarySpan(forward: false)
+        case .cycleWindowSecondarySpanForward:
+            controller.niriLayoutHandler.cycleWindowSecondarySpan(forward: true)
+        case .cycleWindowSecondarySpanBackward:
+            controller.niriLayoutHandler.cycleWindowSecondarySpan(forward: false)
+        case .toggleContainerFullPrimarySpan:
+            controller.niriLayoutHandler.toggleContainerFullPrimarySpan()
+        case .expandContainerToAvailablePrimarySpan:
+            controller.niriLayoutHandler.expandContainerToAvailablePrimarySpan()
+        case .resetWindowSecondarySpan:
+            controller.niriLayoutHandler.resetWindowSecondarySpan()
+        case let .resizeContainerPrimarySpan(grow):
+            controller.niriLayoutHandler.setContainerPrimarySpan(
+                niriResizeChange(grow: grow, controller: controller)
+            )
+        case let .resizeWindowPrimarySpan(grow):
+            controller.niriLayoutHandler.setWindowPrimarySpan(
+                niriResizeChange(grow: grow, controller: controller)
+            )
+        case let .resizeWindowSecondarySpan(grow):
+            controller.niriLayoutHandler.setWindowSecondarySpan(
+                niriResizeChange(grow: grow, controller: controller)
+            )
+        case let .setContainerPrimarySpan(change):
+            controller.niriLayoutHandler.setContainerPrimarySpan(change)
+        case let .setWindowPrimarySpan(change):
+            controller.niriLayoutHandler.setWindowPrimarySpan(change)
+        case let .setWindowSecondarySpan(change):
+            controller.niriLayoutHandler.setWindowSecondarySpan(change)
+        case .balanceSizes:
+            controller.niriLayoutHandler.balanceSizes()
+        case let .setVisibleContainers(count):
+            return controller.setVisibleContainerCount(count) ? .executed : .noChange
+        case let .setCenterFocusedColumn(mode):
+            return controller.setCenterFocusedColumn(mode)
+        case .undo:
+            stepLayoutHistory(undo: true, controller: controller)
+        case .redo:
+            stepLayoutHistory(undo: false, controller: controller)
+        }
+        return .executed
+    }
+
+    private func stepLayoutHistory(undo: Bool, controller: WMController) {
+        let niri = controller.niriLayoutHandler
+        guard let workspaceId = niri.layoutHistoryWorkspaceId() else { return }
+        niri.stepLayoutHistory(undo ? .undo : .redo, in: workspaceId)
+    }
+
+    private func niriResizeChange(grow: Bool, controller: WMController) -> NiriSizeChange {
+        .adjustProportion(CGFloat(controller.settings.niri.resizeStepPercent) * (grow ? 1 : -1))
+    }
+
+    func perform(_ action: IPCPresentationCommand, controller: WMController) -> ExternalCommandResult {
+        switch action {
+        case .workspaceBar:
+            controller.toggleWorkspaceBarVisibility()
+        case .hiddenBar:
+            return controller.toggleHiddenBarPanel()
+        case .overview:
+            guard controller.settings.overview.enabled else { return .ignoredDisabled }
+            controller.toggleOverview()
+        case .systemStats:
+            return controller.toggleSystemStats()
+        }
+        return .executed
+    }
+
+    func toggleColumnTabbedInNiri() {
+        controller?.niriLayoutHandler.toggleColumnTabbed(target: .focused)
+    }
+}
+
+extension CommandHandler {
+    enum LayoutChangeCoverage {
+        case ownWorkspace
+        case everyNiriWorkspace
+    }
+
+    static func layoutChangeCoverage(of command: HotkeyCommand) -> LayoutChangeCoverage? {
+        switch command {
+        case .move,
+             .moveColumn,
+             .windowMovement:
+            .ownWorkspace
+        case let .column(action):
+            switch action {
+            case .moveToFirst,
+                 .moveToLast,
+                 .moveToIndex,
+                 .toggleTabbed: .ownWorkspace
+            case .moveToWorkspace,
+                 .moveToWorkspaceUp,
+                 .moveToWorkspaceDown: .everyNiriWorkspace
+            }
+        case let .workspace(action):
+            switch action {
+            case .moveTo,
+                 .moveToOnMonitor,
+                 .moveUp,
+                 .moveDown,
+                 .moveToMonitor,
+                 .moveToSlot: .everyNiriWorkspace
+            default: nil
+            }
+        case .sizing(.undo),
+             .sizing(.redo),
+             .sizing(.setCenterFocusedColumn):
+            nil
+        case .sizing:
+            .ownWorkspace
+        default:
+            nil
+        }
+    }
+
+    static func layoutChangeStart(
+        recording command: HotkeyCommand,
+        controller: WMController
+    ) -> NiriLayoutChangeStart? {
+        switch Self.layoutChangeCoverage(of: command) {
+        case .ownWorkspace: controller.niriLayoutHandler.activeLayoutChangeStart()
+        case .everyNiriWorkspace:
+            controller.niriLayoutHandler
+                .layoutChangeStartCoveringEveryNiriWorkspace(in: controller.activeWorkspace()?.id)
+        case nil: nil
+        }
+    }
+
+    static func finishLayoutChange(
+        _ start: borrowing NiriLayoutChangeStart?,
+        controller: WMController
+    ) {
+        guard start != nil else { return }
+        controller.niriLayoutHandler.recordLayoutChange(since: start)
+    }
+}
 
 @MainActor
 final class CommandHandler {
     weak var controller: WMController?
-    var openWelcome: (() -> Void)?
     var nativeFullscreenStateProvider: ((AXWindowRef) -> Bool)?
     var nativeFullscreenSetter: ((AXWindowRef, Bool) -> Bool)?
     var frontmostAppPidProvider: (() -> pid_t?)?
     var frontmostFocusedWindowTokenProvider: (() -> WindowToken?)?
-    var requestWindowMarkName: () -> String? = { CommandPaletteMarkNamePrompt.requestName() }
-    var chooseWindowMarkNameToRemove: ([String]) -> String? = {
-        CommandPaletteMarkRemovalPrompt.requestName(from: $0)
-    }
 
     init(controller: WMController) {
         self.controller = controller
@@ -73,15 +441,8 @@ final class CommandHandler {
         return performAllowedCommand(command, source: source, controller: controller)
     }
 
-    static func isLayoutCompatible(_ compatibility: LayoutCompatibility, with layoutType: LayoutType) -> Bool {
-        switch (compatibility, layoutType) {
-        case (.niri, .dwindle),
-             (.dwindle, .niri),
-             (.dwindle, .defaultLayout):
-            false
-        default:
-            true
-        }
+    static func isLayoutCompatible(_: LayoutCompatibility, with _: LayoutType) -> Bool {
+        true
     }
 
     private static func performAllowedCommand(
@@ -90,8 +451,7 @@ final class CommandHandler {
         controller: WMController
     ) -> ExternalCommandResult {
         var changeStart = layoutChangeStart(recording: command, controller: controller)
-        let mixedTransferSource = mixedTransferSelection(for: command, controller: controller)
-        defer { finishLayoutChange(changeStart, transfer: mixedTransferSource, controller: controller) }
+        defer { finishLayoutChange(changeStart, controller: controller) }
         return dispatch(command, source: source, controller: controller, changeStart: &changeStart)
     }
 
@@ -103,7 +463,6 @@ final class CommandHandler {
             controller.commandHandler
         }
         switch command {
-        case let .namedKeyMode(id): return controller.hotkeys.enterNamedKeyMode(id).result
         case let .focus(direction): handler.focusWindow(direction: direction)
         case let .focusNavigation(action): return handler.perform(action, controller: controller)
         case let .move(direction): return handler.performMove(direction, controller: controller, widening: &changeStart)
@@ -114,41 +473,22 @@ final class CommandHandler {
         case let .fullscreen(action): return handler.perform(action, controller: controller)
         case let .moveColumn(direction): handler.moveContainer(direction: direction)
         case let .sizing(action): return handler.perform(action, controller: controller)
-        case let .dwindle(action): return handler.perform(action, controller: controller)
-        case .paletteShortcut,
-             .overviewShortcut: return .notFound
-        case .openCommandPalette: controller.openCommandPalette()
-        case let .openCommandPaletteMode(mode): controller.openCommandPalette(mode: CommandPaletteMode(ipc: mode))
-        case let .windowSwitcher(direction, scope): return advanceWindowSwitcher(direction, scope, controller)
+        case .overviewShortcut: return .notFound
         case .raiseAllFloatingWindows: return controller.raiseAllFloatingWindows()
         case .toggleFloatingFocus: return controller.toggleFloatingFocus()
         case .rescueOffscreenWindows: return controller.rescueOffscreenWindows() > 0 ? .executed : .noChange
         case .windowState(.toggleFloating): return controller.toggleFocusedWindowFloating()
         case .windowState(.close): return controller.closeFocusedWindow()
-        case let .scratchpad(action): return handler.perform(action, controller: controller)
-        case .openMenuAnywhere: controller.openMenuAnywhere()
         case .openSettings: controller.openSettings()
-        case .openWelcome: handler.openWelcome?()
-        case let .windowMark(action):
-            return handler.performWindowMarkAction(action, for: controller.workspaceManager.nativeManagedFocusToken)
         case .renameWorkspace: return controller.renameActiveWorkspace(on: source.originatingMonitor)
         case let .presentation(action): return handler.perform(action, controller: controller)
-        case let .inactiveDimming(command): return controller.performInactiveDimming(command)
-        case let .keyboardMode(command): return controller.performKeyboardModeCommand(command)
         case let .openApp(bundleID): return handler.openApp(bundleID, controller: controller)
         }
         return .executed
     }
 
-    private static func advanceWindowSwitcher(
-        _ direction: IPCWindowSwitcherDirection, _ scope: WindowSwitcherScope?, _ controller: WMController
-    ) -> ExternalCommandResult {
-        controller.windowSwitcherController.advanceFromAutomation(reverse: direction == .previous, scope: scope)
-    }
-
     static func shouldIgnoreCommand(_ command: HotkeyCommand, isOverviewOpen: Bool) -> Bool {
         guard isOverviewOpen else { return false }
-        if case .keyboardMode = command { return false }
         return command != .presentation(.overview)
     }
 }
@@ -156,92 +496,40 @@ final class CommandHandler {
 extension CommandHandler {
     func layoutHandler<T>(as capability: T.Type) -> T? {
         guard let controller else { return nil }
-        let layoutType = currentLayoutType()
-        let handler: AnyObject = switch layoutType {
-        case .dwindle:
-            controller.layoutRefreshController.dwindleHandler
-        case .niri,
-             .defaultLayout:
-            controller.layoutRefreshController.niriHandler
-        }
-        return handler as? T
+        return controller.layoutRefreshController.niriHandler as? T
     }
 
     private func moveWindow(direction: Direction) -> WindowMoveOutcome {
-        switch currentLayoutType() {
-        case .dwindle:
-            controller?.dwindleLayoutHandler.moveWindow(direction: direction) ?? .blocked
-        case .niri,
-             .defaultLayout:
-            moveWindowInNiri(direction: direction)
-        }
+        moveWindowInNiri(direction: direction)
     }
 
     private func focusWindow(direction: Direction) {
         guard let controller else { return }
-        switch currentLayoutType() {
-        case .dwindle:
-            if controller.dwindleLayoutHandler.focusNeighbor(direction: direction) {
-                return
-            }
-            if controller.settings.focus.crossesMonitorAtEdge,
-               controller.workspaceNavigationHandler.focusMonitor(direction: direction)
-            {
-                return
-            }
-            _ = controller.dwindleLayoutHandler.wrapGroupFocus(direction: direction)
-        case .niri,
-             .defaultLayout:
-            if controller.niriLayoutHandler.focusNeighbor(direction: direction) != true,
-               controller.settings.focus.crossesMonitorAtEdge
-            {
-                _ = controller.workspaceNavigationHandler.focusMonitor(direction: direction)
-            }
+        if controller.niriLayoutHandler.focusNeighbor(direction: direction) != true,
+           controller.settings.focus.crossesMonitorAtEdge
+        {
+            _ = controller.workspaceNavigationHandler.focusMonitor(direction: direction)
         }
     }
 
     func moveWindowWithinContainer(direction: Direction) {
-        switch currentLayoutType() {
-        case .dwindle:
-            controller?.dwindleLayoutHandler.moveGroupMember(direction: direction)
-        case .niri,
-             .defaultLayout:
-            controller?.niriLayoutHandler.moveWindowWithinContainer(direction: direction)
-        }
+        controller?.niriLayoutHandler.moveWindowWithinContainer(direction: direction)
     }
 
     private func moveContainer(direction: Direction) {
-        switch currentLayoutType() {
-        case .dwindle:
-            _ = controller?.dwindleLayoutHandler.swapWindow(direction: direction)
-        case .niri,
-             .defaultLayout:
-            controller?.niriLayoutHandler.moveColumn(direction: direction)
-        }
+        controller?.niriLayoutHandler.moveColumn(direction: direction)
     }
 
     func focusWindowWrapping(direction: Direction) {
-        switch currentLayoutType() {
-        case .dwindle:
-            _ = controller?.dwindleLayoutHandler.wrapGroupFocus(direction: direction)
-        case .niri,
-             .defaultLayout:
-            if direction == .down {
-                controller?.niriLayoutHandler.focusWindowDownOrTopInNiri()
-            } else if direction == .up {
-                controller?.niriLayoutHandler.focusWindowUpOrBottomInNiri()
-            }
+        if direction == .down {
+            controller?.niriLayoutHandler.focusWindowDownOrTopInNiri()
+        } else if direction == .up {
+            controller?.niriLayoutHandler.focusWindowUpOrBottomInNiri()
         }
     }
 
     func toggleFullscreen() {
-        switch currentLayoutType() {
-        case .dwindle:
-            controller?.dwindleLayoutHandler.toggleFullscreen()
-        case .niri,
-             .defaultLayout:
-            controller?.niriLayoutHandler.toggleFullscreen()
-        }
+        controller?.niriLayoutHandler.toggleFullscreen()
     }
 
     private func moveWindowInNiri(direction: Direction) -> WindowMoveOutcome {
@@ -325,50 +613,13 @@ extension CommandHandler {
         return controller.activeWorkspace()
     }
 
-    func toggleWorkspaceLayout(on monitorId: Monitor.ID? = nil) -> ExternalCommandResult {
-        guard let controller,
-              let workspace = activeWorkspaceForCommand(controller: controller, on: monitorId)
-        else { return .noChange }
-        let workspaceName = workspace.name
-
-        let currentLayout = controller.settings.workspaces.layoutType(for: workspaceName)
-
-        let newLayout: LayoutType = switch currentLayout {
-        case .niri,
-             .defaultLayout: .dwindle
-        case .dwindle: .niri
-        }
-
-        return setWorkspaceLayout(newLayout, forWorkspaceNamed: workspaceName)
-    }
-
     @discardableResult
     func setWorkspaceLayout(
-        _ newLayout: LayoutType,
-        forWorkspaceNamed workspaceName: String? = nil,
-        on monitorId: Monitor.ID? = nil
+        _: LayoutType,
+        forWorkspaceNamed _: String? = nil,
+        on _: Monitor.ID? = nil
     ) -> ExternalCommandResult {
-        guard let controller else { return .noChange }
-        let resolvedWorkspaceName = workspaceName ?? activeWorkspaceForCommand(controller: controller, on: monitorId)?
-            .name
-        guard let resolvedWorkspaceName else { return .noChange }
-
-        var configs = controller.settings.workspaces.configurations
-        guard let index = configs.firstIndex(where: { $0.name == resolvedWorkspaceName }) else { return .noChange }
-
-        guard configs[index].layoutType != newLayout else { return .noChange }
-
-        configs[index] = configs[index].with(layoutType: newLayout)
-        controller.settings.workspaces.configurations = configs
-        guard controller.settings.workspaces.configurations == configs else { return .noChange }
-        controller.refreshStatusBar()
-        controller.layoutRefreshController.requestRelayout(reason: .workspaceLayoutToggled)
-        if let ipcApplicationBridge = controller.ipcApplicationBridge {
-            Task {
-                await ipcApplicationBridge.publishEvent(.layoutChanged)
-            }
-        }
-        return .executed
+        .noChange
     }
 }
 
@@ -401,64 +652,13 @@ extension CommandHandler {
         }
     }
 
-    func performWindowMarkAction(_ action: WindowMarkHotkeyAction, for token: WindowToken?) -> ExternalCommandResult {
-        guard let controller else { return .notFound }
-        let expectedHandle = token.flatMap { controller.workspaceManager.handle(for: $0) }
-        let interaction = CommandPaletteMarkInteraction(
-            selectedWindowToken: token,
-            isEligibleWindow: { token in
-                guard let expectedHandle,
-                      let entry = controller.workspaceManager.entry(for: token),
-                      entry.layoutReason == .standard,
-                      controller.workspaceManager.handle(for: token) === expectedHandle
-                else {
-                    return false
-                }
-                return true
-            },
-            requestName: requestWindowMarkName,
-            chooseRemovalName: chooseWindowMarkNameToRemove,
-            namesForWindow: { controller.windowMarkRegistry.names(for: $0) },
-            lookupMark: { controller.windowMarkRegistry.lookup($0) },
-            setMark: { token, name in controller.windowMarkRegistry.set(name, for: token) },
-            removeMark: { controller.windowMarkRegistry.remove($0) }
-        )
-        let outcome = switch action {
-        case .set:
-            interaction.setSelectedWindowMark()
-        case .remove:
-            interaction.removeMarkFromSelectedWindow(token)
-        }
-        return switch outcome {
-        case .marked,
-             .alreadyMarked,
-             .removed:
-            .executed
-        case .cancelled,
-             .noMarks:
-            .noChange
-        case .duplicateName,
-             .invalidName,
-             .staleWindow,
-             .noSelectedWindow,
-             .staleMark:
-            .windowActionFailed
-        }
-    }
-
     private func openApp(_ bundleID: String, controller: WMController) -> ExternalCommandResult {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else {
             return .notFound
         }
-        controller.commandPaletteController.actionExecutor.perform(.openApplication(
-            controller,
-            LauncherApplicationResult(
-                bundleURL: url,
-                bundleIdentifier: bundleID,
-                displayName: FileManager.default.displayName(atPath: url.path)
-            ),
-            ""
-        ))
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, _ in }
         return .executed
     }
 }

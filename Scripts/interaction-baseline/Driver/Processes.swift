@@ -67,11 +67,10 @@ enum PomniProcess {
 }
 
 enum BenchSeed {
-    static func settings(bordersEnabled: Bool) -> String {
+    static func settings() -> String {
         """
         general: {ipcEnabled: true, slideWorkspaceSwitches: true}
         workspaceBar: {showFloatingWindows: true}
-        borders: {enabled: \(bordersEnabled)}
 
         """
     }

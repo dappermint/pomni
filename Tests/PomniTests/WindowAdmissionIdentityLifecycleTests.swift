@@ -23,12 +23,11 @@ final class WindowAdmissionIdentityLifecycleTests: XCTestCase {
             to: workspaceId,
             mode: .floating
         )
-        XCTAssertTrue(controller.workspaceManager.setScratchpadMembership(token, to: 1))
         controller.workspaceManager.setHiddenState(
             HiddenState(
                 proportionalPosition: .zero,
                 referenceMonitorId: nil,
-                reason: .scratchpad
+                reason: .workspaceInactive
             ),
             for: token
         )
@@ -73,45 +72,6 @@ final class WindowAdmissionIdentityLifecycleTests: XCTestCase {
         XCTAssertNotNil(controller.niriEngine?.findNode(for: oldToken, in: workspaceId))
     }
 
-    func testCanonicalObservationDoesNotMutateDwindleState() throws {
-        let controller = WindowAdmissionTestSupport.controller()
-        controller.dwindleLayoutHandler.enableDwindleLayout()
-        let workspaceId = try XCTUnwrap(
-            WindowAdmissionTestSupport.workspace(
-                named: "97",
-                layoutType: .dwindle,
-                controller: controller
-            )
-        )
-        let oldAXRef = AXWindowRef(element: AXUIElementCreateApplication(467_956), windowId: 467_957)
-        let oldToken = controller.workspaceManager.addWindow(
-            oldAXRef,
-            pid: 467_956,
-            windowId: oldAXRef.windowId,
-            to: workspaceId
-        )
-        controller.workspaceManager.withEngineMutationScope {
-            _ = controller.dwindleEngine?.addWindow(
-                token: oldToken,
-                to: workspaceId,
-                activeWindowFrame: nil
-            )
-        }
-        let replacementAXRef = AXWindowRef(
-            element: AXUIElementCreateApplication(467_958),
-            windowId: oldToken.windowId
-        )
-
-        let observed = controller.axEventHandler.canonicalObservedWindowToken(
-            pid: 467_958,
-            axRef: replacementAXRef
-        )
-
-        XCTAssertEqual(observed, WindowToken(pid: 467_958, windowId: oldToken.windowId))
-        XCTAssertEqual(controller.workspaceManager.entry(for: oldToken)?.token, oldToken)
-        XCTAssertTrue(controller.dwindleEngine?.containsWindow(oldToken, in: workspaceId) == true)
-    }
-
     func testExplicitStaleRetirementRemovesNiriLayoutNode() async throws {
         let controller = WindowAdmissionTestSupport.controller()
         controller.niriLayoutHandler.enableNiriLayout()
@@ -137,41 +97,6 @@ final class WindowAdmissionIdentityLifecycleTests: XCTestCase {
 
         XCTAssertNil(controller.workspaceManager.entry(for: token))
         XCTAssertNil(engine.findNode(for: token, in: workspaceId))
-    }
-
-    func testExplicitStaleRetirementRemovesDwindleLayoutNode() async throws {
-        let controller = WindowAdmissionTestSupport.controller()
-        controller.dwindleLayoutHandler.enableDwindleLayout()
-        let engine = try XCTUnwrap(controller.dwindleEngine)
-        let workspaceId = try XCTUnwrap(
-            WindowAdmissionTestSupport.workspace(
-                named: "98",
-                layoutType: .dwindle,
-                controller: controller
-            )
-        )
-        let axRef = AXWindowRef(element: AXUIElementCreateApplication(467_961), windowId: 467_962)
-        let token = controller.workspaceManager.addWindow(
-            axRef,
-            pid: 467_961,
-            windowId: axRef.windowId,
-            to: workspaceId
-        )
-        controller.workspaceManager.withEngineMutationScope {
-            _ = engine.addWindow(
-                token: token,
-                to: workspaceId,
-                activeWindowFrame: nil
-            )
-        }
-        _ = try XCTUnwrap(engine.findNode(for: token, in: workspaceId))
-        let entry = try XCTUnwrap(controller.workspaceManager.entry(for: token))
-
-        controller.axEventHandler.discardStaleManagedWindowIncarnation(entry)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
-
-        XCTAssertNil(controller.workspaceManager.entry(for: token))
-        XCTAssertFalse(engine.containsWindow(token, in: workspaceId))
     }
 
     func testAuthoritativeRescanRetirementCancelsRebindAndRemovesNiriIdentity() async throws {
@@ -222,37 +147,6 @@ final class WindowAdmissionIdentityLifecycleTests: XCTestCase {
         XCTAssertNil(controller.axEventHandler.identityAliasesByWindowId[windowId])
         XCTAssertNil(controller.workspaceManager.entry(for: token))
         XCTAssertNil(engine.findNode(for: token, in: workspaceId))
-    }
-
-    func testAuthoritativeRescanRetirementRemovesDwindleIdentity() async throws {
-        let controller = WindowAdmissionTestSupport.controller()
-        controller.dwindleLayoutHandler.enableDwindleLayout()
-        let engine = try XCTUnwrap(controller.dwindleEngine)
-        let workspaceId = try XCTUnwrap(
-            WindowAdmissionTestSupport.workspace(
-                named: "99",
-                layoutType: .dwindle,
-                controller: controller
-            )
-        )
-        let token = WindowToken(pid: 467_976, windowId: 467_977)
-        _ = WindowAdmissionTestSupport.track(token, in: workspaceId, controller: controller)
-        controller.workspaceManager.withEngineMutationScope {
-            _ = engine.addWindow(token: token, to: workspaceId, activeWindowFrame: nil)
-        }
-        _ = try XCTUnwrap(engine.findNode(for: token, in: workspaceId))
-        XCTAssertTrue(
-            controller.layoutRefreshController.confirmedMissingEntries(keys: [], requiredConsecutiveMisses: 2).isEmpty
-        )
-        let missingEntry = try XCTUnwrap(
-            controller.layoutRefreshController.confirmedMissingEntries(keys: [], requiredConsecutiveMisses: 2).first
-        )
-
-        controller.axEventHandler.retireManagedWindowFromAuthoritativeRescan(missingEntry)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
-
-        XCTAssertNil(controller.workspaceManager.entry(for: token))
-        XCTAssertFalse(engine.containsWindow(token, in: workspaceId))
     }
 
     func testDecisionRejectionExternalizesNativeFocusedWindowWithoutManagedRecovery() async throws {

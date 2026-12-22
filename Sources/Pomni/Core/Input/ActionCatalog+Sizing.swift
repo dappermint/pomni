@@ -137,17 +137,14 @@ extension ActionCatalog {
     }
 
     static func appendSplitStructureBindings(_ specs: inout [ActionSpec]) {
-        specs.append(contentsOf: [
+        specs.append(
             action(
                 id: "balanceSizes",
                 command: .sizing(.balanceSizes),
                 category: .layout,
                 binding: KeyBinding(keyCode: UInt32(kVK_ANSI_B), modifiers: UInt32(optionKey | shiftKey))
-            ),
-            action(id: "moveToRoot", command: .dwindle(.moveToRoot), category: .layout, binding: .unassigned),
-            action(id: "toggleSplit", command: .dwindle(.toggleSplit), category: .layout, binding: .unassigned),
-            action(id: "swapSplit", command: .dwindle(.swapSplit), category: .layout, binding: .unassigned)
-        ])
+            )
+        )
     }
 
     static func appendVisibleContainerBindings(_ specs: inout [ActionSpec]) {

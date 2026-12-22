@@ -44,11 +44,6 @@ final class WorldTransactionClockTests: XCTestCase {
 
         XCTAssertEqual(phases, ["resolve:outer", "clock:1", "resolve:nested", "clock:2"])
         XCTAssertEqual(transaction.timestamp, Date(timeIntervalSince1970: 1))
-        let records = world.traceRecords()
-        XCTAssertEqual(records.map(\.event), [nestedEvent, outerEvent])
-        XCTAssertEqual(records.map(\.sequence), [1, 2])
-        XCTAssertEqual(records.map(\.timestamp), [Date(timeIntervalSince1970: 2), Date(timeIntervalSince1970: 1)])
-        XCTAssertTrue(records.allSatisfy { $0.invariantViolations.isEmpty })
         XCTAssertEqual(world.invariantViolationCountsDump(), "clean")
         XCTAssertEqual(world.seq, 2)
         XCTAssertFalse(world.isEngineMutationSanctioned)

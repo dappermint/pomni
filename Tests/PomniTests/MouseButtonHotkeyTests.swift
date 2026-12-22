@@ -60,7 +60,6 @@ final class MouseButtonHotkeyTests: XCTestCase {
         XCTAssertEqual(plan.failures[.workspace(.backAndForth)], .duplicateBinding)
         XCTAssertTrue(plan.registrations.isEmpty)
         XCTAssertTrue(plan.sideSpecificRegistrations.isEmpty)
-        XCTAssertEqual(HotkeyCenter.bindingFacts(for: [bindings[0]]).map(\.route), ["mouse"])
     }
 
     func testHyperMouseBindingFollowsHyperComposition() throws {
@@ -124,8 +123,7 @@ final class MouseButtonHotkeyTests: XCTestCase {
                     command: .workspace(.next),
                     trigger: try mouseTrigger(4, optionKey)
                 )
-            ],
-            systemHyperTrigger: .none
+            ]
         )
         XCTAssertFalse(center.dispatchMouseButton(3, flags: []))
 
@@ -147,27 +145,6 @@ final class MouseButtonHotkeyTests: XCTestCase {
         center.stop()
         XCTAssertFalse(center.dispatchMouseButton(3, flags: []))
         XCTAssertEqual(received.count, 3)
-    }
-
-    func testHyperMouseBindingMatchesHeldHyperAndKeepsCapsLockUntoggled() throws {
-        let center = HotkeyCenter()
-        center.onCommand = { _ in }
-        center.updateBindings(
-            [HotkeyBinding(
-                id: "switchWorkspace.next",
-                command: .workspace(.next),
-                trigger: try mouseTrigger(4, Int(KeySymbolMapper.hyperModifiers))
-            )],
-            systemHyperTrigger: .none
-        )
-        center.start()
-        defer { center.stop() }
-        center.hyperTrigger = HyperTriggerStateMachine(trigger: .key(UInt32(kVK_CapsLock)), capsLockRemapped: true)
-        XCTAssertFalse(center.dispatchMouseButton(4, flags: []))
-
-        XCTAssertEqual(center.hyperTrigger.handleKeyDown(CapsLockHyperMapping.f18KeyCode, timestamp: 1.0), .suppress)
-        XCTAssertTrue(center.dispatchMouseButton(4, flags: []))
-        XCTAssertEqual(center.hyperTrigger.handleKeyUp(CapsLockHyperMapping.f18KeyCode, timestamp: 1.1), .suppress)
     }
 
     func testTapRoutingDispatchesOnceAndConsumesDragAndRelease() throws {
@@ -257,11 +234,8 @@ final class MouseButtonHotkeyTests: XCTestCase {
         settings.updateTrigger(for: "switchWorkspace.previous", newTrigger: try mouseTrigger(3, optionKey))
 
         XCTAssertThrowsError(try settings.setOverviewMouseButton(3))
-        XCTAssertThrowsError(try settings.setSystemHyperTrigger(.mouseButton(3)))
         try settings.setOverviewMouseButton(4)
-        try settings.setSystemHyperTrigger(.mouseButton(5))
         XCTAssertThrowsError(try settings.validateHotkeyTrigger(try mouseTrigger(4, optionKey)))
-        XCTAssertThrowsError(try settings.validateHotkeyTrigger(try mouseTrigger(5)))
         XCTAssertNoThrow(try settings.validateHotkeyTrigger(try mouseTrigger(6)))
 
         settings.updateTrigger(for: "switchWorkspace.next", newTrigger: try mouseTrigger(4))
@@ -317,7 +291,7 @@ final class MouseButtonHotkeyTests: XCTestCase {
     }
 
     private func startHotkeys(_ controller: WMController, _ bindings: [HotkeyBinding]) throws {
-        controller.hotkeys.updateBindings(bindings, systemHyperTrigger: .none)
+        controller.hotkeys.updateBindings(bindings)
         controller.hotkeys.start()
     }
 

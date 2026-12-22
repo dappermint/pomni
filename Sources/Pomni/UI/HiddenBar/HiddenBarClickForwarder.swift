@@ -113,7 +113,6 @@ final class HiddenBarClickForwarder {
             if posted, recordsMissingMenus, !Task.isCancelled { scheduleMenuOpenDiagnostic(bundleID: key.bundleID) }
             return posted
         case .unavailable:
-            FallbackFiringRecorder.shared.note(.ax, "hiddenBarLocateTimeout")
             return false
         }
     }
@@ -159,7 +158,6 @@ final class HiddenBarClickForwarder {
 
     private func postClick(at frame: CGRect, dispatched: MenuBarItemDispatch?) async -> Bool {
         guard let source = CGEventSource(stateID: .hidSystemState) else {
-            FallbackFiringRecorder.shared.note(.input, "hiddenBarClickSourceFailed")
             return false
         }
         let clickPoint = CGPoint(x: frame.midX, y: frame.midY)
@@ -174,7 +172,6 @@ final class HiddenBarClickForwarder {
             mouseCursorPosition: clickPoint,
             mouseButton: .left
         ) else {
-            FallbackFiringRecorder.shared.note(.input, "hiddenBarClickEventFailed")
             return false
         }
 
@@ -202,7 +199,6 @@ final class HiddenBarClickForwarder {
             let delivered = await SyntheticClickAcknowledgement.deliver(
                 tag, until: { try? await Task.sleep(for: HiddenBarClickForwarder.deliveryBound) }, post: post
             )
-            if !delivered { FallbackFiringRecorder.shared.note(.input, "syntheticClickUnacknowledged") }
             return delivered
         }
     )
@@ -225,7 +221,6 @@ final class HiddenBarClickForwarder {
                   mouseButton: .right
               )
         else {
-            MouseTrace.record("menu.right unavailable pid=\(target.pid)")
             return false
         }
         var panels = FocusPanel.beginMousePassThrough(at: point)
@@ -234,7 +229,6 @@ final class HiddenBarClickForwarder {
               itemService.isRunning, !CGEventSource.buttonState(.combinedSessionState, button: .left),
               !CGEventSource.buttonState(.combinedSessionState, button: .right)
         else {
-            MouseTrace.record("menu.right aborted pid=\(target.pid) cancelled=\(Task.isCancelled)")
             return false
         }
         let pointer = pointer
@@ -249,12 +243,10 @@ final class HiddenBarClickForwarder {
         let tag = SyntheticClickAcknowledgement.tag()
         up.setIntegerValueField(.eventSourceUserData, value: tag)
         dispatched?.send()
-        MouseTrace.record("menu.right post pid=\(target.pid)")
         let delivered = await pointer.deliver(tag) {
             down.post(tap: .cghidEventTap)
             up.post(tap: .cghidEventTap)
         }
-        MouseTrace.record("menu.right ack=\(delivered) pid=\(target.pid)")
         guard delivered else { return false }
         pointer.restore(previous, from: point, since: motionCounts)
         return true
@@ -267,7 +259,6 @@ final class HiddenBarClickForwarder {
     ) async -> Bool {
         let deadline = ContinuousClock.now.advanced(by: .milliseconds(250))
         let hit = await itemService.isHitTarget(target, before: deadline, retrying: !panels.isEmpty)
-        MouseTrace.record("menu.right first hit=\(hit) panels=\(panels.count) pid=\(target.pid)")
         if hit { return true }
         guard !Task.isCancelled else { return false }
         let framing = FocusPanel.beginMousePassThrough(
@@ -275,13 +266,11 @@ final class HiddenBarClickForwarder {
         )
         panels += framing
         guard !framing.isEmpty else {
-            MouseTrace.record("menu.right noMorePanels pid=\(target.pid)")
             return false
         }
         let uncovered = await itemService.isHitTarget(
             target, before: ContinuousClock.now.advanced(by: .milliseconds(250)), retrying: true
         )
-        MouseTrace.record("menu.right expanded hit=\(uncovered) panels=\(panels.count) pid=\(target.pid)")
         return uncovered
     }
 
@@ -300,7 +289,6 @@ final class HiddenBarClickForwarder {
             let menuOpen = await itemService.isMenuOpen(ownerPIDs: ownerPIDs)
             guard !Task.isCancelled, generation == diagnosticGeneration else { return }
             if menuOpen == false {
-                FallbackFiringRecorder.shared.note(.input, "hiddenBarClickNoMenu")
             }
             if generation == diagnosticGeneration {
                 diagnosticTask = nil

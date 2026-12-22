@@ -69,33 +69,6 @@ enum HotkeyCaptureResult {
         return .applied
     }
 
-    static func captureModeKey(
-        _ trigger: HotkeyTrigger,
-        for actionId: String,
-        settings: SettingsStore
-    ) -> HotkeyCaptureResult {
-        if ActionCatalog.spec(for: actionId)?.command.isPresentationLocal == true {
-            return .rejected("Command Palette and Overview shortcuts cannot be used as mode keys.")
-        }
-        guard let key = trigger.chordBinding, KeyboardModeTable.isSupported(key) else {
-            return .rejected(
-                "A mode key is a single key, optionally with Shift. Escape always leaves the mode."
-            )
-        }
-        if let other = settings.hotkeyBindings.first(where: { $0.id != actionId && $0.modeKey == key }) {
-            return .rejected(
-                "This key is already the mode key for \(other.command.displayName)."
-            )
-        }
-        if settings.hotkeyBindings.contains(where: {
-            !$0.command.isPresentationLocal && $0.binding.chordBinding?.conflicts(with: key) == true
-        }) {
-            return .rejected("A shortcut already uses this key")
-        }
-        settings.updateModeKey(for: actionId, newModeKey: key)
-        return .applied
-    }
-
     static func applyConflictResolution(_ alert: ConflictAlert, settings: SettingsStore) {
         let conflicts = settings.findConflicts(for: alert.newTrigger, excluding: alert.targetActionId)
         for conflict in conflicts {

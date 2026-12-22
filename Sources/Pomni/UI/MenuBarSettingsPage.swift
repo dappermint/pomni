@@ -18,21 +18,18 @@ struct MenuBarSettingsPage: View {
             selection: selection,
             tabs: [
                 ("Menu Bar Item", "status"),
-                ("Status Menu", "statusMenu"),
                 ("Hidden Bar", "hidden")
             ]
         ) { tab in
             if tab == "hidden" {
                 HiddenBarSettingsTab(settings: settings, controller: controller)
-            } else if tab == "statusMenu" {
-                StatusMenuSettingsTab(settings: settings)
             } else {
                 Form {
                     Section("Menu Bar Item") {
                         Toggle("Show Pomni in Menu Bar", isOn: Bindable(settings.statusBar).enabled)
                             .id("Show Pomni in Menu Bar")
                             .help(
-                                "When off, open Settings from the command palette, with a shortcut you assign or pomnictl, or by opening Pomni again"
+                                "When off, open Settings with a shortcut you assign, pomnictl, or by opening Pomni again"
                             )
                             .onChange(of: settings.statusBar.enabled) { _, _ in
                                 controller.statusBarController?.applyStatusItemVisibility()
@@ -48,24 +45,6 @@ struct MenuBarSettingsPage: View {
                             .onChange(of: settings.statusBar.showWorkspaceName) { _, _ in
                                 controller.refreshStatusBar()
                             }
-                            .disabled(settings.statusBar.pillStyle)
-                        Toggle("Workspace Pills", isOn: Bindable(settings.statusBar).pillStyle)
-                            .id("Workspace Pills")
-                            .onChange(of: settings.statusBar.pillStyle) { _, _ in
-                                controller.refreshStatusBar()
-                            }
-                        Toggle("Show All Displays", isOn: Bindable(settings.statusBar).showAllMonitors)
-                            .id("Show All Displays")
-                            .onChange(of: settings.statusBar.showAllMonitors) { _, _ in
-                                controller.refreshStatusBar()
-                            }
-                            .disabled(!settings.statusBar.pillStyle)
-                        Toggle("Show Workspace State Badges", isOn: Bindable(settings.statusBar).showStateBadges)
-                            .id("Show Workspace State Badges")
-                            .onChange(of: settings.statusBar.showStateBadges) { _, _ in
-                                controller.refreshStatusBar()
-                            }
-                            .disabled(!settings.statusBar.pillStyle)
                         Toggle("Use Workspace Number", isOn: Bindable(settings.statusBar).useWorkspaceId)
                             .id("Use Workspace Number")
                             .onChange(of: settings.statusBar.useWorkspaceId) { _, _ in
@@ -85,7 +64,7 @@ struct MenuBarSettingsPage: View {
                             }
                             .disabled(!settings.statusBar.showsWorkspace && !settings.statusBar.showLayout)
                         SettingsCaption(
-                            "Controls Pomni’s item in the macOS menu bar. Show Layout adds the active workspace’s layout to it. Show Workspace adds the active workspace and enables the app name and number options."
+                            "Controls Pomni’s item in the macOS menu bar."
                         )
                     }
                     .id("Menu Bar Item")

@@ -12,14 +12,11 @@ struct WorkspaceBarView: View {
     @Bindable var motionPolicy: MotionPolicy
     let onFocusWorkspace: (WorkspaceBarItem) -> Void
     let onFocusWindow: (WindowHandle) -> Void
-    let onActivateScratchpad: (Int) -> Void
     var onPomniClick: (NSView, NSEvent?) -> Void = { _, _ in }
     var onLaunch: () -> Void = {}
     var onToggleSystemStats: () -> Void = {}
     var onSystemStatsAnchorChange: (NSView?) -> Void = { _ in }
     var interaction: WorkspaceBarIslandInteraction?
-    var dragPresentation: WorkspaceBarDragPresentation?
-    var notificationBadges: WorkspaceBarBadgeService?
     var shellRuntime: PomniShellRuntime?
     var shellMonitor: Monitor.ID?
 
@@ -44,7 +41,6 @@ struct WorkspaceBarView: View {
             animationsEnabled: motionPolicy.animationsEnabled,
             onFocusWorkspace: onFocusWorkspace,
             onFocusWindow: onFocusWindow,
-            onActivateScratchpad: onActivateScratchpad,
             onPomniClick: onPomniClick,
             onLaunch: onLaunch,
             onToggleSystemStats: onToggleSystemStats,
@@ -52,8 +48,6 @@ struct WorkspaceBarView: View {
         )
         .environment(\.workspaceBarInteraction, interaction)
         .environment(model)
-        .environment(dragPresentation)
-        .environment(notificationBadges)
         .environment(shellRuntime)
         .environment(\.pomniMonitor, shellMonitor)
     }
@@ -86,7 +80,6 @@ struct WorkspaceBarMeasurementView: View {
             animationsEnabled: false,
             onFocusWorkspace: { _ in },
             onFocusWindow: { _ in },
-            onActivateScratchpad: { _ in },
             onPomniClick: { _, _ in },
             onLaunch: {},
             onToggleSystemStats: {},
@@ -105,7 +98,6 @@ private struct WorkspaceBarContentView: View {
     let animationsEnabled: Bool
     let onFocusWorkspace: (WorkspaceBarItem) -> Void
     let onFocusWindow: (WindowHandle) -> Void
-    let onActivateScratchpad: (Int) -> Void
     let onPomniClick: (NSView, NSEvent?) -> Void
     let onLaunch: () -> Void
     let onToggleSystemStats: () -> Void
@@ -154,7 +146,7 @@ private struct WorkspaceBarContentView: View {
                 if !layout.center.isEmpty { Spacer(minLength: 0) }
                 region(layout.trailing)
             } else {
-                region([.pomni, .workspaces, .scratchpads, .stats])
+                region([.pomni, .workspaces, .stats])
             }
         }
         .environment(\.workspaceBarOrientation, snapshot.orientation)
@@ -215,9 +207,6 @@ private struct WorkspaceBarContentView: View {
             case .workspaces:
                 workspaces
 
-            case .scratchpads:
-                scratchpads
-
             case .stats:
                 if showsSystemStatsButton {
                     SystemStatsButtonView(
@@ -269,23 +258,6 @@ private struct WorkspaceBarContentView: View {
                 textColor: textColor,
                 onFocusWorkspace: { onFocusWorkspace(item) },
                 onFocusWindow: onFocusWindow
-            )
-        }
-    }
-
-    private var scratchpads: some View {
-        ForEach(slice.scratchpads(in: snapshot)) { scratchpad in
-            ScratchpadPillView(
-                item: scratchpad,
-                iconSize: icons.window,
-                itemHeight: itemHeight,
-                animationsEnabled: animationsEnabled,
-                showItemBackgrounds: snapshot.showItemBackgrounds,
-                showAccentHighlights: snapshot.showAccentHighlights,
-                inactiveIconOpacity: snapshot.inactiveIconOpacity,
-                accentColor: accentColor,
-                textColor: textColor,
-                onActivateScratchpad: onActivateScratchpad
             )
         }
     }

@@ -45,7 +45,7 @@ final class WindowNativeWithdrawalModelTests: XCTestCase {
             XCTAssertFalse(plan.diff.frameChanges.contains { $0.token == withdrawn })
             XCTAssertFalse(plan.diff.restoreChanges.contains { $0.token == withdrawn })
             let visibleFrame = try XCTUnwrap(engine.findNode(for: survivor, in: workspaceId)?.frame)
-            XCTAssertEqual(visibleFrame, controller.borderSafeFillFrame(for: monitor))
+            XCTAssertEqual(visibleFrame, controller.fullscreenLayoutFrame(for: monitor))
             XCTAssertTrue(manager.handle(for: withdrawn) === handle)
             XCTAssertEqual(engine.findNode(for: withdrawn, in: workspaceId)?.id, nodeId)
             XCTAssertEqual(try XCTUnwrap(manager.entry(for: withdrawn)).axRef, axRef)
@@ -63,62 +63,6 @@ final class WindowNativeWithdrawalModelTests: XCTestCase {
             XCTAssertEqual(engine.columns(in: workspaceId).map(\.width), sizing)
             XCTAssertEqual(engine.columns(in: workspaceId).flatMap { $0.windowNodes.map(\.token) }, tokens)
             XCTAssertFalse(manager.isWindowSuppressedByMacOS(withdrawn))
-        }
-    }
-
-    func testDwindleWithdrawalAndMinimizationOverlapUntilBothClear() throws {
-        for clearWithdrawalFirst in [true, false] {
-            let controller = WindowAdmissionTestSupport.controller()
-            let manager = controller.workspaceManager
-            let workspaceId = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-                named: "776",
-                layoutType: .dwindle,
-                controller: controller
-            ))
-            controller.dwindleLayoutHandler.enableDwindleLayout()
-            let first = WindowToken(pid: 776_002, windowId: 776_201)
-            let second = WindowToken(pid: 776_002, windowId: 776_202)
-            _ = WindowAdmissionTestSupport.track(first, in: workspaceId, controller: controller)
-            _ = WindowAdmissionTestSupport.track(second, in: workspaceId, controller: controller)
-            let engine = try XCTUnwrap(controller.dwindleEngine)
-            _ = manager.withEngineMutationScope {
-                engine.syncWindows([first, second], in: workspaceId, focusedToken: first)
-            }
-            let frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
-            let original = manager.withEngineMutationScope {
-                engine.calculateLayout(for: workspaceId, screen: frame)
-            }
-            let root = try XCTUnwrap(engine.root(for: workspaceId))
-            let ratio = root.splitRatio
-
-            manager.setWindowNativeWithdrawn(true, token: first)
-            manager.setWindowMinimized(true, token: first)
-            if clearWithdrawalFirst {
-                manager.setWindowNativeWithdrawn(false, token: first)
-            } else {
-                manager.setWindowMinimized(false, token: first)
-            }
-
-            XCTAssertTrue(try XCTUnwrap(manager.entry(for: first)).observedState.isNativeSuppressed)
-            XCTAssertTrue(manager.isWindowSuppressedByMacOS(first))
-            XCTAssertEqual(manager.withEngineMutationScope {
-                engine.calculateLayout(for: workspaceId, screen: frame)
-            }, [second: frame])
-            XCTAssertEqual(engine.root(for: workspaceId)?.id, root.id)
-            XCTAssertEqual(engine.root(for: workspaceId)?.splitRatio, ratio)
-
-            if clearWithdrawalFirst {
-                manager.setWindowMinimized(false, token: first)
-            } else {
-                manager.setWindowNativeWithdrawn(false, token: first)
-            }
-
-            XCTAssertFalse(manager.isWindowSuppressedByMacOS(first))
-            XCTAssertEqual(manager.withEngineMutationScope {
-                engine.calculateLayout(for: workspaceId, screen: frame)
-            }, original)
-            XCTAssertEqual(engine.root(for: workspaceId)?.id, root.id)
-            XCTAssertEqual(engine.root(for: workspaceId)?.splitRatio, ratio)
         }
     }
 

@@ -65,12 +65,10 @@ extension WorkspaceBarManager {
             guard let instance = barsByMonitor[autoHideState.targets[index].id] else { continue }
             let hasFocus = [instance.primary.panel, instance.secondary?.panel, instance.pomniIsland.panel]
                 .contains { $0?.acceptsDeclaredFocus == true || $0?.hasPresentedSheet == true }
-            let isPinned = hasFocus || dragController.isDragging
+            let isPinned = hasFocus
                 || instance.model.presentedWindowList != nil
                 || menuMonitorId == instance.monitorId
                 || shellRuntime.hasPopup(on: instance.monitorId)
-                || (renamePanel?.isVisible == true && renameMonitorId == instance.monitorId)
-                || hoverPreview?.visibleTarget.map { instance.monitor.frame.contains($0.attachment.anchor) } == true
                 || popupFrames.contains { instance.monitor.frame.contains($0.center) }
             autoHideState.setPresentation(at: index, isVisible: instance.primary.panel.isVisible, isPinned: isPinned)
         }
@@ -79,7 +77,6 @@ extension WorkspaceBarManager {
 
     func rebuildAutoHideTargets() {
         guard let controller else { return }
-        let hadTargets = !autoHideState.targets.isEmpty
         let targets = barsByMonitor.values.compactMap { instance -> WorkspaceBarAutoHideTarget? in
             let resolved = controller.settings.workspaceBar.resolved(for: instance.monitor)
             guard resolved.edgeReveal, controller.canAutoHideWorkspaceBar(on: instance.monitor, resolved: resolved)
@@ -93,9 +90,6 @@ extension WorkspaceBarManager {
             )
         }
         autoHideState.replaceTargets(targets)
-        if hadTargets || !targets.isEmpty {
-            controller.pointerEdgeBarrier.publishBarRevealTargets(targets)
-        }
         controller.mouseEventHandler.reconcileMouseMoveSubscription()
         if needsAutoHideMouseMoves {
             refreshAutoHide()

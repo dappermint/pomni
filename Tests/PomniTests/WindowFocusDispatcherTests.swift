@@ -77,64 +77,6 @@ final class WindowFocusDispatcherTests: XCTestCase {
         XCTAssertEqual(order.withLock { $0 }, ["focus", "raise"])
     }
 
-    func testRetryRaiseTraceRecordsOnlyWhenPostedDuringCaptureAndOrdersPhases() throws {
-        let recorder = WindowFocusDispatchTrace.retryRaise
-        recorder.beginCapture()
-        defer {
-            recorder.endCapture()
-            recorder.releaseStorage()
-        }
-        var steps: [String] = []
-        WindowFocusDispatchTrace.traceRetryRaise(
-            pid: 7, windowId: 70, timing: .init(postedNs: 0, startedNs: 0, waitedNs: 0)
-        ) {
-            steps.append("untraced")
-            return true
-        }
-        XCTAssertEqual(recorder.dump(), "none")
-
-        let focusFinishedNs = DispatchTime.now().uptimeNanoseconds - 5_000_000
-        let startedNs = focusFinishedNs - 40_000
-        let postedNs = startedNs - 10_000
-        let timing = WindowFocusDispatchTrace.RetryRaiseTiming(
-            postedNs: postedNs, startedNs: startedNs, waitedNs: focusFinishedNs
-        )
-        WindowFocusDispatchTrace.traceRetryRaise(pid: 7, windowId: 71, timing: timing) {
-            steps.append("raise")
-            return false
-        }
-
-        XCTAssertEqual(steps, ["untraced", "raise"])
-        let line = recorder.dump()
-        XCTAssertTrue(line.hasPrefix("scope=worker-retry-raise"))
-        XCTAssertTrue(line.contains(" pid=7 win=71 posted_ns=\(postedNs) "))
-        XCTAssertTrue(line.hasSuffix(" raised=false"))
-        let fields = Dictionary(
-            uniqueKeysWithValues: line.split(separator: " ").compactMap { part -> (
-                String,
-                String
-            )? in
-                let pair = part.split(separator: "=", maxSplits: 1)
-                return pair.count == 2 ? (String(pair[0]), String(pair[1])) : nil
-            }
-        )
-        let started = try XCTUnwrap(fields["start_ns"].flatMap { UInt64($0) })
-        let waited = try XCTUnwrap(fields["waited_ns"].flatMap { UInt64($0) })
-        let raiseStarted = try XCTUnwrap(fields["raise_start_ns"].flatMap { UInt64($0) })
-        let ended = try XCTUnwrap(fields["end_ns"].flatMap { UInt64($0) })
-        XCTAssertEqual(started, startedNs)
-        XCTAssertEqual(waited, focusFinishedNs)
-        XCTAssertEqual(fields["wait_us"], String(format: "%.1f", Double(focusFinishedNs - startedNs) / 1_000))
-        XCTAssertTrue(waited <= raiseStarted && raiseStarted <= ended)
-
-        let fixtureEndNs = focusFinishedNs + 12_345
-        recorder.record(.init(
-            pid: 7, windowId: 71, timing: timing, raiseStartedNs: focusFinishedNs, endedNs: fixtureEndNs, raised: true
-        ))
-        let expectedRaise = String(format: "%.1f", Double(fixtureEndNs - focusFinishedNs) / 1_000)
-        XCTAssertTrue(recorder.dump().hasSuffix(" raise_us=\(expectedRaise) raised=true"))
-    }
-
     func testDrainWaitsForQueuedFocusBeforeSynchronousWork() {
         let started = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)

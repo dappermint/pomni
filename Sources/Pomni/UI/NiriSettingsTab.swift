@@ -142,30 +142,6 @@ private struct GlobalNiriSettingsSection: View {
                 "Focusing or closing the first or last column leaves no empty space past the end of the strip."
             )
 
-            SettingsSliderRow(
-                label: "Peripheral Vision",
-                value: Bindable(settings.niri).edgePeekPercent,
-                range: 0 ... 10,
-                step: 0.5,
-                valueText: settings.niri.edgePeekPercent.formatted(.number.precision(.fractionLength(0 ... 1))) + "%",
-                valueWidth: 56
-            )
-            .id("Peripheral Vision")
-            .onChange(of: settings.niri.edgePeekPercent) {
-                controller.updateNiriConfig(edgePeekShare: controller.edgePeekShare)
-            }
-
-            SettingsCaption(
-                "Keeps part of the next window in view at each strip edge that has more windows. Columns and resizes leave room for it unless a window needs more space. A share of the display’s width for horizontal strips or height for vertical strips; at 0%, peeking is off."
-            )
-
-            Toggle("Show Previews at Shared Display Edges", isOn: Bindable(settings.niri).showSharedEdgePreviews)
-                .id("Show Previews at Shared Display Edges")
-                .onChange(of: settings.niri.showSharedEdgePreviews) {
-                    controller.pruneEdgePictures()
-                    controller.layoutRefreshController.requestRelayout(reason: .layoutConfigChanged)
-                }
-
             Toggle("Focus Clicked Windows Without Scrolling", isOn: Bindable(settings.focus).clickFocusWithoutScrolling)
                 .id("Focus Clicked Windows Without Scrolling")
 

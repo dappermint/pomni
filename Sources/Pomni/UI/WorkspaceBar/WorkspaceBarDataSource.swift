@@ -13,14 +13,12 @@ struct WorkspaceBarDataSource {
     init(
         workspaceManager: WorkspaceManager,
         appInfoCache: AppInfoCache,
-        iconResolver: WorkspaceBarIconResolver,
         settings: SettingsStore
     ) {
         self.workspaceManager = workspaceManager
         self.windowProjector = WorkspaceBarWindowProjector(
             workspaceManager: workspaceManager,
-            appInfoCache: appInfoCache,
-            iconResolver: iconResolver
+            appInfoCache: appInfoCache
         )
         self.settings = settings
     }
@@ -44,10 +42,6 @@ struct WorkspaceBarDataSource {
         WorkspaceBarProjection(
             items: workspaceItems(
                 for: monitor,
-                options: options,
-                focusedToken: focusedToken
-            ),
-            scratchpads: scratchpadItems(
                 options: options,
                 focusedToken: focusedToken
             ),
@@ -173,41 +167,6 @@ struct WorkspaceBarDataSource {
             }
         }
         return WorkspaceSnapshot(workspace: workspace, entries: entries, tiled: tiled, floating: floating)
-    }
-
-    private func scratchpadItems(
-        options: WorkspaceBarProjectionOptions,
-        focusedToken: WindowToken?
-    ) -> [WorkspaceBarScratchpadItem] {
-        workspaceManager.occupiedScratchpadIndices().compactMap { index in
-            let entries = workspaceManager.scratchpadMembers(in: index).compactMap { token in
-                workspaceManager.entry(for: token).flatMap {
-                    windowProjector.isExcluded($0, options: options) ? nil : $0
-                }
-            }
-            guard !entries.isEmpty else { return nil }
-
-            let windows = windowProjector.items(
-                entries: entries,
-                order: Array(entries.indices),
-                grouping: .byApp(keepsLayoutOrder: false),
-                focusedToken: focusedToken,
-                hiddenAppPIDs: workspaceManager.hiddenAppPIDs
-            )
-            guard !windows.isEmpty else { return nil }
-            let isRevealed = workspaceManager.revealedScratchpadIndex() == index
-
-            return WorkspaceBarScratchpadItem(
-                index: index.rawValue,
-                label: settings.scratchpadLabel(for: index.rawValue),
-                windows: windows,
-                isVisible: isRevealed && entries.contains {
-                    workspaceManager.hiddenState(for: $0.token) == nil
-                        && !workspaceManager.isAppHidden(pid: $0.pid)
-                },
-                isRevealed: isRevealed
-            )
-        }
     }
 
     private func visibilityOrdered(

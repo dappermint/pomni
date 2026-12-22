@@ -5,7 +5,6 @@ import CoreGraphics
 
 struct MonitorLayoutFrames {
     let workingFrame: CGRect
-    let borderSafeFillFrame: CGRect
     let fullscreenLayoutFrame: CGRect
 }
 

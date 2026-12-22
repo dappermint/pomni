@@ -29,14 +29,6 @@ final class RestorePlacementPreservationTests: XCTestCase {
                 windowWidth: .auto(weight: 1)
             )
         )
-        let dwindle = PersistedDwindlePlacement(
-            steps: [
-                PersistedDwindleSplitStep(orientation: .horizontal, ratio: 1, childIndex: 0),
-                PersistedDwindleSplitStep(orientation: .vertical, ratio: 0.8, childIndex: 1)
-            ],
-            memberIndex: 1,
-            isActiveMember: false
-        )
         let detached = NiriContainerSizingState(
             width: .fixed(540),
             presetWidthIndex: nil,
@@ -58,8 +50,7 @@ final class RestorePlacementPreservationTests: XCTestCase {
                         restoreToFloating: mode == .floating,
                         rescueEligible: false,
                         niriPlacement: niri,
-                        detachedNiriContainerSizingState: hasDetachedSizing ? detached : nil,
-                        dwindlePlacement: dwindle
+                        detachedNiriContainerSizingState: hasDetachedSizing ? detached : nil
                     )
                     let expectedNiri: PersistedNiriPlacement? = if hasDetachedSizing {
                         sameWorkspace ? niri : niri.withoutColumnPosition
@@ -68,13 +59,10 @@ final class RestorePlacementPreservationTests: XCTestCase {
                     } else {
                         nil
                     }
-                    let expectedDwindle = mode == .tiling && sameWorkspace ? dwindle : nil
                     let full = StateReducer.restoreIntent(for: entry, monitors: [])
 
                     XCTAssertEqual(StateReducer.niriRestorePlacement(for: entry), expectedNiri)
-                    XCTAssertEqual(StateReducer.dwindleRestorePlacement(for: entry), expectedDwindle)
                     XCTAssertEqual(full.niriPlacement, expectedNiri)
-                    XCTAssertEqual(full.dwindlePlacement, expectedDwindle)
                     XCTAssertEqual(full.detachedNiriContainerSizingState, hasDetachedSizing ? detached : nil)
                 }
             }
@@ -85,7 +73,6 @@ final class RestorePlacementPreservationTests: XCTestCase {
         for mode in [TrackedWindowMode.tiling, .floating] {
             let entry = makeEntry(workspaceId: WorkspaceDescriptor.ID(), mode: mode)
             XCTAssertNil(StateReducer.niriRestorePlacement(for: entry))
-            XCTAssertNil(StateReducer.dwindleRestorePlacement(for: entry))
         }
     }
 

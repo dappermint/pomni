@@ -231,7 +231,7 @@ final class PomniShellTests: XCTestCase {
         let island = try XCTUnwrap(layout.island)
         let view = NSHostingView(rootView: PomniIslandView(
             island: island, layout: layout,
-            focus: PomniFocus(projection: .init(items: [], scratchpads: [])),
+            focus: PomniFocus(projection: .init(items: [])),
             runtime: PomniShellRuntime(), monitor: Monitor.ID(displayId: 1)
         ))
         XCTAssertGreaterThan(view.fittingSize.width, 124)
@@ -274,12 +274,11 @@ final class PomniShellTests: XCTestCase {
             floatingWindows: []
         )
         let snapshot = WorkspaceBarSnapshot(
-            projection: .init(items: [item], scratchpads: []), showLabels: true, layout: layout,
+            projection: .init(items: [item]), showLabels: true, layout: layout,
             showSystemStatsButton: false, backgroundOpacity: 0.8, barHeight: 24, accentColor: nil, textColor: nil
         )
         XCTAssertTrue(snapshot.items.isEmpty)
         XCTAssertEqual(snapshot.focus.render("Now {workspace} {title}"), "Now {app} ")
-        XCTAssertEqual(snapshot.replacingScratchpads([]).focus, snapshot.focus)
     }
 
     func testIslandAvoidsTopBarAndStaysInsideSecondaryDisplay() {
@@ -334,7 +333,7 @@ final class PomniShellTests: XCTestCase {
         let layout = try XCTUnwrap(shell().activeLayout)
         for orientation: WorkspaceBarOrientation in [.horizontal, .vertical] {
             let snapshot = WorkspaceBarSnapshot(
-                projection: .init(items: [], scratchpads: []), showLabels: true, layout: layout,
+                projection: .init(items: []), showLabels: true, layout: layout,
                 showSystemStatsButton: false, backgroundOpacity: 0.8, barHeight: 26,
                 accentColor: nil, textColor: nil, orientation: orientation
             )

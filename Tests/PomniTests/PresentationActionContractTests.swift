@@ -35,8 +35,8 @@ final class PresentationActionContractTests: XCTestCase {
 
     func testPresentationRegistrationKeepsInterleavedWorkspaceLayoutOrder() {
         let expectedTail = [
-            "toggleWorkspaceBarVisibility", "toggleHiddenBarPanel", "toggleQuakeTerminal",
-            "toggleWorkspaceLayout", "toggleOverview", "toggleSystemStats"
+            "toggleWorkspaceBarVisibility", "toggleHiddenBarPanel",
+            "toggleOverview", "toggleSystemStats"
         ]
         XCTAssertEqual(Array(ActionCatalog.allSpecs().suffix(expectedTail.count).map(\.id)), expectedTail)
         XCTAssertEqual(
@@ -77,12 +77,9 @@ final class PresentationActionContractTests: XCTestCase {
                 )
             )
         }
-        let facts = HotkeyCenter.bindingFacts(for: bindings)
-        XCTAssertEqual(facts.map(\.command), expected.map(\.title))
-        XCTAssertEqual(facts.map(\.route), Array(repeating: "unregistered(duplicateBinding)", count: expected.count))
-        let issues = SidedHyperBindingDetector.issues(currentBindings: bindings)
-        XCTAssertEqual(issues.map(\.id), expected.map { "hotkey-sided-hyper:\($0.id)" })
-        XCTAssertEqual(issues.map(\.title), expected.map { "Hyper shortcut may not fire: \($0.title)" })
+        let failures = HotkeyCenter.registrationPlan(for: bindings).failures
+        XCTAssertEqual(failures.values.count, expected.count)
+        XCTAssertTrue(failures.values.allSatisfy { $0 == .duplicateBinding })
     }
 
     func testPresentationIPCEncodingAndUnregisteredFallbackAreUnchanged() throws {
@@ -122,13 +119,6 @@ private struct PresentationExpectation {
                 id: "toggleSystemStats",
                 title: "Toggle System Stats",
                 binding: .unassigned
-            ),
-            PresentationExpectation(
-                ipc: .quakeTerminal,
-                command: .presentation(.quakeTerminal),
-                id: "toggleQuakeTerminal",
-                title: "Toggle Quake Terminal",
-                binding: KeyBinding(keyCode: UInt32(kVK_ANSI_Grave), modifiers: UInt32(optionKey))
             ),
             PresentationExpectation(
                 ipc: .workspaceBar,

@@ -58,27 +58,39 @@ final class AXPostConfirmationReversionTests: XCTestCase {
         let monitor = Monitor(
             id: .init(displayId: displayId), displayId: displayId,
             frame: scene.target, visibleFrame: scene.target, hasNotch: false,
-            name: "Dwindle Fill", isMain: true
+            name: "Niri Fill", isMain: true
         )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         let name = "91"
         let workspace = try XCTUnwrap(
-            WindowAdmissionTestSupport.workspace(named: name, layoutType: .dwindle, controller: controller)
+            WindowAdmissionTestSupport.workspace(named: name, controller: controller)
         )
         _ = controller.workspaceManager.focusWorkspace(named: name)
-        XCTAssertEqual(controller.workspaceManager.activeLayoutKind(for: workspace), .dwindle)
-        controller.dwindleLayoutHandler.enableDwindleLayout()
-        let layout = controller.dwindleLayoutHandler
-        let engine = try XCTUnwrap(controller.dwindleEngine)
+        controller.niriLayoutHandler.enableNiriLayout()
+        let layout = controller.niriLayoutHandler
+        let engine = try XCTUnwrap(controller.niriEngine)
         let token = controller.workspaceManager.addWindow(
             scene.window, pid: scene.pid, windowId: scene.window.windowId, to: workspace
         )
         let windowId = UInt32(token.windowId)
+        controller.workspaceManager.withEngineMutationScope(in: workspace) {
+            _ = engine.addWindow(token: token, to: workspace, afterSelection: nil)
+        }
         let snapshot = try XCTUnwrap(layout.makeWorkspaceSnapshot(
-            workspaceId: workspace, monitor: monitor, resolveConstraints: false, isActiveWorkspace: true
+            workspaceId: workspace,
+            monitor: monitor,
+            options: .init(
+                viewportState: nil,
+                useScrollAnimationPath: false,
+                removalSeed: nil,
+                isActiveWorkspace: true
+            )
         ))
-        let context = layout.layoutDiffContext(
-            snapshot: snapshot, engine: engine, reassertHidden: false, animationTime: nil
+        let context = NiriLayoutDiffContext(
+            engine: engine,
+            workspaceId: workspace,
+            canRestoreHiddenWorkspaceWindows: true,
+            reassertHidden: false
         )
         let roundedBy = FrameTolerance.frameWrite
         let roundedTarget = scene.target.offsetBy(dx: 0, dy: roundedBy)
@@ -86,7 +98,12 @@ final class AXPostConfirmationReversionTests: XCTestCase {
         for cycle in 1 ... requiredCount {
             let target = cycle == 1 ? scene.target : roundedTarget
             let observed = scene.reverted.offsetBy(dx: 0, dy: target.minY - scene.target.minY)
-            let diff = layout.layoutDiff(windows: snapshot.windows, frames: [token: target], context: context)
+            let diff = layout.layoutDiff(
+                windows: snapshot.windows,
+                frames: [token: target],
+                hiddenHandles: [:],
+                context: context
+            )
             let preparation = refresh.diffExecutor.prepareFrameOnlyUpdates(diff.frameChanges, controller: controller)
             let update = try XCTUnwrap(preparation.frameUpdates.first)
             XCTAssertTrue(update.allowsPostConfirmationReversion)

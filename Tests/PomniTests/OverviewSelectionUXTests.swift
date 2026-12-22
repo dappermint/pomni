@@ -454,7 +454,7 @@ final class OverviewSelectionUXTests: XCTestCase {
     }
 
     func testEndpointInputLeavesSelectionAndViewportUnchanged() throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
+        for orientation in [Monitor.Orientation.horizontal] {
             let fixture = try makeFixture(localWindowCount: 5, orientation: orientation)
             let projection = fixture.projection
             let monitorId = fixture.monitors[0].id
@@ -549,7 +549,7 @@ final class OverviewSelectionUXTests: XCTestCase {
     }
 
     func testPillPagingAnimatesBothOrientationsAndZoomCancelsEasing() throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
+        for orientation in [Monitor.Orientation.horizontal] {
             let fixture = try makeFixture(localWindowCount: 8, orientation: orientation)
             let views = try makeViews(in: fixture)
             defer { fixture.windowSession.closeWindows() }
@@ -572,7 +572,7 @@ final class OverviewSelectionUXTests: XCTestCase {
     }
 
     func testKeyboardRevealUsesPillSpringWithoutRestartingUnchangedViewports() throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
+        for orientation in [Monitor.Orientation.horizontal] {
             for route in 0 ... 2 {
                 let fixture = try makeFixture(localWindowCount: 8, remoteWindowCount: 8, orientation: orientation)
                 fixture.input.updateSearchQuery("Document")
@@ -701,13 +701,7 @@ final class OverviewSelectionUXTests: XCTestCase {
         settings.workspaces.configurations = (0 ... 3).map { index in
             WorkspaceConfiguration(
                 name: String(index + 1),
-                monitorAssignment: .specificDisplay(OutputId(from: monitors[index == 3 ? 1 : 0])),
-                layoutType: .niri
-            )
-        }
-        for monitor in monitors {
-            settings.monitors.updateOrientationSettings(
-                MonitorOrientationSettings(monitorName: monitor.name, orientation: orientation), for: monitor
+                monitorAssignment: .specificDisplay(OutputId(from: monitors[index == 3 ? 1 : 0]))
             )
         }
         let controller = WMController(settings: settings, windowFocusOperations: WindowFocusOperations(

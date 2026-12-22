@@ -110,9 +110,9 @@ extension SkyLight {
 
     func queryWindowInfo(windowIds: Set<UInt32>) -> [UInt32: WindowServerInfo]? {
         guard !windowIds.isEmpty else { return [:] }
-        return MainThreadAXSpanTrace.measure(.windowServerBatchQuery, count: windowIds.count) {
+        return {
             windowInfoQuery(windowIds).read(connectionId: getMainConnectionID())
-        } succeeded: { $0 != nil }
+        }()
     }
 
     func onScreenWindowRanksFrontToBack() -> [UInt32: Int] {
@@ -133,12 +133,12 @@ extension SkyLight {
         among candidates: Set<UInt32>,
         landingFrame: CGRect? = nil
     ) -> Bool? {
-        MainThreadAXSpanTrace.measure(.focusCoverageQuery, windowId: Int(windowId), count: candidates.count) {
+        ({
             guard let windows = CGWindowListCopyWindowInfo(
                 [.optionOnScreenAboveWindow, .optionIncludingWindow], windowId
             ) as? [[String: Any]] else { return nil as Bool? }
             return Self.hasOverlappingWindowsAbove(windowId, among: candidates, landingFrame: landingFrame, in: windows)
-        } succeeded: { $0 != nil }
+        })()
     }
 
     static func hasOverlappingWindowsAbove(
@@ -185,15 +185,15 @@ extension SkyLight {
 
     func queryWindowInfoOffMainConnection(_ windowId: UInt32) -> WindowServerInfo? {
         let query = windowInfoQuery([windowId])
-        let infos = MainThreadAXSpanTrace.measure(.windowServerQuery, windowId: Int(windowId), count: 1) {
+        let infos = {
             immediateQueryConnection()?.performNow { query.read(connectionId: $0) }
-        } succeeded: { $0 != nil }
+        }()
         guard let infos else { return queryWindowInfo(windowId) }
         return infos[windowId]
     }
 
     func queryAllVisibleWindows() -> [WindowServerInfo] {
-        let result = MainThreadAXSpanTrace.measure(.windowServerVisibleQuery) { () -> [WindowServerInfo]? in
+        let result = { () -> [WindowServerInfo]? in
             let cid = getMainConnectionID()
             guard cid != 0 else { return nil }
 
@@ -238,12 +238,12 @@ extension SkyLight {
             }
 
             return results
-        } succeeded: { $0 != nil }
+        }()
         return result ?? []
     }
 
     func queryWindowInfo(_ windowId: UInt32) -> WindowServerInfo? {
-        MainThreadAXSpanTrace.measure(.windowServerQuery, windowId: Int(windowId), count: 1) {
+        ({
             let cid = getMainConnectionID()
             guard cid != 0 else { return nil }
 
@@ -272,6 +272,6 @@ extension SkyLight {
                 attributes: attributes,
                 parentId: parentId
             )
-        } succeeded: { $0 != nil }
+        })()
     }
 }

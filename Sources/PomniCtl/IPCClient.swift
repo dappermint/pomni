@@ -117,13 +117,6 @@ actor IPCClientConnection {
         return try IPCWire.decodeResponse(from: line)
     }
 
-    func readEvent() throws -> IPCEventEnvelope? {
-        guard let line = try readNextLine() else {
-            return nil
-        }
-        return try IPCWire.decodeEvent(from: line)
-    }
-
     func close() {
         interrupt()
         try? handle.close()

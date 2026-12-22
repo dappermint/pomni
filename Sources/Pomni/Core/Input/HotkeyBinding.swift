@@ -442,7 +442,6 @@ enum HotkeyCategory: String, CaseIterable {
     case monitor = "Monitor"
     case layout = "Layout"
     case column = "Container and Column"
-    case commandPalette = "Command Palette"
     case overview = "Overview"
 
     var localizedDisplayName: String {
@@ -456,7 +455,6 @@ enum HotkeyCategory: String, CaseIterable {
         .monitor: "Display",
         .layout: "Layout",
         .column: "Container and Column",
-        .commandPalette: "Command Palette",
         .overview: "Overview"
     ]
 }

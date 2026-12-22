@@ -6,7 +6,7 @@ import Foundation
 enum IntentRekeyOutcome {
     case unchanged
     case updated(IntentKind)
-    case cancel(AppVisibilityTrace.Reason?)
+    case cancel
 }
 
 @MainActor
@@ -21,22 +21,13 @@ extension Intent {
         case var .appTerminationFocusRecovery(payload)
             where payload.departingToken == oldToken || payload.preferredTiledToken == oldToken:
             guard oldToken.pid == newToken.pid else {
-                return phase == .pending ? .cancel(nil) : .unchanged
+                return phase == .pending ? .cancel : .unchanged
             }
             payload.rekey(from: oldToken, to: newToken)
             return .updated(.appTerminationFocusRecovery(payload))
         case var .appRevealFocus(payload) where payload.token == oldToken:
             guard oldToken.pid == newToken.pid else {
-                return phase == .pending ? .cancel(.pidChanged) : .unchanged
-            }
-            if phase == .pending {
-                AppVisibilityTrace.record(
-                    .reveal, pid: oldToken.pid, outcome: .rekeyed,
-                    intentId: id, windowId: newToken.windowId,
-                    workspaceId: payload.workspaceId,
-                    intentGeneration: payload.coordinatedAppGenerations[oldToken.pid],
-                    destination: payload.destination.traceDestination
-                )
+                return phase == .pending ? .cancel : .unchanged
             }
             payload.token = newToken
             payload.focusFingerprint.rekey(from: oldToken, to: newToken)
@@ -57,7 +48,7 @@ extension Intent {
            case let .awaitingSameAppActivation(sourceToken, _) = requestPhase,
            token == oldToken || sourceToken == oldToken
         {
-            return .cancel(nil)
+            return .cancel
         }
         let rekeysTarget = token == oldToken
         let rekeyedPhase: ManagedFocusRequest.Phase
@@ -77,38 +68,5 @@ extension Intent {
             workspaceId: workspaceId,
             phase: rekeyedPhase
         ))
-    }
-
-    func recordRetirement(reason: AppVisibilityTrace.Reason?) {
-        guard case let .appRevealFocus(payload) = kind else { return }
-        let outcome: AppVisibilityTrace.Outcome
-        let resolvedReason: AppVisibilityTrace.Reason?
-        switch phase {
-        case .pending:
-            return
-        case .confirmed:
-            outcome = .confirmed
-            resolvedReason = reason
-        case .superseded:
-            outcome = .cancelled
-            resolvedReason = .superseded
-        case .expired:
-            outcome = .expired
-            resolvedReason = reason
-        case .cancelled:
-            outcome = .cancelled
-            resolvedReason = reason
-        }
-        AppVisibilityTrace.record(
-            .reveal,
-            pid: payload.token.pid,
-            outcome: outcome,
-            intentId: id,
-            windowId: payload.token.windowId,
-            workspaceId: payload.workspaceId,
-            intentGeneration: payload.coordinatedAppGenerations[payload.token.pid],
-            destination: payload.destination.traceDestination,
-            reason: resolvedReason
-        )
     }
 }

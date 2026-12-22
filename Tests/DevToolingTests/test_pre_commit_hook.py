@@ -59,24 +59,6 @@ class PreCommitHookTests(unittest.TestCase):
     def commit(self, git, *options):
         return git(*options, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "change")
 
-    def make_ipc_repo(self):
-        self.require_tools("swiftformat")
-        repo, git = self.make_repo()
-        for script in ("generate_ipc_wire.py", "ipc_wire_models.py", "dev-tools.env"):
-            shutil.copy2(ROOT / "Scripts" / script, repo / "Scripts")
-        for module in ("PomniIPC", "PomniAutomation"):
-            shutil.copytree(ROOT / "Sources" / module, repo / "Sources" / module)
-        git("add", "Scripts", "Sources")
-        baseline = self.commit(git, "-c", "core.hooksPath=/dev/null")
-        self.assertEqual(baseline.returncode, 0, baseline.stderr)
-        return repo, git
-
-    def stage_model_comment(self, repo, git):
-        with (repo / "Scripts/ipc_wire_models.py").open("a") as models:
-            models.write("\n# comment only\n")
-        result = git("add", "Scripts/ipc_wire_models.py")
-        self.assertEqual(result.returncode, 0, result.stderr)
-
     def test_rejects_staged_whitespace_errors_and_conflict_markers(self):
         for content, error in (("word \n", "trailing whitespace"), ("<<<<<<< HEAD\n", "conflict marker")):
             with self.subTest(error=error):
@@ -141,100 +123,6 @@ class PreCommitHookTests(unittest.TestCase):
         result = self.commit(git)
 
         self.assertEqual(result.returncode, 0, result.stderr)
-
-    def test_ipc_check_compares_the_staged_models_and_encoders(self):
-        repo, git = self.make_ipc_repo()
-        generated = repo / "Sources/PomniIPC/IPCJSONWriter+Models01.swift"
-        original = generated.read_text()
-        outdated = original.replace(f"begin({ord('{')})", f"begin({ord('[')})", 1)
-        self.assertNotEqual(original, outdated)
-        generated.write_text(outdated)
-        git("add", str(generated))
-        generated.write_text(original)
-
-        result = self.commit(git)
-
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Generated IPC wire files are stale: IPCJSONWriter+Models01.swift", result.stderr)
-
-    def test_ipc_check_runs_when_only_swiftformat_configuration_changes(self):
-        repo, git = self.make_ipc_repo()
-        config = repo / ".swiftformat"
-        original = config.read_text()
-        config.write_text(original.replace("--indent 4", "--indent 2"))
-        git("add", ".swiftformat")
-        config.write_text(original)
-
-        result = self.commit(git)
-
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Generated IPC wire files are stale:", result.stderr)
-
-    def test_ipc_check_runs_when_only_a_staged_automation_model_changes(self):
-        repo, git = self.make_ipc_repo()
-        model = next(
-            path for path in (repo / "Sources/PomniAutomation").glob("*.swift")
-            if "public struct IPCSizeChange:" in path.read_text()
-        )
-        original = model.read_text()
-        altered = original.replace("public let value: Double", "let value: Double", 1)
-        self.assertNotEqual(altered, original)
-        model.write_text(altered)
-        staged = git("add", str(model))
-        self.assertEqual(staged.returncode, 0, staged.stderr)
-        model.write_text(original)
-
-        result = self.commit(git)
-
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Generated IPC wire files are stale:", result.stderr)
-
-    def test_ipc_check_ignores_intent_to_add_encoders(self):
-        repo, git = self.make_ipc_repo()
-        extra = "Sources/PomniIPC/IPCJSONWriter+Models99.swift"
-        (repo / extra).write_text("// in progress\n")
-        intent = git("add", "-N", extra)
-        self.assertEqual(intent.returncode, 0, intent.stderr)
-        self.stage_model_comment(repo, git)
-
-        result = self.commit(git)
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn(extra, git("ls-tree", "-r", "--name-only", "HEAD").stdout.splitlines())
-
-    def test_ipc_check_reads_encoders_outside_a_sparse_checkout(self):
-        repo, git = self.make_ipc_repo()
-        sparse = git("sparse-checkout", "set", "Scripts", ".githooks")
-        self.assertEqual(sparse.returncode, 0, sparse.stderr)
-        self.stage_model_comment(repo, git)
-
-        result = self.commit(git)
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((repo / "Sources/PomniIPC").exists())
-        self.assertFalse((repo / "Sources/PomniAutomation").exists())
-
-    def test_ipc_check_rejects_a_formatter_that_differs_from_the_staged_pin(self):
-        for stage_generator in (False, True):
-            with self.subTest(stage_generator=stage_generator):
-                repo, git = self.make_ipc_repo()
-                pins = repo / "Scripts/dev-tools.env"
-                original = pins.read_text()
-                staged_version = "different-from-installed"
-                pins.write_text("\n".join(
-                    f"SWIFTFORMAT_VERSION={staged_version}" if line.startswith("SWIFTFORMAT_VERSION=") else line
-                    for line in original.splitlines()
-                ) + "\n")
-                git("add", "Scripts/dev-tools.env")
-                pins.write_text(original)
-                if stage_generator:
-                    self.stage_model_comment(repo, git)
-
-                result = self.commit(git)
-
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(f"SwiftFormat {staged_version} required", result.stderr)
-                self.assertIn("make setup-tools", result.stderr)
 
 
 if __name__ == "__main__":

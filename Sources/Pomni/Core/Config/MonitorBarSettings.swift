@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import AppKit
+import Carbon
 import CoreGraphics
 import Foundation
+import PomniIPC
 
 struct MonitorBarSettings: MonitorSettingsType {
     let id: UUID
@@ -280,5 +283,317 @@ struct BarNumberKey<Root>: Sendable {
         self.key = key
         self.path = path
         self.range = range
+    }
+}
+
+@MainActor @Observable
+final class MonitorConfigurationSettings {
+    private nonisolated static let defaults = SettingsExport.Routing.defaults()
+    @ObservationIgnored var onChange: (() -> Void)?
+
+    var routingMode = MonitorConfigurationSettings.defaults.mode {
+        didSet { onChange?() }
+    }
+
+    var arrangements = MonitorConfigurationSettings.defaults.arrangements {
+        didSet { onChange?() }
+    }
+
+    var ranking: [OutputId] = [] {
+        didSet {
+            let normalized = MonitorRanking.normalized(ranking)
+            if normalized != ranking {
+                ranking = normalized
+                return
+            }
+            onChange?()
+        }
+    }
+
+    func export() -> SettingsExport.Routing {
+        SettingsExport.Routing(
+            mode: routingMode,
+            arrangements: arrangements
+        )
+    }
+
+    func effectiveOrientation(for _: Monitor) -> Monitor.Orientation {
+        .horizontal
+    }
+
+    func storeRoutingLayout(_ layout: [MonitorRoutingSettings], for monitors: [Monitor]) {
+        MonitorRouting.store(layout, for: monitors, in: &arrangements)
+    }
+}
+
+extension SettingsStore {
+    func applyMonitorSetup(
+        routingSettings: [MonitorRoutingSettings],
+        monitors: [Monitor],
+        mouseWarpEnabled: Bool,
+        workspaceConfigurations: [WorkspaceConfiguration]
+    ) {
+        self.monitors.storeRoutingLayout(routingSettings, for: monitors)
+        self.monitors.routingMode = .custom
+        self.pointer.enabled = mouseWarpEnabled
+        if workspaces.configurations != workspaceConfigurations {
+            workspaces.configurations = workspaceConfigurations
+        }
+    }
+}
+
+enum MonitorRoutingMode: String, Codable, CaseIterable {
+    case macOS
+    case custom
+}
+
+struct MonitorArrangement: Codable, Equatable, Identifiable {
+    var id: UUID
+    var monitors: [MonitorRoutingSettings]
+
+    init(id: UUID = UUID(), monitors: [MonitorRoutingSettings]) {
+        self.id = id
+        self.monitors = monitors
+    }
+}
+
+struct MonitorRoutingSettings: MonitorSettingsType {
+    var id: String {
+        DisplayUUID.canonical(monitorDisplayUUID) ??
+            monitorDisplayId.map(String.init) ??
+            monitorName
+    }
+
+    var monitorName: String
+    var monitorDisplayUUID: String?
+    var monitorDisplayId: CGDirectDisplayID?
+    var gridColumn: Int
+    var gridRow: Int
+
+    init(
+        monitorName: String,
+        monitorDisplayUUID: String? = nil,
+        monitorDisplayId: CGDirectDisplayID? = nil,
+        gridColumn: Int,
+        gridRow: Int
+    ) {
+        self.monitorName = monitorName
+        self.monitorDisplayUUID = DisplayUUID.canonical(monitorDisplayUUID)
+        self.monitorDisplayId = monitorDisplayId
+        self.gridColumn = gridColumn
+        self.gridRow = gridRow
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case monitorName, monitorDisplayUUID, monitorDisplayId, gridColumn, gridRow
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        monitorName = try container.decode(String.self, forKey: .monitorName)
+        monitorDisplayUUID = try DisplayUUID.decode(from: container, forKey: .monitorDisplayUUID)
+        monitorDisplayId = try container.decodeIfPresent(CGDirectDisplayID.self, forKey: .monitorDisplayId)
+        gridColumn = try container.decode(Int.self, forKey: .gridColumn)
+        gridRow = try container.decode(Int.self, forKey: .gridRow)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(monitorName, forKey: .monitorName)
+        try DisplayUUID.encode(
+            monitorDisplayUUID,
+            displayId: monitorDisplayId,
+            to: &container,
+            uuidKey: .monitorDisplayUUID,
+            displayIdKey: .monitorDisplayId
+        )
+        try container.encode(gridColumn, forKey: .gridColumn)
+        try container.encode(gridRow, forKey: .gridRow)
+    }
+}
+
+enum MonitorOverrideTarget: Identifiable {
+    enum ID: Hashable {
+        case output(OutputId)
+        case row(UUID)
+    }
+
+    case connected(Monitor)
+    case saved(OutputId, ID)
+
+    var id: ID {
+        switch self {
+        case let .connected(monitor): .output(OutputId(from: monitor).selectionIdentity)
+        case let .saved(_, id): id
+        }
+    }
+
+    var monitor: Monitor? {
+        if case let .connected(monitor) = self { return monitor }
+        return nil
+    }
+
+    var name: String {
+        switch self {
+        case let .connected(monitor): monitor.name
+        case let .saved(output, _): output.name
+        }
+    }
+
+    var savedIdentifier: String? {
+        guard case let .saved(output, id) = self else { return nil }
+        if case let .row(uuid) = id { return uuid.uuidString }
+        return output.displayUUID ?? output.displayId.map(String.init)
+    }
+
+    static func choices<Row: MonitorSettingsType>(monitors: [Monitor], layers: [[Row]]) -> [Self] where Row.ID == UUID {
+        var choices = monitors.map(Self.connected)
+        var seen = Set(choices.map(\.id))
+        for rows in layers {
+            let connected = Set(monitors.compactMap { MonitorSettingsStore.get(for: $0, in: rows)?.id })
+            let groups = Dictionary(grouping: rows) { OutputId(override: $0).selectionIdentity }
+            for row in rows {
+                guard !connected.contains(row.id) else { continue }
+                let output = OutputId(override: row)
+                let identity = output.selectionIdentity
+                let id: ID = groups[identity]?.count == 1 && (output.displayUUID != nil || output.displayId != nil)
+                    ? .output(identity) : .row(row.id)
+                if seen.insert(id).inserted { choices.append(.saved(output, id)) }
+            }
+        }
+        return choices
+    }
+
+    func settings<Row: MonitorSettingsType>(in rows: [Row]) -> Row? where Row.ID == UUID {
+        switch self {
+        case let .connected(monitor): return MonitorSettingsStore.get(for: monitor, in: rows)
+        case let .saved(output, .row(id)): return rows.first { $0.id == id && OutputId(override: $0) == output }
+        case let .saved(_, .output(identity)):
+            let matches = rows.filter { OutputId(override: $0).selectionIdentity == identity }
+            return matches.count == 1 ? matches[0] : nil
+        }
+    }
+
+    func store<Row: MonitorSettingsType>(_ value: Row?, in rows: inout [Row]) where Row.ID == UUID {
+        if let monitor {
+            if let value { MonitorSettingsStore.update(value, for: monitor, in: &rows) }
+            else { MonitorSettingsStore.remove(for: monitor, from: &rows) }
+        } else if let existing = settings(in: rows), let index = rows.firstIndex(of: existing) {
+            if let value { rows[index] = value }
+            else { rows.remove(at: index) }
+        }
+    }
+}
+
+extension OutputId {
+    init(override: some MonitorSettingsType) {
+        self.init(
+            displayUUID: override.monitorDisplayUUID,
+            displayId: override.monitorDisplayId,
+            name: override.monitorName
+        )
+    }
+
+    fileprivate var selectionIdentity: Self {
+        guard displayUUID == nil else { return self }
+        return Self(displayId: displayId, name: name.folding(options: .caseInsensitive, locale: nil))
+    }
+}
+
+protocol MonitorSettingsType: Codable, Identifiable, Equatable {
+    var monitorName: String { get set }
+    var monitorDisplayUUID: String? { get set }
+    var monitorDisplayId: CGDirectDisplayID? { get set }
+}
+
+enum MonitorSettingsStore {
+    static func get<T: MonitorSettingsType>(for monitor: Monitor, in settings: [T]) -> T? {
+        if let monitorUUID = monitor.displayUUID {
+            return uniqueMatch(in: settings) {
+                $0.monitorDisplayUUID == monitorUUID
+            }
+        }
+
+        return uniqueMatch(in: settings) {
+            $0.monitorDisplayUUID == nil &&
+                $0.monitorDisplayId == monitor.displayId &&
+                Monitor.namesMatch($0.monitorName, monitor.name)
+        }
+    }
+
+    static func update<T: MonitorSettingsType>(
+        _ item: T,
+        for monitor: Monitor,
+        in settings: inout [T]
+    ) {
+        var stampedItem = item
+        stampedItem.monitorName = monitor.name
+        stampedItem.monitorDisplayUUID = monitor.displayUUID
+        stampedItem.monitorDisplayId = monitor.displayId
+
+        if let uuid = monitor.displayUUID {
+            if replaceMatches(with: stampedItem, in: &settings, where: {
+                $0.monitorDisplayUUID == uuid ||
+                    ($0.monitorDisplayUUID == nil &&
+                        $0.monitorDisplayId == monitor.displayId &&
+                        Monitor.namesMatch($0.monitorName, monitor.name))
+            }) {
+                return
+            }
+        } else if replaceMatches(with: stampedItem, in: &settings, where: {
+            $0.monitorDisplayUUID == nil &&
+                $0.monitorDisplayId == monitor.displayId &&
+                Monitor.namesMatch($0.monitorName, monitor.name)
+        }) {
+            return
+        }
+
+        settings.append(stampedItem)
+    }
+
+    static func remove<T: MonitorSettingsType>(for monitor: Monitor, from settings: inout [T]) {
+        if let monitorUUID = monitor.displayUUID {
+            settings.removeAll {
+                $0.monitorDisplayUUID == monitorUUID ||
+                    ($0.monitorDisplayUUID == nil &&
+                        $0.monitorDisplayId == monitor.displayId &&
+                        Monitor.namesMatch($0.monitorName, monitor.name))
+            }
+            return
+        }
+
+        settings.removeAll {
+            $0.monitorDisplayUUID == nil &&
+                $0.monitorDisplayId == monitor.displayId &&
+                Monitor.namesMatch($0.monitorName, monitor.name)
+        }
+    }
+
+    private static func uniqueMatch<T>(
+        in settings: [T],
+        where predicate: (T) -> Bool
+    ) -> T? {
+        var match: T?
+        for setting in settings where predicate(setting) {
+            guard match == nil else { return nil }
+            match = setting
+        }
+        return match
+    }
+
+    private static func replaceMatches<T>(
+        with item: T,
+        in settings: inout [T],
+        where predicate: (T) -> Bool
+    ) -> Bool {
+        let matches = settings.indices.filter {
+            predicate(settings[$0])
+        }
+        guard let first = matches.first else { return false }
+        settings[first] = item
+        for index in matches.dropFirst().reversed() {
+            settings.remove(at: index)
+        }
+        return true
     }
 }

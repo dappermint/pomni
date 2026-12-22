@@ -60,11 +60,10 @@ final class NiriAutoShrinkToFitTests: XCTestCase {
         controller.settings.niri.fitToVisibleContainerCount = true
         controller.settings.niri.defaultContainerPrimarySpan = 0.5
         controller.settings.niri.centerFocusedColumn = .never
-        controller.settings.niri.edgePeekPercent = 0
         controller.settings.niri.shrinkToFit = shrinkToFit
         controller.updateNiriConfig(
             centerFocusedColumn: .never, defaultContainerPrimarySpan: 0.5,
-            shrinkToFit: shrinkToFit, edgePeekShare: .some(nil)
+            shrinkToFit: shrinkToFit
         )
         controller.applyNiriStripPolicies()
         let engine = try XCTUnwrap(controller.niriEngine)
@@ -769,7 +768,6 @@ final class NiriAutoShrinkToFitTests: XCTestCase {
         let sidePadding = sidePadding ?? self.sidePadding
         let innerGap = innerGap ?? self.innerGap
         let settings = makeSettingsStore()
-        settings.borders.enabled = false
         settings.workspaceBar.enabled = false
         settings.gaps.size = Double(innerGap)
         settings.gaps.outerGapLeft = Double(sidePadding)
@@ -788,8 +786,7 @@ final class NiriAutoShrinkToFitTests: XCTestCase {
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitor))
             )
         ]
         let controller = WMController(settings: settings)

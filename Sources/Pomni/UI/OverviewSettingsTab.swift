@@ -65,15 +65,12 @@ struct OverviewSettingsTab: View {
                     Text("Unassigned").tag(nil as Int64?)
                     ForEach(Array(OverviewInputSettingsValidation.mouseButtons), id: \.self) { button in
                         Text(OverviewInputSettingsValidation.buttonLabel(button)).tag(Optional(button))
-                            .disabled(
-                                settings.systemHyperTrigger.mouseButtonNumber == button
-                                    || hotkeyMouseButtons.contains(button)
-                            )
+                            .disabled(hotkeyMouseButtons.contains(button))
                     }
                 }
                 .id("Toggle Overview Mouse Button")
                 SettingsCaption(
-                    "Press to open or close Overview. Buttons assigned to System Hyper or a hotkey are unavailable."
+                    "Press to open or close Overview. Buttons assigned to a hotkey are unavailable."
                 )
                 if let mouseButtonError {
                     SettingsCaption(mouseButtonError)
@@ -98,17 +95,11 @@ struct OverviewSettingsTab: View {
                     selection: colorBinding(\.hoveredBorderColor),
                     supportsOpacity: true
                 )
-                Toggle("Selected Border Matches Focus Border", isOn: Bindable(settings.overview).matchFocusBorder)
-                    .id("Selected Border Matches Focus Border")
-                    .onChange(of: settings.overview.matchFocusBorder) { _, _ in
-                        scheduleUpdate()
-                    }
                 ColorPicker(
                     "Selected Window Border",
                     selection: colorBinding(\.selectedBorderColor),
                     supportsOpacity: true
                 )
-                .disabled(settings.overview.matchFocusBorder)
             }
             .id("Appearance")
             .disabled(!settings.overview.enabled)

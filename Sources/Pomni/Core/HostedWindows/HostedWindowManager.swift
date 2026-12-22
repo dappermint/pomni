@@ -23,9 +23,9 @@ final class HostedWindowManager: NSObject, NSWindowDelegate {
     var activateApplication: () -> Void = { NSApp.activate() }
     var focusWithoutRaising: (WindowToken) -> Void = { token in
         WindowFocusDispatcher.shared.drain()
-        MainThreadAXSpanTrace.measure(.privateFocus, pid: token.pid, windowId: token.windowId) {
+        ({
             Pomni.focusWindow(pid: token.pid, windowId: UInt32(token.windowId))
-        }
+        })()
     }
 
     init(controller: WMController) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
+import Foundation
 import Observation
 
 @MainActor @Observable
@@ -44,10 +45,6 @@ final class OverviewSettings {
         didSet { onChange?() }
     }
 
-    var matchFocusBorder = OverviewSettings.defaults.matchFocusBorder ?? true {
-        didSet { onChange?() }
-    }
-
     func export() -> SettingsExport.Overview {
         SettingsExport.Overview(
             enabled: enabled,
@@ -58,7 +55,6 @@ final class OverviewSettings {
                 hovered: hoveredBorderColor,
                 selected: selectedBorderColor
             ),
-            matchFocusBorder: matchFocusBorder,
             invertScrollDirection: invertScrollDirection,
             mouseScrollSpeed: mouseScrollSpeed,
             mouseButton: mouseButton
@@ -84,7 +80,6 @@ final class OverviewSettings {
             values.windowBorders.selected,
             default: baseline.windowBorders.selected
         )
-        matchFocusBorder = values.matchFocusBorder ?? baseline.matchFocusBorder ?? true
     }
 
     private static func validatedZoom(_ value: Double) -> Double {
@@ -108,5 +103,70 @@ final class OverviewSettings {
     private static func validatedColorComponent(_ value: Double, default defaultValue: Double) -> Double {
         guard value.isFinite else { return defaultValue }
         return min(1.0, max(0.0, value))
+    }
+}
+
+enum OverviewInputSettingsError: Error, LocalizedError {
+    case unsupportedButton
+    case usedByHotkey
+    case usedByOverview
+
+    var errorDescription: String? {
+        switch self {
+        case .unsupportedButton:
+            "Overview supports the middle button and mouse buttons 3–5."
+        case .usedByHotkey:
+            "This mouse button is assigned to a hotkey. Clear that hotkey or choose another button."
+        case .usedByOverview:
+            "This mouse button toggles Overview. Unassign it in Overview settings first or choose another button."
+        }
+    }
+}
+
+enum OverviewInputSettingsValidation {
+    static let mouseButtons: ClosedRange<Int64> = 2 ... 5
+
+    static func validate(
+        mouseButton: Int64?,
+        hotkeyBindings: [HotkeyBinding]
+    ) throws {
+        guard let mouseButton else { return }
+        guard mouseButtons.contains(mouseButton) else { throw OverviewInputSettingsError.unsupportedButton }
+        guard !hotkeyMouseButtons(hotkeyBindings).contains(mouseButton) else {
+            throw OverviewInputSettingsError.usedByHotkey
+        }
+    }
+
+    static func validate(
+        hotkeyTrigger: HotkeyTrigger,
+        overviewMouseButton: Int64?
+    ) throws {
+        guard let button = hotkeyTrigger.mouseButtonBinding?.button else { return }
+        guard overviewMouseButton != button else { throw OverviewInputSettingsError.usedByOverview }
+    }
+
+    static func hotkeyMouseButtons(_ bindings: [HotkeyBinding]) -> Set<Int64> {
+        Set(bindings.compactMap { $0.binding.mouseButtonBinding?.button })
+    }
+
+    static func buttonLabel(_ button: Int64) -> String {
+        button == 2 ? "Middle Button" : "Mouse Button \(button)"
+    }
+}
+
+extension SettingsStore {
+    func setOverviewMouseButton(_ button: Int64?) throws {
+        try OverviewInputSettingsValidation.validate(
+            mouseButton: button,
+            hotkeyBindings: hotkeyBindings
+        )
+        overview.mouseButton = button
+    }
+
+    func validateHotkeyTrigger(_ trigger: HotkeyTrigger) throws {
+        try OverviewInputSettingsValidation.validate(
+            hotkeyTrigger: trigger,
+            overviewMouseButton: overview.mouseButton
+        )
     }
 }

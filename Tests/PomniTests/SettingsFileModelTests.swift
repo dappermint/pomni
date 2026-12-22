@@ -130,28 +130,6 @@ final class SettingsFileModelTests: XCTestCase {
         XCTAssertFalse(settings.workspaces.restoreReopenedAppWindows)
     }
 
-    func testPausePalettePasteDuringSecureInputDefaultsOnAndRoundTrips() throws {
-        var export = SettingsExport.defaults()
-        XCTAssertTrue(export.pausePalettePasteDuringSecureInput)
-        for enabled in [false, true] {
-            export.pausePalettePasteDuringSecureInput = enabled
-            let data = try SettingsYAMLFixture.initialSource(export)
-            XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
-        }
-
-        let omitted = try canonicalDefaultLines { lines in
-            let index = try XCTUnwrap(
-                lines
-                    .firstIndex {
-                        $0.trimmingCharacters(in: .whitespaces).hasPrefix("pausePalettePasteDuringSecureInput: ")
-                    }
-            )
-            lines.remove(at: index)
-        }
-        let result = try SettingsDocument(omitted)
-        XCTAssertTrue(result.export.pausePalettePasteDuringSecureInput)
-    }
-
     @MainActor
     func testSecureInputExplanationDefaultsOnAndRoundTrips() throws {
         let settings = makeSettingsStore()
@@ -199,60 +177,6 @@ final class SettingsFileModelTests: XCTestCase {
             let data = try SettingsYAMLFixture.initialSource(export)
             XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
         }
-    }
-
-    @MainActor
-    func testWorkspaceFocusBorderFadeDefaultsOffAndRoundTrips() throws {
-        let settings = makeSettingsStore()
-        XCTAssertFalse(settings.workspaces.focusBorderFadeIn)
-        settings.workspaces.focusBorderFadeIn = true
-        let data = try SettingsYAMLFixture.initialSource(settings.toExport())
-        settings.workspaces.focusBorderFadeIn = false
-        settings.applyExport(try SettingsDocument(data).export)
-        XCTAssertTrue(settings.workspaces.focusBorderFadeIn)
-        let omitted = try canonicalDefaultLines { lines in
-            let index = try XCTUnwrap(
-                lines
-                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("focusBorderFadeIn: ") }
-            )
-            lines.remove(at: index)
-        }
-        settings.applyExport(try SettingsDocument(omitted).export)
-        XCTAssertFalse(settings.workspaces.focusBorderFadeIn)
-    }
-
-    @MainActor
-    func testWorkspaceFocusBorderFadeDurationDefaultsRoundTripsAndClamps() throws {
-        let settings = makeSettingsStore()
-        XCTAssertEqual(settings.workspaces.focusBorderFadeInDuration, FocusBorderFadeDuration.defaultValue)
-        let chosen = FocusBorderFadeDuration.range.upperBound
-        settings.workspaces.focusBorderFadeInDuration = chosen
-        let data = try SettingsYAMLFixture.initialSource(settings.toExport())
-        settings.workspaces.focusBorderFadeInDuration = FocusBorderFadeDuration.defaultValue
-        settings.applyExport(try SettingsDocument(data).export)
-        XCTAssertEqual(settings.workspaces.focusBorderFadeInDuration, chosen)
-
-        func durationLine(_ lines: [String]) throws -> Int {
-            try XCTUnwrap(
-                lines
-                    .firstIndex { $0.trimmingCharacters(in: .whitespaces).hasPrefix("focusBorderFadeInDuration: ") }
-            )
-        }
-        let beyondRange = FocusBorderFadeDuration.range.upperBound * 2
-        let tooLong = try canonicalDefaultLines { lines in
-            lines[try durationLine(lines)] = "  focusBorderFadeInDuration: \(beyondRange)"
-        }
-        XCTAssertEqual(
-            try SettingsDocument(tooLong).export.focusBorderFadeInDuration,
-            FocusBorderFadeDuration.range.upperBound
-        )
-        let omitted = try canonicalDefaultLines { lines in
-            lines.remove(at: try durationLine(lines))
-        }
-        XCTAssertEqual(
-            try SettingsDocument(omitted).export.focusBorderFadeInDuration,
-            FocusBorderFadeDuration.defaultValue
-        )
     }
 
     func testTabRailAppIconsDefaultsAndRoundTrips() throws {
@@ -430,7 +354,6 @@ final class SettingsFileModelTests: XCTestCase {
     func testMissingFieldsUseNativeDefaults() throws {
         let result = try SettingsYAMLFixture.decode(Data("{ focus: {}, gaps: {} }".utf8))
         let defaults = SettingsExport.defaults()
-        XCTAssertEqual(result.focus.followsMouse, defaults.focus.followsMouse)
         XCTAssertEqual(result.focus.raiseOnMouseFocus, defaults.focus.raiseOnMouseFocus)
         XCTAssertEqual(result.gaps.fullscreenUsesOuterGaps, defaults.gaps.fullscreenUsesOuterGaps)
     }
@@ -452,7 +375,7 @@ final class SettingsFileModelTests: XCTestCase {
     }
 
     func testYAMLRejectsCorruptHyperSettings() throws {
-        for (key, value) in [("systemHyperTrigger", "NotAKey"), ("hyperKeyModifiers", "Control")] {
+        for (key, value) in [("hyperKeyModifiers", "Control")] {
             let source = Data("{ general: { \(key): '\(value)' } }".utf8)
             XCTAssertThrowsError(try SettingsYAMLFixture.decode(source)) { error in
                 XCTAssertTrue(error.localizedDescription.contains("general.\(key)"), error.localizedDescription)
@@ -685,15 +608,13 @@ final class SettingsFileModelTests: XCTestCase {
     }
 
     @MainActor
-    func testRaiseOnMouseFocusStoreMappingSurvivesDisabledFocusFollowsMouse() {
+    func testRaiseOnMouseFocusStoreMappingSurvivesApplyExport() {
         let source = makeSettingsStore()
-        source.focus.followsMouse = false
         source.focus.raiseOnMouseFocus = true
         let destination = makeSettingsStore()
 
         destination.applyExport(source.toExport())
 
-        XCTAssertFalse(destination.focus.followsMouse)
         XCTAssertTrue(destination.focus.raiseOnMouseFocus)
         XCTAssertTrue(destination.toExport().focus.raiseOnMouseFocus)
     }
@@ -975,7 +896,6 @@ final class SettingsFileModelTests: XCTestCase {
 
     func testUnknownEnumValueRejectsWholeFile() throws {
         let cases: [(line: String, invalid: String, key: String)] = [
-            ("defaultLayoutType: \(LayoutType.niri.rawValue)", "defaultLayoutType: bsp", "defaultLayoutType"),
             ("lockModifier: \"\(FocusLockModifier.off.rawValue)\"", "lockModifier: hyper", "lockModifier"),
             ("mode: \(MonitorRoutingMode.macOS.rawValue)", "mode: sideways", "routing.mode"),
             (
@@ -1031,21 +951,6 @@ final class SettingsFileModelTests: XCTestCase {
                 "gestures.workspaceSwipeEdgeBehavior"
             ),
             (
-                "position: \(QuakeTerminalPosition.center.rawValue)",
-                "position: corner",
-                "quakeTerminal.position"
-            ),
-            (
-                "backgroundEffect: \(QuakeTerminalBackgroundEffect.standardBlur.rawValue)",
-                "backgroundEffect: futureGlass",
-                "backgroundEffect"
-            ),
-            (
-                "monitorMode: \(QuakeTerminalMonitorMode.focusedWindow.rawValue)",
-                "monitorMode: everywhere",
-                "monitorMode"
-            ),
-            (
                 "workspaceSwipeFingerCount: 3\n",
                 "workspaceSwipeFingerCount: 5\n",
                 "gestures.workspaceSwipeFingerCount"
@@ -1090,16 +995,10 @@ final class SettingsFileModelTests: XCTestCase {
         export.monitorNiriSettings = [
             MonitorNiriSettings(monitorName: "Override", singleWindowFit: SingleWindowFit(mode: .containerPrimarySpan))
         ]
-        export.monitorDwindleSettings = [
-            MonitorDwindleSettings(
-                monitorName: "Override",
-                singleWindowFit: SingleWindowFit(mode: .containerPrimarySpan)
-            )
-        ]
         let source = String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
-        XCTAssertEqual(source.components(separatedBy: "singleWindowFit: container_primary_span").count, 3)
+        XCTAssertEqual(source.components(separatedBy: "singleWindowFit: container_primary_span").count, 2)
         XCTAssertNoThrow(try SettingsYAMLFixture.decode(Data(source.utf8)))
-        for table in ["monitorNiriOverrides", "monitorDwindleOverrides"] {
+        for table in ["monitorNiriOverrides"] {
             var lines = source.components(separatedBy: "\n")
             let header = try XCTUnwrap(lines.firstIndex { $0.contains("\(table):") })
             let value = try XCTUnwrap(lines.indices.dropFirst(header + 1).first {

@@ -43,23 +43,6 @@ final class SettingsCollectionEditTests: XCTestCase {
         XCTAssertNil(result.value["focus"])
     }
 
-    func testMapEditsReplaceOnlyTheChangedEntryAndRemoveDeletedKeys() throws {
-        let source = """
-        workspaceBar:
-          iconOverrides: {"one.app": One, "two.app": Two, "three.app": Three}
-        """
-        let document = try SettingsDocument(Data(source.utf8))
-        var desired = document.export
-        desired.workspaceBar.iconOverrides["two.app"] = "Updated"
-        desired.workspaceBar.iconOverrides["one.app"] = nil
-        let changed = try document.updating(from: document.export, to: desired)
-        let result = try SettingsDocument(changed.data)
-        XCTAssertEqual(result.export, desired)
-        XCTAssertEqual(result.value["workspaceBar"], .record([
-            "iconOverrides": .record(["two.app": .string("Updated"), "three.app": .string("Three")])
-        ]))
-    }
-
     func testUpdatingOneFieldOfANixGeneratedDocumentDoesNotMaterialiseDefaults() throws {
         let source = #"{"general":{"ipcEnabled":true},"gaps":{"size":11}}"#
         let document = try SettingsDocument(Data(source.utf8))

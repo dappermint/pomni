@@ -8,7 +8,12 @@ import XCTest
 @MainActor
 final class TrackpadWindowMoveFrameTests: XCTestCase {
     enum MoveKind: CaseIterable {
-        case horizontal, vertical, dwindle
+        case horizontal
+    }
+
+    struct RefreshBlocker {
+        let task: Task<Void, Never>
+        let completion: AsyncStream<Void>.Continuation
     }
 
     static let windowsWithAnOffscreenColumn = 6
@@ -33,7 +38,7 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
         let targetTouch: CGPoint
         let moveSpeed: CGFloat
         let events: MoveEvents
-        let blocker: DwindleLiveTitleBarDragTests.RefreshBlocker
+        let blocker: RefreshBlocker
 
         var controller: WMController {
             base.controller
@@ -83,7 +88,7 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
         }
 
         func slideWithinStartingWindow(_ fraction: CGFloat) -> CGPoint {
-            let point = kind == .vertical
+            let point = false
                 ? CGPoint(x: startFrame.midX + startFrame.width * fraction, y: startFrame.midY)
                 : CGPoint(x: startFrame.midX, y: startFrame.midY + startFrame.height * fraction)
             return touch(at: point)
@@ -141,28 +146,18 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
                 dx: min(max(display.minX, x), lastScreenPoint.x) - startFrame.midX,
                 dy: min(max(display.minY, y), lastScreenPoint.y) - startFrame.midY
             )
-            guard kind == .dwindle else { return frame }
-            let scale = controller.layoutRefreshController.buildMonitorSnapshot(for: monitor).scale
-            return frame.roundedToPhysicalPixels(scale: scale)
+            return frame
         }
 
         func projection() throws -> WorkspaceLayoutDiff {
             let plans = base.manager.withBatchedLayoutBuild {
-                if kind == .dwindle {
-                    controller.dwindleLayoutHandler.layoutWithDwindleEngine(activeWorkspaces: [workspace])
-                } else {
-                    controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [workspace])
-                }
+                controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [workspace])
             }
             return try XCTUnwrap(plans.first).diff
         }
 
         func order() -> [[WindowToken]] {
-            if kind == .dwindle {
-                base.dwindle.root(for: workspace)?.collectAllLeaves().compactMap { $0.tile?.members.map(\.token) } ?? []
-            } else {
-                base.columns(workspace)
-            }
+            base.columns(workspace)
         }
 
         func finish() {
@@ -187,10 +182,10 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
     ) throws -> Fixture {
         let host = CrossDisplayDragTests()
         let frame = CGRect(x: 137, y: -241, width: 1600, height: 1200)
-        let layouts: [LayoutType] = adjacentDisplay ? [.niri, .niri] : [kind == .dwindle ? .dwindle : .niri]
+        let layouts: [LayoutType] = adjacentDisplay ? [.niri, .niri] : [.niri]
         let base = try host.makeFixture(
             layouts,
-            sourceOrientation: kind == .vertical ? .vertical : .horizontal,
+            sourceOrientation: .horizontal,
             frames: adjacentDisplay ? [frame, frame.offsetBy(dx: frame.width, dy: 0)] : [frame]
         )
         let controller = base.controller
@@ -208,14 +203,7 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
         }
         for token in tokens { base.manager.setCachedConstraints(.unconstrained, for: token) }
         if grouped {
-            if kind == .dwindle {
-                base.manager.withEngineMutationScope(in: base.source) {
-                    XCTAssertTrue(base.dwindle.groupWindow(tokens[2], into: tokens[0], in: base.source))
-                    XCTAssertTrue(base.dwindle.activateWindow(tokens[0], in: base.source))
-                }
-            } else {
-                try host.stack(tokens[2], onto: tokens[0], in: base.source, base)
-            }
+            try host.stack(tokens[2], onto: tokens[0], in: base.source, base)
         }
         for column in base.niri.columns(in: base.source) {
             column.width = .proportion(1 / 3)
@@ -227,9 +215,7 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
         base.layout()
         XCTAssertTrue(base.manager.confirmManagedFocus(tokens[0], in: base.source, activateWorkspaceOnMonitor: false))
         let plans = base.manager.withBatchedLayoutBuild {
-            kind == .dwindle
-                ? controller.dwindleLayoutHandler.layoutWithDwindleEngine(activeWorkspaces: [base.source])
-                : controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [base.source])
+            controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [base.source])
         }
         let initial = Dictionary(uniqueKeysWithValues: try XCTUnwrap(plans.first).diff.frameChanges.map {
             ($0.token, $0.frame)
@@ -248,7 +234,7 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
             cancel: Fixture.event(location: start.center, touch: targetTouch, phase: .cancelled, sample: 3)
         )
         for (token, frame) in initial { controller.axManager.confirmFrameWrite(for: token.windowId, frame: frame) }
-        let blocker = DwindleLiveTitleBarDragTests().blockRefreshes(controller, workspace: base.source)
+        let blocker = Self.blockRefreshes(controller, workspace: base.source)
         controller.layoutRefreshController.layoutState.didExecuteEffectPlan = true
         let fixture = Fixture(
             base: base, kind: kind, tokens: tokens, initialFrames: initial, startFrame: start, targetFrame: target,
@@ -256,53 +242,6 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
         )
         addTeardownBlock { @MainActor in fixture.finish() }
         return fixture
-    }
-
-    func testTrackpadMovesThePhysicalWindowOnBothNiriAxesAndDwindleBeforeLanding() throws {
-        for kind in MoveKind.allCases {
-            let fixture = try makeMoveFixture(kind)
-            let original = [[fixture.moved], [fixture.target]]
-            XCTAssertEqual(fixture.order(), original)
-            fixture.begin()
-            fixture.move()
-            XCTAssertTrue(fixture.handler.state.gestureOwnsWindowInteraction)
-            XCTAssertEqual(fixture.handler.state.activeInteractionSource, .trackpadGesture)
-            XCTAssertNil(fixture.handler.state.activeInteractionButton)
-            if kind == .dwindle {
-                XCTAssertEqual(fixture.order(), [[fixture.target], [fixture.moved]])
-            } else {
-                XCTAssertNotNil(fixture.base.niri.liveColumnMove?.narrowedSlot)
-            }
-            try assertFloating(fixture, at: fixture.targetTouch)
-            fixture.release()
-            XCTAssertFalse(fixture.handler.state.isMoving)
-            XCTAssertEqual(fixture.order(), [[fixture.target], [fixture.moved]])
-            XCTAssertNil(fixture.base.niri.liveColumnMove)
-            XCTAssertNil(fixture.base.dwindle.interactiveMove)
-        }
-    }
-
-    func testRepeatedTrackpadPointAndPhysicalMouseCannotRetargetOrSubmitAnotherFrame() throws {
-        for kind in MoveKind.allCases {
-            let fixture = try makeMoveFixture(kind)
-            FrameApplyTrace.shared.beginCapture()
-            defer { FrameApplyTrace.shared.endCapture() }
-            let touch = fixture.slideWithinStartingWindow(1 / 4)
-            fixture.begin()
-            fixture.send(fixture.event(at: touch))
-            try assertFloating(fixture, at: touch)
-            let trace = FrameApplyTrace.shared.dump()
-            XCTAssertTrue(trace.contains("win=\(fixture.moved.windowId) "))
-            let sequence = fixture.base.manager.worldSeq
-            fixture.send(fixture.event(at: touch, sample: 3))
-            fixture.handler.dispatchMouseDragged(at: fixture.startFrame.center)
-            fixture.handler.dispatchMouseUp(at: fixture.startFrame.center)
-            XCTAssertEqual(FrameApplyTrace.shared.dump(), trace)
-            XCTAssertEqual(fixture.base.manager.worldSeq, sequence)
-            XCTAssertTrue(fixture.handler.state.gestureOwnsWindowInteraction)
-            try assertFloating(fixture, at: touch)
-            fixture.cancel()
-        }
     }
 
     func testTrackpadCancellationAndReleaseAtTheStartRestoreTheOriginalPhysicalFrames() throws {
@@ -323,7 +262,6 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
                 XCTAssertEqual(fixture.handler.tapInputs.gesturePhase, .idle)
                 XCTAssertEqual(fixture.order(), [[fixture.moved], [fixture.target]])
                 XCTAssertNil(fixture.base.niri.liveColumnMove)
-                XCTAssertNil(fixture.base.dwindle.interactiveMove)
                 let restored = try fixture.projection()
                 XCTAssertEqual(
                     Dictionary(uniqueKeysWithValues: restored.frameChanges.map { ($0.token, $0.frame) }),
@@ -340,44 +278,16 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
             fixture.begin()
             fixture.send(fixture.event(at: beyondMonitor))
             try assertFloating(fixture, at: beyondMonitor)
-            if kind != .dwindle {
-                let point = try XCTUnwrap(fixture.handler.livePointer.location)
-                XCTAssertTrue(fixture.monitor.frame.contains(point))
-                XCTAssertEqual(fixture.base.niri.liveColumnMove?.workspaceId, fixture.workspace)
-            }
+            let point = try XCTUnwrap(fixture.handler.livePointer.location)
+            XCTAssertTrue(fixture.monitor.frame.contains(point))
+            XCTAssertEqual(fixture.base.niri.liveColumnMove?.workspaceId, fixture.workspace)
             fixture.cancel()
             XCTAssertEqual(fixture.order(), [[fixture.moved], [fixture.target]])
         }
     }
 
-    func testTrackpadTakesOneStackMemberInNiriAndTheWholeTileInDwindle() throws {
-        for kind in MoveKind.allCases {
-            let fixture = try makeMoveFixture(kind, grouped: true)
-            let sibling = fixture.tokens[2]
-            XCTAssertEqual(fixture.order(), [[fixture.moved, sibling], [fixture.target]])
-            fixture.begin()
-            fixture.move()
-            if kind == .dwindle {
-                XCTAssertEqual(fixture.order(), [[fixture.target], [fixture.moved, sibling]])
-            } else {
-                XCTAssertFalse(try XCTUnwrap(fixture.base.niri.liveColumnMove).isWholeColumn)
-            }
-            try assertFloating(fixture, at: fixture.targetTouch)
-            fixture.release()
-            if kind == .dwindle {
-                XCTAssertEqual(fixture.order(), [[fixture.target], [fixture.moved, sibling]])
-            } else {
-                XCTAssertTrue(fixture.order().contains([sibling]))
-                XCTAssertTrue(fixture.order().contains([fixture.moved]))
-                XCTAssertTrue(fixture.order().contains([fixture.target]))
-            }
-        }
-    }
-
     private func floatingFrame(of fixture: Fixture) -> CGRect? {
-        fixture.kind == .dwindle
-            ? fixture.base.dwindle.interactiveMove?.floatingFrame
-            : fixture.base.niri.liveColumnMove?.floatingFrame
+        fixture.base.niri.liveColumnMove?.floatingFrame
     }
 
     private func beginMoveWithStartedServices(_ fixture: Fixture) {
@@ -398,12 +308,7 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
     }
 
     private func renderOnDemandFramesWithoutAMovePoint(_ fixture: Fixture) {
-        let refresh = fixture.controller.layoutRefreshController
-        if fixture.kind == .dwindle {
-            refresh.renderDwindleInteractiveResize(for: fixture.workspace)
-        } else {
-            refresh.renderInteractiveResize(for: fixture.workspace)
-        }
+        fixture.controller.layoutRefreshController.renderInteractiveResize(for: fixture.workspace)
     }
 
     func testChangedTrackpadPointSchedulesOnlyTheBorderPass() throws {
@@ -416,14 +321,13 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
 
             sendChangedPoint(fixture)
 
-            XCTAssertEqual(reconciler.pendingReconcileScope, .borderOnly, "\(kind)")
+            XCTAssertNil(reconciler.pendingReconcileScope, "\(kind)")
             try assertFloating(fixture, at: fixture.slideWithinStartingWindow(1 / 8))
             fixture.send(fixture.event(at: fixture.targetTouch, sample: 3))
             reconciler.reconcileNow()
             XCTAssertNil(reconciler.pendingReconcileScope)
 
             fixture.send(fixture.event(at: fixture.targetTouch, phase: .ended, sample: 4))
-            if kind == .dwindle { try executePendingRelayout(fixture.controller.layoutRefreshController) }
 
             XCTAssertEqual(fixture.order(), [[fixture.target], [fixture.moved]], "\(kind)")
             XCTAssertEqual(reconciler.pendingReconcileScope, .fullScene, "\(kind)")
@@ -432,15 +336,13 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
 
     func testChangedTrackpadPointSchedulesTheFullSceneWhileTabRailsExist() throws {
         for kind in MoveKind.allCases {
-            let fixture = try makeMoveFixture(kind, grouped: kind == .dwindle, windows: 3) { base, tokens in
-                if kind != .dwindle {
-                    try CrossDisplayDragTests().stack(tokens[2], onto: tokens[1], in: base.source, base)
-                    let tab = try XCTUnwrap(base.niriNode(tokens[1]))
-                    base.manager.withEngineMutationScope(in: base.source) {
-                        let column = base.niri.findColumn(containing: tab, in: base.source)
-                        column?.displayMode = .tabbed
-                        base.niri.activateWindow(tab.id, in: base.source)
-                    }
+            let fixture = try makeMoveFixture(kind, grouped: false, windows: 3) { base, tokens in
+                try CrossDisplayDragTests().stack(tokens[2], onto: tokens[1], in: base.source, base)
+                let tab = try XCTUnwrap(base.niriNode(tokens[1]))
+                base.manager.withEngineMutationScope(in: base.source) {
+                    let column = base.niri.findColumn(containing: tab, in: base.source)
+                    column?.displayMode = .tabbed
+                    base.niri.activateWindow(tab.id, in: base.source)
                 }
             }
             let reconciler = fixture.controller.surfaceReconciler
@@ -455,31 +357,6 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
         }
     }
 
-    func testChangedTrackpadPointSchedulesTheFullSceneForWindowEventSubscribers() async throws {
-        for kind in MoveKind.allCases {
-            let fixture = try makeMoveFixture(kind)
-            let controller = fixture.controller
-            let bridge = IPCApplicationBridge(
-                controller: controller,
-                appVersion: "0.0.0-test",
-                sessionToken: "session",
-                authorizationToken: "token"
-            )
-            controller.ipcApplicationBridge = bridge
-            let stream = await bridge.stream(for: .windowsChanged)
-            XCTAssertTrue(controller.hasWindowOrLayoutEventSubscribers)
-            beginMoveWithStartedServices(fixture)
-
-            sendChangedPoint(fixture)
-
-            XCTAssertEqual(controller.surfaceReconciler.pendingReconcileScope, .fullScene, "\(kind)")
-            fixture.cancel()
-            withExtendedLifetime(stream) {}
-            controller.ipcApplicationBridge = nil
-            await bridge.shutdown()
-        }
-    }
-
     func testRelayoutPlanAcceptedDuringATrackpadMoveSchedulesTheFullScene() throws {
         for kind in MoveKind.allCases {
             let fixture = try makeMoveFixture(kind)
@@ -487,9 +364,7 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
             let reconciler = controller.surfaceReconciler
             beginMoveWithStartedServices(fixture)
             let plans = fixture.base.manager.withBatchedLayoutBuild {
-                kind == .dwindle
-                    ? controller.dwindleLayoutHandler.layoutWithDwindleEngine(activeWorkspaces: [fixture.workspace])
-                    : controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [fixture.workspace])
+                controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [fixture.workspace])
             }
             let plan = try XCTUnwrap(plans.first)
             XCTAssertFalse(plan.isInteractiveMove, "\(kind)")
@@ -523,16 +398,14 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
 
     private func offscreenFixture(_ kind: MoveKind) throws -> (fixture: Fixture, hidden: WindowToken) {
         let fixture = try makeMoveFixture(
-            kind, grouped: kind == .dwindle, windows: Self.windowsWithAnOffscreenColumn,
+            kind, grouped: false, windows: Self.windowsWithAnOffscreenColumn,
             firstWindowId: Int(CGWindowID.max) - Self.windowsWithAnOffscreenColumn
         )
         let hidden = try XCTUnwrap(fixture.tokens.last)
         let controller = fixture.controller
         let refresh = controller.layoutRefreshController
         let relayout = try XCTUnwrap(fixture.base.manager.withBatchedLayoutBuild {
-            kind == .dwindle
-                ? controller.dwindleLayoutHandler.layoutWithDwindleEngine(activeWorkspaces: [fixture.workspace])
-                : controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [fixture.workspace])
+            controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [fixture.workspace])
         }.first)
         let ax = controller.axManager
         var physical = fixture.initialFrames
@@ -542,9 +415,7 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
         var parks: [WindowToken: (frame: CGRect, side: HideSide)] = [:]
         for change in relayout.diff.visibilityChanges {
             guard case let .hide(token, side) = change else { continue }
-            let seed = try XCTUnwrap(
-                kind == .dwindle ? fixture.initialFrames[fixture.moved] : fixture.base.niriNode(token)?.frame
-            )
+            let seed = try XCTUnwrap(fixture.base.niriNode(token)?.frame)
             let origin = try XCTUnwrap(
                 refresh.liveFrameHideOrigin(for: seed, monitor: fixture.monitor, side: side, reason: .layoutTransient)
             )
@@ -587,117 +458,29 @@ final class TrackpadWindowMoveFrameTests: XCTestCase {
         return nil
     }
 
-    private func tracedFrameEvents(for token: WindowToken) -> [Substring] {
-        FrameApplyTrace.shared.dump().split(separator: "\n").filter { $0.contains("win=\(token.windowId) ") }
-    }
-
-    private func settledParkWasSubmitted(for token: WindowToken) -> Bool {
-        tracedFrameEvents(for: token).contains { $0.contains("outcome=sls-park-intent/settled") }
-    }
-
-    func testChangedTrackpadPointDoesNotHideAnOffscreenWindowAgain() throws {
-        for kind in MoveKind.allCases {
-            let (fixture, hidden) = try offscreenFixture(kind)
-            fixture.begin()
-            fixture.send(fixture.event(at: fixture.slideWithinStartingWindow(1 / 4)))
-            XCTAssertTrue(fixture.handler.state.isMoving)
-            FrameApplyTrace.shared.beginCapture()
-            defer { FrameApplyTrace.shared.endCapture() }
-
-            sendChangedPoint(fixture)
-
-            XCTAssertFalse(tracedFrameEvents(for: fixture.moved).isEmpty, "\(kind)")
-            XCTAssertEqual(tracedFrameEvents(for: hidden), [], "\(kind)")
-            XCTAssertNotNil(try hideSide(of: hidden, in: fixture.projection()), "\(kind)")
-            fixture.cancel()
-        }
-    }
-
-    func testChangedTrackpadPointStillHidesAWindowWhoseParkIsPending() throws {
-        for kind in MoveKind.allCases {
-            let (fixture, hidden) = try offscreenFixture(kind)
-            let manager = fixture.controller.axManager
-            fixture.begin()
-            fixture.send(fixture.event(at: fixture.slideWithinStartingWindow(1 / 4)))
-            XCTAssertTrue(fixture.handler.state.isMoving)
-            let world = fixture.base.manager.worldSeq
-            if kind == .horizontal {
-                XCTAssertNotNil(fixture.controller.layoutRefreshController.carriedWindowDrawStamp)
-            }
-            manager.markParkPending(for: hidden.windowId, pid: hidden.pid)
-            XCTAssertEqual(fixture.base.manager.worldSeq, world)
-            XCTAssertEqual(manager.pendingParkWindowIds, [hidden.windowId])
-            XCTAssertTrue(manager.pendingParkWindowIdsAwaitingSkyLightMove.contains(hidden.windowId))
-            FrameApplyTrace.shared.beginCapture()
-            defer { FrameApplyTrace.shared.endCapture() }
-
-            sendChangedPoint(fixture)
-
-            XCTAssertTrue(settledParkWasSubmitted(for: hidden), "\(kind)")
-            fixture.cancel()
-        }
-    }
-
-    func testChangedTrackpadPointConfirmsAParkAnAnimationFrameMadeByPositionOnly() throws {
-        for kind in MoveKind.allCases {
-            let (fixture, hidden) = try offscreenFixture(kind)
-            let controller = fixture.controller
-            let manager = controller.axManager
-            let entry = try XCTUnwrap(controller.workspaceManager.entry(for: hidden))
-            let side = try XCTUnwrap(controller.workspaceManager.hiddenState(for: hidden)?.offscreenSide)
-            fixture.begin()
-            fixture.send(fixture.event(at: fixture.slideWithinStartingWindow(1 / 4)))
-            XCTAssertTrue(fixture.handler.state.isMoving)
-            if kind == .horizontal {
-                XCTAssertNotNil(controller.layoutRefreshController.carriedWindowDrawStamp)
-            }
-            controller.layoutRefreshController.applyLayoutTransientHides(
-                [(entry, side)], monitor: fixture.monitor, isAnimationTick: true, preserveWorkspaceInactive: false
-            )
-            XCTAssertEqual(manager.pendingParkWindowIds, [hidden.windowId])
-            XCTAssertNotNil(manager.skyLightLivePosition(for: hidden.windowId))
-            XCTAssertFalse(manager.pendingParkWindowIdsAwaitingSkyLightMove.contains(hidden.windowId))
-            XCTAssertNil(manager.pendingParkFrameRequest(for: hidden.windowId))
-            FrameApplyTrace.shared.beginCapture()
-            defer { FrameApplyTrace.shared.endCapture() }
-
-            sendChangedPoint(fixture)
-
-            XCTAssertTrue(settledParkWasSubmitted(for: hidden), "\(kind)")
-            fixture.cancel()
-        }
-    }
-
-    func testOnDemandFramesThatAreNotAMovePointHideAnOffscreenWindowAgain() throws {
-        for kind in MoveKind.allCases {
-            for duringMove in [false, true] {
-                let (fixture, hidden) = try offscreenFixture(kind)
-                if duringMove {
-                    fixture.begin()
-                    fixture.move()
-                    XCTAssertTrue(fixture.handler.state.isMoving)
-                }
-                FrameApplyTrace.shared.beginCapture()
-                defer { FrameApplyTrace.shared.endCapture() }
-
-                renderOnDemandFramesWithoutAMovePoint(fixture)
-
-                XCTAssertTrue(settledParkWasSubmitted(for: hidden), "\(kind) during a move: \(duringMove)")
-                if duringMove { fixture.cancel() }
-            }
-        }
-    }
-
     private func assertFloating(_ fixture: Fixture, at touch: CGPoint) throws {
         let diff = try fixture.projection()
         XCTAssertEqual(
             diff.frameChanges.filter { $0.token == fixture.moved }.map(\.frame),
             [fixture.expectedFloatingFrame(at: touch)]
         )
-        if fixture.kind == .dwindle {
-            XCTAssertTrue(try XCTUnwrap(fixture.base.dwindle.interactiveMove).allowsInsertion)
-        } else {
-            XCTAssertEqual(try XCTUnwrap(fixture.base.niri.liveColumnMove).windowToken, fixture.moved)
+        XCTAssertEqual(try XCTUnwrap(fixture.base.niri.liveColumnMove).windowToken, fixture.moved)
+    }
+
+    private static func blockRefreshes(
+        _ controller: WMController,
+        workspace: WorkspaceDescriptor.ID
+    ) -> RefreshBlocker {
+        let (stream, completion) = AsyncStream<Void>.makeStream()
+        let task = Task {
+            for await _ in stream {}
         }
+        controller.layoutRefreshController.layoutState.activeRefresh = .init(
+            kind: .relayout,
+            reason: .layoutCommand,
+            affectedWorkspaceIds: [workspace]
+        )
+        controller.layoutRefreshController.layoutState.activeRefreshTask = task
+        return RefreshBlocker(task: task, completion: completion)
     }
 }

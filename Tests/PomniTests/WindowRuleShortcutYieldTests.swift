@@ -56,7 +56,6 @@ final class WindowRuleShortcutYieldTests: XCTestCase {
         let target = addWindow(to: controller, workspace: workspace, id: 104, bundle: bundle)
         let initial = controller.settings.hyperKeyModifiers
         defer { controller.settings.hyperKeyModifiers = initial }
-        controller.settings.systemHyperTrigger = .none
         let text = "Hyper+H"
 
         func rebuild() throws {
@@ -122,7 +121,7 @@ final class WindowRuleShortcutYieldTests: XCTestCase {
             )
         }
         controller.hotkeys.carbonRegistrations.syntheticRegistrationCounts = .init()
-        controller.hotkeys.updateBindings(bindings, systemHyperTrigger: .none)
+        controller.hotkeys.updateBindings(bindings)
         controller.hotkeys.start()
         return controller
     }

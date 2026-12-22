@@ -16,10 +16,7 @@ final class SettingsNavigationModel {
     private(set) var route = SettingsRoute(section: .general)
     private(set) var pendingRoute: SettingsRoute?
     private var pendingRuleDraft: AppRuleDraft?
-    private(set) var hasPendingMonitorSetupPresentation = false
     let ruleEditorState = AppRulesEditorState()
-    var launcherEditorRequest: LauncherEditorRequest?
-    var searchText = ""
     @ObservationIgnored var leaveGuard: (@MainActor (SettingsRoute?) -> Bool)?
     @ObservationIgnored var closeWindow: (@MainActor () -> Void)?
 
@@ -30,14 +27,12 @@ final class SettingsNavigationModel {
 
     func request(_ destination: SettingsRoute) {
         guard route != destination else {
-            searchText = ""
             return
         }
         if route.section == .appRules, ruleEditorState.isDirty {
             pendingRoute = destination
         } else if destination.section == route.section || leaveGuard?(destination) != true {
             route = destination
-            searchText = ""
         }
     }
 
@@ -48,7 +43,6 @@ final class SettingsNavigationModel {
             ruleEditorState.requestedDraft = pendingRuleDraft
             self.pendingRuleDraft = nil
         }
-        searchText = ""
     }
 
     func finishPendingNavigation() {
@@ -60,23 +54,13 @@ final class SettingsNavigationModel {
         }
         pendingRuleDraft = nil
         self.pendingRoute = nil
-        searchText = ""
     }
 
     func reflect(_ destination: SettingsRoute) {
         route = destination
     }
 
-    func presentLauncherEntry(_ request: LauncherEditorRequest) {
-        launcherEditorRequest = request
-        self.request(SettingsRoute(section: .launcher))
-    }
-
     func cancelNavigation() {
-        if section != .launcher { launcherEditorRequest = nil }
-        if pendingRoute?.section == .monitors || route.section != .monitors {
-            hasPendingMonitorSetupPresentation = false
-        }
         pendingRoute = nil
         pendingRuleDraft = nil
     }
@@ -95,16 +79,5 @@ final class SettingsNavigationModel {
             if route == destination { ruleEditorState.requestedDraft = draft }
             else { pendingRuleDraft = draft }
         }
-    }
-
-    func requestMonitorSetupPresentation() {
-        request(SettingsRoute(section: .monitors))
-        hasPendingMonitorSetupPresentation = true
-    }
-
-    func consumeMonitorSetupPresentationRequest() -> Bool {
-        guard section == .monitors, hasPendingMonitorSetupPresentation else { return false }
-        hasPendingMonitorSetupPresentation = false
-        return true
     }
 }

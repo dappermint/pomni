@@ -32,8 +32,6 @@ struct MouseTrackpadSettingsTab: View {
             if tab == "mouse" {
                 Form {
                     mouseMoveAndResizeSection
-                    focusFollowsMouseSection
-                    niriEdgeNavigationSection
                 }
                 .formStyle(.grouped)
             } else {
@@ -84,86 +82,20 @@ struct MouseTrackpadSettingsTab: View {
 
     private var mouseMoveAndResizeSection: some View {
         Section("Mouse Move & Resize") {
+            Picker("Left-Drag Move Modifier", selection: Bindable(settings.gestures).mouseMoveModifier) {
+                ForEach(ModifierChord.allCases, id: \.self) { Text($0.localizedDisplayName).tag($0) }
+            }
+            .id("Left-Drag Move Modifier")
+
+            SettingsCaption("Hold this modifier and left-drag inside a tiled window to move it.")
+
             Picker("Right-Drag Resize Modifier", selection: Bindable(settings.gestures).mouseResizeModifier) {
                 ForEach(ModifierChord.allCases, id: \.self) { Text($0.localizedDisplayName).tag($0) }
             }
             .id("Right-Drag Resize Modifier")
 
             SettingsCaption("Hold this modifier and right-drag inside a tiled window to resize it.")
-
-            Picker(
-                "Dwindle Group Across Displays",
-                selection: Bindable(settings.gestures).dwindleGroupDragAcrossDisplays
-            ) {
-                ForEach(DwindleGroupDrag.allCases) { mode in
-                    Text(mode.localizedDisplayName).tag(mode)
-                }
-            }
-            .id("Dwindle Group Across Displays")
-
-            SettingsCaption(
-                "Choose what dragging a Dwindle group by its title bar moves onto another display. A whole group moved into Niri becomes one tabbed column. Dragging an individual group tab moves only that tab."
-            )
         }
         .id("Mouse Move & Resize")
-    }
-
-    private var focusFollowsMouseSection: some View {
-        Section("Focus Follows Mouse") {
-            Toggle("Enable Focus Follows Mouse", isOn: Bindable(settings.focus).followsMouse)
-                .id("Enable Focus Follows Mouse")
-                .onChange(of: settings.focus.followsMouse) { _, newValue in
-                    controller.setFocusFollowsMouse(newValue)
-                }
-
-            Toggle("Raise Window When Focus Follows Mouse", isOn: Bindable(settings.focus).raiseOnMouseFocus)
-                .id("Raise Window When Focus Follows Mouse")
-                .disabled(!settings.focus.followsMouse)
-
-            Toggle("Only Focus Fully Visible Niri Windows", isOn: Bindable(settings.focus).followsMouseOnlyFullyVisible)
-                .id("Only Focus Fully Visible Niri Windows")
-                .disabled(!settings.focus.followsMouse)
-
-            SettingsCaption(
-                "Ignore partially offscreen Niri windows and disable hover navigation at screen edges. Click or use the keyboard to reveal them."
-            )
-
-            Picker("Focus Lock Modifier", selection: Bindable(settings.focus).lockModifier) {
-                ForEach(FocusLockModifier.allCases, id: \.self) { key in
-                    Text(key.localizedDisplayName).tag(key)
-                }
-            }
-            .id("Focus Lock Modifier")
-            .disabled(!settings.focus.followsMouse)
-
-            SettingsCaption(
-                "Hold this modifier to move the cursor over other windows without changing focus."
-            )
-        }
-        .id("Focus Follows Mouse")
-    }
-
-    private var niriEdgeNavigationSection: some View {
-        let focus = settings.focus
-        return Section {
-            Toggle("Show Parking Edge Masks", isOn: Bindable(focus).parkingEdgeMasksEnabled)
-
-            Toggle("Niri Edge Navigation", isOn: Bindable(focus).edgeNavigationEnabled)
-                .id("Niri Edge Navigation")
-
-            SettingsSliderRow(
-                label: "Edge navigation interval",
-                value: Bindable(settings.focus).edgeNavigationInterval,
-                range: FocusSettings.edgeNavigationIntervalRange,
-                step: FocusSettings.edgeNavigationIntervalStep,
-                valueText: "\(settings.focus.edgeNavigationInterval.formatted(.number.precision(.fractionLength(0 ... 2))))s"
-            )
-            .id("Edge navigation interval")
-            .disabled(!focus.edgeNavigationEnabled || !focus.followsMouse || focus.followsMouseOnlyFullyVisible)
-
-            SettingsCaption(
-                "Hover at a Niri screen edge to move one column after this interval, then repeat while the pointer stays on the edge or preview. Move away to stop."
-            )
-        }
     }
 }

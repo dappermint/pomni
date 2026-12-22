@@ -144,56 +144,15 @@ final class TabRailStyleLayoutTests: XCTestCase {
         }
     }
 
-    func testDwindleIconWidthAppliesToContentAndMinimumOnce() throws {
-        let engine = DwindleLayoutEngine()
-        let workspace = WorkspaceDescriptor.ID()
-        let first = WindowToken(pid: 1, windowId: 1)
-        let second = WindowToken(pid: 2, windowId: 2)
-        _ = engine.addWindow(token: first, to: workspace, activeWindowFrame: nil)
-        _ = engine.addWindow(token: second, to: workspace, activeWindowFrame: nil)
-        _ = engine.calculateLayout(for: workspace, screen: screen)
-        XCTAssertTrue(engine.groupWindow(direction: .left, in: workspace))
-        let tile = try XCTUnwrap(engine.root(for: workspace)?.tile)
-        engine.updateWindowConstraints(
-            for: first,
-            constraints: WindowSizeConstraints(minSize: CGSize(width: 400, height: 300), maxSize: .zero, isFixed: false)
-        )
-
-        for width: CGFloat in [10, 28, 10] {
-            engine.tabRailWidth = width
-            let frame = try XCTUnwrap(engine.calculateLayout(for: workspace, screen: screen)[second])
-            XCTAssertEqual(frame.minX, width)
-            XCTAssertEqual(frame.width, screen.width - width)
-            XCTAssertEqual(engine.minimumSize(for: tile, excluding: []), CGSize(width: 400 + width, height: 300))
-            XCTAssertEqual(engine.minimumSize(for: tile, excluding: [second]), CGSize(width: 400, height: 300))
-            XCTAssertEqual(
-                engine.contentFrame(for: tile, member: tile.members[0], tileFrame: screen, excludedTokens: [second]),
-                screen
-            )
-        }
-    }
-
     @MainActor
-    func testControllerToggleAndReloadUpdateBothEngines() throws {
+    func testControllerToggleAndReloadUpdateNiriEngine() throws {
         let settings = makeSettings()
-        settings.borders.enabled = false
         settings.workspaceBar.enabled = false
         let controller = WMController(settings: settings)
         defer { controller.layoutRefreshController.resetState() }
         controller.niriLayoutHandler.enableNiriLayout()
-        controller.dwindleLayoutHandler.enableDwindleLayout()
         let niri = try XCTUnwrap(controller.niriEngine)
-        let dwindle = try XCTUnwrap(controller.dwindleEngine)
-        let monitor = Monitor(
-            id: .init(displayId: 1),
-            displayId: 1,
-            frame: screen,
-            visibleFrame: screen,
-            hasNotch: false,
-            name: "Display"
-        )
         XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, TabRailStyle.compact.reservedWidth)
-        XCTAssertEqual(dwindle.tabRailWidth, TabRailStyle.compact.reservedWidth)
 
         for enabled in [true, false] {
             controller.layoutRefreshController.resetState()
@@ -202,19 +161,10 @@ final class TabRailStyleLayoutTests: XCTestCase {
             XCTAssertEqual(settings.tabRailAppIcons, enabled)
             XCTAssertEqual(controller.tabRailStyle.reservedWidth, expectedWidth)
             XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, expectedWidth)
-            XCTAssertEqual(dwindle.tabRailWidth, expectedWidth)
-            XCTAssertEqual(
-                controller.dwindleLayoutHandler.geometryContext(
-                    monitor: monitor,
-                    settings: controller.resolvedDwindleSettings(for: monitor)
-                )?.tabRailWidth,
-                expectedWidth
-            )
             XCTAssertEqual(controller.layoutRefreshController.layoutState.activeRefresh?.kind, .relayout)
             XCTAssertEqual(controller.layoutRefreshController.layoutState.activeRefresh?.reason, .layoutConfigChanged)
         }
 
-        settings.quakeTerminal.enabled = false
         for enabled in [true, false] {
             var exported = settings.toExport()
             exported.tabRailAppIcons = enabled
@@ -223,7 +173,6 @@ final class TabRailStyleLayoutTests: XCTestCase {
             controller.applyPersistedSettings(settings, startServices: false)
             let expectedWidth = TabRailStyle(appIcons: enabled).reservedWidth
             XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, expectedWidth)
-            XCTAssertEqual(dwindle.tabRailWidth, expectedWidth)
             XCTAssertNotNil(controller.layoutRefreshController.layoutState.pendingRefresh)
         }
     }
@@ -231,22 +180,11 @@ final class TabRailStyleLayoutTests: XCTestCase {
     @MainActor
     func testOverlayAndHiddenRailsReserveNoWidth() throws {
         let settings = makeSettings()
-        settings.borders.enabled = false
         settings.workspaceBar.enabled = false
         let controller = WMController(settings: settings)
         defer { controller.layoutRefreshController.resetState() }
         controller.niriLayoutHandler.enableNiriLayout()
-        controller.dwindleLayoutHandler.enableDwindleLayout()
         let niri = try XCTUnwrap(controller.niriEngine)
-        let dwindle = try XCTUnwrap(controller.dwindleEngine)
-        let monitor = Monitor(
-            id: .init(displayId: 1),
-            displayId: 1,
-            frame: screen,
-            visibleFrame: screen,
-            hasNotch: false,
-            name: "Display"
-        )
 
         for appIcons in [false, true] {
             controller.setTabRailAppIcons(appIcons)
@@ -256,37 +194,25 @@ final class TabRailStyleLayoutTests: XCTestCase {
                 XCTAssertEqual(settings.tabRailMode, mode)
                 XCTAssertEqual(controller.tabRailReservedWidth, 0)
                 XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, 0)
-                XCTAssertEqual(dwindle.tabRailWidth, 0)
-                XCTAssertEqual(
-                    controller.dwindleLayoutHandler.geometryContext(
-                        monitor: monitor,
-                        settings: controller.resolvedDwindleSettings(for: monitor)
-                    )?.tabRailWidth,
-                    0
-                )
                 XCTAssertEqual(
                     controller.layoutRefreshController.layoutState.activeRefresh?.reason,
                     .layoutConfigChanged
                 )
                 controller.setTabRailAppIcons(!appIcons)
                 XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, 0)
-                XCTAssertEqual(dwindle.tabRailWidth, 0)
                 controller.setTabRailAppIcons(appIcons)
             }
 
             controller.setTabRailMode(.reserved)
             let expectedWidth = TabRailStyle(appIcons: appIcons).reservedWidth
             XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, expectedWidth)
-            XCTAssertEqual(dwindle.tabRailWidth, expectedWidth)
         }
 
-        settings.quakeTerminal.enabled = false
         var exported = settings.toExport()
         exported.tabRailMode = .overlay
         settings.applyExport(exported)
         controller.applyPersistedSettings(settings, startServices: false)
         XCTAssertEqual(niri.renderStyle.tabIndicatorWidth, 0)
-        XCTAssertEqual(dwindle.tabRailWidth, 0)
     }
 
     private func makeNiriGroup() -> NiriFixture {

@@ -6,8 +6,6 @@ import SwiftUI
 struct SettingsDetailView: View {
     @Bindable var settings: SettingsStore
     @Bindable var controller: WMController
-    @Bindable var windowCornerPreferences: GlobalWindowCornerPreferences
-    let updateCoordinator: (any AppUpdateCoordinating)?
     @Bindable var navigation: SettingsNavigationModel
 
     var body: some View {
@@ -27,12 +25,12 @@ struct SettingsDetailView: View {
                     contentView
                         .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
                         .onChange(
-                            of: navigation.searchText.isEmpty ? navigation.route : nil,
+                            of: navigation.route,
                             initial: true
                         ) { _, route in
-                            guard let route, let anchor = route.anchor else { return }
+                            guard let anchor = route.anchor else { return }
                             if route.section == .bar, !settings.workspaceBar.enabled,
-                               anchor != "Excluded Apps", anchor != "Icon Overrides"
+                               anchor != "Excluded Apps"
                             {
                                 proxy.scrollTo("Enable Workspace Bar", anchor: .top)
                             } else {
@@ -51,12 +49,11 @@ struct SettingsDetailView: View {
     private var contentView: some View {
         switch navigation.section {
         case .general:
-            GeneralSettingsTab(settings: settings, controller: controller, updateCoordinator: updateCoordinator)
+            GeneralSettingsTab(settings: settings, controller: controller)
         case .appearance:
             AppearanceSettingsPage(
                 settings: settings,
-                controller: controller,
-                windowCornerPreferences: windowCornerPreferences
+                controller: controller
             )
         case .bar:
             WorkspaceBarSettingsTab(settings: settings, controller: controller)
@@ -72,20 +69,10 @@ struct SettingsDetailView: View {
             AppRulesView(settings: settings, controller: controller, editorState: navigation.ruleEditorState)
         case .overview:
             OverviewSettingsTab(settings: settings, controller: controller)
-        case .windowSwitcher:
-            WindowSwitcherSettingsTab(settings: settings, controller: controller)
         case .hotkeys:
             HotkeySettingsView(settings: settings, controller: controller)
         case .mouseTrackpad:
             MouseTrackpadSettingsTab(settings: settings, controller: controller)
-        case .commandPalette:
-            CommandPaletteSettingsTab(settings: settings)
-        case .launcher:
-            LauncherSettingsPage(settings: settings, controller: controller, navigation: navigation)
-        case .quakeTerminal:
-            QuakeTerminalSettingsTab(settings: settings, controller: controller)
-        case .diagnostics:
-            DiagnosticsSettingsTab(controller: controller)
         case .advanced:
             AdvancedSettingsPage(settings: settings, controller: controller)
         }

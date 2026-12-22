@@ -44,47 +44,6 @@ final class AppRevealFocusTests: XCTestCase {
         XCTAssertEqual(open.payload.handleIdentity, ObjectIdentifier(fixture.handle))
     }
 
-    func testFalseUnhideResultCompletesAfterAuthoritativeNotification() async throws {
-        let fixture = try makeFixture(pid: 91_015, windowId: 91_115)
-        let handler = makeHandler(controller: fixture.controller) { _ in false }
-        fixture.controller.workspaceManager.setAppHidden(
-            true,
-            pid: fixture.token.pid,
-            source: .service
-        )
-        AppVisibilityTrace.shared.beginCapture()
-        defer { AppVisibilityTrace.shared.endCapture() }
-
-        XCTAssertTrue(handler.navigateToExplicitlySelectedWindow(handle: fixture.handle))
-        let intentId = try XCTUnwrap(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid)?.intent.id
-        )
-        XCTAssertEqual(fixture.controller.intentLedger.intent(id: intentId)?.phase, .pending)
-
-        fixture.controller.axEventHandler.handleAppUnhidden(
-            pid: fixture.token.pid,
-            source: .service
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertEqual(fixture.controller.intentLedger.intent(id: intentId)?.phase, .confirmed)
-        XCTAssertEqual(fixture.controller.intentLedger.activeManagedRequest?.token, fixture.token)
-        XCTAssertEqual(fixture.controller.workspaceManager.pendingFocusedToken, fixture.token)
-        XCTAssertFalse(fixture.controller.workspaceManager.isAppHidden(pid: fixture.token.pid))
-        let dump = AppVisibilityTrace.shared.dump()
-        assertOrdered(
-            [
-                "event=reveal pid=91015 outcome=issued",
-                "event=reveal pid=91015 outcome=indeterminate",
-                "event=state_transition pid=91015 visibility=visible outcome=applied",
-                "event=reveal pid=91015 outcome=confirmed",
-                "event=reveal pid=91015 outcome=completed"
-            ],
-            in: dump
-        )
-        XCTAssertTrue(dump.contains("reason=unhide_request_reported_not_sent"))
-    }
-
     func testHiddenSelectionCarriesPointerSelectionOriginIntoCompletedFocus() async throws {
         let fixture = try makeFixture(pid: 91_016, windowId: 91_116)
         let handler = makeHandler(controller: fixture.controller) { _ in true }
@@ -112,36 +71,6 @@ final class AppRevealFocusTests: XCTestCase {
         let request = try XCTUnwrap(fixture.controller.intentLedger.activeManagedRequest)
         XCTAssertEqual(request.token, fixture.token)
         XCTAssertEqual(request.origin, .pointerSelection)
-    }
-
-    func testFalseUnhideResultExpiresWithoutAuthoritativeNotification() throws {
-        let fixture = try makeFixture(pid: 91_016, windowId: 91_116)
-        let handler = makeHandler(controller: fixture.controller) { _ in false }
-        fixture.controller.workspaceManager.setAppHidden(
-            true,
-            pid: fixture.token.pid,
-            source: .service
-        )
-        AppVisibilityTrace.shared.beginCapture()
-        defer { AppVisibilityTrace.shared.endCapture() }
-
-        XCTAssertTrue(handler.navigateToExplicitlySelectedWindow(handle: fixture.handle))
-        let intentId = try XCTUnwrap(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid)?.intent.id
-        )
-        fixture.controller.deadlineWheel.cancel(intentId: intentId)
-        fixture.controller.axEventHandler.handleIntentExpired(intentId)
-
-        XCTAssertEqual(fixture.controller.intentLedger.intent(id: intentId)?.phase, .expired)
-        XCTAssertTrue(fixture.controller.workspaceManager.isAppHidden(pid: fixture.token.pid))
-        let dump = AppVisibilityTrace.shared.dump()
-        assertOrdered(
-            [
-                "event=reveal pid=91016 outcome=indeterminate",
-                "event=reveal pid=91016 outcome=expired"
-            ],
-            in: dump
-        )
     }
 
     func testBarSelectionRestoresMinimizedWindowBeforeFocusing() throws {
@@ -306,59 +235,6 @@ final class AppRevealFocusTests: XCTestCase {
         XCTAssertFalse(fixture.controller.workspaceManager.isAppHidden(pid: fixture.token.pid))
     }
 
-    func testUnavailableApplicationCancelsRevealImmediately() throws {
-        let fixture = try makeFixture(pid: 91_017, windowId: 91_117)
-        let handler = WindowActionHandler(
-            controller: fixture.controller,
-            visibleOwnedWindowsProvider: { [] },
-            frontOwnedWindow: { _ in },
-            requestApplicationUnhide: { _ in .applicationUnavailable }
-        )
-        fixture.controller.workspaceManager.setAppHidden(
-            true,
-            pid: fixture.token.pid,
-            source: .service
-        )
-        AppVisibilityTrace.shared.beginCapture()
-        defer { AppVisibilityTrace.shared.endCapture() }
-
-        XCTAssertFalse(handler.navigateToExplicitlySelectedWindow(handle: fixture.handle))
-
-        XCTAssertNil(fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid))
-        let dump = AppVisibilityTrace.shared.dump()
-        assertOrdered(
-            [
-                "event=reveal pid=91017 outcome=issued",
-                "event=reveal pid=91017 outcome=failed",
-                "event=reveal pid=91017 outcome=cancelled"
-            ],
-            in: dump
-        )
-        XCTAssertTrue(dump.contains("reason=application_unavailable"))
-    }
-
-    func testStaleSameTokenHandleCannotRequestUnhide() throws {
-        let fixture = try makeFixture(pid: 91_002, windowId: 91_102)
-        let staleHandle = WindowHandle(id: fixture.token)
-        var unhideCount = 0
-        let handler = makeHandler(controller: fixture.controller) { _ in
-            unhideCount += 1
-            return true
-        }
-        fixture.controller.workspaceManager.setAppHidden(
-            true,
-            pid: fixture.token.pid,
-            source: .service
-        )
-        AppVisibilityTrace.shared.beginCapture()
-        defer { AppVisibilityTrace.shared.endCapture() }
-
-        XCTAssertFalse(handler.navigateToExplicitlySelectedWindow(handle: staleHandle))
-        XCTAssertEqual(unhideCount, 0)
-        XCTAssertNil(fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid))
-        XCTAssertTrue(AppVisibilityTrace.shared.dump().contains("reason=handle_identity_changed"))
-    }
-
     func testNewestExplicitRevealWins() {
         let ledger = IntentLedger()
         let firstToken = WindowToken(pid: 91_003, windowId: 91_103)
@@ -449,141 +325,6 @@ final class AppRevealFocusTests: XCTestCase {
         XCTAssertNil(ledger.openAppRevealFocusIntent(pid: secondPID))
     }
 
-    func testScratchpadSelectionRequestsEveryHiddenMemberApplication() throws {
-        let fixture = try makeFixture(pid: 91_022, windowId: 91_122)
-        let secondPID: pid_t = 91_023
-        let secondToken = fixture.controller.workspaceManager.addWindow(
-            AXWindowRef(
-                element: AXUIElementCreateApplication(secondPID),
-                windowId: 91_123
-            ),
-            pid: secondPID,
-            windowId: 91_123,
-            to: fixture.workspaceId
-        )
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(fixture.token, to: 1))
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(secondToken, to: 1))
-        fixture.controller.workspaceManager.setAppHidden(true, pid: fixture.token.pid, source: .service)
-        fixture.controller.workspaceManager.setAppHidden(true, pid: secondPID, source: .service)
-        var requestedPIDs: [pid_t] = []
-        let handler = makeHandler(controller: fixture.controller) { pid in
-            requestedPIDs.append(pid)
-            return true
-        }
-
-        XCTAssertTrue(handler.navigateToExplicitlySelectedWindow(handle: fixture.handle))
-
-        XCTAssertEqual(requestedPIDs, [fixture.token.pid, secondPID])
-        let open = try XCTUnwrap(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid)
-        )
-        XCTAssertEqual(open.payload.destination, .scratchpadWindow(index: 1, monitorId: nil))
-        XCTAssertEqual(
-            open.payload.coordinatedAppGenerations,
-            [
-                fixture.token.pid: fixture.controller.workspaceManager.appVisibilityGeneration(
-                    for: fixture.token.pid
-                ),
-                secondPID: fixture.controller.workspaceManager.appVisibilityGeneration(for: secondPID)
-            ]
-        )
-        XCTAssertEqual(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: secondPID)?.intent.id,
-            open.intent.id
-        )
-    }
-
-    func testAggregateRevealCompletesOnlyAfterEveryApplicationUnhides() async throws {
-        let fixture = try makeFixture(pid: 91_027, windowId: 91_127)
-        let secondPID: pid_t = 91_028
-        let secondToken = fixture.controller.workspaceManager.addWindow(
-            AXWindowRef(
-                element: AXUIElementCreateApplication(secondPID),
-                windowId: 91_128
-            ),
-            pid: secondPID,
-            windowId: 91_128,
-            to: fixture.workspaceId
-        )
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(fixture.token, to: 1))
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(secondToken, to: 1))
-        let hiddenState = HiddenState(
-            proportionalPosition: .zero,
-            referenceMonitorId: fixture.monitor.id,
-            reason: .scratchpad
-        )
-        fixture.controller.workspaceManager.setHiddenState(hiddenState, for: fixture.token)
-        fixture.controller.workspaceManager.setHiddenState(hiddenState, for: secondToken)
-        fixture.controller.workspaceManager.setAppHidden(true, pid: fixture.token.pid, source: .service)
-        fixture.controller.workspaceManager.setAppHidden(true, pid: secondPID, source: .service)
-        let handler = makeHandler(controller: fixture.controller) { _ in true }
-        XCTAssertTrue(handler.navigateToExplicitlySelectedWindow(handle: fixture.handle))
-        let intentId = try XCTUnwrap(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid)?.intent.id
-        )
-
-        fixture.controller.axEventHandler.handleAppUnhidden(pid: fixture.token.pid, source: .service)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertEqual(fixture.controller.intentLedger.intent(id: intentId)?.phase, .pending)
-        XCTAssertNil(fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid))
-        XCTAssertEqual(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: secondPID)?.intent.id,
-            intentId
-        )
-
-        fixture.controller.axEventHandler.handleAppUnhidden(pid: secondPID, source: .service)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertEqual(fixture.controller.intentLedger.intent(id: intentId)?.phase, .confirmed)
-        XCTAssertNil(fixture.controller.intentLedger.openAppRevealFocusIntent(pid: secondPID))
-    }
-
-    func testAggregateRevealRejectsDrainedApplicationWithNewVisibilityCycle() async throws {
-        let fixture = try makeFixture(pid: 91_030, windowId: 91_130)
-        let secondPID: pid_t = 91_031
-        let secondToken = fixture.controller.workspaceManager.addWindow(
-            AXWindowRef(
-                element: AXUIElementCreateApplication(secondPID),
-                windowId: 91_131
-            ),
-            pid: secondPID,
-            windowId: 91_131,
-            to: fixture.workspaceId
-        )
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(fixture.token, to: 1))
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(secondToken, to: 1))
-        let hiddenState = HiddenState(
-            proportionalPosition: .zero,
-            referenceMonitorId: fixture.monitor.id,
-            reason: .scratchpad
-        )
-        fixture.controller.workspaceManager.setHiddenState(hiddenState, for: fixture.token)
-        fixture.controller.workspaceManager.setHiddenState(hiddenState, for: secondToken)
-        fixture.controller.workspaceManager.setAppHidden(true, pid: fixture.token.pid, source: .service)
-        fixture.controller.workspaceManager.setAppHidden(true, pid: secondPID, source: .service)
-        let handler = makeHandler(controller: fixture.controller) { _ in true }
-        AppVisibilityTrace.shared.beginCapture()
-        defer { AppVisibilityTrace.shared.endCapture() }
-        XCTAssertTrue(handler.navigateToExplicitlySelectedWindow(handle: fixture.handle))
-        let intentId = try XCTUnwrap(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid)?.intent.id
-        )
-
-        fixture.controller.axEventHandler.handleAppUnhidden(pid: fixture.token.pid, source: .service)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        XCTAssertNil(fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid))
-        fixture.controller.workspaceManager.setAppHidden(true, pid: fixture.token.pid, source: .service)
-        fixture.controller.workspaceManager.setAppHidden(false, pid: fixture.token.pid, source: .service)
-
-        fixture.controller.axEventHandler.handleAppUnhidden(pid: secondPID, source: .service)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertEqual(fixture.controller.intentLedger.intent(id: intentId)?.phase, .cancelled)
-        XCTAssertNil(fixture.controller.intentLedger.activeManagedRequest)
-        XCTAssertTrue(AppVisibilityTrace.shared.dump().contains("reason=visibility_generation_changed"))
-    }
-
     func testExternalOrOwnedFocusFingerprintChangeRejectsRevealContinuation() throws {
         for ownedSurface in [false, true] {
             let fixture = try makeFixture(pid: ownedSurface ? 91_032 : 91_005, windowId: ownedSurface ? 91_132 : 91_105)
@@ -637,65 +378,6 @@ final class AppRevealFocusTests: XCTestCase {
 
         XCTAssertFalse(handler.completeAppRevealFocus(intentId: intentId))
         XCTAssertEqual(fixture.controller.intentLedger.intent(id: intentId)?.phase, .cancelled)
-    }
-
-    func testRevealIntentRekeysOnlyWithinSamePIDAndTerminationCancels() throws {
-        AppVisibilityTrace.shared.beginCapture()
-        defer { AppVisibilityTrace.shared.endCapture() }
-        let ledger = IntentLedger()
-        let oldToken = WindowToken(pid: 91_007, windowId: 91_107)
-        let samePIDToken = WindowToken(pid: oldToken.pid, windowId: 91_108)
-        let handle = WindowHandle(id: oldToken)
-        let fingerprint = AppRevealFocusFingerprint(
-            selectedManagedToken: oldToken,
-            pendingFocusedToken: oldToken,
-            pendingFocusedWorkspaceId: nil,
-            nativeFocusOwner: .managed(oldToken),
-            interactionMonitorId: nil,
-            activeWorkspaceIdsByMonitor: [:]
-        )
-        let samePIDIntent = ledger.beginAppRevealFocus(
-            token: oldToken,
-            workspaceId: UUID(),
-            handleIdentity: ObjectIdentifier(handle),
-            pendingApps: [oldToken.pid: 8],
-            focusFingerprint: fingerprint
-        )
-
-        ledger.rekeyManagedRequest(from: oldToken, to: samePIDToken)
-
-        let rekeyed = try XCTUnwrap(ledger.openAppRevealFocusIntent(pid: oldToken.pid))
-        XCTAssertEqual(rekeyed.payload.token, samePIDToken)
-        XCTAssertEqual(rekeyed.payload.handleIdentity, ObjectIdentifier(handle))
-        XCTAssertEqual(rekeyed.payload.focusFingerprint.selectedManagedToken, samePIDToken)
-        XCTAssertEqual(rekeyed.payload.focusFingerprint.pendingFocusedToken, samePIDToken)
-        XCTAssertEqual(rekeyed.payload.focusFingerprint.nativeFocusOwner, .managed(samePIDToken))
-        XCTAssertEqual(ledger.intent(id: samePIDIntent.id)?.phase, .pending)
-
-        ledger.cancelAppRevealFocus(pid: samePIDToken.pid)
-        XCTAssertEqual(ledger.intent(id: samePIDIntent.id)?.phase, .cancelled)
-        ledger.rekeyManagedRequest(
-            from: samePIDToken,
-            to: WindowToken(pid: samePIDToken.pid, windowId: 91_109)
-        )
-
-        let crossPIDIntent = ledger.beginAppRevealFocus(
-            token: oldToken,
-            workspaceId: UUID(),
-            handleIdentity: ObjectIdentifier(handle),
-            pendingApps: [oldToken.pid: 10],
-            focusFingerprint: emptyFocusFingerprint()
-        )
-        ledger.rekeyManagedRequest(
-            from: oldToken,
-            to: WindowToken(pid: 91_008, windowId: oldToken.windowId)
-        )
-        XCTAssertEqual(ledger.intent(id: crossPIDIntent.id)?.phase, .cancelled)
-        let trace = AppVisibilityTrace.shared.dump()
-        XCTAssertTrue(trace.contains("outcome=rekeyed"))
-        XCTAssertEqual(trace.components(separatedBy: "outcome=rekeyed").count - 1, 1)
-        XCTAssertTrue(trace.contains("outcome=cancelled"))
-        XCTAssertTrue(trace.contains("reason=pid_changed"))
     }
 
     func testRevealFocusFingerprintRekeysOnlyExactExternalOwner() {
@@ -789,120 +471,6 @@ final class AppRevealFocusTests: XCTestCase {
         XCTAssertEqual(fixture.controller.intentLedger.intent(id: intentId)?.phase, .confirmed)
     }
 
-    func testHiddenScratchpadSelectionDefersScratchpadMutationUntilUnhide() throws {
-        let fixture = try makeFixture(pid: 91_012, windowId: 91_112)
-        let handler = makeHandler(controller: fixture.controller) { _ in true }
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(fixture.token, to: 1))
-        let hiddenState = HiddenState(
-            proportionalPosition: .zero,
-            referenceMonitorId: fixture.monitor.id,
-            reason: .scratchpad
-        )
-        fixture.controller.workspaceManager.setHiddenState(hiddenState, for: fixture.token)
-        fixture.controller.workspaceManager.setAppHidden(
-            true,
-            pid: fixture.token.pid,
-            source: .service
-        )
-
-        XCTAssertTrue(
-            handler.revealScratchpadFromBar(
-                handle: fixture.handle,
-                index: 1,
-                monitorId: fixture.monitor.id
-            )
-        )
-
-        let open = try XCTUnwrap(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid)
-        )
-        XCTAssertEqual(open.payload.destination, .scratchpad(index: 1, monitorId: fixture.monitor.id))
-        XCTAssertEqual(fixture.controller.workspaceManager.hiddenState(for: fixture.token), hiddenState)
-        XCTAssertTrue(fixture.controller.workspaceManager.isAppHidden(pid: fixture.token.pid))
-    }
-
-    func testCommandPaletteSelectionUsesScratchpadRevealDestination() throws {
-        let fixture = try makeFixture(pid: 91_014, windowId: 91_114)
-        let handler = makeHandler(controller: fixture.controller) { _ in true }
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(fixture.token, to: 1))
-        let hiddenState = HiddenState(
-            proportionalPosition: .zero,
-            referenceMonitorId: fixture.monitor.id,
-            reason: .scratchpad
-        )
-        fixture.controller.workspaceManager.setHiddenState(hiddenState, for: fixture.token)
-        fixture.controller.workspaceManager.setAppHidden(
-            true,
-            pid: fixture.token.pid,
-            source: .service
-        )
-
-        XCTAssertTrue(handler.navigateToExplicitlySelectedWindow(handle: fixture.handle))
-
-        let open = try XCTUnwrap(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid)
-        )
-        XCTAssertEqual(open.payload.destination, .scratchpadWindow(index: 1, monitorId: nil))
-        XCTAssertEqual(fixture.controller.workspaceManager.hiddenState(for: fixture.token), hiddenState)
-    }
-
-    func testDeferredScratchpadSelectionFallsBackWhenMembershipChanges() throws {
-        let fixture = try makeFixture(pid: 91_024, windowId: 91_124)
-        let handler = makeHandler(controller: fixture.controller) { _ in true }
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(fixture.token, to: 1))
-        fixture.controller.workspaceManager.setAppHidden(
-            true,
-            pid: fixture.token.pid,
-            source: .service
-        )
-        XCTAssertTrue(handler.navigateToExplicitlySelectedWindow(handle: fixture.handle))
-        let intentId = try XCTUnwrap(
-            fixture.controller.intentLedger.openAppRevealFocusIntent(pid: fixture.token.pid)?.intent.id
-        )
-
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(fixture.token, to: nil))
-        fixture.controller.workspaceManager.setAppHidden(
-            false,
-            pid: fixture.token.pid,
-            source: .service
-        )
-
-        XCTAssertTrue(handler.completeAppRevealFocus(intentId: intentId))
-        XCTAssertEqual(fixture.controller.intentLedger.intent(id: intentId)?.phase, .confirmed)
-        XCTAssertNil(fixture.controller.workspaceManager.revealedScratchpadIndex())
-    }
-
-    func testVisibleScratchpadSelectionFocusesWithoutTogglingSlotOff() throws {
-        let fixture = try makeFixture(pid: 91_029, windowId: 91_129)
-        let handler = makeHandler(controller: fixture.controller) { _ in true }
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(fixture.token, to: 1))
-        fixture.controller.workspaceManager.setRevealedScratchpad(1)
-
-        XCTAssertTrue(handler.navigateToExplicitlySelectedWindow(handle: fixture.handle))
-
-        XCTAssertEqual(fixture.controller.workspaceManager.revealedScratchpadIndex(), 1)
-        XCTAssertNil(fixture.controller.workspaceManager.hiddenState(for: fixture.token))
-    }
-
-    func testScratchpadCommandDoesNotClearStateForMacOSHiddenApp() throws {
-        let fixture = try makeFixture(pid: 91_013, windowId: 91_113)
-        XCTAssertTrue(fixture.controller.workspaceManager.setScratchpadMembership(fixture.token, to: 1))
-        let hiddenState = HiddenState(
-            proportionalPosition: .zero,
-            referenceMonitorId: fixture.monitor.id,
-            reason: .scratchpad
-        )
-        fixture.controller.workspaceManager.setHiddenState(hiddenState, for: fixture.token)
-        fixture.controller.workspaceManager.setAppHidden(
-            true,
-            pid: fixture.token.pid,
-            source: .service
-        )
-
-        XCTAssertEqual(fixture.controller.toggleScratchpad(1), .notFound)
-        XCTAssertEqual(fixture.controller.workspaceManager.hiddenState(for: fixture.token), hiddenState)
-    }
-
     private struct Fixture {
         let controller: WMController
         let monitor: Monitor
@@ -913,9 +481,6 @@ final class AppRevealFocusTests: XCTestCase {
 
     private func makeFixture(pid: pid_t, windowId: Int) throws -> Fixture {
         let settings = makeSettingsStore()
-        settings.workspaces.configurations = settings.workspaces.configurations.map {
-            $0.name == "1" ? $0.with(layoutType: .dwindle) : $0
-        }
         let controller = WMController(
             settings: settings,
             windowFocusOperations: WindowFocusOperations(
@@ -933,6 +498,7 @@ final class AppRevealFocusTests: XCTestCase {
             name: "App Reveal Focus Test"
         )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
+        controller.enableNiriLayout()
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
         )
@@ -946,6 +512,7 @@ final class AppRevealFocusTests: XCTestCase {
             windowId: windowId,
             to: workspaceId
         )
+        _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
         let handle = try XCTUnwrap(controller.workspaceManager.handle(for: token))
         return Fixture(
             controller: controller,

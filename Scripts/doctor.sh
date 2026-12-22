@@ -6,7 +6,6 @@ BIN_DIR="${POMNI_DEV_TOOLS:-$ROOT_DIR/.cache/flake-tools}/bin"
 if [[ "$BIN_DIR" != /* ]]; then
   BIN_DIR="$ROOT_DIR/$BIN_DIR"
 fi
-FRAMEWORK_DIR="$ROOT_DIR/Frameworks/GhosttyKit.xcframework"
 ERRORS=0
 source "$ROOT_DIR/Scripts/dev-tools.env"
 
@@ -81,20 +80,6 @@ check_tool() {
   fi
 }
 
-verify_framework() {
-  [ -f "$FRAMEWORK_DIR/Info.plist" ] && "$ROOT_DIR/Scripts/ghostty-preflight.sh" verify
-}
-
-check_framework() {
-  if verify_framework; then
-    echo "GhosttyKit: verified ($FRAMEWORK_DIR)"
-  elif [ -e "$FRAMEWORK_DIR" ] || [ -L "$FRAMEWORK_DIR" ]; then
-    problem "Existing GhosttyKit does not match this checkout. It was preserved; move it aside before make setup."
-  else
-    problem "GhosttyKit is missing; run make setup."
-  fi
-}
-
 check_signing() {
   local identity="${POMNI_SIGNING_IDENTITY:-Pomni Dev}"
   if security find-identity -v -p codesigning 2>/dev/null | awk -v identity="$identity" '$2 == identity || index($0, "\"" identity "\"") { found = 1 } END { exit !found }'; then
@@ -136,7 +121,6 @@ case "${1:-doctor}" in
   doctor)
     check_nix
     check_prerequisites
-    check_framework
     check_tool swiftformat "$SWIFTFORMAT_VERSION"
     check_tool swiftlint "$SWIFTLINT_VERSION"
     check_signing

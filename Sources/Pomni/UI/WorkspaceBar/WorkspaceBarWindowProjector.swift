@@ -8,16 +8,13 @@ import Foundation
 struct WorkspaceBarWindowProjector {
     private let workspaceManager: WorkspaceManager
     private let appInfoCache: AppInfoCache
-    private let iconResolver: WorkspaceBarIconResolver
 
     init(
         workspaceManager: WorkspaceManager,
-        appInfoCache: AppInfoCache,
-        iconResolver: WorkspaceBarIconResolver
+        appInfoCache: AppInfoCache
     ) {
         self.workspaceManager = workspaceManager
         self.appInfoCache = appInfoCache
-        self.iconResolver = iconResolver
     }
 
     func isExcluded(
@@ -141,11 +138,7 @@ struct WorkspaceBarWindowProjector {
             windowId: entries[firstIndex].windowId,
             appName: appName,
             bundleId: bundleId(for: entries[firstIndex]),
-            icon: icon(
-                for: entries[firstIndex],
-                fallback: presentation.icon,
-                processPid: entries[appIndex].pid
-            ),
+            icon: presentation.icon,
             isFocused: indices.contains { entries[$0].token == focusedToken },
             windowCount: windowInfos.count,
             hiddenWindowCount: windowInfos.count { $0.isAppHidden },
@@ -171,11 +164,7 @@ struct WorkspaceBarWindowProjector {
                 windowId: token.windowId,
                 appName: appName,
                 bundleId: bundleId(for: entry),
-                icon: icon(
-                    for: entry,
-                    fallback: presentation.icon,
-                    processPid: token.pid
-                ),
+                icon: presentation.icon,
                 isFocused: focused,
                 windowCount: 1,
                 hiddenWindowCount: hidden ? 1 : 0,
@@ -192,21 +181,6 @@ struct WorkspaceBarWindowProjector {
                 column: source.columns[index]
             )
         }
-    }
-
-    private func icon(
-        for entry: WindowState,
-        fallback: NSImage?,
-        processPid: pid_t
-    ) -> NSImage? {
-        guard iconResolver.hasOverrides else { return fallback }
-        if let bundleId = normalizedBundleId(entry.managedReplacementMetadata?.bundleId)
-            ?? normalizedBundleId(appInfoCache.bundleId(for: processPid)),
-           let override = iconResolver.image(for: bundleId)
-        {
-            return override
-        }
-        return fallback
     }
 
     private func appKey(for entry: WindowState) -> WorkspaceBarAppKey {

@@ -41,23 +41,17 @@ final class OverviewViewportCommitTests: XCTestCase {
         XCTAssertNil(fixture.controller.layoutRefreshController.layoutState.activeRefreshTask)
     }
 
-    func testCommittedPansTranslateHorizontalAndVerticalSnapshotsInDesktopUnits() throws {
+    func testCommittedPansTranslateHorizontalSnapshotsInDesktopUnits() throws {
         let fixture = try makeFixture()
         let handler = fixture.controller.niriLayoutHandler
         let primaryBefore = try XCTUnwrap(handler.overviewSnapshot(for: fixture.workspaces[0]))
-        let secondaryBefore = try XCTUnwrap(handler.overviewSnapshot(for: fixture.workspaces[1]))
-        XCTAssertEqual(secondaryBefore.strip?.orientation, .vertical)
 
-        handler.commitOverviewPans([fixture.workspaces[0]: -120, fixture.workspaces[1]: 185])
+        handler.commitOverviewPans([fixture.workspaces[0]: -120])
 
         let primaryAfter = try XCTUnwrap(handler.overviewSnapshot(for: fixture.workspaces[0]))
-        let secondaryAfter = try XCTUnwrap(handler.overviewSnapshot(for: fixture.workspaces[1]))
         let firstBefore = try XCTUnwrap(primaryBefore.columns.first?.tiles.first?.stripFrame)
         let firstAfter = try XCTUnwrap(primaryAfter.columns.first?.tiles.first?.stripFrame)
-        let secondBefore = try XCTUnwrap(secondaryBefore.columns.first?.tiles.first?.stripFrame)
-        let secondAfter = try XCTUnwrap(secondaryAfter.columns.first?.tiles.first?.stripFrame)
         XCTAssertEqual(firstAfter, firstBefore.offsetBy(dx: -120, dy: 0))
-        XCTAssertEqual(secondAfter, secondBefore.offsetBy(dx: 0, dy: 185))
     }
 
     func testCommitCancelsMotionAndItsDisplayRegistration() throws {
@@ -296,13 +290,12 @@ final class OverviewViewportCommitTests: XCTestCase {
         let primary = monitor(displayId: 98_701, frame: CGRect(x: 0, y: 0, width: 1280, height: 900))
         let secondary = monitor(displayId: 98_702, frame: CGRect(x: 1280, y: 100, width: 900, height: 1400))
         settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "1", monitorAssignment: .main, layoutType: .niri),
+            WorkspaceConfiguration(name: "1", monitorAssignment: .main),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: secondary)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: secondary))
             ),
-            WorkspaceConfiguration(name: "3", monitorAssignment: .main, layoutType: .niri)
+            WorkspaceConfiguration(name: "3", monitorAssignment: .main)
         ]
         let manager = controller.workspaceManager
         manager.applyMonitorConfigurationChange([primary, secondary])

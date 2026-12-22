@@ -46,8 +46,6 @@ final class NiriLayoutEngine {
 
     var shrinkToFit = false
 
-    var edgePicturesAvailable = true
-
     var renderStyle: NiriRenderStyle = .default
 
     var interactiveResize: InteractiveResize?
@@ -138,13 +136,6 @@ final class NiriLayoutEngine {
     }
 
     var policies = NiriStripPolicies()
-
-    var hasSetEdgePeekCaps = false
-    var edgePeeksPossible = false
-
-    var edgePeekShare: CGFloat? {
-        didSet { refreshEdgePeeksPossible() }
-    }
 
     var defaultContainerPrimarySpan: CGFloat? = 0.5
 
@@ -311,15 +302,11 @@ final class NiriLayoutEngine {
         edgeOverscroll: NiriEdgeOverscroll? = nil,
         presetContainerPrimarySpans: [PresetSize]? = nil,
         defaultContainerPrimarySpan: CGFloat?? = nil,
-        shrinkToFit: Bool? = nil,
-        edgePeekShare: CGFloat?? = nil
+        shrinkToFit: Bool? = nil
     ) {
         assertSanctionedMutation()
         if let shrinkToFit {
             self.shrinkToFit = shrinkToFit
-        }
-        if let edgePeekShare {
-            self.edgePeekShare = edgePeekShare
         }
         if let max = visibleContainerCount {
             self.visibleContainerCount = max.clamped(to: 1 ... 5)

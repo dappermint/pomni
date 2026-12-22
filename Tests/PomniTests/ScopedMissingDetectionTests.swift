@@ -527,66 +527,6 @@ final class ScopedMissingDetectionTests: XCTestCase {
         )
     }
 
-    func testMissingDetectionObservationsDoNotCommitOrInvalidateRuntimeState() throws {
-        let (controller, workspaceId) = try makeFixture()
-        let token = WindowToken(pid: 468_122, windowId: 468_123)
-        track([token], in: workspaceId, controller: controller)
-        let handle = try XCTUnwrap(controller.workspaceManager.handle(for: token))
-
-        let observationSeq = controller.workspaceManager.worldSeq
-        let observationTrace = controller.workspaceManager.reconcileTraceDump()
-        XCTAssertTrue(
-            controller.layoutRefreshController.confirmedMissingEntries(
-                keys: [],
-                eligibleKeys: [token],
-                requiredConsecutiveMisses: 2
-            ).isEmpty
-        )
-        XCTAssertEqual(controller.workspaceManager.worldSeq, observationSeq)
-        XCTAssertEqual(controller.workspaceManager.reconcileTraceDump(), observationTrace)
-        XCTAssertEqual(controller.layoutRefreshController.layoutState.consecutiveMissCountByHandle.count, 1)
-        XCTAssertEqual(
-            controller.layoutRefreshController.layoutState.consecutiveMissCountByHandle[handle],
-            1
-        )
-        XCTAssertTrue(
-            controller.workspaceManager.isSeqEpochCurrent(
-                observationSeq,
-                domains: .layoutCommit
-            )
-        )
-
-        let resetSeq = controller.workspaceManager.worldSeq
-        let resetTrace = controller.workspaceManager.reconcileTraceDump()
-        controller.layoutRefreshController.resetMissingDetectionCounts()
-        XCTAssertEqual(controller.workspaceManager.worldSeq, resetSeq)
-        XCTAssertEqual(controller.workspaceManager.reconcileTraceDump(), resetTrace)
-        XCTAssertTrue(
-            controller.layoutRefreshController.layoutState.consecutiveMissCountByHandle.isEmpty
-        )
-        XCTAssertTrue(
-            controller.workspaceManager.isSeqEpochCurrent(
-                resetSeq,
-                domains: .layoutCommit
-            )
-        )
-        XCTAssertTrue(
-            controller.layoutRefreshController.confirmedMissingEntries(
-                keys: [],
-                eligibleKeys: [token],
-                requiredConsecutiveMisses: 2
-            ).isEmpty
-        )
-        XCTAssertEqual(
-            controller.layoutRefreshController.confirmedMissingEntries(
-                keys: [],
-                eligibleKeys: [token],
-                requiredConsecutiveMisses: 2
-            ).map(\.token),
-            [token]
-        )
-    }
-
     private func makeFixture() throws -> (WMController, WorkspaceDescriptor.ID) {
         let controller = WindowAdmissionTestSupport.controller()
         let workspaceId = try XCTUnwrap(

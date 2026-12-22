@@ -7,7 +7,7 @@ enum Usage {
     static let text = """
     usage:
       interaction-baseline run [--pass latency|attribution] [--blocks N] [--attempts N] [--seed N] [--cadence-ms N]
-                               [--borders on|off] [--cases NAME,...] [--out DIR] [--products DIR] [--fixtures DIR]
+                               [--cases NAME,...] [--out DIR] [--products DIR] [--fixtures DIR]
                                [--quit-running-pomni]
       interaction-baseline check-encoding [--ctl PATH]
     cases: \(Case.all.map(\.name).joined(separator: ", "))
@@ -61,13 +61,11 @@ func positive(_ text: String?, default value: Int) throws -> Int {
 func runOptions(_ arguments: ArraySlice<String>) throws -> RunOptions {
     let (values, set) = try flags(arguments, switches: ["quit-running-pomni"])
     let allowed: Set = [
-        "pass", "blocks", "attempts", "seed", "cadence-ms", "borders", "cases", "out", "products", "fixtures"
+        "pass", "blocks", "attempts", "seed", "cadence-ms", "cases", "out", "products", "fixtures"
     ]
     guard Set(values.keys).isSubset(of: allowed) else { throw Usage.fail() }
     let pass = values["pass"] ?? "latency"
     guard ["latency", "attribution"].contains(pass) else { throw Usage.fail() }
-    let borders = values["borders"] ?? "on"
-    guard ["on", "off"].contains(borders) else { throw Usage.fail() }
     var options = RunOptions(
         products: values["products"].map { URL(fileURLWithPath: $0) } ?? Layout.products,
         fixtures: values["fixtures"].map { URL(fileURLWithPath: $0) } ?? Layout.binary,
@@ -77,7 +75,6 @@ func runOptions(_ arguments: ArraySlice<String>) throws -> RunOptions {
     options.blocks = try positive(values["blocks"], default: options.blocks)
     options.attempts = try positive(values["attempts"], default: options.attempts)
     options.cadenceMs = try values["cadence-ms"].map { try positive($0, default: 0) }
-    options.bordersEnabled = borders == "on"
     options.quitRunningPomni = set.contains("quit-running-pomni")
     if let seed = values["seed"] {
         guard let value = UInt64(seed) else { throw Usage.fail() }

@@ -62,12 +62,6 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
         )
     }
 
-    func testScratchpadIconOpacityDefaultsOverridesAndFocus() {
-        XCTAssertEqual(WorkspaceBarIconOpacity.scratchpad(isFocused: false, configured: nil), 0.82)
-        XCTAssertEqual(WorkspaceBarIconOpacity.scratchpad(isFocused: false, configured: 0.31), 0.31)
-        XCTAssertEqual(WorkspaceBarIconOpacity.scratchpad(isFocused: true, configured: 0.31), 1)
-    }
-
     func testConfiguredInactiveOpacityPreservesHiddenAppStatus() {
         let window = makeWindowItem(appName: "Mail", windowCount: 2, hiddenWindowCount: 2)
         let presentation = WorkspaceBarWindowPresentation(
@@ -81,75 +75,6 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
         XCTAssertEqual(presentation.iconOpacity, 0.9)
         XCTAssertEqual(presentation.hiddenIndicatorStyle, .appHidden)
         XCTAssertTrue(presentation.appliesHiddenTint)
-    }
-
-    func testFocusedScratchpadRendersAccentOutlineWithoutItemBackground() throws {
-        let window = makeWindowItem(appName: "Notes", windowCount: 1, hiddenWindowCount: 0, isFocused: true)
-        for presentation in [WorkspaceBarScratchpadPresentation.expanded, .compact] {
-            let scratchpad = WorkspaceBarScratchpadItem(
-                index: 1,
-                label: "Notes",
-                windows: [window],
-                isVisible: true,
-                presentation: presentation
-            )
-            for showAccentHighlights in [false, true] {
-                let snapshot = WorkspaceBarSnapshot(
-                    projection: WorkspaceBarProjection(items: [], scratchpads: [scratchpad]),
-                    showLabels: true,
-                    showSystemStatsButton: false,
-                    backgroundOpacity: 0,
-                    transparentBackground: true,
-                    showItemBackgrounds: false,
-                    showAccentHighlights: showAccentHighlights,
-                    barHeight: 24,
-                    accentColor: SettingsColor(red: 1, green: 0, blue: 0, alpha: 1),
-                    textColor: SettingsColor(red: 1, green: 1, blue: 1, alpha: 1)
-                )
-                let renderer = ImageRenderer(content: WorkspaceBarMeasurementView(snapshot: snapshot).padding(4))
-                renderer.scale = 2
-                let image = try XCTUnwrap(renderer.cgImage)
-                let bitmap = NSBitmapImageRep(cgImage: image)
-                let hasAccentInTopMargin = (0 ..< bitmap.pixelsHigh / 4).contains { y in
-                    (0 ..< bitmap.pixelsWide).contains { x in
-                        guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else {
-                            return false
-                        }
-                        return color.alphaComponent > 0.5
-                            && color.redComponent > 0.8
-                            && color.greenComponent < 0.2
-                            && color.blueComponent < 0.2
-                    }
-                }
-
-                XCTAssertEqual(hasAccentInTopMargin, showAccentHighlights, "\(presentation)")
-            }
-        }
-    }
-
-    func testSnapshotClonePreservesAppearanceAndTransparentPrecedence() {
-        let snapshot = WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(items: [], scratchpads: []),
-            showLabels: true,
-            showSystemStatsButton: false,
-            backgroundOpacity: 0.6,
-            inactiveIconOpacity: 0.33,
-            transparentBackground: true,
-            solidBlackBackground: true,
-            showItemBackgrounds: false,
-            showAccentHighlights: false,
-            barHeight: 24,
-            accentColor: nil,
-            textColor: nil
-        )
-
-        let clone = snapshot.replacingScratchpads([])
-        XCTAssertEqual(clone.inactiveIconOpacity, 0.33)
-        XCTAssertFalse(clone.showItemBackgrounds)
-        XCTAssertFalse(clone.showAccentHighlights)
-        XCTAssertEqual(clone, snapshot)
-        XCTAssertEqual(clone.backgroundStyle, .transparent)
-        XCTAssertFalse(clone.showsBackground)
     }
 
     func testWindowPresentationDistinguishesAppHiddenAndPartialGroups() {
@@ -316,7 +241,7 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
                 floatingWindows: []
             )
             let snapshot = WorkspaceBarSnapshot(
-                projection: WorkspaceBarProjection(items: [item], scratchpads: []),
+                projection: WorkspaceBarProjection(items: [item]),
                 showLabels: true,
                 showSystemStatsButton: false,
                 backgroundOpacity: 0.6,
@@ -333,8 +258,7 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
                         model: WorkspaceBarModel(snapshot: snapshot),
                         motionPolicy: MotionPolicy(animationsEnabled: false),
                         onFocusWorkspace: { _ in },
-                        onFocusWindow: { _ in },
-                        onActivateScratchpad: { _ in }
+                        onFocusWindow: { _ in }
                     )
                 }
             )
@@ -353,173 +277,7 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
         }
     }
 
-    func testLongRevealedScratchpadFallsBackToAllCompactWithinSplitSegment() throws {
-        let monitor = splitMonitor()
-        let resolved = splitBarSettings()
-        let activeWorkspace = WorkspaceBarItem(
-            id: UUID(),
-            name: "1",
-            rawName: "1",
-            isFocused: true,
-            tiledWindows: [],
-            floatingWindows: []
-        )
-        let secondaryWorkspace = WorkspaceBarItem(
-            id: UUID(),
-            name: "Secondary workspace",
-            rawName: "Secondary workspace",
-            isFocused: false,
-            tiledWindows: [],
-            floatingWindows: []
-        )
-        let scratchpads = (1 ... 10).map { index in
-            WorkspaceBarScratchpadItem(
-                index: index,
-                label: index == 1 ? String(repeating: "Long revealed scratchpad ", count: 20) : nil,
-                windows: (0 ..< 5).map { appIndex in
-                    makeWindowItem(
-                        appName: "App \(appIndex)",
-                        windowCount: 1,
-                        hiddenWindowCount: 0,
-                        tokenOffset: index * 100 + appIndex
-                    )
-                },
-                isVisible: false,
-                isRevealed: index == 1
-            )
-        }
-        let baseSnapshot = WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(
-                items: [activeWorkspace, secondaryWorkspace],
-                scratchpads: []
-            ),
-            showLabels: true,
-            showSystemStatsButton: false,
-            backgroundOpacity: 0.6,
-            barHeight: 24,
-            accentColor: nil,
-            textColor: nil
-        )
-        let baseView = NSHostingView(
-            rootView: WorkspaceBarMeasurementView(snapshot: baseSnapshot, slice: .secondary)
-        )
-        baseView.layoutSubtreeIfNeeded()
-        let geometry = WorkspaceBarGeometry.resolve(monitor: monitor, resolved: resolved, isVisible: true)
-        let availableWidth = try XCTUnwrap(
-            geometry.splitAvailableWidths(monitor: monitor, resolved: resolved)
-        ).secondary
-        let compacted = WorkspaceBarScratchpadLayout.compactedItems(
-            scratchpads,
-            availableWidth: availableWidth,
-            baseWidth: baseView.fittingSize.width,
-            barHeight: 24,
-            hasAdjacentContent: true
-        )
-        let snapshot = WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(
-                items: [activeWorkspace, secondaryWorkspace],
-                scratchpads: compacted
-            ),
-            showLabels: true,
-            showSystemStatsButton: false,
-            backgroundOpacity: 0.6,
-            barHeight: 24,
-            accentColor: nil,
-            textColor: nil
-        )
-        let hostingView = NSHostingView(
-            rootView: WorkspaceBarMeasurementView(snapshot: snapshot, slice: .secondary)
-        )
-
-        hostingView.layoutSubtreeIfNeeded()
-
-        XCTAssertTrue(compacted.allSatisfy { $0.presentation == .compact })
-        XCTAssertGreaterThan(baseView.fittingSize.width, 0)
-        XCTAssertLessThanOrEqual(hostingView.fittingSize.width, availableWidth)
-    }
-
-    func testDefaultScratchpadsCompactBeforeSplitPanelClips() throws {
-        let scratchpads = (1 ... 10).map { index in
-            WorkspaceBarScratchpadItem(
-                index: index,
-                label: nil,
-                windows: [
-                    makeWindowItem(
-                        appName: "App",
-                        windowCount: 1,
-                        hiddenWindowCount: 0,
-                        tokenOffset: index
-                    )
-                ],
-                isVisible: false
-            )
-        }
-        let result = try splitCompactionResult(for: scratchpads)
-
-        XCTAssertGreaterThan(result.expandedWidth, result.availableWidth)
-        XCTAssertTrue(result.compacted.allSatisfy { $0.presentation == .compact })
-        XCTAssertLessThanOrEqual(result.compactedWidth, result.availableWidth)
-    }
-
-    func testMixedScratchpadsCompactBeforeFractionalRoundingClips() throws {
-        let label = "A practical scratchpad label for notes and terminal work. A practica"
-        let scratchpads = (1 ... 8).map { index in
-            WorkspaceBarScratchpadItem(
-                index: index,
-                label: index == 1 ? label : nil,
-                windows: [
-                    makeWindowItem(
-                        appName: "App",
-                        windowCount: 1,
-                        hiddenWindowCount: 0,
-                        tokenOffset: index
-                    )
-                ],
-                isVisible: false,
-                isRevealed: index == 1
-            )
-        }
-        let result = try splitCompactionResult(for: scratchpads)
-
-        XCTAssertGreaterThan(result.mixedWidth, result.availableWidth)
-        XCTAssertTrue(result.compacted.allSatisfy { $0.presentation == .compact })
-        XCTAssertLessThanOrEqual(result.compactedWidth, result.availableWidth)
-    }
-
-    func testImpossibleScratchpadWidthUsesAllCompactAsTheFloor() {
-        let scratchpads = (1 ... 10).map { index in
-            WorkspaceBarScratchpadItem(
-                index: index,
-                label: index == 1 ? String(repeating: "Long label ", count: 20) : nil,
-                windows: [
-                    makeWindowItem(
-                        appName: "App",
-                        windowCount: 1,
-                        hiddenWindowCount: 0,
-                        tokenOffset: index
-                    )
-                ],
-                isVisible: false,
-                isRevealed: index == 1
-            )
-        }
-
-        let compacted = WorkspaceBarScratchpadLayout.compactedItems(
-            scratchpads,
-            availableWidth: 40,
-            baseWidth: 100,
-            barHeight: 24,
-            hasAdjacentContent: true
-        )
-
-        XCTAssertTrue(compacted.allSatisfy { $0.presentation == .compact })
-        XCTAssertGreaterThan(
-            100 + 8 + WorkspaceBarScratchpadLayout.estimatedWidth(of: compacted, barHeight: 24),
-            40
-        )
-    }
-
-    func testVerticalMeasurementStacksWindowsScratchpadsAndStatsWithinThickness() {
+    func testVerticalMeasurementStacksWindowsAndStatsWithinThickness() {
         let windows = (0 ..< 4).map {
             makeWindowItem(appName: "App \($0)", windowCount: 1, hiddenWindowCount: 0, tokenOffset: $0)
         }
@@ -528,7 +286,7 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
             tiledWindows: Array(windows.prefix(2)), floatingWindows: Array(windows.suffix(2))
         )
         let snapshot = WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(items: [item], scratchpads: []),
+            projection: WorkspaceBarProjection(items: [item]),
             showLabels: true, showSystemStatsButton: true, backgroundOpacity: 0.6,
             barHeight: 32, accentColor: nil, textColor: nil, orientation: .vertical
         )
@@ -536,16 +294,6 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
         plain.layoutSubtreeIfNeeded()
         XCTAssertEqual(plain.fittingSize.width, 32, accuracy: 0.5)
         XCTAssertGreaterThan(plain.fittingSize.height, 100)
-        let withScratchpad = snapshot.replacingScratchpads([
-            WorkspaceBarScratchpadItem(index: 1, label: "Long scratchpad label", windows: windows, isVisible: true)
-        ])
-        XCTAssertEqual(withScratchpad.orientation, .vertical)
-        let full = NSHostingView(rootView: WorkspaceBarMeasurementView(
-            snapshot: withScratchpad, showsSystemStatsButton: true
-        ))
-        full.layoutSubtreeIfNeeded()
-        XCTAssertEqual(full.fittingSize.width, 32, accuracy: 0.5)
-        XCTAssertGreaterThan(full.fittingSize.height, plain.fittingSize.height + 32)
     }
 
     private func makeWindowItem(
@@ -584,113 +332,6 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
         )
     }
 
-    private func splitMonitor() -> Monitor {
-        Monitor(
-            id: Monitor.ID(displayId: 7_001),
-            displayId: 7_001,
-            frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
-            visibleFrame: CGRect(x: 0, y: 0, width: 1512, height: 950),
-            hasNotch: true,
-            notchRange: 656 ... 856,
-            name: "Test"
-        )
-    }
-
-    private func splitBarSettings() -> ResolvedBarSettings {
-        ResolvedBarSettings(
-            enabled: true,
-            showLabels: true,
-            showFloatingWindows: false,
-            deduplicateAppIcons: false,
-            hideEmptyWorkspaces: false,
-            excludedBundleIDs: [],
-            reserveLayoutSpace: false,
-            notchMode: .splitActiveLeft,
-            notchActiveZoneWidth: 180,
-            systemStatsButton: false,
-            position: .overlappingMenuBar,
-            windowLevel: .popup,
-            height: 24,
-            backgroundOpacity: 0.1,
-            inactiveIconOpacity: nil,
-            transparentBackground: false,
-            solidBlackBackground: false,
-            showItemBackgrounds: true,
-            showAccentHighlights: true,
-            xOffset: 0,
-            yOffset: 0,
-            accentColor: nil,
-            textColor: nil
-        )
-    }
-
-    private func splitCompactionResult(
-        for scratchpads: [WorkspaceBarScratchpadItem]
-    ) throws -> (
-        compacted: [WorkspaceBarScratchpadItem],
-        availableWidth: CGFloat,
-        expandedWidth: CGFloat,
-        mixedWidth: CGFloat,
-        compactedWidth: CGFloat
-    ) {
-        let activeWorkspace = WorkspaceBarItem(
-            id: UUID(),
-            name: "1",
-            rawName: "1",
-            isFocused: true,
-            tiledWindows: [],
-            floatingWindows: []
-        )
-        let baseSnapshot = WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(items: [activeWorkspace], scratchpads: []),
-            showLabels: true,
-            showSystemStatsButton: false,
-            backgroundOpacity: 0.6,
-            barHeight: 24,
-            accentColor: nil,
-            textColor: nil
-        )
-        let baseView = NSHostingView(
-            rootView: WorkspaceBarMeasurementView(snapshot: baseSnapshot, slice: .secondary)
-        )
-        baseView.layoutSubtreeIfNeeded()
-        let monitor = splitMonitor()
-        let resolved = splitBarSettings()
-        let availableWidth = try XCTUnwrap(
-            WorkspaceBarGeometry.resolve(monitor: monitor, resolved: resolved, isVisible: true)
-                .splitAvailableWidths(monitor: monitor, resolved: resolved)
-        ).secondary
-        let compacted = WorkspaceBarScratchpadLayout.compactedItems(
-            scratchpads,
-            availableWidth: availableWidth,
-            baseWidth: baseView.fittingSize.width,
-            barHeight: 24,
-            hasAdjacentContent: false
-        )
-        let mixed = scratchpads.map {
-            $0.presented(as: $0.isRevealed ? .expanded : .compact)
-        }
-
-        func measuredWidth(_ items: [WorkspaceBarScratchpadItem]) -> CGFloat {
-            let view = NSHostingView(
-                rootView: WorkspaceBarMeasurementView(
-                    snapshot: baseSnapshot.replacingScratchpads(items),
-                    slice: .secondary
-                )
-            )
-            view.layoutSubtreeIfNeeded()
-            return view.fittingSize.width
-        }
-
-        return (
-            compacted,
-            availableWidth,
-            measuredWidth(scratchpads),
-            measuredWidth(mixed),
-            measuredWidth(compacted)
-        )
-    }
-
     private func makeSnapshot(
         windows: [WorkspaceBarWindowItem],
         barHeight: CGFloat
@@ -704,7 +345,7 @@ final class WorkspaceBarViewLayoutTests: XCTestCase {
             floatingWindows: []
         )
         return WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(items: [item], scratchpads: []),
+            projection: WorkspaceBarProjection(items: [item]),
             showLabels: true,
             showSystemStatsButton: false,
             backgroundOpacity: 0.6,

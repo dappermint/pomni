@@ -122,10 +122,8 @@ final class IPCServer: IPCServerLifecycle {
         if controller.ipcApplicationBridge === bridge {
             controller.ipcApplicationBridge = nil
         }
-        let bridge = self.bridge
         let connectionRegistry = self.connectionRegistry
         Task {
-            await bridge.shutdown()
             await connectionRegistry.stopAll()
         }
 

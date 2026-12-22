@@ -6,7 +6,6 @@ import Foundation
 public enum IPCResultKind: String, Codable, Equatable, Sendable {
     case pong
     case version
-    case capture
     case workspaceBar = "workspace-bar"
     case activeWorkspace = "active-workspace"
     case focusedMonitor = "focused-monitor"
@@ -15,18 +14,6 @@ public enum IPCResultKind: String, Codable, Equatable, Sendable {
     case windows
     case workspaces
     case displays
-    case rules
-    case ruleActions = "rule-actions"
-    case queries
-    case commands
-    case subscriptions
-    case capabilities
-    case subscribed
-    case windowMarks = "window-marks"
-    case windowGather = "window-gather"
-    case metrics
-    case dwindleTree = "dwindle-tree"
-    case inactiveDimming = "inactive-dimming"
 }
 
 public struct IPCPingResult: Codable, Equatable, Sendable {
@@ -63,7 +50,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
     public enum Payload: Equatable, Sendable {
         case pong(IPCPingResult)
         case version(IPCVersionResult)
-        case capture(IPCCaptureResult)
         case workspaceBar(IPCWorkspaceBarQueryResult)
         case activeWorkspace(IPCActiveWorkspaceQueryResult)
         case focusedMonitor(IPCFocusedMonitorQueryResult)
@@ -72,18 +58,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         case windows(IPCWindowsQueryResult)
         case workspaces(IPCWorkspacesQueryResult)
         case displays(IPCDisplaysQueryResult)
-        case rules(IPCRulesQueryResult)
-        case ruleActions(IPCRuleActionsQueryResult)
-        case queries(IPCQueriesQueryResult)
-        case commands(IPCCommandsQueryResult)
-        case subscriptions(IPCSubscriptionsQueryResult)
-        case capabilities(IPCCapabilitiesQueryResult)
-        case subscribed(IPCSubscribeResult)
-        case windowMarks(IPCWindowMarksResult)
-        case windowGather(IPCWindowGatherResult)
-        case metrics(IPCMetricsQueryResult)
-        case dwindleTree(IPCDwindleTreeQueryResult)
-        case inactiveDimming(IPCInactiveDimmingQueryResult)
     }
 
     public let kind: IPCResultKind
@@ -100,10 +74,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
 
     public init(version: IPCVersionResult) {
         self.init(kind: .version, payload: .version(version))
-    }
-
-    public init(capture: IPCCaptureResult) {
-        self.init(kind: .capture, payload: .capture(capture))
     }
 
     public init(workspaceBar: IPCWorkspaceBarQueryResult) {
@@ -138,54 +108,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         self.init(kind: .displays, payload: .displays(displays))
     }
 
-    public init(rules: IPCRulesQueryResult) {
-        self.init(kind: .rules, payload: .rules(rules))
-    }
-
-    public init(ruleActions: IPCRuleActionsQueryResult) {
-        self.init(kind: .ruleActions, payload: .ruleActions(ruleActions))
-    }
-
-    public init(queries: IPCQueriesQueryResult) {
-        self.init(kind: .queries, payload: .queries(queries))
-    }
-
-    public init(commands: IPCCommandsQueryResult) {
-        self.init(kind: .commands, payload: .commands(commands))
-    }
-
-    public init(subscriptions: IPCSubscriptionsQueryResult) {
-        self.init(kind: .subscriptions, payload: .subscriptions(subscriptions))
-    }
-
-    public init(capabilities: IPCCapabilitiesQueryResult) {
-        self.init(kind: .capabilities, payload: .capabilities(capabilities))
-    }
-
-    public init(subscribed: IPCSubscribeResult) {
-        self.init(kind: .subscribed, payload: .subscribed(subscribed))
-    }
-
-    public init(windowMarks: IPCWindowMarksResult) {
-        self.init(kind: .windowMarks, payload: .windowMarks(windowMarks))
-    }
-
-    public init(windowGather: IPCWindowGatherResult) {
-        self.init(kind: .windowGather, payload: .windowGather(windowGather))
-    }
-
-    public init(metrics: IPCMetricsQueryResult) {
-        self.init(kind: .metrics, payload: .metrics(metrics))
-    }
-
-    public init(dwindleTree: IPCDwindleTreeQueryResult) {
-        self.init(kind: .dwindleTree, payload: .dwindleTree(dwindleTree))
-    }
-
-    public init(inactiveDimming: IPCInactiveDimmingQueryResult) {
-        self.init(kind: .inactiveDimming, payload: .inactiveDimming(inactiveDimming))
-    }
-
     private enum CodingKeys: String, CodingKey {
         case kind
         case payload
@@ -201,7 +123,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         switch kind {
         case .pong: payload = try .pong(decoded())
         case .version: payload = try .version(decoded())
-        case .capture: payload = try .capture(decoded())
         case .workspaceBar: payload = try .workspaceBar(decoded())
         case .activeWorkspace: payload = try .activeWorkspace(decoded())
         case .focusedMonitor: payload = try .focusedMonitor(decoded())
@@ -210,18 +131,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         case .windows: payload = try .windows(decoded())
         case .workspaces: payload = try .workspaces(decoded())
         case .displays: payload = try .displays(decoded())
-        case .rules: payload = try .rules(decoded())
-        case .ruleActions: payload = try .ruleActions(decoded())
-        case .queries: payload = try .queries(decoded())
-        case .commands: payload = try .commands(decoded())
-        case .subscriptions: payload = try .subscriptions(decoded())
-        case .capabilities: payload = try .capabilities(decoded())
-        case .subscribed: payload = try .subscribed(decoded())
-        case .windowMarks: payload = try .windowMarks(decoded())
-        case .windowGather: payload = try .windowGather(decoded())
-        case .metrics: payload = try .metrics(decoded())
-        case .dwindleTree: payload = try .dwindleTree(decoded())
-        case .inactiveDimming: payload = try .inactiveDimming(decoded())
         }
     }
 
@@ -232,7 +141,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         switch payload {
         case let .pong(payload): try container.encode(payload, forKey: .payload)
         case let .version(payload): try container.encode(payload, forKey: .payload)
-        case let .capture(payload): try container.encode(payload, forKey: .payload)
         case let .workspaceBar(payload): try container.encode(payload, forKey: .payload)
         case let .activeWorkspace(payload): try container.encode(payload, forKey: .payload)
         case let .focusedMonitor(payload): try container.encode(payload, forKey: .payload)
@@ -241,18 +149,6 @@ public struct IPCResult: Codable, Equatable, Sendable {
         case let .windows(payload): try container.encode(payload, forKey: .payload)
         case let .workspaces(payload): try container.encode(payload, forKey: .payload)
         case let .displays(payload): try container.encode(payload, forKey: .payload)
-        case let .rules(payload): try container.encode(payload, forKey: .payload)
-        case let .ruleActions(payload): try container.encode(payload, forKey: .payload)
-        case let .queries(payload): try container.encode(payload, forKey: .payload)
-        case let .commands(payload): try container.encode(payload, forKey: .payload)
-        case let .subscriptions(payload): try container.encode(payload, forKey: .payload)
-        case let .capabilities(payload): try container.encode(payload, forKey: .payload)
-        case let .subscribed(payload): try container.encode(payload, forKey: .payload)
-        case let .windowMarks(payload): try container.encode(payload, forKey: .payload)
-        case let .windowGather(payload): try container.encode(payload, forKey: .payload)
-        case let .metrics(payload): try container.encode(payload, forKey: .payload)
-        case let .dwindleTree(payload): try container.encode(payload, forKey: .payload)
-        case let .inactiveDimming(payload): try container.encode(payload, forKey: .payload)
         }
     }
 }

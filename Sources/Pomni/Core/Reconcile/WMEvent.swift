@@ -110,10 +110,6 @@ enum WMEvent: Equatable {
         placements: [WindowToken: PersistedNiriPlacement],
         source: WMEventSource
     )
-    case dwindlePlacementsResolved(
-        placements: [WindowToken: PersistedDwindlePlacement],
-        source: WMEventSource
-    )
     case hiddenApplicationsChanged(
         pids: Set<pid_t>,
         affectedWorkspaceIds: Set<WorkspaceDescriptor.ID>,
@@ -255,15 +251,6 @@ enum WMEvent: Equatable {
         nodeId: NodeId,
         source: WMEventSource
     )
-    case scratchpadMembershipChanged(
-        token: WindowToken,
-        index: ScratchpadIndex?,
-        source: WMEventSource
-    )
-    case scratchpadRevealChanged(
-        index: ScratchpadIndex?,
-        source: WMEventSource
-    )
     case visibleWorkspacesChanged(
         sessions: [Monitor.ID: MonitorSession],
         source: WMEventSource
@@ -369,9 +356,6 @@ extension WMEvent {
              .nativeFocusOwnerChanged,
              .nativeFullscreenPlaceholderSelected,
              .niriPlacementsResolved,
-             .dwindlePlacementsResolved,
-             .scratchpadMembershipChanged,
-             .scratchpadRevealChanged,
              .selectionChanged,
              .spaceTopologyChanged,
              .suppressedFocusChanged,
@@ -416,8 +400,6 @@ extension WMEvent {
             "window_admission_hints_changed token=\(token) workspace=\(workspaceId.uuidString) initial_niri_container_primary_span=\(admissionHints.initialNiriContainerPrimarySpan.map { String($0) } ?? "nil")"
         case let .niriPlacementsResolved(placements, _):
             "niri_placements_resolved count=\(placements.count)"
-        case let .dwindlePlacementsResolved(placements, _):
-            "dwindle_placements_resolved count=\(placements.count)"
         case let .hiddenApplicationsChanged(pids, affectedWorkspaceIds, _):
             "hidden_applications_changed pids=\(pids.count) workspaces=\(affectedWorkspaceIds.count)"
         case let .appVisibilityInvalidated(pid, affectedWorkspaceIds, _):
@@ -472,10 +454,6 @@ extension WMEvent {
             "viewport_forgotten workspaces=\(workspaceIds.count)"
         case let .selectionChanged(workspaceId, nodeId, _):
             "selection_changed workspace=\(workspaceId.uuidString) node=\(nodeId)"
-        case let .scratchpadMembershipChanged(token, index, _):
-            "scratchpad_membership_changed token=\(token) index=\(index.map(String.init(describing:)) ?? "nil")"
-        case let .scratchpadRevealChanged(index, _):
-            "scratchpad_reveal_changed index=\(index.map(String.init(describing:)) ?? "nil")"
         case let .visibleWorkspacesChanged(sessions, _):
             "visible_workspaces_changed monitors=\(sessions.count)"
         case let .spaceTopologyChanged(topology, _):
@@ -487,5 +465,586 @@ extension WMEvent {
         case let .userCommand(workspaceId, label, _):
             "user_command label=\(label) workspace=\(workspaceId?.uuidString ?? "nil")"
         }
+    }
+}
+
+extension WMEvent {
+    static func windowAdmitted(
+        token: WindowToken,
+        workspaceId: WorkspaceDescriptor.ID,
+        monitorId: Monitor.ID?,
+        mode: TrackedWindowMode = .tiling,
+        axRef: AXWindowRef,
+        ruleEffects: ManagedWindowRuleEffects = .none,
+        admissionHints: ManagedWindowAdmissionHints = .none,
+        lifetimeAuthority: ManagedWindowLifetimeAuthority = .axTopLevelInventory,
+        adoptNativeFocus: Bool = false,
+        managedReplacementMetadata: ManagedReplacementMetadata? = nil,
+        source: WMEventSource
+    ) -> WMEvent {
+        .windowAdmitted(
+            token: token,
+            workspaceId: workspaceId,
+            monitorId: monitorId,
+            mode: mode,
+            target: .external(axRef),
+            ruleEffects: ruleEffects,
+            admissionHints: admissionHints,
+            lifetimeAuthority: lifetimeAuthority,
+            adoptNativeFocus: adoptNativeFocus,
+            managedReplacementMetadata: managedReplacementMetadata,
+            source: source
+        )
+    }
+}
+
+extension WMEvent {
+    var requiresRuntimeInvalidation: Bool {
+        switch self {
+        case .activeSpaceChanged,
+             .appVisibilityInvalidated,
+             .floatingStateChanged,
+             .hiddenApplicationsChanged,
+             .windowMinimizedChanged,
+             .windowNativeWithdrawalChanged,
+             .layoutOperationPerformed,
+             .manualLayoutOverrideChanged,
+             .systemSleep,
+             .systemWake,
+             .topologyChanged:
+            true
+        case .floatingGeometryUpdated,
+             .hostedWindowGeometryObserved,
+             .focusFallbackRemembered,
+             .focusForgotten,
+             .focusLeaseChanged,
+             .focusRemembered,
+             .hiddenStateChanged,
+             .interactionMonitorChanged,
+             .managedFocusCancelled,
+             .managedFocusConfirmed,
+             .managedFocusRequested,
+             .managedReplacementMetadataChanged,
+             .nativeFocusOwnerChanged,
+             .nativeFullscreenPlaceholderSelected,
+             .nativeFullscreenTransition,
+             .niriPlacementsResolved,
+             .selectionChanged,
+             .spaceTopologyChanged,
+             .suppressedFocusChanged,
+             .systemModalFocusChanged,
+             .topLevelInventoryObserved,
+             .userCommand,
+             .viewportChanged,
+             .viewportCommitted,
+             .viewportForgotten,
+             .visibleWorkspacesChanged,
+             .windowAdmitted,
+             .windowAdmissionHintsChanged,
+             .windowModeChanged,
+             .windowRekeyed,
+             .windowRemoved,
+             .workspaceAssigned,
+             .workspaceFocusCleared:
+            false
+        }
+    }
+}
+
+enum ReconcileEventDomain {
+    case window
+    case focus
+    case viewport
+    case session
+}
+
+extension WMEvent {
+    var reconcileDomain: ReconcileEventDomain {
+        switch self {
+        case .windowAdmitted,
+             .windowRekeyed,
+             .windowRemoved,
+             .workspaceAssigned,
+             .windowModeChanged,
+             .floatingGeometryUpdated,
+             .hostedWindowGeometryObserved,
+             .floatingStateChanged,
+             .manualLayoutOverrideChanged,
+             .windowAdmissionHintsChanged,
+             .topLevelInventoryObserved,
+             .niriPlacementsResolved,
+             .layoutOperationPerformed,
+             .managedReplacementMetadataChanged,
+             .hiddenApplicationsChanged,
+             .windowMinimizedChanged,
+             .windowNativeWithdrawalChanged,
+             .appVisibilityInvalidated,
+             .hiddenStateChanged,
+             .nativeFullscreenTransition:
+            .window
+        case .focusLeaseChanged,
+             .managedFocusRequested,
+             .managedFocusConfirmed,
+             .managedFocusCancelled,
+             .nativeFocusOwnerChanged,
+             .focusRemembered,
+             .focusFallbackRemembered,
+             .focusForgotten,
+             .suppressedFocusChanged,
+             .systemModalFocusChanged,
+             .nativeFullscreenPlaceholderSelected,
+             .interactionMonitorChanged,
+             .workspaceFocusCleared:
+            .focus
+        case .viewportChanged,
+             .viewportCommitted,
+             .viewportForgotten,
+             .selectionChanged:
+            .viewport
+        case .visibleWorkspacesChanged,
+             .spaceTopologyChanged,
+             .topologyChanged,
+             .activeSpaceChanged,
+             .systemSleep,
+             .systemWake,
+             .userCommand:
+            .session
+        }
+    }
+}
+
+struct ReconcileInvariantViolation: Equatable {
+    let code: String
+    let message: String
+
+    var traceNote: String {
+        "invariant[\(code)]=\(message)"
+    }
+}
+
+struct ReconcileTxn: Equatable {
+    let timestamp: Date
+    let event: WMEvent
+    let normalizedEvent: WMEvent
+    let plan: ActionPlan
+    let snapshot: ReconcileSnapshot
+    let invariantViolations: [ReconcileInvariantViolation]
+}
+
+enum EventNormalizer {
+    static func normalize(
+        event: WMEvent,
+        existingEntry: WindowState?,
+        monitors _: [Monitor]
+    ) -> WMEvent {
+        switch event {
+        case .windowAdmitted,
+             .windowRekeyed,
+             .windowRemoved:
+            normalizeAdmission(event, existingEntry: existingEntry)
+        case .workspaceAssigned,
+             .windowModeChanged,
+             .floatingGeometryUpdated,
+             .hostedWindowGeometryObserved:
+            normalizePlacement(event, existingEntry: existingEntry)
+        case .hiddenStateChanged,
+             .nativeFullscreenTransition,
+             .managedReplacementMetadataChanged:
+            normalizeVisibility(event, existingEntry: existingEntry)
+        case let .topologyChanged(displays, source): normalizedTopology(displays, source: source)
+        case let .focusLeaseChanged(lease, source): normalizedFocusLease(lease, source: source)
+        default:
+            event
+        }
+    }
+
+    private static func normalizeAdmission(_ event: WMEvent, existingEntry: WindowState?) -> WMEvent {
+        switch event {
+        case let .windowAdmitted(
+            token,
+            workspaceId,
+            monitorId,
+            mode,
+            target,
+            ruleEffects,
+            admissionHints,
+            lifetimeAuthority,
+            adoptNativeFocus,
+            metadata,
+            source,
+            initialFrame
+        ):
+            return .windowAdmitted(
+                token: token,
+                workspaceId: workspaceId,
+                monitorId: monitorId ?? existingEntry?.observedState.monitorId ?? existingEntry?.desiredState.monitorId,
+                mode: mode,
+                target: target,
+                ruleEffects: ruleEffects,
+                admissionHints: admissionHints,
+                lifetimeAuthority: lifetimeAuthority,
+                adoptNativeFocus: adoptNativeFocus,
+                managedReplacementMetadata: metadata,
+                source: source,
+                initialFrame: initialFrame
+            )
+        case let .windowRekeyed(from, to, workspaceId, monitorId, reason, newAXRef, metadata, source):
+            return .windowRekeyed(
+                from: from,
+                to: to,
+                workspaceId: workspaceId,
+                monitorId: monitorId ?? existingEntry?.observedState.monitorId ?? existingEntry?.desiredState.monitorId,
+                reason: reason,
+                newAXRef: newAXRef,
+                managedReplacementMetadata: metadata,
+                source: source
+            )
+        case let .windowRemoved(token, workspaceId, source):
+            return .windowRemoved(
+                token: token,
+                workspaceId: workspaceId ?? existingEntry?.workspaceId,
+                source: source
+            )
+        default:
+            return event
+        }
+    }
+
+    private static func normalizePlacement(_ event: WMEvent, existingEntry: WindowState?) -> WMEvent {
+        switch event {
+        case let .workspaceAssigned(token, from, to, monitorId, source):
+            return .workspaceAssigned(
+                token: token,
+                from: from ?? existingEntry?.workspaceId,
+                to: to,
+                monitorId: monitorId ?? existingEntry?.observedState.monitorId ?? existingEntry?.desiredState.monitorId,
+                source: source
+            )
+        case let .windowModeChanged(token, workspaceId, monitorId, mode, source):
+            return .windowModeChanged(
+                token: token,
+                workspaceId: workspaceId,
+                monitorId: monitorId ?? existingEntry?.observedState.monitorId ?? existingEntry?.desiredState.monitorId,
+                mode: mode,
+                source: source
+            )
+        case let .hostedWindowGeometryObserved(token, workspaceId, monitorId, frame, source):
+            return .hostedWindowGeometryObserved(
+                token: token, workspaceId: workspaceId,
+                monitorId: monitorId ?? existingEntry?.observedState.monitorId ?? existingEntry?.desiredState.monitorId,
+                frame: frame, source: source
+            )
+        case let .floatingGeometryUpdated(
+            token,
+            workspaceId,
+            referenceMonitorId,
+            frame,
+            normalizedOrigin,
+            restoreToFloating,
+            source
+        ):
+            return .floatingGeometryUpdated(
+                token: token,
+                workspaceId: workspaceId,
+                referenceMonitorId: referenceMonitorId
+                    ?? existingEntry?.floatingState?.referenceMonitorId
+                    ?? existingEntry?.desiredState.monitorId
+                    ?? existingEntry?.observedState.monitorId,
+                frame: frame,
+                normalizedOrigin: normalizedOrigin,
+                restoreToFloating: restoreToFloating,
+                source: source
+            )
+        default:
+            return event
+        }
+    }
+
+    private static func normalizeVisibility(_ event: WMEvent, existingEntry: WindowState?) -> WMEvent {
+        switch event {
+        case let .hiddenStateChanged(token, workspaceId, monitorId, hiddenState, source):
+            return .hiddenStateChanged(
+                token: token,
+                workspaceId: workspaceId,
+                monitorId: monitorId ?? existingEntry?.observedState.monitorId ?? existingEntry?.desiredState.monitorId,
+                hiddenState: hiddenState,
+                source: source
+            )
+        case let .nativeFullscreenTransition(token, workspaceId, monitorId, change, source):
+            return .nativeFullscreenTransition(
+                token: token,
+                workspaceId: workspaceId,
+                monitorId: monitorId ?? existingEntry?.observedState.monitorId ?? existingEntry?.desiredState.monitorId,
+                change: change,
+                source: source
+            )
+        case let .managedReplacementMetadataChanged(
+            token, workspaceId, monitorId, metadata, barsOnly, utilityChanged, source
+        ):
+            return .managedReplacementMetadataChanged(
+                token: token,
+                workspaceId: workspaceId,
+                monitorId: monitorId ?? existingEntry?.observedState.monitorId ?? existingEntry?.desiredState.monitorId,
+                metadata: metadata,
+                barsOnly: barsOnly,
+                utilityChanged: utilityChanged,
+                source: source
+            )
+        default:
+            return event
+        }
+    }
+
+    private static func normalizeReason(_ reason: String?) -> String? {
+        guard let trimmed = reason?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty
+        else {
+            return nil
+        }
+        return trimmed
+    }
+
+    private static func normalizeDisplays(_ displays: [DisplayFingerprint]) -> [DisplayFingerprint] {
+        Array(Set(displays)).sorted { lhs, rhs in
+            if lhs.anchorPoint.y != rhs.anchorPoint.y {
+                return lhs.anchorPoint.y < rhs.anchorPoint.y
+            }
+            if lhs.anchorPoint.x != rhs.anchorPoint.x {
+                return lhs.anchorPoint.x < rhs.anchorPoint.x
+            }
+            if lhs.name != rhs.name {
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+            }
+            return lhs.displayId < rhs.displayId
+        }
+    }
+
+    private static func normalizeLease(_ lease: FocusPolicyLease?) -> FocusPolicyLease? {
+        guard let lease else { return nil }
+        return FocusPolicyLease(
+            owner: lease.owner,
+            reason: normalizeReason(lease.reason) ?? lease.reason,
+            expiresAt: lease.expiresAt
+        )
+    }
+
+    private static func normalizedTopology(_ displays: [DisplayFingerprint], source: WMEventSource) -> WMEvent {
+        .topologyChanged(displays: normalizeDisplays(displays), source: source)
+    }
+
+    private static func normalizedFocusLease(_ lease: FocusPolicyLease?, source: WMEventSource) -> WMEvent {
+        .focusLeaseChanged(lease: normalizeLease(lease), source: source)
+    }
+}
+
+enum LayoutOperation: Equatable {
+    case columnMoved
+    case columnMovedToWorkspace(to: WorkspaceDescriptor.ID)
+    case containerPrimarySpanChanged
+    case displayModeChanged
+    case fullscreenToggled(token: WindowToken)
+    case groupMemberMoved(token: WindowToken)
+    case groupMembershipChanged(token: WindowToken)
+    case interactiveMoveEnded(token: WindowToken)
+    case interactiveResizeEnded(token: WindowToken)
+    case preselectionChanged
+    case sizesBalanced
+    case splitOrientationToggled
+    case splitRatioChanged
+    case splitSwapped
+    case tabActivated(token: WindowToken)
+    case windowConsumedOrExpelled(token: WindowToken)
+    case windowInserted(token: WindowToken)
+    case windowMovedInColumn(token: WindowToken)
+    case windowMovedToRoot
+    case windowMovedToWorkspace(token: WindowToken, to: WorkspaceDescriptor.ID)
+    case windowSizeChanged(token: WindowToken)
+    case windowsSwapped
+    case treeReplaced
+
+    var summary: String {
+        switch self {
+        case .columnMoved:
+            "column_moved"
+        case let .columnMovedToWorkspace(to):
+            "column_moved_to_workspace to=\(to.uuidString)"
+        case .containerPrimarySpanChanged:
+            "container_primary_span_changed"
+        case .displayModeChanged:
+            "display_mode_changed"
+        case let .fullscreenToggled(token):
+            "fullscreen_toggled token=\(token)"
+        case let .groupMemberMoved(token):
+            "group_member_moved token=\(token)"
+        case let .groupMembershipChanged(token):
+            "group_membership_changed token=\(token)"
+        case let .interactiveMoveEnded(token):
+            "interactive_move_ended token=\(token)"
+        case let .interactiveResizeEnded(token):
+            "interactive_resize_ended token=\(token)"
+        case .preselectionChanged:
+            "preselection_changed"
+        case .sizesBalanced:
+            "sizes_balanced"
+        case .splitOrientationToggled:
+            "split_orientation_toggled"
+        case .splitRatioChanged:
+            "split_ratio_changed"
+        case .splitSwapped:
+            "split_swapped"
+        case let .tabActivated(token):
+            "tab_activated token=\(token)"
+        case let .windowConsumedOrExpelled(token):
+            "window_consumed_or_expelled token=\(token)"
+        case let .windowInserted(token):
+            "window_inserted token=\(token)"
+        case let .windowMovedInColumn(token):
+            "window_moved_in_column token=\(token)"
+        case .windowMovedToRoot:
+            "window_moved_to_root"
+        case let .windowMovedToWorkspace(token, to):
+            "window_moved_to_workspace token=\(token) to=\(to.uuidString)"
+        case let .windowSizeChanged(token):
+            "window_size_changed token=\(token)"
+        case .windowsSwapped:
+            "windows_swapped"
+        case .treeReplaced:
+            "tree_replaced"
+        }
+    }
+}
+
+struct TopologyTransitionPlan: Equatable {
+    let previousMonitors: [Monitor]
+    let newMonitors: [Monitor]
+    var visibleAssignments: [Monitor.ID: WorkspaceDescriptor.ID]
+    var disconnectedVisibleWorkspaceCache: [MonitorRestoreKey: WorkspaceDescriptor.ID]
+    var interactionMonitorId: Monitor.ID?
+    var previousInteractionMonitorId: Monitor.ID?
+    var refreshRestoreIntents: Bool
+}
+
+enum PersistedRestoreClaimSource: Equatable {
+    case boot(index: Int)
+    case departure
+}
+
+struct PersistedHydrationMutation: Equatable {
+    let workspaceId: WorkspaceDescriptor.ID
+    let monitorId: Monitor.ID?
+    let targetMode: TrackedWindowMode
+    let floatingFrame: CGRect?
+    let niriPlacement: PersistedNiriPlacement?
+    let detachedNiriContainerSizingState: NiriContainerSizingState?
+    let consumedKey: PersistedWindowRestoreKey
+    let consumedEntry: PersistedWindowRestoreConsumptionKey
+    let claimSource: PersistedRestoreClaimSource
+    var reservesEntryForItsTitle = false
+    var isTitleClaim = false
+}
+
+struct RestoreRefreshPlan: Equatable {
+    var refreshRestoreIntents: Bool
+    var interactionMonitorId: Monitor.ID?
+    var previousInteractionMonitorId: Monitor.ID?
+}
+
+enum ViewportPlan: Equatable {
+    case set(workspaceId: WorkspaceDescriptor.ID, state: ViewportState)
+    case remove(workspaceIds: Set<WorkspaceDescriptor.ID>)
+}
+
+struct ActionPlan: Equatable {
+    var lifecyclePhase: WindowLifecyclePhase?
+    var observedState: ObservedWindowState?
+    var desiredState: DesiredWindowState?
+    var restoreIntent: RestoreIntent?
+    var focusSession: FocusSessionSnapshot?
+    var viewport: ViewportPlan?
+    var restoreRefresh: RestoreRefreshPlan?
+    var topologyTransition: TopologyTransitionPlan?
+    var persistedHydration: PersistedHydrationMutation?
+    var notes: [String] = []
+
+    var isEmpty: Bool {
+        !mutatesRuntimeState && notes.isEmpty
+    }
+
+    var mutatesRuntimeState: Bool {
+        lifecyclePhase != nil
+            || observedState != nil
+            || desiredState != nil
+            || restoreIntent != nil
+            || focusSession != nil
+            || viewport != nil
+            || restoreRefresh != nil
+            || topologyTransition != nil
+            || persistedHydration != nil
+    }
+
+    var summary: String {
+        var parts: [String] = []
+        if let lifecyclePhase {
+            parts.append("phase=\(lifecyclePhase.rawValue)")
+        }
+        if let desiredState {
+            parts.append("desired=\(desiredState.summary)")
+        }
+        if let focusSession {
+            parts.append("focus=\(describe(focusSession))")
+        }
+        if let viewport {
+            switch viewport {
+            case let .set(workspaceId, state):
+                parts.append(
+                    "viewport=\(workspaceId.uuidString):selected=\(state.selectedNodeId.map(String.init(describing:)) ?? "nil"),column=\(state.activeColumnIndex)"
+                )
+            case let .remove(workspaceIds):
+                parts.append("viewport_removed=\(workspaceIds.count)")
+            }
+        }
+        if let restoreRefresh {
+            if restoreRefresh.refreshRestoreIntents {
+                parts.append("restore_refresh=true")
+            }
+            parts.append(
+                "interaction=\(String(describing: restoreRefresh.interactionMonitorId))->\(String(describing: restoreRefresh.previousInteractionMonitorId))"
+            )
+        }
+        if let topologyTransition {
+            parts.append(
+                "topology=\(topologyTransition.previousMonitors.count)->\(topologyTransition.newMonitors.count)"
+            )
+            parts.append("visible_assignments=\(topologyTransition.visibleAssignments.count)")
+        }
+        if let persistedHydration {
+            parts.append(
+                "hydration=workspace=\(persistedHydration.workspaceId.uuidString),mode=\(persistedHydration.targetMode)"
+            )
+        }
+        if !notes.isEmpty {
+            parts.append(contentsOf: notes)
+        }
+        return parts.joined(separator: " ")
+    }
+
+    private func describe(_ focusSession: FocusSessionSnapshot) -> String {
+        var parts: [String] = []
+        parts.append("selected=\(focusSession.selectedManagedToken.map(String.init(describing:)) ?? "nil")")
+        parts.append("native=\(focusSession.nativeFocusOwner)")
+        parts.append("pending=\(focusSession.pendingManagedFocus.token.map(String.init(describing:)) ?? "nil")")
+        if let requestId = focusSession.pendingManagedFocus.requestId {
+            parts.append("request=\(requestId)")
+        }
+        if let leaseOwner = focusSession.focusLease?.owner.rawValue {
+            parts.append("lease=\(leaseOwner)")
+        }
+        return parts.joined(separator: ",")
+    }
+}
+
+extension ActionPlan {
+    static var userCommandNotes: [String] {
+        ["user_command"]
     }
 }

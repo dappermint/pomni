@@ -313,52 +313,6 @@ final class WindowRuleEngineTests: XCTestCase {
         )
     }
 
-    func testBorderPlacementTakesTheMostSpecificMatchingRule() {
-        let engine = WindowRuleEngine()
-        let general = AppRule(bundleId: "com.test.app", borderPlacement: .above)
-        let meeting = AppRule(bundleId: "com.test.app", titleSubstring: "Meeting", borderPlacement: .below)
-        engine.rebuild(rules: [general, meeting])
-
-        let focused = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Meeting"))
-        XCTAssertEqual(focused.ruleEffects.borderPlacement, .below)
-        XCTAssertEqual(focused.ruleProvenance.borderPlacement, meeting.id)
-
-        let other = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Chat"))
-        XCTAssertEqual(other.ruleEffects.borderPlacement, .above)
-        XCTAssertEqual(other.ruleProvenance.borderPlacement, general.id)
-    }
-
-    func testAnyMatchingRuleExemptsTheWindowFromDimmingAndNamesTheMostSpecificOne() {
-        let engine = WindowRuleEngine()
-        let general = AppRule(bundleId: "com.test.app", exemptFromInactiveDimming: true)
-        let meeting = AppRule(bundleId: "com.test.app", titleSubstring: "Meeting", exemptFromInactiveDimming: true)
-        let other = AppRule(bundleId: "com.other.app", layout: .float, exemptFromInactiveDimming: false)
-        engine.rebuild(rules: [meeting, general, other])
-
-        let focused = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Meeting"))
-        XCTAssertTrue(focused.ruleEffects.exemptFromInactiveDimming)
-        XCTAssertEqual(focused.ruleProvenance.exemptFromInactiveDimming, meeting.id)
-
-        let chat = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Chat"))
-        XCTAssertTrue(chat.ruleEffects.exemptFromInactiveDimming)
-        XCTAssertEqual(chat.ruleProvenance.exemptFromInactiveDimming, general.id)
-
-        let unexempted = evaluate(engine, facts(appName: "Other", bundleId: "com.other.app"))
-        XCTAssertFalse(unexempted.ruleEffects.exemptFromInactiveDimming)
-        XCTAssertNil(unexempted.ruleProvenance.exemptFromInactiveDimming)
-    }
-
-    func testFinderQuickLookHidesTheFocusBorder() {
-        let engine = WindowRuleEngine()
-        let quickLook = evaluate(engine, facts(
-            appName: "Finder", bundleId: AXWindowService.finderBundleId,
-            subrole: AXWindowService.finderQuickLookSubrole
-        ))
-        XCTAssertTrue(quickLook.ruleEffects.hidesFocusBorder)
-        let window = evaluate(engine, facts(appName: "Finder", bundleId: AXWindowService.finderBundleId))
-        XCTAssertFalse(window.ruleEffects.hidesFocusBorder)
-    }
-
     func testEachSettingTakesTheMostSpecificThenEarliestRule() {
         let engine = WindowRuleEngine()
         let early = AppRule(bundleId: "com.test.app", assignToWorkspace: "1", minWidth: 300)
@@ -412,30 +366,6 @@ final class WindowRuleEngineTests: XCTestCase {
         XCTAssertEqual(titled.ruleProvenance, WindowRuleProvenance(workspace: bundleRule.id, minWidth: titleRule.id))
     }
 
-    func testScratchpadRuleBecomesAdmissionDestination() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", scratchpad: 2)
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertEqual(decision.admissionHints.scratchpad, 2)
-        XCTAssertNil(decision.workspaceName)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(scratchpad: rule.id))
-    }
-
-    func testWhitespaceWorkspaceDoesNotBlockScratchpadDestination() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", assignToWorkspace: "  ", scratchpad: 2)
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertEqual(decision.admissionHints.scratchpad, 2)
-        XCTAssertNil(decision.workspaceName)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(scratchpad: rule.id))
-    }
-
     func testWhitespaceWorkspaceIsNotADestination() {
         let engine = WindowRuleEngine()
         let rule = AppRule(bundleId: "com.test.app", layout: .float, assignToWorkspace: "  ")
@@ -445,72 +375,6 @@ final class WindowRuleEngineTests: XCTestCase {
 
         XCTAssertNil(decision.workspaceName)
         XCTAssertNil(decision.ruleProvenance.workspace)
-    }
-
-    func testMoreSpecificWorkspaceRuleBeatsScratchpadRule() {
-        let engine = WindowRuleEngine()
-        let scratchpadRule = AppRule(bundleId: "com.test.app", scratchpad: 2)
-        let workspaceRule = AppRule(bundleId: "com.test.app", titleSubstring: "Doc", assignToWorkspace: "3")
-        engine.rebuild(rules: [scratchpadRule, workspaceRule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Doc"))
-
-        XCTAssertEqual(decision.workspaceName, "3")
-        XCTAssertNil(decision.admissionHints.scratchpad)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(workspace: workspaceRule.id))
-    }
-
-    func testMoreSpecificScratchpadRuleBeatsWorkspaceRule() {
-        let engine = WindowRuleEngine()
-        let workspaceRule = AppRule(bundleId: "com.test.app", assignToWorkspace: "3")
-        let scratchpadRule = AppRule(bundleId: "com.test.app", titleSubstring: "Doc", scratchpad: 2)
-        engine.rebuild(rules: [workspaceRule, scratchpadRule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app", title: "Doc"))
-
-        XCTAssertEqual(decision.admissionHints.scratchpad, 2)
-        XCTAssertNil(decision.workspaceName)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(scratchpad: scratchpadRule.id))
-    }
-
-    func testRuleSettingScratchpadAndWorkspaceUsesOnlyWorkspace() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", assignToWorkspace: "3", scratchpad: 2)
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertEqual(decision.workspaceName, "3")
-        XCTAssertNil(decision.admissionHints.scratchpad)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(workspace: rule.id))
-    }
-
-    func testRuleSettingScratchpadAndTileLayoutKeepsOnlyTileLayout() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", layout: .tile, scratchpad: 2)
-        engine.rebuild(rules: [rule])
-
-        let decision = evaluate(engine, facts(appName: "Test", bundleId: "com.test.app"))
-
-        XCTAssertEqual(decision.disposition, .managed)
-        XCTAssertEqual(decision.layoutDecisionKind, .explicitLayout)
-        XCTAssertNil(decision.admissionHints.scratchpad)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(layout: rule.id))
-    }
-
-    func testManualOverrideKeepsScratchpadDestination() {
-        let engine = WindowRuleEngine()
-        let rule = AppRule(bundleId: "com.test.app", scratchpad: 4)
-        engine.rebuild(rules: [rule])
-
-        let decision = WindowRuleEngine.applyingManualOverride(
-            evaluate(engine, facts(appName: "Test", bundleId: "com.test.app")),
-            manualOverride: .forceTile
-        )
-
-        XCTAssertEqual(decision.source, .manualOverride)
-        XCTAssertEqual(decision.admissionHints.scratchpad, 4)
-        XCTAssertEqual(decision.ruleProvenance, WindowRuleProvenance(scratchpad: rule.id))
     }
 
     func testManualOverrideKeepsComposedEffectsAndDropsLayoutProvenance() {
@@ -537,9 +401,6 @@ final class WindowRuleEngineTests: XCTestCase {
     func testDebugDumpNamesTheRuleBehindEachSetting() {
         let workspaceRuleId = UUID()
         let minWidthRuleId = UUID()
-        let scratchpadRuleId = UUID()
-        let borderPlacementRuleId = UUID()
-        let exemptionRuleId = UUID()
         let snapshot = WindowDecisionDebugSnapshot(
             token: nil,
             appName: "Test",
@@ -555,18 +416,12 @@ final class WindowRuleEngineTests: XCTestCase {
             deferredReason: nil,
             admissionOutcome: .trackedTiling,
             workspaceName: "2",
-            scratchpad: 5,
             minWidth: 400,
             minHeight: nil,
-            borderPlacement: .below,
-            exemptFromInactiveDimming: true,
             initialNiriContainerPrimarySpan: nil,
             ruleProvenance: WindowRuleProvenance(
                 workspace: workspaceRuleId,
-                minWidth: minWidthRuleId,
-                scratchpad: scratchpadRuleId,
-                borderPlacement: borderPlacementRuleId,
-                exemptFromInactiveDimming: exemptionRuleId
+                minWidth: minWidthRuleId
             ),
             heuristicReasons: [],
             attributeFetchSucceeded: true
@@ -574,14 +429,8 @@ final class WindowRuleEngineTests: XCTestCase {
         let lines = Set(snapshot.formattedDump().split(separator: "\n").map(String.init))
 
         XCTAssertTrue(lines.contains("workspaceRuleId=\(workspaceRuleId.uuidString)"))
-        XCTAssertTrue(lines.contains("scratchpad=5"))
-        XCTAssertTrue(lines.contains("scratchpadRuleId=\(scratchpadRuleId.uuidString)"))
         XCTAssertTrue(lines.contains("minWidthRuleId=\(minWidthRuleId.uuidString)"))
         XCTAssertTrue(lines.contains("minHeightRuleId=nil"))
-        XCTAssertTrue(lines.contains("borderPlacement=below"))
-        XCTAssertTrue(lines.contains("borderPlacementRuleId=\(borderPlacementRuleId.uuidString)"))
-        XCTAssertTrue(lines.contains("exemptFromInactiveDimming=true"))
-        XCTAssertTrue(lines.contains("exemptFromInactiveDimmingRuleId=\(exemptionRuleId.uuidString)"))
         XCTAssertTrue(lines.contains("layoutRuleId=nil"))
     }
 
@@ -684,19 +533,6 @@ final class WindowRuleEngineTests: XCTestCase {
             evaluate(engine, facts(appName: "Editor", bundleId: rule.bundleId, title: "Settings")).source,
             .userRule(rule.id)
         )
-    }
-
-    func testRuleProjectionValidityMatrix() {
-        let cases: [(label: String, rule: AppRule, valid: Bool)] = [
-            ("anchored app name", AppRule(bundleId: "", appNameSubstring: "VMD", layout: .float), true),
-            ("no anchor", AppRule(bundleId: "", layout: .float), false),
-            ("effectless", AppRule(bundleId: "com.test.app", appNameSubstring: "Test"), false)
-        ]
-        for row in cases {
-            let snapshot = IPCRuleProjection.snapshot(from: row.rule, position: 1, invalidRegexMessagesByRuleId: [:])
-            XCTAssertEqual(snapshot.isValid, row.valid, row.label)
-            XCTAssertEqual(snapshot.validationMessages.isEmpty, row.valid, row.label)
-        }
     }
 
     func testEffectlessRuleDoesNotShadowEffectiveRule() {

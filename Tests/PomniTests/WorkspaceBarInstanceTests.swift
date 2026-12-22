@@ -37,9 +37,7 @@ final class WorkspaceBarInstanceTests: XCTestCase {
         XCTAssertEqual(fixture.measurementView.measurementCount, 1)
 
         let changed = WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(items: snapshot.items, scratchpads: [
-                WorkspaceBarScratchpadItem(index: 1, label: "Terminal", windows: [], isVisible: false)
-            ]),
+            projection: WorkspaceBarProjection(items: snapshot.items),
             showLabels: snapshot.showLabels,
             showSystemStatsButton: snapshot.showSystemStatsButton,
             backgroundOpacity: snapshot.backgroundOpacity,
@@ -211,39 +209,6 @@ final class WorkspaceBarInstanceTests: XCTestCase {
         XCTAssertEqual(panel.frame, constrained)
     }
 
-    func testFillModeCompactsAgainstPanelWidthAndRecalculatesAfterModeAndMonitorChanges() {
-        let fixture = makeFixture(barHeight: 28)
-        let instance = fixture.instance
-        defer { instance.primary.panel.close() }
-        let monitor = makeMonitor(width: 1512, notchRange: 656 ... 856)
-        let resolved = makeResolved(notchMode: .fillLeftOfNotch)
-        let snapshot = instance.model.snapshot.replacingScratchpads((1 ... 5).map {
-            WorkspaceBarScratchpadItem(index: $0, label: "Scratchpad number \($0)", windows: [], isVisible: false)
-        })
-        let frame = WorkspaceBarGeometry.resolve(monitor: monitor, resolved: resolved, isVisible: true)
-            .frame(fittingLength: 0, monitor: monitor, resolved: resolved)
-        let expandedWidth = 120 + WorkspaceBarScratchpadLayout.estimatedWidth(
-            of: snapshot.scratchpads,
-            barHeight: snapshot.barHeight
-        )
-        XCTAssertGreaterThan(expandedWidth, frame.width)
-        XCTAssertLessThan(expandedWidth, monitor.frame.width)
-
-        let compacted = instance.scratchpadCompactedSnapshot(snapshot, monitor: monitor, resolved: resolved)
-        XCTAssertTrue(compacted.scratchpads.allSatisfy { $0.presentation == .compact })
-        let view = NSHostingView(rootView: WorkspaceBarMeasurementView(snapshot: compacted))
-        view.layoutSubtreeIfNeeded()
-        XCTAssertLessThanOrEqual(view.fittingSize.width, frame.width)
-
-        let ordinary = instance.scratchpadCompactedSnapshot(snapshot, monitor: monitor, resolved: makeResolved())
-        XCTAssertTrue(ordinary.scratchpads.allSatisfy { $0.presentation == .expanded })
-        XCTAssertEqual(instance.scratchpadCompactedSnapshot(snapshot, monitor: monitor, resolved: resolved), compacted)
-
-        let widerMonitor = makeMonitor(width: 3000, origin: CGPoint(x: 500, y: 100))
-        let widened = instance.scratchpadCompactedSnapshot(snapshot, monitor: widerMonitor, resolved: resolved)
-        XCTAssertTrue(widened.scratchpads.allSatisfy { $0.presentation == .expanded })
-    }
-
     func testPanelSettingsApplyToBothExistingIslands() {
         let primary = makeFixture()
         let secondary = makeFixture()
@@ -286,7 +251,6 @@ final class WorkspaceBarInstanceTests: XCTestCase {
             textColor: nil,
             secureInputActive: true
         )
-        XCTAssertTrue(snapshot.replacingScratchpads([]).secureInputActive)
         instance.updateSnapshot(snapshot)
         let accentColor = SettingsColor(red: 0.2, green: 0.3, blue: 0.4, alpha: 1)
 
@@ -303,7 +267,7 @@ final class WorkspaceBarInstanceTests: XCTestCase {
 
     private func makeFixture(screenDisplayId: CGDirectDisplayID? = nil, barHeight: CGFloat = 24) -> Fixture {
         let snapshot = WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(items: [], scratchpads: []),
+            projection: WorkspaceBarProjection(items: []),
             showLabels: true,
             showSystemStatsButton: false,
             backgroundOpacity: 0.1,
@@ -319,8 +283,7 @@ final class WorkspaceBarInstanceTests: XCTestCase {
                 model: model,
                 motionPolicy: MotionPolicy(animationsEnabled: false),
                 onFocusWorkspace: { _ in },
-                onFocusWindow: { _ in },
-                onActivateScratchpad: { _ in }
+                onFocusWindow: { _ in }
             ),
             resolved: makeResolved(),
             monitor: makeMonitor(),

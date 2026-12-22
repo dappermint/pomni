@@ -31,30 +31,6 @@ final class OverviewRendererTests: XCTestCase {
         assertColor(palette.selectedBorder, equals: [0.9, 0.8, 0.7, 0.6])
     }
 
-    func testPaletteCarriesResolvedFocusBorderConfiguration() {
-        let config = BorderConfig(
-            enabled: true,
-            width: 8,
-            color: SettingsColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 1),
-            gradient: BorderGradient(
-                enabled: true,
-                start: SettingsColor(red: 1, green: 0, blue: 0, alpha: 1),
-                end: SettingsColor(red: 0, green: 0, blue: 1, alpha: 1),
-                direction: .topRightToBottomLeft,
-                dark: nil
-            ),
-            glow: BorderGlow(enabled: true, radius: 12, opacity: 0.5)
-        )
-        let palette = OverviewRenderPalette(
-            backdropColor: SettingsColor(red: 0, green: 0, blue: 0, alpha: 0),
-            normalBorderColor: SettingsColor(red: 0, green: 0, blue: 0, alpha: 1),
-            hoveredBorderColor: SettingsColor(red: 0, green: 0, blue: 0, alpha: 1),
-            selectedBorderColor: config.color,
-            focusBorder: config
-        )
-        XCTAssertEqual(palette.focusBorder, config)
-    }
-
     func testSelectedBorderTakesPrecedenceOverHoveredAndNormalColors() {
         let palette = OverviewRenderPalette(
             backdropColor: SettingsColor(red: 0, green: 0, blue: 0, alpha: 1),
@@ -264,32 +240,6 @@ final class OverviewRendererTests: XCTestCase {
         XCTAssertEqual(first.presentationProgress, 1)
         XCTAssertNil(first.layerRenderer.activeTransition)
         XCTAssertEqual(second.layerRenderer.activeTransition?.generation, 8)
-    }
-
-    @MainActor
-    func testOverviewFrameTraceRecordsOneSubmissionAcrossDiscreteLayerUpdates() {
-        let view = OverviewView(
-            frame: CGRect(x: 0, y: 0, width: 64, height: 64),
-            displayId: 303
-        )
-        let panel = attach(view)
-        defer { panel.close() }
-        view.updateLayout(.init(), state: .opening, searchQuery: "", selectedWindowHandle: nil)
-        let fixture = makeAnimationFixture { _, transition, completion in
-            view.installAnimation(transition, completion: completion)
-        }
-        OverviewFrameTrace.shared.beginCapture()
-        fixture.animator.startOpenAnimation(displayIds: [303])
-        for _ in 0 ..< 3 { view.updateLayer() }
-        fixture.animator.animationCompleted(displayId: 303, generation: fixture.animator.generation)
-        OverviewFrameTrace.shared.endCapture()
-
-        let trace = OverviewFrameTrace.shared.dump()
-        XCTAssertEqual(trace.components(separatedBy: "event=animationSubmit").count - 1, 1)
-        XCTAssertEqual(trace.components(separatedBy: "event=animationComplete").count - 1, 1)
-        XCTAssertTrue(trace.contains("event=layerApply"))
-        XCTAssertTrue(trace.contains("disp=303 gen=1 seq=0"))
-        XCTAssertFalse(trace.contains("event=invalidation"))
     }
 
     @MainActor

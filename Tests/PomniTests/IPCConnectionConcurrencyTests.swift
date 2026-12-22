@@ -83,7 +83,7 @@ final class IPCConnectionConcurrencyTests: XCTestCase {
         }
     }
 
-    func testDisconnectedSubscriberDoesNotRetainStreams() async throws {
+    func testDisconnectedClientClosesConnection() async throws {
         var descriptors = [Int32](repeating: -1, count: 2)
         guard socketpair(AF_UNIX, SOCK_STREAM, 0, &descriptors) == 0 else {
             throw HarnessError.socketPairFailed(errno)
@@ -105,8 +105,8 @@ final class IPCConnectionConcurrencyTests: XCTestCase {
         )
         let line = try IPCWire.encodeRequestLine(
             IPCRequest(
-                id: "subscribe-then-close",
-                subscribe: IPCSubscribeRequest(channels: [.displayChanged], sendInitial: false),
+                id: "ping-then-close",
+                kind: .ping,
                 authorizationToken: "token"
             )
         )
@@ -115,13 +115,9 @@ final class IPCConnectionConcurrencyTests: XCTestCase {
         await connection.process(line)
 
         let isClosed = await connection.isClosed
-        let hasEventTasks = await !connection.eventTasks.isEmpty
         XCTAssertTrue(isClosed)
-        XCTAssertFalse(hasEventTasks)
-        XCTAssertFalse(bridge.hasSubscribers(for: .displayChanged))
 
         await connection.stop()
-        await bridge.shutdown()
         withExtendedLifetime(controller) {}
     }
 

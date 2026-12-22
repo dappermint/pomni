@@ -70,21 +70,6 @@ final class WindowIdQueryFieldTests: XCTestCase {
         XCTAssertTrue(IPCAutomationManifest.windowFieldCatalog.contains("window-id"))
     }
 
-    func testWindowsChangedUsesTheSameFramesAsTheDefaultQuery() throws {
-        let router = try makeRouter()
-        let bounds = CGRect(x: -100, y: 50, width: 600, height: 350)
-        var batches: [[UInt32]] = []
-        router.windowBoundsProvider = { ids in
-            batches.append(ids)
-            return [880_132: bounds]
-        }
-
-        let event = IPCResult(channel: .windowsChanged, queryRouter: router, eventId: UUID())
-        let query = IPCResult(query: IPCQueryRequest(name: .windows), queryRouter: router)
-        XCTAssertEqual(event, query)
-        XCTAssertEqual(batches, [[880_132], [880_132]])
-    }
-
     func testFrameQuerySkipsBoundsWhenVisibilityRejectsEveryWindow() throws {
         let router = try makeRouter()
         router.windowOrderedInProvider = { _ in false }
@@ -109,35 +94,30 @@ final class WindowIdQueryFieldTests: XCTestCase {
                 to: workspace, mode: .floating
             )
         }
-        let steam = WindowToken(pid: 880_142, windowId: 880_135)
-        let observed = CGRect(x: 50, y: 230, width: 500, height: 180)
-        XCTAssertTrue(manager.addSteamUpdaterWindow(steam, to: first, frame: observed))
         _ = manager.setManagedFocus(left, in: first)
         _ = manager.setManagedFocus(right, in: second)
 
         let nativeBounds = CGRect(x: -300, y: 40, width: 200, height: 100)
-        let steamBounds = CGRect(x: 80, y: 90, width: 420, height: 140)
         var batches: [[UInt32]] = []
         router.windowBoundsProvider = { ids in
             batches.append(ids.sorted())
             if batches.count == 1 {
-                return [UInt32(steam.windowId): steamBounds, UInt32(left.windowId): nativeBounds]
+                return [UInt32(left.windowId): nativeBounds]
             }
             return [UInt32(right.windowId): nativeBounds]
         }
         let request = IPCQueryRequest(
             name: .windows, selectors: IPCQuerySelectors(floating: true), fields: ["window-id", "frame"], sort: .mru
         )
-        let expected = [left, right, steam].map { UInt32($0.windowId) }
+        let expected = [left, right].map { UInt32($0.windowId) }
         let nativeFrame = IPCRect(ScreenCoordinateSpace.toAppKit(rect: nativeBounds))
-        let steamFrame = IPCRect(ScreenCoordinateSpace.toAppKit(rect: steamBounds))
         let windows = router.windowsResult(request).windows
         XCTAssertEqual(batches, [expected])
-        XCTAssertEqual(windows.compactMap(\.windowId), [right.windowId, left.windowId, steam.windowId])
-        XCTAssertEqual(windows.map(\.frame), [nil, nativeFrame, steamFrame])
+        XCTAssertEqual(windows.compactMap(\.windowId), [right.windowId, left.windowId])
+        XCTAssertEqual(windows.map(\.frame), [nil, nativeFrame])
 
         let refreshed = router.windowsResult(request).windows
         XCTAssertEqual(batches, [expected, expected])
-        XCTAssertEqual(refreshed.map(\.frame), [nativeFrame, nil, IPCRect(observed)])
+        XCTAssertEqual(refreshed.map(\.frame), [nativeFrame, nil])
     }
 }

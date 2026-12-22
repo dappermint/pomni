@@ -137,21 +137,6 @@ struct MonitorNiriSettingsSection: View {
                 onChange: { newValue in updateSetting { $0.singleWindowFit = newValue } },
                 onReset: { updateSetting { $0.singleWindowFit = nil } }
             )
-
-            OverridableSlider(
-                label: "Peripheral Vision",
-                value: ms?.edgePeekPercent,
-                globalValue: settings.niri.edgePeekPercent,
-                range: 0 ... 10,
-                step: 0.5,
-                formatter: { $0.formatted(.number.precision(.fractionLength(0 ... 1))) + "%" },
-                onChange: { newValue in updateSetting { $0.edgePeekPercent = newValue } },
-                onReset: { updateSetting { $0.edgePeekPercent = nil } }
-            )
-
-            SettingsCaption(
-                "Keeps part of the next window in view at each strip edge that has more windows. Columns and resizes leave room for it unless a window needs more space. A share of the display’s width for horizontal strips or height for vertical strips; at 0%, peeking is off."
-            )
         }
         .id("Niri Layout")
 

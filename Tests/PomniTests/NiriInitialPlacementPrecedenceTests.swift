@@ -123,47 +123,23 @@ final class NiriInitialPlacementPrecedenceTests: XCTestCase {
         try fixture.assertOwnColumnAfterPlan(tiled, workspace: fixture.destination)
     }
 
-    func testFloatScratchpadAndNativeFullscreenDoNotUseThePolicy() async throws {
+    func testFloatAndNativeFullscreenDoNotUseThePolicy() async throws {
         let fixture = try Fixture()
         defer { fixture.stop() }
         let floatingBundle = "org.pomni.fixture.floating"
-        let scratchpadBundle = "org.pomni.fixture.scratchpad"
         fixture.setRules(
-            .init(bundleId: floatingBundle, layout: .float),
-            .init(bundleId: scratchpadBundle, scratchpad: 1)
+            .init(bundleId: floatingBundle, layout: .float)
         )
         fixture.setPlacements(.init(workspace: Fixture.secondaryName, niri: .tabbedColumn))
 
         let floating = fixture.window(bundleId: floatingBundle)
-        let scratchpad = fixture.window(bundleId: scratchpadBundle)
         let fullscreen = fixture.window(fullscreen: true)
-        for window in [floating, scratchpad, fullscreen] { await fixture.admit(window) }
+        for window in [floating, fullscreen] { await fixture.admit(window) }
 
         XCTAssertEqual(fixture.manager.workspace(for: floating.token), fixture.source)
         XCTAssertEqual(fixture.manager.entry(for: floating.token)?.mode, .floating)
-        XCTAssertEqual(fixture.manager.workspace(for: scratchpad.token), fixture.source)
-        XCTAssertEqual(fixture.manager.scratchpadIndex(for: scratchpad.token), 1)
-        XCTAssertEqual(fixture.manager.hiddenState(for: scratchpad.token)?.isScratchpad, true)
         XCTAssertEqual(fixture.manager.workspace(for: fullscreen.token), fixture.source)
         XCTAssertTrue(fixture.manager.tiledEntries(in: fixture.destination).isEmpty)
-    }
-
-    func testWorkspaceRedirectCanUseDwindleAndTheNiriActionDoesNothingThere() async throws {
-        let fixture = try Fixture(layout: .dwindle)
-        defer { fixture.stop() }
-        fixture.setPlacements(.init(
-            workspaceMatch: Fixture.secondaryName, workspace: Fixture.primaryName, niri: .tabbedColumn
-        ))
-        _ = fixture.manager.focusWorkspace(id: fixture.destination)
-        let incoming = fixture.window(on: fixture.secondary)
-        await fixture.admit(incoming)
-        let plan = try fixture.plan()
-
-        XCTAssertEqual(fixture.manager.workspace(for: incoming.token), fixture.source)
-        XCTAssertEqual(plan.monitor.monitorId, fixture.primary.id)
-        XCTAssertEqual(fixture.controller.dwindleEngine?.containsWindow(incoming.token, in: fixture.source), true)
-        XCTAssertTrue(plan.diff.frameChanges.contains { $0.token == incoming.token })
-        XCTAssertNil(fixture.engine.findNode(for: incoming.token, in: fixture.source))
     }
 
     func testStartupInventoryWithoutCreateContextUsesOrdinaryPlacement() throws {

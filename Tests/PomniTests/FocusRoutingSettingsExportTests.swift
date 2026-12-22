@@ -12,12 +12,7 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
         let tree = try SettingsYAMLFixture.fields(in: data)
 
         XCTAssertEqual(tree["focus"], .record([
-            "followsMouse": .boolean(false),
-            "followsMouseOnlyFullyVisible": .boolean(false),
             "clickFocusWithoutScrolling": .boolean(false),
-            "parkingEdgeMasksEnabled": .boolean(true),
-            "edgeNavigationEnabled": .boolean(true),
-            "edgeNavigationInterval": .number(1.5),
             "raiseOnMouseFocus": .boolean(false),
             "lockModifier": .string("off"),
             "moveMouseToFocusedWindow": .boolean(false),
@@ -36,18 +31,6 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
             "arrangements": .list([])
         ]))
         XCTAssertEqual(try SettingsYAMLFixture.decode(data), defaults)
-    }
-
-    func testEdgeNavigationCanBeDisabledAndDefaultsOnForExistingConfigurations() throws {
-        var export = SettingsExport.defaults()
-        export.focus.edgeNavigationEnabled = false
-        let data = try SettingsYAMLFixture.initialSource(export)
-        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
-
-        let source = String(decoding: data, as: UTF8.self)
-        let missing = try removing(key: "edgeNavigationEnabled", from: "focus", in: source)
-        let result = try SettingsDocument(Data(missing.utf8))
-        XCTAssertTrue(result.export.focus.edgeNavigationEnabled)
     }
 
     func testCrossingAlignmentRoundTripsAndDefaultsToProportionalForExistingConfigurations() throws {
@@ -71,34 +54,6 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
         XCTAssertEqual(decoded.mouseWarp.crossingAlignment, SettingsExport.defaults().mouseWarp.crossingAlignment)
     }
 
-    func testEveryEdgeNavigationIntervalRoundTrips() throws {
-        var export = SettingsExport.defaults()
-        for interval in stride(from: 0.25, through: 2.0, by: 0.25) {
-            export.focus.edgeNavigationInterval = interval
-            let data = try SettingsYAMLFixture.initialSource(export)
-            let result = try SettingsDocument(data)
-            XCTAssertEqual(result.export, export)
-
-            XCTAssertNoThrow(try SettingsYAMLFixture.decode(data))
-        }
-    }
-
-    func testFullyVisibleHoverSettingRoundTripsAndDefaultsForExistingConfigurations() throws {
-        var export = SettingsExport.defaults()
-        export.focus.followsMouseOnlyFullyVisible = true
-        let data = try SettingsYAMLFixture.initialSource(export)
-        XCTAssertEqual(try SettingsYAMLFixture.decode(data), export)
-        let source = String(decoding: data, as: UTF8.self)
-        let missing = try removing(key: "followsMouseOnlyFullyVisible", from: "focus", in: source)
-        let result = try SettingsDocument(Data(missing.utf8))
-        XCTAssertFalse(result.export.focus.followsMouseOnlyFullyVisible)
-
-        let malformed = source.replacingOccurrences(
-            of: "followsMouseOnlyFullyVisible: true", with: "followsMouseOnlyFullyVisible: \"true\""
-        )
-        XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(malformed.utf8)))
-    }
-
     func testClickFocusWithoutScrollingRoundTripsAndDefaultsForExistingConfigurations() throws {
         var export = SettingsExport.defaults()
         export.focus.clickFocusWithoutScrolling = true
@@ -115,48 +70,10 @@ final class FocusRoutingSettingsExportTests: XCTestCase {
         XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(malformed.utf8)))
     }
 
-    func testEdgeNavigationIntervalNormalizesAtYAMLBoundary() throws {
-        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
-        for (literal, expected) in [
-            ("0", 0.25), ("-1.0", 0.25), ("0.374", 0.25), ("0.375", 0.5),
-            ("1.375", 1.5), ("3.0", 2.0)
-        ] {
-            let data = Data(source.replacingOccurrences(
-                of: "edgeNavigationInterval: 1.5",
-                with: "edgeNavigationInterval: \(literal)"
-            ).utf8)
-            XCTAssertEqual(try SettingsYAMLFixture.decode(data).focus.edgeNavigationInterval, expected, literal)
-        }
-        var export = SettingsExport.defaults()
-        for (value, expected) in [(Double.nan, 1.5), (.infinity, 1.5), (-2.0, 0.25), (1.375, 1.5), (4.0, 2.0)] {
-            export.focus.edgeNavigationInterval = value
-            let data = try SettingsYAMLFixture.initialSource(export)
-            XCTAssertEqual(try SettingsYAMLFixture.decode(data).focus.edgeNavigationInterval, expected)
-        }
-    }
-
-    func testOmittedEdgeNavigationIntervalUsesDefaultAndMalformedValueFails() throws {
-        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
-        let missing = try removing(key: "edgeNavigationInterval", from: "focus", in: source)
-        let result = try SettingsDocument(Data(missing.utf8))
-        XCTAssertEqual(result.export.focus.edgeNavigationInterval, 1.5)
-
-        let malformed = source.replacingOccurrences(
-            of: "edgeNavigationInterval: 1.5",
-            with: "edgeNavigationInterval: \"1.5\""
-        )
-        XCTAssertThrowsError(try SettingsYAMLFixture.decode(Data(malformed.utf8))) { error in
-            XCTAssertTrue(
-                error.localizedDescription.contains("focus.edgeNavigationInterval"),
-                error.localizedDescription
-            )
-        }
-    }
-
     func testExistingSectionFieldsRemainRequired() throws {
         let sections = [
             "focus": [
-                "followsMouse", "raiseOnMouseFocus", "lockModifier", "moveMouseToFocusedWindow",
+                "raiseOnMouseFocus", "lockModifier", "moveMouseToFocusedWindow",
                 "followsWindowToMonitor", "crossesMonitorAtEdge", "moveCrossesMonitorAtEdge"
             ],
             "mouseWarp": ["margin", "enabled", "constrainToArrangement"],

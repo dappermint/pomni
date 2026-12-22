@@ -52,7 +52,6 @@ enum StructuralMutationOutcome: Equatable {
     var layoutStepClock: @MainActor () -> TimeInterval = { CACurrentMediaTime() }
     var overflowReports: [WindowToken: TimeInterval] = [:]
     var isOverflowCheckScheduled = false
-    var pendingColumnMessage: PendingColumnMessage?
     var preservedOverviewViewports: Set<WorkspaceDescriptor.ID> = []
 
     struct NiriLayoutPass {
@@ -235,7 +234,7 @@ enum StructuralMutationOutcome: Equatable {
             shouldRequestRelayout = state.offsetTransition.kind == .jump
         }
 
-        controller.focusWindow(window.token, origin: .focusFollowsMouse)
+        controller.focusWindow(window.token, origin: .pointerHover)
 
         if shouldStartScrollAnimation {
             startScrollAnimationIfNeeded(
@@ -315,7 +314,6 @@ struct NodeActivationOptions {
         let workingArea = WorkingAreaContext(
             workingFrame: workingFrame,
             singleWindowFrame: layoutFrames.workingFrame,
-            borderSafeFillFrame: layoutFrames.borderSafeFillFrame,
             fullscreenLayoutFrame: controller.niriFullscreenLayoutFrame(
                 layoutFrames.fullscreenLayoutFrame,
                 workingFrame: layoutFrames.workingFrame,
@@ -390,5 +388,3 @@ struct NodeActivationOptions {
         )
     }
 }
-
-extension NiriLayoutHandler: LayoutSizable {}

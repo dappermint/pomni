@@ -18,7 +18,6 @@ final class AXManager {
     var onTerminalFrameRefusal: ((AXFrameTerminalRefusal) -> Void)?
     var onFrameApplyTerminated: ((AXFrameApplyResult) -> Void)?
     var onFrameApplySucceeded: ((AXFrameApplyResult) -> Void)?
-    var borderBoundsObservation = BorderBoundsObservation()
     var onStableSizeClamp: ((AXFrameApplyResult) -> Void)?
     var onParkFrameApplyFailed: ((AXFrameApplyResult) -> Void)?
     var onManagedWindowBindingFailed: ((pid_t) -> Void)? {
@@ -105,15 +104,6 @@ final class AXManager {
             guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             else { return }
             let pid = app.processIdentifier
-            if WindowAdmissionTrace.shared.isActive, pid != getpid() {
-                WindowAdmissionTrace.record(
-                    .init(
-                        action: .processTerminated,
-                        pid: pid,
-                        bundleId: app.bundleIdentifier
-                    )
-                )
-            }
             EventIntake.postApplication(
                 .terminated(
                     pid: pid,
@@ -139,15 +129,6 @@ final class AXManager {
         ) { [weak self] notification in
             guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             else { return }
-            if WindowAdmissionTrace.shared.isActive, app.processIdentifier != getpid() {
-                WindowAdmissionTrace.record(
-                    .init(
-                        action: .processLaunched,
-                        pid: app.processIdentifier,
-                        bundleId: app.bundleIdentifier
-                    )
-                )
-            }
             let intake = IntakeEvent.application(.launched(pid: app.processIdentifier))
             Task { @MainActor in
                 self?.onAppLaunched?(app, intake)
@@ -394,8 +375,7 @@ extension AXManager {
             self.pendingFrameRetryRequestsByWindowId.removeValue(forKey: currentWindowId)
             self.enqueueFrameApplications(
                 [retry.applicationTarget(windowId: currentWindowId)],
-                isRetry: true,
-                parentTraceRequestId: retry.traceRequestId
+                isRetry: true
             )
         }
     }
@@ -427,7 +407,6 @@ extension AXManager {
             traceRequestId: retry.traceRequestId,
             widthPresetGeneration: retry.widthPresetGeneration
         )
-        FrameApplyTrace.recordResult(result)
         return result
     }
 

@@ -4,6 +4,8 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import PomniLayerCorners
+import ScreenCaptureKit
 
 @MainActor
 final class SurfaceReconciler {
@@ -20,28 +22,14 @@ final class SurfaceReconciler {
     private(set) var pendingReconcileScope: ReconcileScope?
     var overlayOrderCheckTask: Task<Void, Never>?
     var pendingOverlaySelection: WindowToken?
-    private(set) var pendingStatusBarBadgeRefresh = false
-    private var pendingWorkspaceBorderFadeToken: WindowToken?
-    private var pendingWorkspaceBorderFadeWorkspaceId: WorkspaceDescriptor.ID?
-    var settledBorderBounds: SettledBorderBounds?
-    var frameRegistrationsAvailableForTesting: Bool?
-    fileprivate let borderApplier: BorderSurfaceApplier
-    private let parkingEdgeMaskManager = ParkingEdgeMaskManager()
-    private let statusBarSettings: StatusBarSettings
     private let applyTabRails: TabRailApply
     private let applyNativeFullscreenPlaceholders: NativeFullscreenPlaceholderApply
-    let overlaysBelow: @MainActor (CGWindowID, CGWindowID?, CGWindowID?) -> (ring: Bool, rail: Bool)?
+    let overlaysBelow: @MainActor (CGWindowID, CGWindowID?) -> Bool?
     let nativeFullscreenState = NativeFullscreenSurfaceState()
     private(set) var appliedScene = DesiredSurfaceScene.empty
-    var inactiveDimmer: InactiveWindowDimmer
-
-    func nativeFullscreenDiagnosticsSnapshot() -> FullscreenSurfaceDiagnosticsSnapshot {
-        nativeFullscreenState.diagnostics(applied: appliedScene.placeholders, controller: controller)
-    }
 
     init(
         controller: WMController,
-        borderApplier: BorderSurfaceApplier = BorderSurfaceApplier(),
         applyTabRails: @escaping TabRailApply = { controller, infos, forceOrdering in
             controller.tabRailManager.updateRails(
                 infos, forceOrdering: forceOrdering, style: controller.tabRailStyle
@@ -56,33 +44,13 @@ final class SurfaceReconciler {
                 forceOrdering: forceOrdering
             )
         },
-        overlaysBelow: @escaping @MainActor (CGWindowID, CGWindowID?, CGWindowID?) -> (ring: Bool, rail: Bool)? =
-            SurfaceReconciler.liveOverlaysBelow,
-        inactiveDimmingSystem: InactiveDimmingSystem = .live
+        overlaysBelow: @escaping @MainActor (CGWindowID, CGWindowID?) -> Bool? =
+            SurfaceReconciler.liveOverlaysBelow
     ) {
         self.controller = controller
-        self.borderApplier = borderApplier
-        statusBarSettings = controller.settings.statusBar
         self.applyTabRails = applyTabRails
         self.applyNativeFullscreenPlaceholders = applyNativeFullscreenPlaceholders
         self.overlaysBelow = overlaysBelow
-        inactiveDimmer = InactiveWindowDimmer(system: inactiveDimmingSystem)
-        borderApplier.onWindowLevelResolved = { [weak self] in
-            self?.noteBorderChanged()
-        }
-        borderApplier.onDisplayScaleInvalidated = { [weak self] in
-            guard let self else { return }
-            invalidateBorderBounds()
-            noteBorderChanged()
-        }
-        borderApplier.onCornerSampleResolved = { [weak self] in
-            self?.noteBorderChanged()
-        }
-        configureParkingEdgeCallbacks(parkingEdgeMaskManager)
-    }
-
-    func noteBorderChanged() {
-        scheduleReconcile(.borderOnly)
     }
 
     fileprivate func scheduleReconcile(_ scope: ReconcileScope) {
@@ -101,7 +69,7 @@ final class SurfaceReconciler {
 
     func noteRestackOccurred() {
         forceOrderingOnNextReconcile = true
-        noteBorderChanged()
+        noteWorldChanged()
     }
 
     func reconcileWorkspacePresentationNow() {
@@ -112,42 +80,14 @@ final class SurfaceReconciler {
     func reconcileNow() {
         let scope = pendingReconcileScope ?? .fullScene
         let forceOrdering = forceOrderingOnNextReconcile
-        let refreshStatusBarBadges = pendingStatusBarBadgeRefresh
         reconcileScheduled = false
         forceOrderingOnNextReconcile = false
         pendingReconcileScope = nil
-        pendingStatusBarBadgeRefresh = false
         switch scope {
         case .barsOnly:
             runBarsReconcile()
-        case .borderOnly:
-            runBorderReconcile(forceOrdering: forceOrdering)
-            if refreshStatusBarBadges, let controller, controller.statusBarShowsWorkspaceBadges {
-                controller.refreshStatusBar()
-            }
-        case .bordersAndBars:
-            runBorderReconcile(forceOrdering: forceOrdering)
-            runBarsReconcile(refreshStatusBarBadges: refreshStatusBarBadges)
         case .fullScene:
             runFullReconcile(forceOrdering: forceOrdering)
-        }
-        if inactiveDimmer.isDirty { reconcileInactiveDimming() }
-    }
-
-    func reconcileAnimationTick() {
-        guard let controller, controller.settings.borders.enabled else { return }
-        let world = WorldView(controller: controller)
-        let desiredBorder = world.hasStartedServices
-            ? SurfaceDerivation.deriveAnimationBorder(world: world, previous: appliedScene.border)
-            : nil
-        let outcome = borderApplier.apply(
-            desiredBorder,
-            forceOrdering: false,
-            refreshCornerRadii: false
-        )
-        appliedScene.border = outcome.didApply ? desiredBorder : nil
-        if outcome.needsWindowLevelRetry {
-            noteBorderChanged()
         }
     }
 
@@ -182,11 +122,6 @@ final class SurfaceReconciler {
             guard next != previous else { continue }
 
             appliedScene.placeholders[index] = next
-            NativeFullscreenSurfaceTrace.traceSurfaceAppliedIfSignificant(
-                next,
-                previous: previous,
-                reason: resolution.reason
-            )
             if previous.originalToken == next.originalToken,
                previous.currentToken == next.currentToken,
                previous.workspaceId == next.workspaceId,
@@ -229,14 +164,13 @@ final class SurfaceReconciler {
 
 extension SurfaceReconciler {
     private func runFullReconcile(forceOrdering: Bool) {
-        BorderOpMetricsRecorder.shared.noteFullScenePass()
         guard let controller else { return }
-        let world = makeBorderWorldView(controller)
+        let world = WorldView(controller: controller)
         nativeFullscreenState.prepareForReconcile(
             servicesStarted: world.hasStartedServices,
             workspaceManager: controller.workspaceManager
         )
-        var desired = SurfaceDerivation.derive(world: world, retainedBounds: &settledBorderBounds)
+        var desired = SurfaceDerivation.derive(world: world)
         nativeFullscreenState.replaceDescriptors(desired.placeholders)
         desired.placeholders = desired.placeholders.map { descriptor in
             let previous = appliedScene.placeholders.first {
@@ -249,71 +183,19 @@ extension SurfaceReconciler {
             )
             let resolved = resolution.update
             if resolved != previous {
-                NativeFullscreenSurfaceTrace.traceSurfaceAppliedIfSignificant(
-                    resolved,
-                    previous: previous,
-                    reason: resolution.reason
-                )
             }
             return resolved
         }
-        let outcome = applyFull(
-            desired,
-            on: controller,
-            forceOrdering: forceOrdering,
-            refreshCornerRadii: shouldRefreshCornerRadii(for: desired.border, controller: controller)
-        )
-        if outcome.needsWindowLevelRetry {
-            noteBorderChanged()
-        }
-    }
-
-    private func runBorderReconcile(forceOrdering: Bool, beforePreviewUncover: Bool = false) {
-        BorderOpMetricsRecorder.shared.noteBorderOnlyPass()
-        guard let controller else { return }
-        let world = makeBorderWorldView(controller)
-        let desiredBorder = world.hasStartedServices
-            ? SurfaceDerivation.deriveBorder(world: world, retainedBounds: &settledBorderBounds)
-            : nil
-        let outcome = applyReconciledBorder(
-            desiredBorder, forceOrdering: forceOrdering,
-            refreshCornerRadii: shouldRefreshCornerRadii(for: desiredBorder, controller: controller),
-            beforePreviewUncover: beforePreviewUncover
-        )
-        if forceOrdering {
-            applyTabRails(controller, appliedScene.tabRails, true)
-            applyNativeFullscreenPlaceholders(controller, appliedScene.placeholders, true)
-        }
-        appliedScene.border = outcome.didApply ? desiredBorder : nil
-        if outcome.needsWindowLevelRetry {
-            noteBorderChanged()
-        }
-    }
-
-    private func shouldRefreshCornerRadii(
-        for border: DesiredBorderSurface?,
-        controller: WMController
-    ) -> Bool {
-        guard let border,
-              let workspaceId = controller.workspaceManager.workspace(for: border.token)
-        else { return false }
-        return !controller.workspaceManager.animationDriver.hasMotion(in: workspaceId)
-            && !controller.axManager.hasPendingFrameWrite(for: border.windowId)
+        applyFull(desired, on: controller, forceOrdering: forceOrdering)
     }
 
     private func applyFull(
         _ desired: DesiredSurfaceScene,
         on controller: WMController,
-        forceOrdering: Bool,
-        refreshCornerRadii: Bool
-    ) -> BorderSurfaceApplyResult {
+        forceOrdering: Bool
+    ) {
         controller.workspaceBarManager.apply(desired.bars)
         controller.publishWorkspaceDataChanges(from: appliedScene, to: desired)
-        let borderOutcome = applyReconciledBorder(
-            desired.border,
-            forceOrdering: forceOrdering,
-            refreshCornerRadii: refreshCornerRadii
-        )
         if desired.tabRails != appliedScene.tabRails || desired.tabRailStyle != appliedScene
             .tabRailStyle || forceOrdering
         {
@@ -322,13 +204,7 @@ extension SurfaceReconciler {
         if desired.placeholders != appliedScene.placeholders || forceOrdering {
             applyNativeFullscreenPlaceholders(controller, desired.placeholders, forceOrdering)
         }
-        parkingEdgeMaskManager.apply(desired.parkingEdgeMasks)
         appliedScene = desired
-        controller.publishPointerEdgeTopology()
-        if !borderOutcome.didApply {
-            appliedScene.border = nil
-        }
-        return borderOutcome
     }
 }
 
@@ -337,107 +213,17 @@ extension SurfaceReconciler {
         scheduleReconcile(.fullScene)
     }
 
-    func noteBordersAndBarsChanged() {
-        scheduleReconcile(.bordersAndBars)
-    }
-
-    fileprivate func runBarsReconcile(refreshStatusBarBadges: Bool = false) {
+    fileprivate func runBarsReconcile() {
         guard let controller else { return }
         let world = WorldView(controller: controller)
         let bars = world.hasStartedServices ? world.barSurfaces() : []
         controller.workspaceBarManager.apply(bars)
-        controller.publishWorkspaceBarDataChanges(
-            from: appliedScene.bars, to: bars, refreshStatusBarBadges: refreshStatusBarBadges
-        )
+        controller.publishWorkspaceBarDataChanges(from: appliedScene.bars, to: bars)
         appliedScene.bars = bars
     }
 }
 
 extension SurfaceReconciler {
-    func fadeFocusBorder(afterSwitchTo workspaceId: WorkspaceDescriptor.ID) {
-        guard let controller, controller.settings.workspaces.focusBorderFadeIn,
-              controller.motionPolicy.animationsEnabled, controller.settings.borders.enabled
-        else { return }
-        armWorkspaceBorderFade(afterSwitchTo: workspaceId, on: controller)
-    }
-
-    private func armWorkspaceBorderFade(
-        afterSwitchTo workspaceId: WorkspaceDescriptor.ID,
-        on controller: WMController
-    ) {
-        guard controller.activeWorkspace()?.id == workspaceId else { return }
-        let manager = controller.workspaceManager
-        guard let token = manager.pendingFocusedToken ?? manager.borderFocusToken,
-              manager.workspace(for: token) == workspaceId
-        else { return }
-        pendingWorkspaceBorderFadeWorkspaceId = workspaceId
-        pendingWorkspaceBorderFadeToken = token
-        runBorderReconcile(forceOrdering: false, beforePreviewUncover: true)
-    }
-
-    func cancelWorkspaceBorderFade() {
-        clearPendingWorkspaceBorderFade()
-        borderApplier.cancelWorkspaceFade()
-    }
-
-    private func clearPendingWorkspaceBorderFade() {
-        pendingWorkspaceBorderFadeToken = nil
-        pendingWorkspaceBorderFadeWorkspaceId = nil
-    }
-
-    private func applyReconciledBorder(
-        _ desired: DesiredBorderSurface?,
-        forceOrdering: Bool,
-        refreshCornerRadii: Bool,
-        beforePreviewUncover: Bool = false
-    ) -> BorderSurfaceApplyResult {
-        let fadeInDuration = pendingWorkspaceBorderFadeToken == nil
-            ? nil : consumeWorkspaceBorderFade(for: desired, beforePreviewUncover: beforePreviewUncover)
-        return borderApplier.apply(
-            desired,
-            forceOrdering: forceOrdering,
-            refreshCornerRadii: refreshCornerRadii,
-            fadeInDuration: fadeInDuration
-        )
-    }
-
-    private func consumeWorkspaceBorderFade(
-        for desired: DesiredBorderSurface?,
-        beforePreviewUncover: Bool
-    ) -> TimeInterval? {
-        guard let token = pendingWorkspaceBorderFadeToken,
-              let workspaceId = pendingWorkspaceBorderFadeWorkspaceId, let controller
-        else { return nil }
-        let manager = controller.workspaceManager
-        let pendingFocus = manager.pendingFocusedToken
-        if controller.activeWorkspace()?.id != workspaceId || manager.workspace(for: token) != workspaceId {
-            clearPendingWorkspaceBorderFade()
-        } else if desired?.token == token, pendingFocus == nil || pendingFocus == token {
-            clearPendingWorkspaceBorderFade()
-            guard desired?.presentation == nil, beforePreviewUncover || appliedScene.border?.token != token
-                || appliedScene.border?.presentation != nil
-            else { return nil }
-            return controller.settings.workspaces.focusBorderFadeInDuration
-        } else if pendingFocus != token {
-            clearPendingWorkspaceBorderFade()
-        }
-        return nil
-    }
-
-    func hideNativeBorder(for token: WindowToken) {
-        invalidateBorderBounds(for: token.windowId)
-        guard let border = appliedScene.border, border.token == token, border.presentation == nil else { return }
-        borderApplier.apply(nil, forceOrdering: false)
-        appliedScene.border = nil
-    }
-
-    func cleanupBorder() {
-        invalidateBorderBounds()
-        clearPendingWorkspaceBorderFade()
-        borderApplier.cleanup()
-        appliedScene.border = nil
-    }
-
     func cleanup() {
         overlayOrderCheckTask?.cancel()
         overlayOrderCheckTask = nil
@@ -445,20 +231,8 @@ extension SurfaceReconciler {
         reconcileScheduled = false
         forceOrderingOnNextReconcile = false
         pendingReconcileScope = nil
-        pendingStatusBarBadgeRefresh = false
-        restoreInactiveDimming()
-        cleanupBorder()
-        parkingEdgeMaskManager.removeAll()
         nativeFullscreenState.cleanup()
         appliedScene = .empty
-    }
-
-    func ringWindowId(orderedAbove target: UInt32) -> UInt32? {
-        borderApplier.ringWindowId(orderedAbove: target)
-    }
-
-    func restoreRingOrdering(above token: WindowToken) {
-        borderApplier.restoreRingOrdering(above: token)
     }
 
     func noteInvalidation(_ scope: SessionSurfaceInvalidationScope) {
@@ -467,22 +241,289 @@ extension SurfaceReconciler {
             noteWorldChanged()
         case .bars:
             scheduleReconcile(.barsOnly)
-        case .border:
-            noteBorderChanged()
         case .layoutEdge:
             noteLayoutEdgeChanged(refreshBadges: true)
         }
     }
 
-    func noteLayoutEdgeChanged(refreshBadges: Bool) {
+    func noteLayoutEdgeChanged(refreshBadges _: Bool) {
         let needsFullScene = !appliedScene.tabRails.isEmpty || controller?.hasNiriColumnSummaryConsumers == true
-        if refreshBadges, !needsFullScene, statusBarSettings.workspaceBadgesEnabled {
-            pendingStatusBarBadgeRefresh = true
+        if needsFullScene {
+            scheduleReconcile(.fullScene)
         }
-        scheduleReconcile(needsFullScene ? .fullScene : .borderOnly)
+    }
+}
+
+extension SurfaceReconciler {
+    static func liveOverlaysBelow(_ target: CGWindowID, rail: CGWindowID?) -> Bool? {
+        guard let rail, let windows = pomni_copy_window_ids_below(target) else { return nil }
+        for index in 0 ..< CFArrayGetCount(windows) {
+            guard let id = UInt32(exactly: UInt(bitPattern: CFArrayGetValueAtIndex(windows, index))) else { continue }
+            if id == rail { return true }
+        }
+        return false
     }
 
-    func reapplyParkingEdgeMasks() {
-        parkingEdgeMaskManager.apply(appliedScene.parkingEdgeMasks)
+    func noteTabSelection(_ token: WindowToken) {
+        guard controller?.settings.tabRailModeUntracked == .overlay else { return }
+        overlayOrderCheckTask?.cancel()
+        overlayOrderCheckTask = nil
+        pendingOverlaySelection = token
+        checkSelectedTabWhenFocused()
+    }
+
+    func checkSelectedTabWhenFocused() {
+        guard let token = pendingOverlaySelection,
+              controller?.workspaceManager.nativeManagedFocusToken == token else { return }
+        pendingOverlaySelection = nil
+        scheduleOverlayOrderCheck(for: token)
+    }
+
+    func recheckOverlayOrderingAfterMouseUp(at location: CGPoint, in controller: WMController) {
+        guard let token = controller.workspaceManager.nativeManagedFocusToken,
+              overlayRail(for: token, in: controller, at: location) != nil else { return }
+        scheduleOverlayOrderCheck(for: token)
+    }
+
+    private func overlayRail(
+        for token: WindowToken,
+        in controller: WMController,
+        at location: CGPoint? = nil
+    ) -> TabRailWindow? {
+        guard controller.settings.tabRailModeUntracked == .overlay else { return nil }
+        return controller.tabRailManager.rail(orderedAbove: token.windowId, at: location)
+    }
+
+    private func scheduleOverlayOrderCheck(for token: WindowToken) {
+        guard let target = CGWindowID(exactly: token.windowId) else { return }
+        overlayOrderCheckTask?.cancel()
+        overlayOrderCheckTask = Task { [weak self] in
+            defer {
+                if !Task.isCancelled { self?.overlayOrderCheckTask = nil }
+            }
+            for delay in [Duration.milliseconds(100), .milliseconds(400)] {
+                try? await Task.sleep(for: delay)
+                guard let self, !Task.isCancelled,
+                      let controller, controller.isEnabled, !controller.isLockScreenActive,
+                      controller.workspaceManager.nativeManagedFocusToken == token
+                else { return }
+                checkOverlayOrdering(for: token, target: target, in: controller)
+            }
+        }
+    }
+
+    private func checkOverlayOrdering(
+        for token: WindowToken,
+        target: CGWindowID,
+        in controller: WMController
+    ) {
+        guard let rail = overlayRail(for: token, in: controller),
+              let railBelow = overlaysBelow(target, CGWindowID(exactly: rail.windowNumber)),
+              railBelow
+        else { return }
+        rail.restoreOrdering()
+    }
+}
+
+@MainActor
+final class SurfaceCoordinator {
+    static let shared = SurfaceCoordinator()
+
+    private let scene: SurfaceScene
+
+    init(scene: SurfaceScene = SurfaceScene()) {
+        self.scene = scene
+    }
+
+    func register(
+        window: NSWindow,
+        id: String,
+        policy: SurfacePolicy,
+        regionProvider: (@MainActor () -> [CGRect])? = nil,
+        frameProvider: (@MainActor () -> CGRect?)? = nil,
+        visibilityProvider: (@MainActor () -> Bool)? = nil
+    ) {
+        scene.register(
+            window: window,
+            node: SurfaceScene.SurfaceNode(
+                id: id,
+                policy: policy,
+                window: window,
+                windowObjectIdentifier: ObjectIdentifier(window),
+                windowNumber: window.windowNumber > 0 ? window.windowNumber : nil,
+                frameProvider: frameProvider,
+                visibilityProvider: visibilityProvider,
+                regionProvider: regionProvider
+            )
+        )
+    }
+
+    func registerWindowNumber(
+        id: String,
+        windowNumber: Int,
+        frameProvider: @escaping @MainActor () -> CGRect?,
+        visibilityProvider: @escaping @MainActor () -> Bool,
+        policy: SurfacePolicy
+    ) {
+        scene.registerWindowNumber(
+            node: SurfaceScene.SurfaceNode(
+                id: id,
+                policy: policy,
+                window: nil,
+                windowObjectIdentifier: nil,
+                windowNumber: windowNumber,
+                frameProvider: frameProvider,
+                visibilityProvider: visibilityProvider
+            )
+        )
+    }
+
+    @discardableResult
+    func setManagedFocusRecoverySuppressed(_ suppressed: Bool, for window: NSWindow) -> Bool? {
+        scene.setManagedFocusRecoverySuppressed(suppressed, for: window)
+    }
+
+    func unregister(window: NSWindow) {
+        scene.unregister(window: window)
+    }
+
+    func unregister(id: String) {
+        scene.unregister(id: id)
+    }
+
+    func contains(window: NSWindow?) -> Bool {
+        scene.contains(window: window)
+    }
+
+    func contains(windowNumber: Int) -> Bool {
+        scene.contains(windowNumber: windowNumber)
+    }
+
+    func containsInteractive(
+        point: CGPoint, excluding kinds: [SurfaceKind] = [], excludingWindow: NSWindow? = nil
+    ) -> Bool {
+        scene.containsInteractive(point: point, excluding: kinds, excludingWindow: excludingWindow)
+    }
+
+    func containsGeometric(point: CGPoint) -> Bool {
+        scene.containsGeometric(point: point)
+    }
+
+    func visibleSurfaceInfos() -> [SurfaceScene.VisibleSurfaceInfo] {
+        scene.visibleSurfaceInfos()
+    }
+
+    var hasFrontmostSuppressingWindow: Bool {
+        scene.hasFrontmostSuppressingWindow
+    }
+
+    var hasVisibleSuppressingWindow: Bool {
+        scene.hasVisibleSuppressingWindow
+    }
+
+    func isCaptureEligible(windowNumber: Int) -> Bool {
+        scene.isCaptureEligible(windowNumber: windowNumber)
+    }
+
+    func visibleSurfaceIDs(
+        kind: SurfaceKind? = nil,
+        capturePolicy: CapturePolicy? = nil,
+        suppressesManagedFocusRecovery: Bool? = nil
+    ) -> [String] {
+        scene.visibleSurfaceIDs(
+            kind: kind,
+            capturePolicy: capturePolicy,
+            suppressesManagedFocusRecovery: suppressesManagedFocusRecovery
+        )
+    }
+
+    func visibleWindows(
+        kind: SurfaceKind? = nil,
+        capturePolicy: CapturePolicy? = nil,
+        suppressesManagedFocusRecovery: Bool? = nil
+    ) -> [NSWindow] {
+        scene.visibleWindows(
+            kind: kind,
+            capturePolicy: capturePolicy,
+            suppressesManagedFocusRecovery: suppressesManagedFocusRecovery
+        )
+    }
+
+    func beginRuntimeCapture() {
+        scene.beginRuntimeCapture()
+    }
+
+    func endRuntimeCapture() {
+        scene.endRuntimeCapture()
+    }
+
+    func runtimeSnapshot() -> SurfaceSceneRuntimeSnapshot {
+        scene.runtimeSnapshot()
+    }
+}
+
+@MainActor
+final class ScreenCapturePermissionMonitor {
+    static let shared = ScreenCapturePermissionMonitor()
+
+    private let preflight: @MainActor () -> Bool
+    private let notificationCenter: NotificationCenter
+    private var deactivationObserver: NotificationCenter.ObservationToken?
+    private var granted: Bool?
+    private var changeObservers: [UUID: @MainActor (Bool) -> Void] = [:]
+
+    init(
+        preflight: @escaping @MainActor () -> Bool = { CGPreflightScreenCaptureAccess() },
+        notificationCenter: NotificationCenter = NSWorkspace.shared.notificationCenter
+    ) {
+        self.preflight = preflight
+        self.notificationCenter = notificationCenter
+        deactivationObserver = notificationCenter.addObserver(
+            for: NSWorkspace.DidDeactivateApplicationMessage.self
+        ) { [weak self] message in
+            self?.applicationDidDeactivate(bundleIdentifier: message.application.bundleIdentifier)
+        }
+    }
+
+    isolated deinit {
+        if let deactivationObserver { notificationCenter.removeObserver(deactivationObserver) }
+    }
+
+    var isGranted: Bool {
+        granted ?? refresh()
+    }
+
+    @discardableResult
+    func refresh() -> Bool {
+        let value = { preflight() }()
+        updateGranted(value)
+        return value
+    }
+
+    func addChangeObserver(_ observer: @escaping @MainActor (Bool) -> Void) -> UUID {
+        let id = UUID()
+        changeObservers[id] = observer
+        return id
+    }
+
+    func removeChangeObserver(_ id: UUID) {
+        changeObservers.removeValue(forKey: id)
+    }
+
+    private func updateGranted(_ value: Bool) {
+        let previous = granted
+        granted = value
+        guard let previous, previous != value else { return }
+        for observer in changeObservers.values { observer(value) }
+    }
+
+    func applicationDidDeactivate(bundleIdentifier: String?) {
+        guard bundleIdentifier == "com.apple.systempreferences" else { return }
+        refresh()
+    }
+
+    func noteCaptureFailure(_ error: any Error) {
+        guard (error as? SCStreamError)?.code == .userDeclined else { return }
+        updateGranted(false)
     }
 }

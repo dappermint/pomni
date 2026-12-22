@@ -221,7 +221,6 @@ final class AppAXRetryRaiseSuppressionTests: XCTestCase {
             )
             defer {
                 context.prepareForStopRestoration()
-                AXWriteMetrics.shared.retire(context.writeMetricsToken)
                 app.destroy()
                 windows.destroy()
                 observer.destroy()

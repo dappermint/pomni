@@ -55,6 +55,10 @@ final class FullscreenToggleRaiseTests: XCTestCase {
             let refresh = controller.layoutRefreshController
             controller.motionPolicy.animationsEnabled = false
             controller.settings.gaps.fullscreenUsesOuterGaps = true
+            controller.settings.gaps.outerGapLeft = 5
+            controller.settings.gaps.outerGapRight = 5
+            controller.settings.gaps.outerGapTop = 5
+            controller.settings.gaps.outerGapBottom = 5
             refresh.resetState()
             let blocker = try LayoutRefreshTestSupport.block(
                 controller,
@@ -94,44 +98,29 @@ final class FullscreenToggleRaiseTests: XCTestCase {
         }
     }
 
-    func testDwindleFullscreenToggleFrontsAndRaisesTheWindowAfterLayout() throws {
-        let fixture = try makeDwindleFixture()
-        let blocker = try LayoutRefreshTestSupport.block(
-            fixture.controller, in: fixture.workspaceId, reason: .layoutCommand
-        )
-        defer { LayoutRefreshTestSupport.unblock(fixture.controller, blocker: blocker) }
-
-        let postLayout = try toggleFullscreen(fixture)
-        XCTAssertTrue(postLayout.isCurrent(using: fixture.controller.workspaceManager))
-        postLayout.runIfCurrent(using: fixture.controller.workspaceManager)
-        XCTAssertEqual(fixture.recorder.operations, [.focus(fixture.toggled), .workerRaise(fixture.toggled)])
-    }
-
     func testFullscreenToggleLeavesFocusThatMovedBeforeItsLayout() throws {
-        for usesDwindle in [false, true] {
-            for nativeFocusChange in [false, true] {
-                let fixture = try usesDwindle ? makeDwindleFixture() : makeNiriFixture()
-                let blocker = try LayoutRefreshTestSupport.block(
-                    fixture.controller, in: fixture.workspaceId, reason: .layoutCommand
-                )
-                defer { LayoutRefreshTestSupport.unblock(fixture.controller, blocker: blocker) }
+        for nativeFocusChange in [false, true] {
+            let fixture = try makeNiriFixture()
+            let blocker = try LayoutRefreshTestSupport.block(
+                fixture.controller, in: fixture.workspaceId, reason: .layoutCommand
+            )
+            defer { LayoutRefreshTestSupport.unblock(fixture.controller, blocker: blocker) }
 
-                let postLayout = try toggleFullscreen(fixture)
-                if nativeFocusChange {
-                    XCTAssertTrue(fixture.controller.workspaceManager.setManagedFocus(
-                        fixture.other, in: fixture.workspaceId
-                    ))
-                } else {
-                    XCTAssertNotNil(fixture.controller.focusWindow(fixture.other))
-                }
-                let operationsBeforeAction = fixture.recorder.operations
-                XCTAssertFalse(
-                    postLayout.isCurrent(using: fixture.controller.workspaceManager),
-                    "dwindle=\(usesDwindle), native=\(nativeFocusChange)"
-                )
-                postLayout.runIfCurrent(using: fixture.controller.workspaceManager)
-                XCTAssertEqual(fixture.recorder.operations, operationsBeforeAction)
+            let postLayout = try toggleFullscreen(fixture)
+            if nativeFocusChange {
+                XCTAssertTrue(fixture.controller.workspaceManager.setManagedFocus(
+                    fixture.other, in: fixture.workspaceId
+                ))
+            } else {
+                XCTAssertNotNil(fixture.controller.focusWindow(fixture.other))
             }
+            let operationsBeforeAction = fixture.recorder.operations
+            XCTAssertFalse(
+                postLayout.isCurrent(using: fixture.controller.workspaceManager),
+                "native=\(nativeFocusChange)"
+            )
+            postLayout.runIfCurrent(using: fixture.controller.workspaceManager)
+            XCTAssertEqual(fixture.recorder.operations, operationsBeforeAction)
         }
     }
 
@@ -166,36 +155,6 @@ final class FullscreenToggleRaiseTests: XCTestCase {
         return Fixture(
             controller: controller, recorder: recorder, workspaceId: workspaceId,
             toggled: selected.token, other: fullscreenOnLeft ? second : first
-        )
-    }
-
-    private func makeDwindleFixture() throws -> Fixture {
-        let recorder = FocusRecorder()
-        let controller = makeController(recorder: recorder)
-        let workspaceName = "96"
-        controller.settings.workspaces.configurations.append(
-            WorkspaceConfiguration(name: workspaceName, layoutType: .dwindle)
-        )
-        controller.workspaceManager.applySettings()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(named: workspaceName))
-        _ = controller.workspaceManager.focusWorkspace(named: workspaceName)
-        controller.dwindleLayoutHandler.enableDwindleLayout()
-        let engine = try XCTUnwrap(controller.dwindleEngine)
-        controller.layoutRefreshController.resetState()
-        let first = addWindow(pid: 830_002, windowId: 830_201, to: workspaceId, controller: controller)
-        let second = addWindow(pid: 830_002, windowId: 830_202, to: workspaceId, controller: controller)
-        let screen = try XCTUnwrap(controller.workspaceManager.monitor(for: workspaceId)).visibleFrame
-        controller.workspaceManager.withEngineMutationScope {
-            _ = engine.addWindow(token: first, to: workspaceId, activeWindowFrame: nil)
-            _ = engine.addWindow(token: second, to: workspaceId, activeWindowFrame: nil)
-            _ = engine.calculateLayout(for: workspaceId, screen: screen)
-        }
-        controller.layoutRefreshController.resetState()
-        let selected = try XCTUnwrap(engine.activeToken(in: workspaceId))
-        _ = controller.workspaceManager.setManagedFocus(selected, in: workspaceId)
-        return Fixture(
-            controller: controller, recorder: recorder, workspaceId: workspaceId,
-            toggled: selected, other: selected == first ? second : first
         )
     }
 

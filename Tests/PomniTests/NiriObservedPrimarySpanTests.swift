@@ -94,12 +94,6 @@ final class NiriObservedPrimarySpanTests: XCTestCase {
         )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        controller.settings.monitors.updateOrientationSettings(
-            MonitorOrientationSettings(
-                monitorName: monitor.name, monitorDisplayId: monitor.displayId, orientation: orientation
-            ),
-            for: monitor
-        )
         controller.enableNiriLayout()
         let engine = try XCTUnwrap(controller.niriEngine)
         let token = controller.workspaceManager.addWindow(

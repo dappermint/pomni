@@ -24,14 +24,13 @@ final class NiriStationarySwapTests: XCTestCase {
 
         func plan(at time: TimeInterval? = nil, settled: Bool = false) throws -> WorkspaceLayoutPlan {
             let state = controller.workspaceManager.niriViewportState(for: workspace)
-            var snapshot = try XCTUnwrap(handler.makeWorkspaceSnapshot(
+            let snapshot = try XCTUnwrap(handler.makeWorkspaceSnapshot(
                 workspaceId: workspace,
                 monitor: monitor,
                 options: .init(
                     viewportState: state, useScrollAnimationPath: true, removalSeed: nil, isActiveWorkspace: true
                 )
             ))
-            snapshot.edgePictures = .none
             return handler.buildOnDemandLayoutPlan(
                 snapshot: snapshot, engine: engine, monitor: monitor,
                 animationTime: time, settlesAnimation: settled
@@ -65,12 +64,8 @@ final class NiriStationarySwapTests: XCTestCase {
         try checkSwap(orientation: .horizontal, direction: .up)
     }
 
-    func testSwappingWithinAVerticalStackKeepsBothNeighboursTucked() throws {
-        try checkSwap(orientation: .vertical, direction: .right)
-    }
-
     func testPrimaryWindowMotionKeepsTheUnsettledRevealWithoutViewportMotion() throws {
-        for orientation: Monitor.Orientation in [.horizontal, .vertical] {
+        for orientation: Monitor.Orientation in [.horizontal] {
             let fixture = try makeFixture(orientation: orientation)
             let initial = try fixture.plan(settled: true)
             let member = try XCTUnwrap(fixture.stack.windowNodes.first)
@@ -146,17 +141,8 @@ final class NiriStationarySwapTests: XCTestCase {
         XCTAssertTrue(windows.allSatisfy { $0.transferResize == nil })
     }
 
-    func testStandaloneVerticalExpelStillSlidesTheFollowingColumn() throws {
-        let fixture = try makeFixture(orientation: .vertical)
-        _ = try fixture.plan(settled: true)
-        let following = try XCTUnwrap(fixture.engine.columns(in: fixture.workspace).last)
-        XCTAssertFalse(following.hasMoveAnimationRunning)
-        XCTAssertEqual(fixture.controller.commandHandler.performCommand(.windowMovement(.expelFromColumn)), .executed)
-        XCTAssertTrue(following.hasMoveAnimationRunning)
-    }
-
     func testConsumeAndExpelStartFromThePreCommandLayout() throws {
-        for orientation: Monitor.Orientation in [.horizontal, .vertical] {
+        for orientation: Monitor.Orientation in [.horizontal] {
             for command in [TransferCommand.move, .consumeOrExpel] {
                 for next in [false, true] {
                     for transfer in [Transfer.expelFirst, .expelLast, .consume] {
@@ -173,7 +159,7 @@ final class NiriStationarySwapTests: XCTestCase {
     }
 
     func testStandaloneExpelAndPlacementStartFromThePreCommandLayout() throws {
-        for orientation: Monitor.Orientation in [.horizontal, .vertical] {
+        for orientation: Monitor.Orientation in [.horizontal] {
             for transfer in [Transfer.expelFirst, .expelLast] {
                 try checkTransferStart(orientation: orientation, command: .expel, next: true, transfer: transfer)
                 for next in [false, true] {
@@ -184,7 +170,7 @@ final class NiriStationarySwapTests: XCTestCase {
     }
 
     func testCrossingWindowsResizeAtTheirSignedSeparation() throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
+        for orientation in [Monitor.Orientation.horizontal] {
             for next in [true, false] {
                 try checkCrossing(orientation: orientation, next: next, interruptAtStart: true)
                 try checkCrossing(orientation: orientation, next: next, interruptAtStart: false)
@@ -193,7 +179,7 @@ final class NiriStationarySwapTests: XCTestCase {
     }
 
     func testCrossingKeepsItsTimingWithAMinimizedWindow() throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
+        for orientation in [Monitor.Orientation.horizontal] {
             for next in [true, false] {
                 try checkCrossing(orientation: orientation, next: next, interruptAtStart: false, minimized: true)
             }
@@ -292,7 +278,7 @@ final class NiriStationarySwapTests: XCTestCase {
     }
 
     func testConsecutiveConsumesAndExpelsUseTheNewTransferTime() throws {
-        for orientation: Monitor.Orientation in [.horizontal, .vertical] {
+        for orientation: Monitor.Orientation in [.horizontal] {
             for next in [false, true] {
                 let fixture = try makeFixture(orientation: orientation, transfer: .consume, next: next)
                 let pair = fixture.engine.columns(in: fixture.workspace).flatMap(\.windowNodes)
@@ -316,8 +302,44 @@ final class NiriStationarySwapTests: XCTestCase {
         }
     }
 
+    func testInterruptedConsumeKeepsTheFocusedWindowAnchoredThroughTheOldColumnDeadline() throws {
+        let fixture = try makeFixture(orientation: .horizontal, transfer: .consume)
+        let columns = fixture.engine.columns(in: fixture.workspace)
+        let focused = try XCTUnwrap(columns.first?.windowNodes.first)
+        let target = try XCTUnwrap(columns.last)
+        let initial = try fixture.plan(settled: true)
+        let anchor = try XCTUnwrap(initial.diff.frameChanges.first { $0.token == focused.token }?.frame.minX)
+        let config = fixture.engine.windowMovementAnimationConfig
+        let duration = SpringAnimation.UnitDecay(startTime: 0, config: config).duration
+        let response = 1 / sqrt(config.stiffness)
+        let now = try XCTUnwrap(fixture.engine.animationClock).now()
+        let previous = SpringAnimation.UnitDecay(startTime: now - duration + response, config: config)
+        let distance = target.cachedWidth + Self.innerGap
+        target.shift(by: -distance, orientation: .horizontal, timing: previous)
+        _ = try fixture.plan(at: now)
+
+        XCTAssertEqual(try performTransfer(.move, in: fixture, next: true), .executed)
+        let slide = try XCTUnwrap(target.moveAnimation)
+        XCTAssertGreaterThanOrEqual(slide.animation.startTime, now)
+        let offset = distance * (1 - previous.remaining(at: slide.animation.startTime))
+        XCTAssertEqual(slide.fromOffset, offset, accuracy: distance.ulp)
+        let scale = fixture.engine.displayScale(in: fixture.workspace)
+        let interval = 1 / fixture.engine.displayRefreshRate(in: fixture.workspace)
+        let deadline = previous.startTime + previous.duration
+        let manager = fixture.controller.workspaceManager
+        let offsetAtRest = manager.niriViewportState(for: fixture.workspace).viewOffset
+        for time in [deadline - interval, deadline, deadline + interval] {
+            let plan = try fixture.plan(at: time)
+            let position = try XCTUnwrap(plan.diff.frameChanges.first { $0.token == focused.token }?.frame.minX)
+            let viewport = manager.animationDriver.liveViewOffset(
+                in: fixture.workspace, semanticOffset: offsetAtRest, at: time
+            ) ?? offsetAtRest
+            XCTAssertEqual(position + viewport.roundedToPhysicalPixel(scale: scale), anchor, accuracy: 1 / scale)
+        }
+    }
+
     func testReversingAnExpelStartsFromTheLastDrawnFrames() throws {
-        for orientation: Monitor.Orientation in [.horizontal, .vertical] {
+        for orientation: Monitor.Orientation in [.horizontal] {
             for command in TransferCommand.allCases {
                 let fixture = try makeFixture(orientation: orientation, transfer: .expelFirst, next: true)
                 let pair = fixture.engine.columns(in: fixture.workspace).flatMap(\.windowNodes)
@@ -575,10 +597,8 @@ final class NiriStationarySwapTests: XCTestCase {
         ), for: monitor)
         controller.settings.niri.moveWindowStacksIntoColumn = true
         controller.motionPolicy.animationsEnabled = true
-        controller.settings.borders.enabled = false
         controller.settings.workspaceBar.enabled = false
         controller.settings.niri.edgeGaps = true
-        controller.settings.niri.edgePeekPercent = 0
         controller.settings.niri.shrinkToFit = false
         controller.settings.focus.moveCrossesMonitorAtEdge = false
     }

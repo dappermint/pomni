@@ -7,38 +7,34 @@ import XCTest
 
 @MainActor
 final class NativeAppUnhideTests: XCTestCase {
-    func testActivationBeforeNativeUnhideRestoresWorkspaceAndFocusInBothLayouts() throws {
-        for layout: LayoutType in [.niri, .dwindle] {
-            let fixture = try Fixture(layout: layout)
-            defer { fixture.stop() }
+    func testActivationBeforeNativeUnhideRestoresWorkspaceAndFocus() throws {
+        let fixture = try Fixture()
+        defer { fixture.stop() }
 
-            fixture.send(.activated(pid: fixture.token.pid))
-            XCTAssertTrue(fixture.requestedPIDs.isEmpty)
-            fixture.assertInactive()
+        fixture.send(.activated(pid: fixture.token.pid))
+        XCTAssertTrue(fixture.requestedPIDs.isEmpty)
+        fixture.assertInactive()
 
-            fixture.send(.unhidden(pid: fixture.token.pid))
-            fixture.controller.eventIntake.drainNow()
+        fixture.send(.unhidden(pid: fixture.token.pid))
+        fixture.controller.eventIntake.drainNow()
 
-            fixture.assertRestored()
-            XCTAssertEqual(fixture.requestedPIDs, [fixture.token.pid])
-            XCTAssertEqual(fixture.requestedVisibilityGenerations, [2])
-        }
+        fixture.assertRestored()
+        XCTAssertEqual(fixture.requestedPIDs, [fixture.token.pid])
+        XCTAssertEqual(fixture.requestedVisibilityGenerations, [2])
     }
 
-    func testNativeUnhideBeforeActivationRestoresWorkspaceAndFocusInBothLayouts() throws {
-        for layout: LayoutType in [.niri, .dwindle] {
-            let fixture = try Fixture(layout: layout)
-            defer { fixture.stop() }
+    func testNativeUnhideBeforeActivationRestoresWorkspaceAndFocus() throws {
+        let fixture = try Fixture()
+        defer { fixture.stop() }
 
-            XCTAssertTrue(fixture.controller.eventIntake.enqueue(.application(.unhidden(pid: fixture.token.pid))))
-            XCTAssertTrue(fixture.controller.eventIntake.enqueue(.application(.activated(pid: fixture.token.pid))))
-            fixture.controller.eventIntake.drainNow()
-            fixture.controller.eventIntake.drainNow()
+        XCTAssertTrue(fixture.controller.eventIntake.enqueue(.application(.unhidden(pid: fixture.token.pid))))
+        XCTAssertTrue(fixture.controller.eventIntake.enqueue(.application(.activated(pid: fixture.token.pid))))
+        fixture.controller.eventIntake.drainNow()
+        fixture.controller.eventIntake.drainNow()
 
-            fixture.assertRestored()
-            XCTAssertEqual(fixture.requestedPIDs, [fixture.token.pid, fixture.token.pid])
-            XCTAssertEqual(fixture.requestedVisibilityGenerations, [2, 2])
-        }
+        fixture.assertRestored()
+        XCTAssertEqual(fixture.requestedPIDs, [fixture.token.pid, fixture.token.pid])
+        XCTAssertEqual(fixture.requestedVisibilityGenerations, [2, 2])
     }
 
     func testBackgroundUnhidePreservesInactiveWorkspace() throws {
@@ -192,22 +188,16 @@ final class NativeAppUnhideTests: XCTestCase {
             )
             controller.workspaceManager.applyMonitorConfigurationChange([monitor])
             targetWorkspace = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-                named: "91", layoutType: layout, controller: controller
+                named: "91", controller: controller
             ))
             otherWorkspace = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-                named: "92", layoutType: layout, controller: controller
+                named: "92", controller: controller
             ))
             _ = controller.workspaceManager.focusWorkspace(id: targetWorkspace)
             controller.niriLayoutHandler.enableNiriLayout()
-            controller.dwindleLayoutHandler.enableDwindleLayout()
             let axRef = WindowAdmissionTestSupport.track(token, in: targetWorkspace, controller: controller)
             controller.workspaceManager.withEngineMutationScope(in: targetWorkspace) {
-                switch controller.workspaceManager.activeLayoutKind(for: targetWorkspace) {
-                case .niri:
-                    _ = controller.niriEngine?.addWindow(token: token, to: targetWorkspace, afterSelection: nil)
-                case .dwindle:
-                    _ = controller.dwindleEngine?.addWindow(token: token, to: targetWorkspace, activeWindowFrame: nil)
-                }
+                _ = controller.niriEngine?.addWindow(token: token, to: targetWorkspace, afterSelection: nil)
             }
             controller.axEventHandler.handleAppHidden(pid: token.pid, source: .service)
             _ = controller.workspaceManager.focusWorkspace(id: otherWorkspace)

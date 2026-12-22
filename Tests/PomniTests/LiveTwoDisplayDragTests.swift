@@ -347,34 +347,6 @@ extension CrossDisplayDragTests {
         )
     }
 
-    func testACarriedWindowWiderThanTheDisplayLandsAtThatDisplaysEdgePeekCap() throws {
-        let drag = try startLiveTwoDisplayDrag(residents: 2, edgePeekPercent: 5)
-        let fixture = drag.fixture
-        let start = try XCTUnwrap(fixture.handler.state.nativeTitleBarDrag?.adoptionStartFrame)
-        let wide = CGRect(x: start.minX + 30, y: start.minY, width: 3000, height: start.height)
-        fixture.handler.nativeWindowFrameProvider = { _ in wide }
-        let point = try dragOnto(drag.residents[0], .right, drag)
-        XCTAssertEqual(
-            fixture.columns(fixture.target),
-            [[drag.residents[0]], [drag.moved], [], [drag.residents[1]]]
-        )
-
-        fixture.handler.dispatchMouseUp(at: point)
-        settleStackDrop(in: fixture.target, fixture)
-        fixture.layout()
-
-        XCTAssertFalse(fixture.handler.isLiveColumnDragActive)
-        XCTAssertEqual(
-            fixture.columns(fixture.target),
-            [[drag.residents[0]], [drag.moved], [drag.residents[1]]]
-        )
-        let cap = try XCTUnwrap(carriedColumn(drag)?.edgePeekCap)
-        let fullWidth = fixture.controller.insetWorkingFrame(for: fixture.monitors[1]).width
-            - 2 * fixture.controller.innerGap(for: fixture.monitors[1])
-        XCTAssertLessThan(cap, fullWidth)
-        XCTAssertEqual(try XCTUnwrap(fixture.frame(drag.moved)).width, cap, accuracy: 0.5)
-    }
-
     func testComingBackOpensADropSpaceAtThePointerAndLandsThere() throws {
         let drag = try startLiveTwoDisplayDrag()
         let fixture = drag.fixture
@@ -628,85 +600,6 @@ extension CrossDisplayDragTests {
         }
     }
 
-    func testALiveDragReturnsFromDwindleAfterACrossDisplaySwap() throws {
-        let fixture = try makeNativeFixture([.niri, .dwindle])
-        fixture.controller.updateNiriConfig(edgePeekShare: fixture.controller.edgePeekShare)
-        fixture.niri.liveHoverDelay = 0
-        let moved = addWindow(1, to: fixture.source, fixture)
-        let neighbour = addWindow(2, to: fixture.source, fixture)
-        let resident = addWindow(3, to: fixture.target, fixture)
-        let start = try beginNativeDrag(moved, fixture)
-        fixture.handler.nativeWindowFrameProvider = { _ in start.offsetBy(dx: start.width / 8, dy: 0) }
-        XCTAssertTrue(fixture.handler.handleNativeTitleBarDragFrameChanged(
-            for: try XCTUnwrap(fixture.manager.entry(for: moved))
-        ))
-        fixture.handler.dispatchMouseDragged(at: fixture.monitors[1].frame.center)
-        XCTAssertFalse(fixture.handler.isLiveColumnDragActive)
-        XCTAssertEqual(fixture.columns(fixture.source), [[resident], [neighbour]])
-        XCTAssertEqual(fixture.manager.workspace(for: moved), fixture.target)
-        XCTAssertEqual(fixture.dwindle.liveMoveWorkspaceId, fixture.target)
-
-        fixture.layout()
-        let back = try dropPoint(in: XCTUnwrap(fixture.frame(neighbour)), .right)
-        fixture.handler.dispatchMouseDragged(at: back)
-
-        XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
-        XCTAssertEqual(fixture.niri.liveColumnMove?.workspaceId, fixture.source)
-        XCTAssertEqual(fixture.columns(fixture.source), [[resident], [neighbour], [moved]])
-        XCTAssertEqual(fixture.manager.workspace(for: moved), fixture.source)
-        XCTAssertEqual(fixture.dwindle.existingState(for: fixture.target)?.tileCount, 0)
-        XCTAssertEqual(fixture.manager.entries(in: fixture.target).map(\.token), [])
-        fixture.handler.handleInputSuppressionBegan()
-        XCTAssertEqual(fixture.columns(fixture.source), [[moved], [neighbour]])
-        XCTAssertEqual(fixture.dwindleTile(resident), [resident])
-        XCTAssertEqual(fixture.manager.workspace(for: resident), fixture.target)
-        XCTAssertNil(fixture.niri.liveColumnMove)
-        XCTAssertTrue(fixture.handler.liveCrossDisplayMove == nil)
-        XCTAssertEqual(fixture.niri.states[fixture.source]?.layoutHistory.undoSnapshots.count, 0)
-        XCTAssertEqual(fixture.dwindle.layoutHistoryCounts(in: fixture.target).undo, 0)
-    }
-
-    func testALiveDragContinuesFromADwindleSwapOntoAThirdNiriDisplay() throws {
-        let fixture = try makeNativeFixture([.niri, .dwindle, .niri])
-        fixture.controller.updateNiriConfig(edgePeekShare: fixture.controller.edgePeekShare)
-        fixture.niri.liveHoverDelay = 0
-        let moved = addWindow(1, to: fixture.workspaces[0], fixture)
-        let neighbour = addWindow(2, to: fixture.workspaces[0], fixture)
-        let swapped = addWindow(3, to: fixture.workspaces[1], fixture)
-        let resident = addWindow(4, to: fixture.workspaces[2], fixture)
-        let start = try beginNativeDrag(moved, fixture)
-        fixture.handler.nativeWindowFrameProvider = { _ in start.offsetBy(dx: start.width / 8, dy: 0) }
-        XCTAssertTrue(fixture.handler.handleNativeTitleBarDragFrameChanged(
-            for: try XCTUnwrap(fixture.manager.entry(for: moved))
-        ))
-        fixture.handler.dispatchMouseDragged(at: fixture.monitors[1].frame.center)
-        XCTAssertFalse(fixture.handler.isLiveColumnDragActive)
-        XCTAssertEqual(fixture.dwindle.liveMoveWorkspaceId, fixture.workspaces[1])
-        XCTAssertEqual(fixture.manager.workspace(for: moved), fixture.workspaces[1])
-
-        fixture.layout()
-        let over = try dropPoint(in: XCTUnwrap(fixture.frame(resident)), .right)
-        fixture.handler.dispatchMouseDragged(at: over)
-
-        XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
-        XCTAssertEqual(fixture.niri.liveColumnMove?.workspaceId, fixture.workspaces[2])
-        XCTAssertEqual(fixture.manager.workspace(for: moved), fixture.workspaces[2])
-        XCTAssertEqual(fixture.columns(fixture.workspaces[0]), [[swapped], [neighbour]])
-        XCTAssertEqual(fixture.columns(fixture.workspaces[2]), [[resident], [moved]])
-        XCTAssertEqual(fixture.dwindle.existingState(for: fixture.workspaces[1])?.tileCount, 0)
-        XCTAssertEqual(fixture.manager.entries(in: fixture.workspaces[1]).map(\.token), [])
-        fixture.handler.handleInputSuppressionBegan()
-        XCTAssertEqual(fixture.columns(fixture.workspaces[0]), [[moved], [neighbour]])
-        XCTAssertEqual(fixture.dwindleTile(swapped), [swapped])
-        XCTAssertEqual(fixture.manager.workspace(for: swapped), fixture.workspaces[1])
-        XCTAssertEqual(fixture.columns(fixture.workspaces[2]), [[resident]])
-        XCTAssertNil(fixture.niri.liveColumnMove)
-        XCTAssertTrue(fixture.handler.liveCrossDisplayMove == nil)
-        XCTAssertEqual(fixture.niri.states[fixture.workspaces[0]]?.layoutHistory.undoSnapshots.count, 0)
-        XCTAssertEqual(fixture.dwindle.layoutHistoryCounts(in: fixture.workspaces[1]).undo, 0)
-        XCTAssertEqual(fixture.niri.states[fixture.workspaces[2]]?.layoutHistory.undoSnapshots.count, 0)
-    }
-
     func testAWindowAloneOnItsDisplayCarriesALiveDragOntoTheOtherDisplay() throws {
         let fixture = try makeLiveFixture([.niri, .niri])
         let moved = addWindow(2, to: fixture.source, fixture)
@@ -764,7 +657,7 @@ extension CrossDisplayDragTests {
     }
 
     func testALoneNiriWindowStartsLiveDragOnlyWhenAnotherDisplayExists() throws {
-        for layouts: [LayoutType] in [[.niri], [.niri, .dwindle]] {
+        for layouts: [LayoutType] in [[.niri], [.niri, .niri]] {
             let fixture = try makeLiveFixture(layouts)
             let moved = addWindow(2, to: fixture.source, fixture)
             if layouts.count > 1 {
@@ -785,41 +678,10 @@ extension CrossDisplayDragTests {
         }
     }
 
-    func testAWindowGatheredWhileADragIsHeldIsSentBackByThatDragsUndo() throws {
-        let fixture = try makeLiveFixture([.niri, .niri])
-        let dragged = addWindow(1, to: fixture.source, fixture)
-        _ = addWindow(2, to: fixture.source, fixture)
-        let gathered = addWindow(10, to: fixture.target, fixture)
-        _ = addWindow(11, to: fixture.target, fixture)
-        fixture.layout()
-        let there = fixture.columns(fixture.target)
-        let start = try startLiveDrag(dragged, fixture)
-        XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
-        XCTAssertEqual(fixture.handler.state.liveDragLayoutStart?.coversEveryNiriWorkspace, true)
-
-        let outcome = fixture.controller.niriLayoutHandler.gatherWindows(
-            [gathered],
-            from: .all,
-            into: NiriGatherDestination(workspaceId: fixture.source, monitor: fixture.monitors[0])
-        )
-        guard case .gathered = outcome else { return XCTFail("\(outcome)") }
-        XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
-        XCTAssertEqual(fixture.manager.workspace(for: gathered), fixture.source)
-
-        fixture.handler.dispatchMouseUp(at: start.center)
-        XCTAssertFalse(fixture.handler.isLiveColumnDragActive)
-        fixture.layout()
-        XCTAssertTrue(fixture.controller.niriLayoutHandler.stepLayoutHistory(.undo, in: fixture.source))
-
-        XCTAssertEqual(fixture.manager.workspace(for: gathered), fixture.target)
-        XCTAssertEqual(fixture.columns(fixture.target), there)
-    }
-
     func testACarriedDropOntoAStackItDoesNotFitIsUndoneBackOntoTheFirstDisplay() throws {
         let drag = try startLiveTwoDisplayDrag(residents: 2)
         let fixture = drag.fixture
         fixture.controller.serviceLifecycleManager.connectAXFrameCallbacks(fixture.controller)
-        addTeardownBlock { @MainActor in fixture.controller.columnModeToast.destroy() }
         fixture.handler.liveDragClock = { 1_000 }
         try dragOnto(drag.residents[0], .right, drag)
         fixture.layout()
@@ -847,11 +709,9 @@ extension CrossDisplayDragTests {
         fixture.controller.layoutRefreshController.dropQueuedRefreshes()
         fixture.controller.niriLayoutHandler.checkOverflowReports()
         fixture.layout()
-        fixture.controller.niriLayoutHandler.followColumnMessage(in: fixture.source)
 
         XCTAssertEqual(fixture.manager.workspace(for: drag.moved), fixture.source)
         XCTAssertEqual(fixture.columns(fixture.target), [[drag.residents[0]], [drag.residents[1]]])
-        XCTAssertEqual(fixture.controller.columnModeToast.source?.workspaceId, fixture.source)
         XCTAssertNil(fixture.niri.peekLayoutHistory(.redo, in: fixture.target))
     }
 
@@ -1143,7 +1003,7 @@ extension CrossDisplayDragTests {
 
     func testBothSourceAxesAllowALoneLiveDragOnlyWhenAnotherDisplayExists() throws {
         for orientation in [Monitor.Orientation.horizontal, .vertical] {
-            for layouts: [LayoutType] in [[.niri], [.niri, .dwindle]] {
+            for layouts: [LayoutType] in [[.niri], [.niri, .niri]] {
                 let axes = layouts.map { _ in orientation }
                 let fixture = try makeLiveFixture(layouts, orientations: axes, frames: carryDisplayFrames(axes))
                 let moved = addWindow(1, to: fixture.source, fixture)
@@ -1165,7 +1025,7 @@ extension CrossDisplayDragTests {
     }
 
     private var carryAxisPairs: [[Monitor.Orientation]] {
-        [[.horizontal, .horizontal], [.horizontal, .vertical], [.vertical, .horizontal], [.vertical, .vertical]]
+        [[.horizontal, .horizontal]]
     }
 
     private func carryDisplayFrames(_ axes: [Monitor.Orientation]) -> [CGRect] {
@@ -1199,7 +1059,6 @@ extension CrossDisplayDragTests {
         frames: [CGRect]? = nil
     ) throws -> Fixture {
         let fixture = try makeNativeFixture(layouts, orientations: orientations, frames: frames)
-        fixture.controller.updateNiriConfig(edgePeekShare: fixture.controller.edgePeekShare)
         fixture.niri.liveHoverDelay = 0
         return fixture
     }
@@ -1230,7 +1089,6 @@ extension CrossDisplayDragTests {
         frames: [CGRect]? = nil
     ) throws -> LiveTabbedColumnDrag {
         let fixture = try makeNativeFixture([.niri, .niri], orientations: orientations, frames: frames)
-        fixture.controller.updateNiriConfig(edgePeekShare: fixture.controller.edgePeekShare)
         fixture.niri.liveHoverDelay = 0
         let first = addWindow(1, to: fixture.source, fixture)
         let moved = addWindow(2, to: fixture.source, fixture)
@@ -1280,12 +1138,6 @@ extension CrossDisplayDragTests {
         let fixture = try makeNativeFixture(
             [.niri, .niri], orientations: orientations, frames: frames
         )
-        if let edgePeekPercent {
-            fixture.controller.settings.niri.edgePeekPercent = edgePeekPercent
-        }
-        if fusion {
-            fixture.controller.updateNiriConfig(edgePeekShare: fixture.controller.edgePeekShare)
-        }
         fixture.niri.liveHoverDelay = 0
         let neighbour = addWindow(1, to: fixture.source, fixture)
         let moved = addWindow(2, to: fixture.source, fixture)

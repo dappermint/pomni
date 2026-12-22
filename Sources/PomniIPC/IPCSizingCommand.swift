@@ -25,7 +25,8 @@ extension IPCSizingCommand {
              .resetWindowSecondarySpan,
              .setCenterFocusedColumnNever,
              .setCenterFocusedColumnAlways,
-             .setCenterFocusedColumnOnOverflow:
+             .setCenterFocusedColumnOnOverflow,
+             .balanceSizes:
             break
         }
     }

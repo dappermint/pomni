@@ -25,10 +25,6 @@ final class PersistedRestoreCatalogBuilderTests: XCTestCase {
             catalog.entries.map(\.restoreIntent.floatingFrame),
             [entries[3].floatingFrame, entries[0].floatingFrame]
         )
-        XCTAssertEqual(
-            catalog.entries.map(\.restoreIntent.dwindlePlacement),
-            [entries[3].dwindlePlacement, entries[0].dwindlePlacement]
-        )
     }
 
     func testCatalogKeepsWorkspaceBundleTitleAndIdentitySortPriority() {
@@ -78,12 +74,7 @@ final class PersistedRestoreCatalogBuilderTests: XCTestCase {
             restoreToFloating: true,
             rescueEligible: false,
             niriPlacement: nil,
-            detachedNiriContainerSizingState: nil,
-            dwindlePlacement: PersistedDwindlePlacement(
-                steps: [.init(orientation: .horizontal, ratio: 0.4, childIndex: 1)],
-                memberIndex: 2,
-                isActiveMember: false
-            )
+            detachedNiriContainerSizingState: nil
         )
     }
 }

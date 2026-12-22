@@ -73,7 +73,7 @@ final class WindowGestureSettingsTests: XCTestCase {
             XCTAssertNil(settings.updateGestureSettings(candidate, monitors: []))
             XCTAssertFalse(settings.gestures.windowMoveEnabled)
             XCTAssertNotNil(GestureSettingsValidation.conflict(
-                gestures: settings.gestures.export(), orientationOverrides: [], monitors: []
+                gestures: settings.gestures.export(), monitors: []
             ))
 
             candidate.windowResizeEnabled = false

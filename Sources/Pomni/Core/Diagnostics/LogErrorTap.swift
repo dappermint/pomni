@@ -14,6 +14,7 @@ final class LogErrorTap: @unchecked Sendable {
     }
 
     private static let limit = 256
+    private static let maxStringLength = 512
 
     private let buffer = LockedRingBuffer<Entry>(capacity: LogErrorTap.limit)
 
@@ -21,11 +22,16 @@ final class LogErrorTap: @unchecked Sendable {
         buffer.append(
             Entry(
                 timestamp: Date(),
-                category: RuntimeTraceLimits.boundedString(category),
-                level: RuntimeTraceLimits.boundedString(level),
-                message: RuntimeTraceLimits.boundedString(message)
+                category: Self.boundedString(category),
+                level: Self.boundedString(level),
+                message: Self.boundedString(message)
             )
         )
+    }
+
+    private static func boundedString(_ value: String) -> String {
+        guard value.count > maxStringLength else { return value }
+        return String(value.prefix(maxStringLength - 3)) + "..."
     }
 
     func dump() -> String {

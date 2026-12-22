@@ -7,7 +7,6 @@ import SwiftUI
 struct GeneralSettingsTab: View {
     @Bindable var settings: SettingsStore
     @Bindable var controller: WMController
-    let updateCoordinator: (any AppUpdateCoordinating)?
     @State private var loginItems = LoginItemManager()
     @State private var loginRefresh = 0
 
@@ -48,22 +47,6 @@ struct GeneralSettingsTab: View {
                 SettingsCaption("Applies the next time you open Settings.")
             }
             .id("Settings Window")
-
-            Section("Updates") {
-                Toggle("Check for Updates Automatically", isOn: $settings.updateChecksEnabled)
-                    .id("Check for Updates Automatically")
-
-                Button("Check for Updates...") {
-                    updateCoordinator?.checkForUpdatesManually()
-                }
-                .id("Check for Updates...")
-                .disabled(updateCoordinator == nil)
-
-                SettingsCaption(
-                    "When enabled, Pomni checks GitHub on launch at most once a day. You choose whether to install an update."
-                )
-            }
-            .id("Updates")
         }
         .formStyle(.grouped)
     }

@@ -25,7 +25,6 @@ final class SecureInputMonitorTests: XCTestCase {
         }
         for controller in controllersToStop {
             controller.hotkeys.stop()
-            controller.secureInputIndicator.destroy()
         }
         monitorsToStop = []
         controllersToStop = []
@@ -149,61 +148,13 @@ final class SecureInputMonitorTests: XCTestCase {
         XCTAssertEqual(monitor.notificationCount, 2)
     }
 
-    func testCurrentSessionNotificationResetsHeldHyperEvenWhenStateIsUnchanged() throws {
-        let controller = makeController()
-        let recorder = Recorder()
-        let monitor = configure(controller.secureInputMonitor, recorder)
-        monitor.start { recorder.changes.append($0) }
-        let session = try XCTUnwrap(recorder.sessions.last)
-        holdHyperTrigger(controller.hotkeys)
-
-        deliverNotification(session: session, to: controller)
-
-        XCTAssertFalse(controller.hotkeys.isHyperTriggerActive)
-        XCTAssertEqual(recorder.changes, [])
-        XCTAssertEqual(monitor.notificationCount, 1)
-    }
-
-    func testNotificationRefreshesStateAfterResettingHyper() throws {
-        let controller = makeController()
-        let recorder = Recorder()
-        let monitor = configure(controller.secureInputMonitor, recorder)
-        monitor.start { recorder.changes.append($0) }
-        let session = try XCTUnwrap(recorder.sessions.last)
-        holdHyperTrigger(controller.hotkeys)
-
-        recorder.isSecure = true
-        deliverNotification(session: session, to: controller)
-
-        XCTAssertFalse(controller.hotkeys.isHyperTriggerActive)
-        XCTAssertEqual(recorder.changes, [true])
-    }
-
-    func testStaleSessionNotificationLeavesHotkeysAndStateUntouched() throws {
-        let controller = makeController()
-        let recorder = Recorder()
-        let monitor = configure(controller.secureInputMonitor, recorder)
-        monitor.start { recorder.changes.append($0) }
-        let staleSession = try XCTUnwrap(recorder.sessions.last)
-        monitor.stop()
-        monitor.start { recorder.changes.append($0) }
-        holdHyperTrigger(controller.hotkeys)
-
-        recorder.isSecure = true
-        deliverNotification(session: staleSession, to: controller)
-
-        XCTAssertTrue(controller.hotkeys.isHyperTriggerActive)
-        XCTAssertEqual(recorder.changes, [])
-        XCTAssertEqual(monitor.notificationCount, 0)
-    }
-
     func testSecureInputKeepsRunningHotkeysRegistered() {
         let controller = makeController()
         controllersToStop.append(controller)
         controller.hotkeys.updateBindings([], force: true)
         controller.hasStartedServices = true
         controller.updateAccessibilityPermissionGranted(true)
-        XCTAssertTrue(controller.hotkeys.hotkeyHealthFacts().isRunning)
+        XCTAssertTrue(controller.hotkeys.isRunning)
 
         let recorder = Recorder()
         recorder.isSecure = true
@@ -212,27 +163,10 @@ final class SecureInputMonitorTests: XCTestCase {
 
         XCTAssertTrue(controller.secureInputMonitor.isSecureInputActive)
         XCTAssertTrue(controller.hotkeysEnabled)
-        XCTAssertTrue(controller.hotkeys.hotkeyHealthFacts().isRunning)
+        XCTAssertTrue(controller.hotkeys.isRunning)
 
         controller.setHotkeysEnabled(false)
-        XCTAssertFalse(controller.hotkeys.hotkeyHealthFacts().isRunning)
-    }
-
-    func testSecureInputBlocksKeyboardModesWhateverThePastePauseIsSetTo() {
-        for pausesPaste in [true, false] {
-            let controller = makeController()
-            controllersToStop.append(controller)
-            controller.settings.pausePalettePasteDuringSecureInput = pausesPaste
-            XCTAssertFalse(controller.isLockScreenActive)
-            XCTAssertEqual(controller.hotkeys.isKeyboardModeArmingBlocked?(), false, "pausesPaste=\(pausesPaste)")
-            let recorder = Recorder()
-            recorder.isSecure = true
-            configure(controller.secureInputMonitor, recorder)
-            controller.serviceLifecycleManager.startSecureInputMonitor()
-
-            XCTAssertTrue(controller.secureInputMonitor.isSecureInputActive)
-            XCTAssertEqual(controller.hotkeys.isKeyboardModeArmingBlocked?(), true, "pausesPaste=\(pausesPaste)")
-        }
+        XCTAssertFalse(controller.hotkeys.isRunning)
     }
 
     func testSecureInputIsIndicatedOnlyWhileHotkeysAreEnabled() {
@@ -247,40 +181,15 @@ final class SecureInputMonitorTests: XCTestCase {
 
         controller.serviceLifecycleManager.startSecureInputMonitor()
         XCTAssertTrue(controller.isSecureInputIndicated)
-        XCTAssertTrue(controller.secureInputIndicator.isIndicated)
-        XCTAssertNotNil(controller.secureInputIndicator.explanationTask)
-        XCTAssertFalse(controller.secureInputIndicator.isExplanationVisible)
 
         controller.setHotkeysEnabled(false)
         XCTAssertFalse(controller.isSecureInputIndicated)
-        XCTAssertFalse(controller.secureInputIndicator.isIndicated)
-        XCTAssertNil(controller.secureInputIndicator.explanationTask)
 
         controller.setHotkeysEnabled(true)
-        XCTAssertTrue(controller.secureInputIndicator.isIndicated)
+        XCTAssertTrue(controller.isSecureInputIndicated)
         recorder.isSecure = false
         controller.secureInputMonitor.refresh()
         XCTAssertFalse(controller.isSecureInputIndicated)
-        XCTAssertFalse(controller.secureInputIndicator.isIndicated)
-    }
-
-    func testDisablingAutomaticExplanationStillAllowsManualPresentation() {
-        let controller = makeController()
-        controllersToStop.append(controller)
-        controller.settings.showSecureInputExplanation = false
-        let recorder = Recorder()
-        recorder.isSecure = true
-        configure(controller.secureInputMonitor, recorder)
-        controller.serviceLifecycleManager.startSecureInputMonitor()
-
-        XCTAssertTrue(controller.isSecureInputIndicated)
-        XCTAssertTrue(controller.secureInputIndicator.isIndicated)
-        XCTAssertNil(controller.secureInputIndicator.explanationTask)
-        XCTAssertFalse(controller.secureInputIndicator.isExplanationVisible)
-
-        controller.showSecureInputExplanation()
-
-        XCTAssertTrue(controller.secureInputIndicator.isExplanationVisible)
     }
 
     private func makeMonitor(_ recorder: Recorder) -> SecureInputMonitor {
@@ -305,12 +214,6 @@ final class SecureInputMonitorTests: XCTestCase {
         }
         monitorsToStop.append(monitor)
         return monitor
-    }
-
-    private func holdHyperTrigger(_ hotkeys: HotkeyCenter) {
-        hotkeys.hyperTrigger = HyperTriggerStateMachine(trigger: .key(UInt32(kVK_F19)), capsLockRemapped: false)
-        _ = hotkeys.hyperTrigger.handleKeyDown(UInt32(kVK_F19))
-        XCTAssertTrue(hotkeys.isHyperTriggerActive)
     }
 
     private func deliverNotification(session: UInt32, to controller: WMController) {

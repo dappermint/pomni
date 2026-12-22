@@ -87,75 +87,6 @@ final class ModifierMouseResizeTests: XCTestCase {
         }
     }
 
-    func testRightDragAppliesTheLatestWidthAndMovesTheNeighborBeforeRelease() throws {
-        let fixture = try makeFixture(.niri)
-        let controller = fixture.base.controller
-        let tap = fixture.handler.inputTapThread
-        let frame = try fixture.frame(fixture.first)
-        let neighbor = try fixture.frame(fixture.target)
-        let start = point(in: frame, toward: [.right, .top])
-        let horizontalTravel = frame.width / 8
-        let verticalTravel = frame.height / 8
-        let latest = CGPoint(x: start.x - horizontalTravel, y: start.y - verticalTravel)
-        let (down, drag, up) = try makeRightEvents(at: start, target: fixture.first)
-        let previousHandler = MouseEventHandler._instance
-        MouseEventHandler._instance = fixture.handler
-        controller.eventIntake.open(sink: controller.eventInterpreter)
-        defer {
-            controller.eventIntake.close()
-            MouseEventHandler._instance = previousHandler
-        }
-        let modifier = ModifierChord.controlCommandShift
-        controller.settings.gestures.mouseResizeModifier = modifier
-        fixture.handler.syncTapFilterSnapshot()
-        down.flags = modifier.cgEventFlags
-
-        XCTAssertNil(tap.evaluateTap(type: .rightMouseDown, event: down))
-        XCTAssertTrue(fixture.handler.state.isResizing)
-        FrameApplyTrace.shared.beginCapture()
-        FrameEffectTraceContext.beginCapture(generation: UInt64(fixture.monitor.displayId))
-        defer {
-            FrameEffectTraceContext.endCapture()
-            FrameApplyTrace.shared.endCapture()
-        }
-
-        drag.location = ScreenCoordinateSpace.toWindowServer(point: CGPoint(x: start.x + horizontalTravel, y: start.y))
-        XCTAssertNil(tap.evaluateTap(type: .rightMouseDragged, event: drag))
-        drag.location = ScreenCoordinateSpace.toWindowServer(point: latest)
-        XCTAssertNil(tap.evaluateTap(type: .rightMouseDragged, event: drag))
-        controller.eventIntake.drainNow()
-        fixture.handler.tickModifierMouseResize(on: fixture.monitor.displayId + 1)
-
-        XCTAssertEqual(try fixture.frame(fixture.first), frame)
-        XCTAssertEqual(try fixture.frame(fixture.target), neighbor)
-        XCTAssertTrue(fixture.frameEvents(for: fixture.first).isEmpty)
-        XCTAssertTrue(fixture.frameEvents(for: fixture.target).isEmpty)
-
-        fixture.handler.tickModifierMouseResize(on: fixture.monitor.displayId)
-
-        XCTAssertTrue(fixture.handler.state.isResizing)
-        XCTAssertEqual(
-            try fixture.frame(fixture.first),
-            CGRect(origin: frame.origin, size: CGSize(width: frame.width - horizontalTravel, height: frame.height))
-        )
-        XCTAssertEqual(try fixture.frame(fixture.target), neighbor.offsetBy(dx: -horizontalTravel, dy: 0))
-        let resizeWrites = fixture.frameEvents(for: fixture.first)
-        let neighborWrites = fixture.frameEvents(for: fixture.target)
-        XCTAssertEqual(resizeWrites.count, 1)
-        XCTAssertEqual(neighborWrites.count, 1)
-
-        fixture.handler.tickModifierMouseResize(on: fixture.monitor.displayId)
-
-        XCTAssertEqual(fixture.frameEvents(for: fixture.first), resizeWrites)
-        XCTAssertEqual(fixture.frameEvents(for: fixture.target), neighborWrites)
-
-        up.location = ScreenCoordinateSpace.toWindowServer(point: latest)
-        XCTAssertNil(tap.evaluateTap(type: .rightMouseUp, event: up))
-        controller.eventIntake.drainNow()
-        XCTAssertFalse(fixture.handler.state.isResizing)
-        XCTAssertEqual(fixture.base.manager.nativeManagedFocusToken, fixture.first)
-    }
-
     func testDiagonalRightDragResizesTheWindowsInAnOrdinaryStack() throws {
         let fixture = try makeFixture(.niri, windowCount: 3)
         let stackMate = fixture.target
@@ -210,42 +141,6 @@ final class ModifierMouseResizeTests: XCTestCase {
         XCTAssertEqual(fixture.viewport.selectedNodeId, selectedNode)
         XCTAssertEqual(fixture.viewport.activeColumnIndex, selectedColumn)
         XCTAssertNil(fixture.base.niri.interactiveResize)
-    }
-
-    func testDwindleUsesTheOppositeMovableSplitFromAnOuterCorner() throws {
-        let fixture = try makeFixture(.dwindle)
-        let frame = try fixture.frame(fixture.first)
-        let neighbor = try fixture.frame(fixture.target)
-        XCTAssertLessThan(frame.midX, neighbor.midX)
-        let start = point(in: frame, toward: [.left, .bottom])
-        XCTAssertTrue(fixture.begin(at: start, token: fixture.first))
-        XCTAssertEqual(fixture.base.dwindle.interactiveResize?.edges, .right)
-        XCTAssertEqual(fixture.base.dwindle.interactiveResize?.token, fixture.first)
-
-        fixture.handler.queueModifierMouseResize(at: CGPoint(
-            x: start.x + frame.width / 8,
-            y: start.y - frame.height / 8
-        ))
-        fixture.handler.tickModifierMouseResize(on: fixture.monitor.displayId)
-
-        let resized = try fixture.frame(fixture.first)
-        let movedNeighbor = try fixture.frame(fixture.target)
-        XCTAssertGreaterThan(resized.width, frame.width)
-        XCTAssertEqual(resized.height, frame.height)
-        XCTAssertGreaterThan(movedNeighbor.minX, neighbor.minX)
-        XCTAssertLessThan(movedNeighbor.width, neighbor.width)
-        XCTAssertEqual(movedNeighbor.height, neighbor.height)
-        XCTAssertTrue(fixture.handler.state.isResizing)
-        XCTAssertEqual(fixture.base.manager.nativeManagedFocusToken, fixture.first)
-    }
-
-    func testDwindlePassesThePressThroughWhenThereIsNoMovableSplit() throws {
-        let fixture = try makeFixture(.dwindle, windowCount: 1)
-        let frame = try fixture.frame(fixture.first)
-
-        XCTAssertFalse(fixture.begin(at: frame.center, token: fixture.first))
-        XCTAssertFalse(fixture.handler.state.isResizing)
-        XCTAssertNil(fixture.base.dwindle.interactiveResize)
     }
 
     func testUnannotatedPressRequiresAnOrderedHitOnTheVisibleTile() throws {
@@ -349,12 +244,6 @@ final class ModifierMouseResizeTests: XCTestCase {
 
         func frame(_ token: WindowToken) throws -> CGRect {
             try XCTUnwrap(base.niriNode(token)?.renderedFrame ?? base.frame(token))
-        }
-
-        func frameEvents(for token: WindowToken) -> [Substring] {
-            FrameApplyTrace.shared.dump().split(separator: "\n").filter {
-                $0.contains("win=\(token.windowId) ") && $0.contains("event=ledger-prepared ")
-            }
         }
     }
 

@@ -573,67 +573,6 @@ final class MultitouchLifecycleTests: XCTestCase {
         await shutdown(harness)
     }
 
-    func testPerformanceCountersSurviveSourceReplacement() async throws {
-        let old = makeHarness([FakeMultitouchBackend.enumeration([deviceA])])
-        let replacement = makeHarness([FakeMultitouchBackend.enumeration([deviceB])])
-        let controller = WindowAdmissionTestSupport.controller(prefix: "MultitouchMetricsReplacement")
-        let handler = controller.mouseEventHandler
-
-        XCTAssertTrue(handler.installMultitouchSource(old.source))
-        try await runNext(old)
-        handler.beginPerformanceCapture()
-        old.backend.emitFrame(registryId: 101, touches: [], timestamp: 1)
-
-        XCTAssertTrue(handler.installMultitouchSource(replacement.source))
-        try await runNext(replacement)
-        replacement.backend.emitFrame(registryId: 202, touches: [], timestamp: 2)
-
-        let liveSnapshot = try XCTUnwrap(handler.performanceSnapshot()?.multitouch)
-        XCTAssertEqual(liveSnapshot.rawCallbacks, 2)
-        XCTAssertEqual(liveSnapshot.pendingFrames, 0)
-        let snapshot = try XCTUnwrap(handler.endPerformanceCapture()?.multitouch)
-        XCTAssertEqual(snapshot.rawCallbacks, 2)
-        XCTAssertEqual(snapshot.staleCallbacks, 0)
-        XCTAssertEqual(snapshot.pendingFrames, 0)
-
-        controller.layoutRefreshController.resetState()
-        handler.cleanup()
-        await old.sleeper.resumeAll()
-        await replacement.sleeper.resumeAll()
-    }
-
-    func testPerformanceCountersSurviveSourceDisable() async throws {
-        let harness = makeHarness([FakeMultitouchBackend.enumeration([deviceA])])
-        let controller = WindowAdmissionTestSupport.controller(prefix: "MultitouchMetricsDisable")
-        controller.settings.gestures.scrollEnabled = true
-        controller.settings.gestures.workspaceSwipeEnabled = false
-        controller.hasStartedServices = true
-        let handler = controller.mouseEventHandler
-
-        XCTAssertTrue(handler.installMultitouchSource(harness.source))
-        try await runNext(harness)
-        handler.beginPerformanceCapture()
-        harness.backend.emitFrame(registryId: 101, touches: [], timestamp: 1)
-        harness.backend.emitFrame(registryId: 101, touches: [], timestamp: 2)
-
-        controller.settings.gestures.scrollEnabled = false
-        handler.reconcileMultitouchSource()
-
-        let liveSnapshot = try XCTUnwrap(handler.performanceSnapshot()?.multitouch)
-        XCTAssertEqual(liveSnapshot.rawCallbacks, 2)
-        XCTAssertEqual(liveSnapshot.pendingFrames, 0)
-        let snapshot = try XCTUnwrap(handler.endPerformanceCapture()?.multitouch)
-        XCTAssertEqual(snapshot.rawCallbacks, 2)
-        XCTAssertEqual(snapshot.staleCallbacks, 0)
-        XCTAssertEqual(snapshot.pendingFrames, 0)
-        XCTAssertNil(handler.multitouchDiagnosticsSnapshot)
-
-        controller.hasStartedServices = false
-        controller.layoutRefreshController.resetState()
-        handler.cleanup()
-        await harness.sleeper.resumeAll()
-    }
-
     func testFeatureReenableRetriesRetainedSourceAfterDisableCleanupFailure() async throws {
         let harness = makeHarness([
             FakeMultitouchBackend.enumeration([deviceA]),

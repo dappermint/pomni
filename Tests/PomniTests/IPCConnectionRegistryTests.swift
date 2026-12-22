@@ -139,9 +139,8 @@ final class IPCConnectionRegistryTests: XCTestCase {
             authorizationToken: "token"
         )
         addTeardownBlock { @MainActor in
-            await bridge.shutdown()
             try? peerHandle.close()
-            withExtendedLifetime(controller) {}
+            withExtendedLifetime((bridge, controller)) {}
             try? FileManager.default.removeItem(at: root)
         }
         return (

@@ -103,9 +103,8 @@ final class OverlappingWorkspaceMoveFocusTests: XCTestCase {
             controller.setAnimationsEnabled(false)
             controller.hasStartedServices = true
             controller.settings.focus.followsWindowToMonitor = false
-            controller.settings.workspaces.defaultLayoutType = .niri
             controller.settings.workspaces.configurations = ["1", "2"].map {
-                WorkspaceConfiguration(name: $0, monitorAssignment: .main, layoutType: .niri)
+                WorkspaceConfiguration(name: $0, monitorAssignment: .main)
             }
             let frame = CGRect(x: 0, y: 0, width: 1600, height: 900)
             let monitor = Monitor(

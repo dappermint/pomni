@@ -324,14 +324,6 @@ final class NiriInitialContainerPrimarySpanTests: XCTestCase {
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
         )
         XCTAssertEqual(controller.workspaceManager.monitor(for: workspaceId)?.id, monitor.id)
-        controller.settings.monitors.updateOrientationSettings(
-            MonitorOrientationSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                orientation: .horizontal
-            ),
-            for: monitor
-        )
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.niriLayoutHandler.enableNiriLayout()
         let token = controller.workspaceManager.addWindow(

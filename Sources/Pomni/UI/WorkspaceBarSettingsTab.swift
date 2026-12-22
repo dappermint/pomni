@@ -45,12 +45,6 @@ struct WorkspaceBarSettingsTab: View {
                 controller: controller
             )
             .id("Excluded Apps")
-
-            WorkspaceBarIconOverridesSection(
-                settings: settings,
-                controller: controller
-            )
-            .id("Icon Overrides")
         }
         .formStyle(.grouped)
         .onAppear {
@@ -73,35 +67,6 @@ private struct GlobalBarSettingsSection: View {
                 }
 
             if settings.workspaceBar.enabled {
-                Toggle("Window Hover Previews", isOn: Bindable(settings.workspaceBar).hoverPreviewsEnabled)
-                    .onChange(of: settings.workspaceBar.hoverPreviewsEnabled) { _, _ in
-                        controller.updateWorkspaceBarSettings()
-                    }
-
-                Picker("Notification Badges", selection: Bindable(settings.workspaceBar).notificationBadges) {
-                    Text("Off").tag(WorkspaceBarNotificationBadgeMode.off)
-                    Text("Dot").tag(WorkspaceBarNotificationBadgeMode.dot)
-                    Text("Text").tag(WorkspaceBarNotificationBadgeMode.text)
-                }
-                .id("Notification Badges")
-                .onChange(of: settings.workspaceBar.notificationBadges) { _, _ in
-                    controller.updateWorkspaceBarNotificationBadgeSettings()
-                }
-
-                SettingsSliderRow(
-                    label: String(localized: "Refresh Interval"),
-                    value: Bindable(settings.workspaceBar).notificationBadgeRefreshIntervalSeconds,
-                    range: 1 ... 60,
-                    step: 1,
-                    valueText: String(
-                        localized: "\(Int(settings.workspaceBar.notificationBadgeRefreshIntervalSeconds)) s"
-                    )
-                )
-                .disabled(settings.workspaceBar.notificationBadges == .off)
-                .onChange(of: settings.workspaceBar.notificationBadgeRefreshIntervalSeconds) { _, _ in
-                    controller.updateWorkspaceBarNotificationBadgeSettings()
-                }
-
                 Toggle("Show Workspace Labels", isOn: Bindable(settings.workspaceBar).showLabels)
                     .onChange(of: settings.workspaceBar.showLabels) { _, _ in
                         controller.updateWorkspaceBarSettings()
@@ -116,7 +81,7 @@ private struct GlobalBarSettingsSection: View {
                     .onChange(of: settings.workspaceBar.deduplicateAppIcons) { _, _ in
                         controller.updateWorkspaceBarSettings()
                     }
-                    .help("Group workspace windows by app with badge counts; scratchpad pills always group by app")
+                    .help("Group workspace windows by app with badge counts")
 
                 Toggle("Hide Empty Workspaces", isOn: Bindable(settings.workspaceBar).hideEmptyWorkspaces)
                     .onChange(of: settings.workspaceBar.hideEmptyWorkspaces) { _, _ in
@@ -345,7 +310,7 @@ private struct GlobalBarSettingsSection: View {
                     }
 
                 Toggle("Show Item Backgrounds", isOn: Bindable(settings.workspaceBar).showItemBackgrounds)
-                    .help("Show material backgrounds behind workspace groups, floating windows, scratchpad, and stats.")
+                    .help("Show material backgrounds behind workspace groups, floating windows, and stats.")
                     .onChange(of: settings.workspaceBar.showItemBackgrounds) { _, _ in
                         controller.updateWorkspaceBarSettings()
                     }

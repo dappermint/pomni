@@ -11,7 +11,6 @@ struct IPCWorkspaceQueryProjection {
     private let selectors: IPCQuerySelectors
     private let fields: Set<String>?
     private let focusedWindowId: String?
-    private let scratchpadCounts: [WorkspaceDescriptor.ID: Int]
     private let focusedWorkspaceId: WorkspaceDescriptor.ID?
     private let currentWorkspaceId: WorkspaceDescriptor.ID?
     private let visibleWorkspaceIds: Set<WorkspaceDescriptor.ID>
@@ -33,15 +32,6 @@ struct IPCWorkspaceQueryProjection {
         currentWorkspaceId = needsCurrent ? controller.interactionWorkspaceProjection().workspace?.id : nil
         let needsVisibility = selectors.visible == true || IPCQuerySelection.include("is-visible", in: fields)
         visibleWorkspaceIds = needsVisibility ? manager.visibleWorkspaceIds() : []
-        var counts: [WorkspaceDescriptor.ID: Int] = [:]
-        if IPCQuerySelection.include("window-counts", in: fields) {
-            for members in manager.scratchpadState.membersBySlot.values {
-                for token in members {
-                    if let id = manager.workspace(for: token) { counts[id, default: 0] += 1 }
-                }
-            }
-        }
-        scratchpadCounts = counts
     }
 
     func result() -> IPCWorkspacesQueryResult {
@@ -61,8 +51,7 @@ struct IPCWorkspaceQueryProjection {
         return IPCWorkspaceWindowCounts(
             total: windows.windowCount(in: id),
             tiled: windows.tokens(in: id, mode: .tiling).count,
-            floating: windows.tokens(in: id, mode: .floating).count,
-            scratchpad: scratchpadCounts[id, default: 0]
+            floating: windows.tokens(in: id, mode: .floating).count
         )
     }
 

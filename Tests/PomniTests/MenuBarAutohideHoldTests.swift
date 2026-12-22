@@ -706,12 +706,12 @@ final class MenuBarAutohideHoldTests: XCTestCase {
             panel: WorkspaceBarPanel.defaultPanel(),
             rootView: WorkspaceBarView(
                 model: WorkspaceBarModel(snapshot: WorkspaceBarSnapshot(
-                    projection: WorkspaceBarProjection(items: [], scratchpads: []),
+                    projection: WorkspaceBarProjection(items: []),
                     showLabels: true, showSystemStatsButton: false, backgroundOpacity: 0.1,
                     barHeight: 24, accentColor: nil, textColor: nil
                 )),
                 motionPolicy: MotionPolicy(animationsEnabled: false),
-                onFocusWorkspace: { _ in }, onFocusWindow: { _ in }, onActivateScratchpad: { _ in }
+                onFocusWorkspace: { _ in }, onFocusWindow: { _ in }
             ),
             resolved: settings.resolved(for: monitor),
             monitor: monitor,

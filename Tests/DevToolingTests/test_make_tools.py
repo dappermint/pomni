@@ -7,30 +7,27 @@ import unittest
 
 
 class MakeToolTests(unittest.TestCase):
-    def test_dev_tools_runs_both_python_suites_and_propagates_failures(self):
+    def test_dev_tools_runs_python_suite_and_propagates_failures(self):
         source = Path(__file__).resolve().parents[2]
-        for failed_suite in (None, "DevToolingTests", "KittyControlTests"):
+        for failed_suite in (None, "DevToolingTests"):
             with self.subTest(failed_suite=failed_suite), tempfile.TemporaryDirectory(prefix="pomni make tests ") as temporary:
                 root = Path(temporary)
                 shutil.copy2(source / "Makefile", root / "Makefile")
                 (root / "Scripts").mkdir()
                 shutil.copy2(source / "Scripts/dev-tools.env", root / "Scripts/dev-tools.env")
-                for suite in ("DevToolingTests", "KittyControlTests"):
-                    tests = root / "Tests" / suite
-                    tests.mkdir(parents=True)
-                    (tests / "test_probe.py").write_text(
-                        "import unittest\n\n"
-                        "class ProbeTests(unittest.TestCase):\n"
-                        "    def test_probe(self):\n"
-                        f"        print('{suite} executed', flush=True)\n"
-                        f"        self.assertNotEqual('{suite}', {failed_suite!r})\n"
-                    )
+                tests = root / "Tests" / "DevToolingTests"
+                tests.mkdir(parents=True)
+                (tests / "test_probe.py").write_text(
+                    "import unittest\n\n"
+                    "class ProbeTests(unittest.TestCase):\n"
+                    "    def test_probe(self):\n"
+                    "        print('DevToolingTests executed', flush=True)\n"
+                    f"        self.assertNotEqual('DevToolingTests', {failed_suite!r})\n"
+                )
 
                 result = subprocess.run(["/usr/bin/make", "test-dev-tools"], cwd=root, text=True, capture_output=True, check=False)
                 output = result.stdout + result.stderr
                 self.assertIn("DevToolingTests executed", output)
-                if failed_suite != "DevToolingTests":
-                    self.assertIn("KittyControlTests executed", output)
                 if failed_suite is None:
                     self.assertEqual(result.returncode, 0, output)
                 else:

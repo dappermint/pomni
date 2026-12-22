@@ -218,7 +218,6 @@ final class WorkspaceSlotNavigationTests: XCTestCase {
         controller.settings.pointer.margin = 2
         controller.settings.pointer.constrainToArrangement = false
         controller.settings.monitors.routingMode = .macOS
-        controller.setFocusFollowsMouse(false)
         controller.setMoveMouseToFocusedWindow(false)
 
         let browser = addFocusedWindow(to: fixture.workspace2, in: fixture, pid: 473_002, windowId: 12)
@@ -367,19 +366,16 @@ final class WorkspaceSlotNavigationTests: XCTestCase {
             WorkspaceConfiguration(
                 name: "1",
                 displayName: "Workspace One",
-                monitorAssignment: .specificDisplay(OutputId(from: monitorA)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitorA))
             ),
             WorkspaceConfiguration(
                 name: "2",
                 displayName: "Workspace Two",
-                monitorAssignment: .specificDisplay(OutputId(from: monitorB)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitorB))
             ),
             WorkspaceConfiguration(
                 name: "3",
-                monitorAssignment: .specificDisplay(OutputId(from: monitorA)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitorA))
             )
         ]
         let controller = WMController(

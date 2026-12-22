@@ -18,7 +18,6 @@ struct IPCWindowQueryProjection {
         var boundsId: UInt32? {
             switch entry.target {
             case let .external(reference): UInt32(reference.windowId)
-            case .steamUpdater: UInt32(entry.windowId)
             case .hosted: nil
             }
         }
@@ -147,9 +146,6 @@ struct IPCWindowQueryProjection {
         let entry = match.entry
         let manager = controller.workspaceManager
         let hosted = entry.target.hostedMetadata
-        let includesScratchpad = IPCQuerySelection.include("is-scratchpad", in: fields)
-        let includesIndex = IPCQuerySelection.include("scratchpad-index", in: fields)
-        let scratchpadIndex = includesScratchpad || includesIndex ? manager.scratchpadIndex(for: entry.token) : nil
 
         return IPCWindowQuerySnapshot(
             id: IPCQuerySelection.include("id", in: fields) ? IPCWindowOpaqueID.encode(
@@ -181,8 +177,6 @@ struct IPCWindowQueryProjection {
             isFullscreen: IPCQuerySelection.include("is-fullscreen", in: fields) ? match.isFullscreen : nil,
             isVisible: match.isVisible,
             isAppHidden: match.isAppHidden,
-            isScratchpad: includesScratchpad ? scratchpadIndex != nil : nil,
-            scratchpadIndex: includesIndex ? scratchpadIndex?.rawValue : nil,
             hiddenReason: IPCQuerySelection.include("hidden-reason", in: fields) ? entry.hiddenState
                 .map { hiddenState in
                     IPCHiddenReason(
@@ -199,22 +193,16 @@ struct IPCWindowQueryProjection {
     private func windowFrame(_ match: borrowing Match, bounds: [UInt32: CGRect]) -> CGRect? {
         guard let id = match.boundsId else { return controller.hostedWindowManager.frame(for: match.entry.token) }
         if let frame = bounds[id] { return ScreenCoordinateSpace.toAppKit(rect: frame) }
-        return match.entry.target == .steamUpdater ? match.entry.observedState.frame : nil
+        return nil
     }
 
     private func columnIndices(in workspaceId: WorkspaceDescriptor.ID) -> [WindowToken: Int]? {
-        guard let engine = controller.niriEngine,
-              controller.workspaceManager.activeLayoutKind(for: workspaceId) == .niri
-        else { return nil }
+        guard let engine = controller.niriEngine else { return nil }
         return NiriColumnSummary.columnIndices(in: engine.projectedColumns(in: workspaceId))
     }
 
     private func matchesNonVisibilitySelectors(_ entry: borrowing WindowState) -> Bool {
         if selectors.floating == true, entry.mode != .floating {
-            return false
-        }
-
-        if selectors.scratchpad == true, !controller.workspaceManager.isScratchpadToken(entry.token) {
             return false
         }
 

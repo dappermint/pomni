@@ -32,13 +32,12 @@ Global switches: hotkeys, Hyper key, default layout, sleep, updates, IPC, animat
 | `hotkeysEnabled` | boolean | `true` | Master switch for all global hotkeys. |
 | `systemHyperTrigger` | string | `"None"` | Physical trigger for Hyper: `None`, a key name (`CapsLock`, `F13`–`F20`, `LeftControl`/`RightControl`, `LeftOption`/`RightOption`, `LeftShift`/`RightShift`, `LeftCommand`/`RightCommand`; Pomni writes these with a space, for example `"Left Control"` and `"Caps Lock"`, and accepts both spellings), or `MouseButton3`/`MouseButton4`/`MouseButton5`. |
 | `hyperKeyModifiers` | string | `"Control+Option+Shift+Command"` | Modifier set Hyper expands to: `+`-joined names, at least two of Control/Option/Shift/Command. |
-| `defaultLayoutType` | string | `"niri"` | Layout used by workspaces whose own `layoutType` is `default`: `niri` or `dwindle`. |
 | `preventSleepEnabled` | boolean | `false` | Prevents idle display sleep while your user session is active. |
 | `updateChecksEnabled` | boolean | `false` | Check automatically for Pomni releases. |
 | `tileSettingsWindow` *(optional)* | boolean | `false` | **Unreleased** (available when building from `main`). Tile the Settings window on the active workspace the next time it opens. Settings > General > Settings Window. |
 | `ipcEnabled` | boolean | `false` | Enables the IPC server used by `pomnictl`. |
 | `animationsEnabled` | boolean | `true` | Animates window layout changes and other Pomni-authored motion. macOS Reduce Motion turns them off regardless of this key. |
-| `animationSpeed` *(optional)* | float | `1.0` | Tiling animation speed multiplier: `2.0` is twice as fast, `0.5` is half as fast. Applies to Niri focus, window/column movement and resizing, Dwindle layout changes, workspace swipe settling, and workspace switch slides. Values are clamped to `0.25`–`4.0`; nonfinite values use `1.0`. Changes apply to newly started transitions. Direct gesture tracking, inertial scrolling, Overview, and Quake terminal animations keep their own behavior. |
+| `animationSpeed` *(optional)* | float | `1.0` | Tiling animation speed multiplier: `2.0` is twice as fast, `0.5` is half as fast. Applies to Niri focus, window/column movement and resizing, workspace swipe settling, and workspace switch slides. Values are clamped to `0.25`–`4.0`; nonfinite values use `1.0`. Changes apply to newly started transitions. Direct gesture tracking, inertial scrolling, Overview, and Quake terminal animations keep their own behavior. |
 | `slideWorkspaceSwitches` *(optional)* | boolean | `false` | Workspace switches from shortcuts, the command palette and `pomnictl` slide between workspaces like a workspace swipe, in the direction set by `workspaceSlideDirection`, whether or not `workspaceSwipeEnabled` is on. Needs `animationsEnabled` and Screen Recording; without them, or while the destination workspace has no captured preview yet, the switch is instant. While on, Pomni keeps previews of the neighboring workspaces captured in the background. Settings > Appearance > App & Motion. |
 | `workspaceSlideDirection` *(optional)* | string | `"swipe"` | **Unreleased** (available when building from `main`). Direction of the `slideWorkspaceSwitches` slide: `swipe` (the same direction as a workspace swipe), `horizontal` or `vertical`. Trackpad swipes are unaffected. Settings > Appearance > App & Motion. |
 | `focusBorderFadeIn` *(optional)* | boolean | `false` | Briefly fades in the destination window's focus border after an animated workspace switch or swipe. Enable Animations must be on and macOS Reduce Motion must be off. Settings > Appearance > Window Borders. |
@@ -154,7 +153,6 @@ Options for the scrolling (Niri) layout.
 
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
-| `firstPairRatio` *(optional)* | number | unset | A number greater than 0 and less than 1. Fraction of the available span for the existing window when the first pair opens in separate columns. For example, `0.666666667` gives the existing window two thirds and the new one one third. |
 | `visibleContainerCount` | integer | `2` | How many containers (columns) share the viewport along the strip. When fewer containers are open, they expand proportionally to fill unused space while preserving their relative widths or heights. Manual resizing takes priority until the container count changes. This applies on both horizontal and vertical strips only while `fitToVisibleContainerCount` is `true`. |
 | `fitToVisibleContainerCount` *(optional)* | boolean | `false` | Visible Containers in Settings shows `false` as Off. On either strip orientation, `true` expands fewer containers than `visibleContainerCount` to fill the display, and an automatic default span is the display divided by that count. `false` leaves each column at its own width in a horizontal strip or height in a vertical strip, and an automatic default span is the first of `containerPrimarySpanPresets`. |
 | `infiniteLoop` | boolean | `false` | Treats the column strip as a loop instead of a bounded row. |
@@ -178,19 +176,6 @@ Options for the scrolling (Niri) layout.
 | `edgePeekPercent` *(optional)* | float | `0.0` | Peripheral Vision: keeps a strip of the next column showing at each screen edge that has more columns beyond it, as a percentage of the display's width for horizontal strips or height for vertical strips, clamped to 0–10. `0` shows none. Columns are laid out no larger along the strip than the display minus these strips, unless a window's minimum size or the size it is known to settle at needs more; the strip is then smaller or absent. An edge shared with another display shows none. A display can set its own value with `edgePeekPercent` in its monitor Niri settings. |
 
 The resize increment defaults to 5% instead of the previous fixed 10%.
-
-## dwindle
-
-Options for the Dwindle (BSP) layout.
-
-| Key | Type | Default | Description |
-| --- | --- | --- | --- |
-| `smartSplit` | boolean | `false` | Automatically chooses the split direction from the active window's center relative to the target tile's center and aspect ratio. |
-| `defaultSplitRatio` | float | `1.0` | `1.0` = equal split, `<1.0` = first window smaller, `>1.0` = first window larger. |
-| `splitWidthMultiplier` | float | `1.0` | Biases when vertical vs. horizontal splits are preferred. |
-| `singleWindowFit` | string | `"fill"` | Size of a lone window: `fill` (the "Full Screen" fit, which uses the fullscreen layout frame and honors `fullscreenUsesOuterGaps`) or `WIDTHxHEIGHT` (no span mode in Dwindle). |
-| `useGlobalGaps` | boolean | `true` | Uses the [`gaps`](#gaps) values; when `false`, the inner gap comes from a per-monitor `innerGap` override (falling back to `gaps.size`), clamped to the same 0–64 range as `gaps.size`. |
-| `moveToRootStable` | boolean | `true` | Keeps a window on the same screen side when moving it to the root. |
 
 ## borders
 
@@ -339,6 +324,7 @@ The seven optional `overviewGesture…` and `window…` keys below configure Ove
 | `scrollEnabled` | boolean | `true` | Trackpad column scrolling (`fingerCount`) and modifier + mouse scroll wheel scrolling along the Niri primary axis; `false` turns off both. |
 | `scrollSensitivity` | float | `5.0` | Trackpad scroll gesture sensitivity. |
 | `mouseWheelSensitivity` (optional) | float | `1.0` | Smooth mouse-wheel navigation multiplier, clamped to `0.1`–`10.0`. Higher values require less wheel movement to switch columns. Standard discrete wheel steps still move one column per notch. Applies only while the mouse scroll modifier is held. Normal app scrolling is unchanged. |
+| `mouseMoveModifier` *(optional)* | string | `"off"` | Modifier chord to hold while left-dragging inside a tiled window to move it in Niri or Dwindle. Choose `off` or a combination of `control`, `option`, `command` and `shift` in that order, such as `option` or `controlOptionShift`. |
 | `mouseResizeModifier` *(optional)* | string | `"off"` | Modifier chord to hold while right-dragging inside a tiled window to resize it in Niri or Dwindle. Choose `off` or a combination of `control`, `option`, `command` and `shift` in that order, such as `option` or `controlOptionShift`. |
 | `scrollModifierKey` | string | `"optionShift"` | Modifier for wheel scrolling: `optionShift`, `controlShift`, `commandShift`, `controlOptionShift`, `optionCommandShift`, `controlCommandShift`, or `controlOptionCommandShift`. The System Hyper Trigger does not add modifiers to wheel events. |
 | `fingerCount` | integer | `3` | Trackpad column-scroll finger count: `3` or `4`. |
@@ -357,7 +343,6 @@ The seven optional `overviewGesture…` and `window…` keys below configure Ove
 | `windowResizeFingerCount` *(optional)* | integer | `3` | Window-resize finger count: `2`, `3`, or `4`. |
 | `windowMoveSensitivity` *(optional)* | float | `2.0` | Move speed, clamped to `0.1…5.0`. Non-finite values use `2.0`. |
 | `windowGestureSensitivity` *(optional)* | float | `1.0` | Resize speed, clamped to `0.1…5.0`. Non-finite values use `1.0`. |
-| `dwindleGroupDragAcrossDisplays` *(optional)* | string | `"group"` | What a title-bar drag of a Dwindle tab group moves onto another display: `group` moves the whole group, which becomes one tabbed column in Niri; `window` moves only the dragged window. The same choice decides whether a swap onto a Dwindle group exchanges the whole group or only the window under the pointer. |
 
 Window move and resize gestures use all directions, so their finger counts must differ from every other enabled gesture. Configuration loading rejects overlaps with each other, column scrolling, workspace switching, or Overview. In Settings, **Set Up…** previews the conflicting assignments and lets you choose which gestures to turn off before applying the change. When editing `settings.yaml`, disable or reassign conflicting gestures in the same edit. Moving stays on the starting monitor; resizing can continue beyond its bounds. Lift all fingers to finish, and turn off matching macOS gestures under System Settings → Trackpad → More Gestures. These gestures are inactive while Overview is open and do not use `invertDirection`.
 
@@ -618,7 +603,6 @@ Array of workspace definitions.
 | `name` | string | Workspace name; numeric names define the ordering and number-key targets. |
 | `displayName` *(optional)* | string | Label shown in the bar instead of `name` (emoji welcome). |
 | `monitorAssignment` | table | `type` = `main`, `secondary`, `tertiary`, or `specificDisplay`. For `specificDisplay`, the `output` sub-table contains a required `name` (string), optional `displayUUID` (string), and optional `displayId` (integer). The role types resolve through the [`monitors`](#monitors) ranking. |
-| `layoutType` | string | `default` (follow `general.defaultLayoutType`), `niri`, or `dwindle`. |
 
 For `specificDisplay`, `displayUUID` takes precedence when present. Without it, `displayId` and `name` must match a monitor that has no display UUID. A name alone cannot identify the target monitor.
 
@@ -628,7 +612,6 @@ Default: nine workspaces named `1`–`9`, all Niri — `1`–`5` and `8`–`9` o
 workspaces:
   - displayName: ❤️
     id: 5953F2BF-A378-4266-91B2-287174C4FA4D
-    layoutType: niri
     name: "6"
     monitorAssignment:
       type: secondary
@@ -685,7 +668,6 @@ When `workspaceBar: {enabled: false}`, no monitor can show its bar. Saved `monit
 | `monitorBarOverrides` | `enabled`, `showLabels`, `showFloatingWindows`, `deduplicateAppIcons`, `hideEmptyWorkspaces`, `reserveLayoutSpace`, `autoHide`, `notchMode`, `notchActiveZoneWidth`, `fullWidth`, `fullWidthIgnoresDock`, `fullWidthNotchMode`, `position`, `windowLevel`, `height`, `backgroundOpacity`, `inactiveIconOpacity`, `transparentBackground`, `solidBlackBackground`, `showItemBackgrounds`, `showAccentHighlights`, `xOffset`, `yOffset` — see [`workspaceBar`](#workspacebar). |
 | `monitorOrientationOverrides` | `orientation`: `horizontal` or `vertical` layout orientation for that monitor |
 | `monitorNiriOverrides` | `visibleContainerCount`, `fitToVisibleContainerCount`, `defaultContainerPrimarySpan`, `centerFocusedColumn`, `alwaysCenterSingleColumn`, `singleWindowFit`, `infiniteLoop`, `allowOverscroll`, `overscrollVisibleStripPercent`, `edgePeekPercent` — see [`niri`](#niri) |
-| `monitorDwindleOverrides` | `smartSplit`, `defaultSplitRatio`, `splitWidthMultiplier`, `singleWindowFit`, `useGlobalGaps`, `innerGap` — see [`dwindle`](#dwindle) |
 | `monitorGapOverrides` | `innerGap`, `outerGapLeft`, `outerGapRight`, `outerGapTop`, `outerGapBottom`, `fullscreenUsesOuterGaps` — see [`gaps`](#gaps) |
 | `monitorBorderOverrides` | `inactiveWindowDimming: false` keeps that display's windows bright while Dim Inactive Windows is on. It can't turn dimming on while `borders.inactiveWindowDimming.enabled` is off — see [`borders`](#borders) |
 

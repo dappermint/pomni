@@ -25,7 +25,7 @@ final class IPCHiddenReasonProjectionTests: XCTestCase {
     private let screen = CGRect(x: 0, y: 0, width: 1200, height: 800)
 
     func testSettledInactiveMembersKeepTabReasonAndVisibleFiltering() throws {
-        for layout in [LayoutType.dwindle, .niri] {
+        for layout in [LayoutType.niri] {
             let fixture = try makeFixture(layout: layout)
             setHidden(.layoutTransient(.left), for: fixture.first, in: fixture)
 
@@ -46,16 +46,12 @@ final class IPCHiddenReasonProjectionTests: XCTestCase {
     }
 
     func testSelectionTransfersReasonOnlyAfterRevealStateChanges() throws {
-        for layout in [LayoutType.dwindle, .niri] {
+        for layout in [LayoutType.niri] {
             let fixture = try makeFixture(layout: layout)
             setHidden(.layoutTransient(.left), for: fixture.first, in: fixture)
             fixture.manager.withEngineMutationScope {
-                if layout == .dwindle {
-                    XCTAssertTrue(fixture.controller.dwindleEngine?.activateWindow(
-                        fixture.first, in: fixture.workspaceId
-                    ) == true)
-                } else if let engine = fixture.controller.niriEngine,
-                          let window = engine.findNode(for: fixture.first, in: fixture.workspaceId)
+                if let engine = fixture.controller.niriEngine,
+                   let window = engine.findNode(for: fixture.first, in: fixture.workspaceId)
                 {
                     engine.activateWindow(window.id, in: fixture.workspaceId)
                 } else {
@@ -76,23 +72,16 @@ final class IPCHiddenReasonProjectionTests: XCTestCase {
     }
 
     func testExtractionAndLeavingTabbedModeRemoveTabCauseBeforeRevealCompletes() throws {
-        for layout in [LayoutType.dwindle, .niri] {
+        for layout in [LayoutType.niri] {
             let fixture = try makeFixture(layout: layout)
             setHidden(.layoutTransient(.left), for: fixture.first, in: fixture)
-            if layout == .dwindle {
-                let engine = try XCTUnwrap(fixture.controller.dwindleEngine)
-                fixture.manager.withEngineMutationScope {
-                    XCTAssertTrue(engine.ungroupWindow(fixture.first, direction: .right, in: fixture.workspaceId))
-                }
-            } else {
-                let engine = try XCTUnwrap(fixture.controller.niriEngine)
-                let window = try XCTUnwrap(engine.findNode(for: fixture.first, in: fixture.workspaceId))
-                let column = try XCTUnwrap(engine.column(of: window))
-                fixture.manager.withEngineMutationScope {
-                    XCTAssertTrue(engine.setColumnDisplay(
-                        .normal, for: column, in: fixture.workspaceId, motion: .disabled, orientation: .horizontal
-                    ))
-                }
+            let engine = try XCTUnwrap(fixture.controller.niriEngine)
+            let window = try XCTUnwrap(engine.findNode(for: fixture.first, in: fixture.workspaceId))
+            let column = try XCTUnwrap(engine.column(of: window))
+            fixture.manager.withEngineMutationScope {
+                XCTAssertTrue(engine.setColumnDisplay(
+                    .normal, for: column, in: fixture.workspaceId, motion: .disabled, orientation: .horizontal
+                ))
             }
 
             XCTAssertEqual(try snapshot(fixture.first, in: fixture).hiddenReason, .layoutTransient)
@@ -137,36 +126,17 @@ final class IPCHiddenReasonProjectionTests: XCTestCase {
         XCTAssertEqual(try snapshot(fixture.second, in: fixture).isVisible, false)
     }
 
-    func testWorkspaceAndScratchpadReasonsTakePrecedence() throws {
-        for layout in [LayoutType.dwindle, .niri] {
+    func testWorkspaceReasonTakesPrecedence() throws {
+        for layout in [LayoutType.niri] {
             let fixture = try makeFixture(layout: layout)
-            for (reason, expected) in [
-                (HiddenReason.workspaceInactive, IPCHiddenReason.workspaceInactive),
-                (.scratchpad, .scratchpad)
-            ] {
-                setHidden(reason, for: fixture.first, in: fixture)
-                XCTAssertEqual(try snapshot(fixture.first, in: fixture).hiddenReason, expected)
-                XCTAssertEqual(try snapshot(fixture.first, in: fixture).isVisible, false)
-            }
-        }
-    }
-
-    func testCurrentLayoutIgnoresRetainedOtherEngineMembership() throws {
-        for layout in [LayoutType.dwindle, .niri] {
-            let fixture = try makeFixture(layout: layout)
-            setHidden(.layoutTransient(.left), for: fixture.first, in: fixture)
-            XCTAssertEqual(try snapshot(fixture.first, in: fixture).hiddenReason?.rawValue, "tab-inactive")
-
-            let settings = fixture.controller.settings
-            let index = try XCTUnwrap(settings.workspaces.configurations.firstIndex { $0.name == "91" })
-            settings.workspaces.configurations[index].layoutType = layout == .dwindle ? .niri : .dwindle
-
-            XCTAssertEqual(try snapshot(fixture.first, in: fixture).hiddenReason, .layoutTransient)
+            setHidden(.workspaceInactive, for: fixture.first, in: fixture)
+            XCTAssertEqual(try snapshot(fixture.first, in: fixture).hiddenReason, .workspaceInactive)
+            XCTAssertEqual(try snapshot(fixture.first, in: fixture).isVisible, false)
         }
     }
 
     func testQueryWireRoundTripAndFieldSelection() throws {
-        let fixture = try makeFixture(layout: .dwindle)
+        let fixture = try makeFixture(layout: .niri)
         setHidden(.layoutTransient(.left), for: fixture.first, in: fixture)
         let result = fixture.router.windowsResult(IPCQueryRequest(name: .windows))
         let response = IPCResponse.success(id: "tabs", kind: .query, result: IPCResult(windows: result))
@@ -209,7 +179,7 @@ final class IPCHiddenReasonProjectionTests: XCTestCase {
             )
         ])
         let workspaceId = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-            named: "91", layoutType: layout, controller: controller
+            named: "91", controller: controller
         ))
         _ = manager.focusWorkspace(named: "91")
         let first = WindowToken(pid: 890_692, windowId: 692_001)
@@ -222,17 +192,7 @@ final class IPCHiddenReasonProjectionTests: XCTestCase {
         let fixture = Fixture(
             controller: controller, workspaceId: workspaceId, first: first, second: second, router: router
         )
-        if layout == .dwindle {
-            let engine = DwindleLayoutEngine()
-            controller.dwindleEngine = engine
-            manager.withEngineMutationScope {
-                _ = engine.addWindow(token: first, to: workspaceId, activeWindowFrame: nil)
-                _ = engine.addWindow(token: second, to: workspaceId, activeWindowFrame: nil)
-                XCTAssertTrue(engine.groupWindow(second, into: first, in: workspaceId))
-            }
-        } else {
-            try installNiriGroup(in: fixture)
-        }
+        try installNiriGroup(in: fixture)
         controller.layoutRefreshController.resetState()
         return fixture
     }

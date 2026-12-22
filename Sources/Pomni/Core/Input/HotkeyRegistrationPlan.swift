@@ -30,11 +30,6 @@ enum HotkeyRegistrationFailureReason: Equatable {
     case eventTapUnavailable
 }
 
-enum SystemHyperTriggerFailure: Equatable {
-    case eventTapUnavailable
-    case capsLockRemapUnavailable
-}
-
 struct HotkeyRegistrationPlan: Equatable {
     let registrations: [HotkeyPlannedRegistration]
     let sideSpecificRegistrations: [HotkeyPlannedRegistration]
@@ -56,10 +51,8 @@ struct HotkeyRegistrationPlan: Equatable {
 
 struct HotkeyRuntimeConfiguration: Equatable {
     let bindings: [HotkeyBinding]
-    let systemHyperTrigger: SystemHyperTrigger
 
-    init(bindings: [HotkeyBinding] = [], systemHyperTrigger: SystemHyperTrigger = .default) {
+    init(bindings: [HotkeyBinding] = []) {
         self.bindings = bindings
-        self.systemHyperTrigger = systemHyperTrigger
     }
 }

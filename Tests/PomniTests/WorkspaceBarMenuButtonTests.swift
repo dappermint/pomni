@@ -16,7 +16,7 @@ final class WorkspaceBarMenuButtonTests: XCTestCase {
                     tiledWindows: [], floatingWindows: []
                 )
                 let snapshot = WorkspaceBarSnapshot(
-                    projection: WorkspaceBarProjection(items: [item], scratchpads: []),
+                    projection: WorkspaceBarProjection(items: [item]),
                     showLabels: true, showSystemStatsButton: false, backgroundOpacity: 0.1,
                     barHeight: 28, accentColor: nil, textColor: nil, orientation: orientation
                 )
@@ -27,7 +27,6 @@ final class WorkspaceBarMenuButtonTests: XCTestCase {
                     motionPolicy: MotionPolicy(animationsEnabled: false),
                     onFocusWorkspace: { _ in },
                     onFocusWindow: { _ in },
-                    onActivateScratchpad: { _ in },
                     interaction: interaction
                 ))
                 let measurement = NSHostingView(rootView: WorkspaceBarMeasurementView(snapshot: snapshot, slice: slice))

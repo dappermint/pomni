@@ -24,7 +24,6 @@ struct HotkeyInvocation: Equatable, Sendable {
 enum LayoutCompatibility: String {
     case shared = "Shared"
     case niri = "Niri"
-    case dwindle = "Dwindle"
 
     var localizedDisplayName: String {
         Self.localizedNames[self] ?? rawValue
@@ -32,14 +31,8 @@ enum LayoutCompatibility: String {
 
     private static let localizedNames: [LayoutCompatibility: String] = [
         .shared: "Shared",
-        .niri: "Niri",
-        .dwindle: "Dwindle"
+        .niri: "Niri"
     ]
-}
-
-enum WindowMarkHotkeyAction: Equatable, Hashable {
-    case set
-    case remove
 }
 
 enum HotkeyCommand: Equatable, Hashable {
@@ -49,42 +42,27 @@ enum HotkeyCommand: Equatable, Hashable {
     case fullscreen(IPCFullscreenCommand)
     case moveColumn(Direction)
 
-    case openCommandPalette
-    case openCommandPaletteMode(IPCCommandPaletteMode)
-    case paletteShortcut(PaletteShortcut)
     case overviewShortcut(OverviewShortcut)
-    case windowSwitcher(direction: IPCWindowSwitcherDirection, scope: WindowSwitcherScope?)
 
     case raiseAllFloatingWindows
     case toggleFloatingFocus
     case rescueOffscreenWindows
     case windowState(IPCWindowStateCommand)
 
-    case openMenuAnywhere
     case openSettings
-    case openWelcome
-    case windowMark(WindowMarkHotkeyAction)
     case renameWorkspace
 
     case presentation(IPCPresentationCommand)
-    case inactiveDimming(IPCInactiveDimmingCommand)
-    case keyboardMode(IPCKeyboardModeCommand)
     case openApp(String)
     case focusNavigation(FocusNavigationAction)
     case windowMovement(WindowMovementAction)
     case column(ColumnAction)
     case workspace(WorkspaceAction)
     case sizing(SizingAction)
-    case dwindle(DwindleAction)
-    case scratchpad(ScratchpadAction)
-    case namedKeyMode(Int)
 
     var isPresentationLocal: Bool {
-        switch self {
-        case .paletteShortcut,
-             .overviewShortcut: true
-        default: false
-        }
+        if case .overviewShortcut = self { return true }
+        return false
     }
 
     var displayName: String {
@@ -93,30 +71,9 @@ enum HotkeyCommand: Equatable, Hashable {
 
     var layoutCompatibility: LayoutCompatibility {
         switch self {
-        case .namedKeyMode: .shared
         case let .sizing(action): action.compatibility
         case let .workspace(action): action.compatibility
         default: ActionCatalog.layoutCompatibility(for: self) ?? .shared
-        }
-    }
-
-    var repeatsInPrefix: Bool {
-        switch self {
-        case .move,
-             .moveColumn,
-             .windowMovement(.down),
-             .windowMovement(.up),
-             .windowMovement(.downOrToWorkspaceDown),
-             .windowMovement(.upOrToWorkspaceUp),
-             .sizing(.resizeContainerPrimarySpan),
-             .sizing(.resizeWindowPrimarySpan),
-             .sizing(.resizeWindowSecondarySpan),
-             .dwindle(.resizeAlongAxis),
-             .dwindle(.resizeFocusedWindow),
-             .dwindle(.resizeInDirection):
-            true
-        default:
-            false
         }
     }
 }

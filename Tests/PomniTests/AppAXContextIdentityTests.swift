@@ -40,7 +40,6 @@ final class AppAXContextIdentityTests: XCTestCase {
         let context = try XCTUnwrap(AppAXContextRegistry.contexts[pid])
         defer { context.destroy() }
         XCTAssertEqual(context.pid, pid)
-        XCTAssertEqual(context.writeMetricsToken.pid, pid)
         XCTAssertEqual(context.nsApp.processIdentifier, -1)
         XCTAssertNil(AppAXContextRegistry.contexts[-1])
 

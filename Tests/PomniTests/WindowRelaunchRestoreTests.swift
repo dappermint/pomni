@@ -200,39 +200,6 @@ final class WindowRelaunchRestoreTests: XCTestCase {
         XCTAssertEqual(fixture.manager.workspace(for: relaunched), fixture.third)
     }
 
-    func testQuitAppsWindowIsSavedWithoutItsDwindleTreePlacement() throws {
-        let fixture = try RelaunchFixture()
-        let old = fixture.admit(pid: 901, windowId: 501, title: "Thread A", to: fixture.second)
-        fixture.manager.setDwindleRestorePlacements(
-            [old: PersistedDwindlePlacement(steps: [], memberIndex: 0, isActiveMember: true)]
-        )
-        XCTAssertNotNil(fixture.manager.restoreIntent(for: old)?.dwindlePlacement)
-
-        fixture.controller.axEventHandler.handleAppTerminated(pid: old.pid)
-        fixture.manager.flushPersistedWindowRestoreCatalogNow()
-        let saved = fixture.controller.settings.loadPersistedWindowRestoreCatalog().entries
-
-        XCTAssertEqual(saved.map(\.restoreIntent.workspaceName), [try fixture.name(of: fixture.second)])
-        XCTAssertEqual(saved.map(\.restoreIntent.dwindlePlacement), [nil])
-    }
-
-    func testRebootedWindowKeepsItsDwindleTreePlacementOnlyWhenItsTitleStillMatches() throws {
-        let session = try RelaunchFixture()
-        let old = session.admit(pid: 901, windowId: 501, title: "Thread A", to: session.second)
-        let placement = PersistedDwindlePlacement(steps: [], memberIndex: 0, isActiveMember: true)
-        session.manager.setDwindleRestorePlacements([old: placement])
-        session.manager.flushPersistedWindowRestoreCatalogNow()
-        let catalog = session.controller.settings.loadPersistedWindowRestoreCatalog()
-
-        for (title, restored) in [("Thread A", placement), ("T3 Code (Nightly)", nil)] {
-            let fixture = try RelaunchFixture(bootRestoreCatalog: catalog)
-            let reopened = fixture.admit(pid: 911, windowId: 511, title: title, to: fixture.first)
-
-            XCTAssertEqual(fixture.manager.workspace(for: reopened), fixture.second, title)
-            XCTAssertEqual(fixture.manager.restoreIntent(for: reopened)?.dwindlePlacement, restored, title)
-        }
-    }
-
     func testAppStartedAgainWithinTheRelaunchClaimPeriodRestoresItsWindowsWorkspace() throws {
         let fixture = try RelaunchFixture()
         let relaunched = fixture.relaunch(after: PersistedRestoreCatalogStore.relaunchClaimPeriod)

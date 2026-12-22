@@ -390,8 +390,7 @@ extension NiriLayoutEngine {
                     workingArea: context.workingFrame,
                     viewFrame: viewFrame,
                     scale: scale,
-                    edgeOverscroll: effectiveSettings(in: context.workspaceId).edgeOverscroll,
-                    edgePeeks: edgePeekSpans(in: context.workspaceId)
+                    edgeOverscroll: effectiveSettings(in: context.workspaceId).edgeOverscroll
                 ),
                 motion: context.motion,
                 snapToColumn: snapToColumn,

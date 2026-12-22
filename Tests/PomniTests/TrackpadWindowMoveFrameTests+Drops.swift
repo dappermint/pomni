@@ -130,19 +130,6 @@ extension TrackpadWindowMoveFrameTests {
         XCTAssertEqual(activeMember(ofColumnHolding: sibling, in: fixture), moved)
     }
 
-    func testTrackpadStackLandingOnAPortraitStripResetsTheWindowsOwnWidth() throws {
-        let fixture = try makeMoveFixture(.vertical, windows: 3) { base, tokens in
-            base.niriNode(tokens[0])?.windowWidth = Self.ownShare
-        }
-        let point = CGPoint(x: (fixture.targetFrame.midX + fixture.targetFrame.maxX) / 2, y: fixture.targetFrame.midY)
-        XCTAssertEqual(fixture.base.niriNode(fixture.moved)?.windowWidth, Self.ownShare)
-        try holdOverTarget(fixture, at: point)
-        lift(fixture, at: point)
-
-        XCTAssertEqual(fixture.order(), [[fixture.target, fixture.moved], [fixture.tokens[2]]])
-        XCTAssertEqual(fixture.base.niriNode(fixture.moved)?.windowWidth, .default)
-    }
-
     func testALoneWindowFloatsAndReturnsWithoutATrackpadHistoryStep() throws {
         for tabbed in [false, true] {
             let fixture = try makeMoveFixture(.horizontal, windows: 1) { base, tokens in
@@ -190,96 +177,7 @@ extension TrackpadWindowMoveFrameTests {
         XCTAssertEqual(fixture.order(), untouched.order())
     }
 
-    private func heldAndSettledFrames(_ fixture: Fixture, movingTo point: CGPoint) throws -> [WindowToken: CGRect] {
-        move(fixture, to: point)
-        let held = try frames(fixture)
-        let landing = fixture.base.dwindle.currentFrames(in: fixture.workspace)
-        let scale = fixture.controller.layoutRefreshController.buildMonitorSnapshot(for: fixture.monitor).scale
-        let projectedLanding = landing.mapValues { $0.roundedToPhysicalPixels(scale: scale) }
-        let order = fixture.order()
-        XCTAssertEqual(held[fixture.moved], fixture.expectedFloatingFrame(at: fixture.touch(at: point)))
-        XCTAssertNotEqual(projectedLanding, fixture.initialFrames)
-        XCTAssertEqual(held.filter { $0.key != fixture.moved }, projectedLanding.filter { $0.key != fixture.moved })
-        lift(fixture, at: point)
-        XCTAssertEqual(fixture.order(), order)
-        XCTAssertEqual(try frames(fixture), projectedLanding)
-        return projectedLanding
-    }
-
-    func testTrackpadMoveToTheTopOfADwindleTileLandsAboveItBeforeLift() throws {
-        let fixture = try makeMoveFixture(.dwindle, windows: 3)
-        let (moved, target) = (fixture.tokens[0], fixture.tokens[1])
-
-        let point = part(.up, of: fixture.targetFrame)
-        XCTAssertEqual(WindowMoveGeometry.insertionDirection(at: point, in: fixture.targetFrame), .up)
-        let frames = try heldAndSettledFrames(fixture, movingTo: point)
-        let movedFrame = try XCTUnwrap(frames[moved])
-        let targetFrame = try XCTUnwrap(frames[target])
-        XCTAssertGreaterThanOrEqual(movedFrame.minY, targetFrame.maxY)
-        XCTAssertEqual(movedFrame.minX, targetFrame.minX)
-        XCTAssertEqual(movedFrame.width, targetFrame.width)
-    }
-
-    func testTrackpadMoveToTheDwindleAreaEdgeMakesTheOuterTileBeforeLift() throws {
-        let fixture = try makeMoveFixture(.dwindle, windows: 3)
-        let moved = fixture.moved
-        let area = fixture.controller.insetWorkingFrame(for: fixture.monitor)
-        XCTAssertLessThan(fixture.startFrame.midX, area.midX)
-        let lastPointInside = CGPoint(x: area.maxX - 1, y: area.midY)
-        XCTAssertEqual(
-            fixture.base.dwindle.workspaceEdgeDirection(at: lastPointInside, in: area, from: fixture.startFrame.center),
-            .right
-        )
-
-        let frames = try heldAndSettledFrames(fixture, movingTo: lastPointInside)
-        let movedFrame = try XCTUnwrap(frames[moved])
-        let tiled = frames.values.reduce(CGRect.null) { $0.union($1) }
-        XCTAssertEqual(movedFrame.maxX, tiled.maxX)
-        XCTAssertEqual(movedFrame.minY, tiled.minY)
-        XCTAssertEqual(movedFrame.maxY, tiled.maxY)
-        for (token, frame) in frames where token != moved {
-            XCTAssertLessThanOrEqual(frame.maxX, movedFrame.minX)
-        }
-    }
-
-    func testTrackpadMoveOntoADwindleDividerLandsBetweenItsTilesBeforeLift() throws {
-        let fixture = try makeMoveFixture(.dwindle, windows: 3)
-        let (moved, left, right) = (fixture.tokens[0], fixture.tokens[1], fixture.tokens[2])
-        let leftFrame = try XCTUnwrap(fixture.initialFrames[left])
-        let rightFrame = try XCTUnwrap(fixture.initialFrames[right])
-        XCTAssertLessThan(leftFrame.maxX, rightFrame.minX)
-        let line = CGPoint(x: (leftFrame.maxX + rightFrame.minX) / 2, y: leftFrame.midY)
-        XCTAssertNotNil(
-            fixture.base.dwindle.splitBoundaryMoveHit(at: line, for: moved, in: fixture.workspace, time: 0)
-        )
-
-        let frames = try heldAndSettledFrames(fixture, movingTo: line)
-        let movedFrame = try XCTUnwrap(frames[moved])
-        XCTAssertGreaterThanOrEqual(movedFrame.minX, try XCTUnwrap(frames[left]).maxX)
-        XCTAssertLessThanOrEqual(movedFrame.maxX, try XCTUnwrap(frames[right]).minX)
-    }
-
-    func testUndoAndRedoTakeBackAndRepeatADwindleTrackpadDrop() throws {
-        for side in [Direction?.none, .up] {
-            let fixture = try makeMoveFixture(.dwindle, windows: 3)
-            let original = fixture.order()
-            try drop(fixture, on: side, of: fixture.target)
-            let dropped = fixture.order()
-            XCTAssertNotEqual(dropped, original)
-
-            XCTAssertTrue(stepHistory(.undo, in: fixture))
-            XCTAssertEqual(fixture.order(), original)
-            XCTAssertTrue(stepHistory(.redo, in: fixture))
-            XCTAssertEqual(fixture.order(), dropped)
-        }
-    }
-
     private func stepHistory(_ direction: NiriLayoutHistoryDirection, in fixture: Fixture) -> Bool {
-        if fixture.kind == .dwindle {
-            return fixture.controller.dwindleLayoutHandler.stepLayoutHistory(
-                direction == .undo ? .undo : .redo, in: fixture.workspace
-            )
-        }
-        return fixture.controller.niriLayoutHandler.stepLayoutHistory(direction, in: fixture.workspace)
+        fixture.controller.niriLayoutHandler.stepLayoutHistory(direction, in: fixture.workspace)
     }
 }

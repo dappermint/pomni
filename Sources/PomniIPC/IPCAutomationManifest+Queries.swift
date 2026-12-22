@@ -20,8 +20,6 @@ extension IPCAutomationManifest {
         "is-fullscreen",
         "is-visible",
         "is-app-hidden",
-        "is-scratchpad",
-        "scratchpad-index",
         "hidden-reason",
         "column-index",
         "focus-rank"
@@ -83,10 +81,6 @@ extension IPCAutomationManifest {
             summary: "Return the managed app summary used by Pomni surfaces."
         ),
         IPCQueryDescriptor(
-            name: .metrics,
-            summary: "Return always-on runtime metrics: AX frame-write attempts and wall time per app context, display tick timing, layout builds, and process energy."
-        ),
-        IPCQueryDescriptor(
             name: .focusedWindow,
             summary: "Return the focused managed window snapshot."
         ),
@@ -103,7 +97,6 @@ extension IPCAutomationManifest {
                     summary: "Only include windows on visible workspaces that are neither hidden nor owned by a hidden app."
                 ),
                 .init(name: .floating, summary: "Only include floating managed windows."),
-                .init(name: .scratchpad, summary: "Only include windows assigned to a scratchpad."),
                 .init(name: .app, summary: "Filter by application display name."),
                 .init(name: .bundleId, summary: "Filter by application bundle identifier.")
             ],
@@ -130,38 +123,6 @@ extension IPCAutomationManifest {
                 .init(name: .current, summary: "Only include the interaction display.")
             ],
             fields: displayFieldCatalog
-        ),
-        IPCQueryDescriptor(
-            name: .dwindleTree,
-            summary: "Read the interaction workspace's Dwindle tree."
-        ),
-        IPCQueryDescriptor(
-            name: .inactiveDimming,
-            summary: "Read whether Dim Inactive Windows is on, its direction and its strength."
-        ),
-        IPCQueryDescriptor(
-            name: .rules,
-            summary: "Return persisted user window rules with normalized public fields."
-        ),
-        IPCQueryDescriptor(
-            name: .ruleActions,
-            summary: "Return the public persisted-rule action registry."
-        ),
-        IPCQueryDescriptor(
-            name: .queries,
-            summary: "Return the public automation query registry."
-        ),
-        IPCQueryDescriptor(
-            name: .commands,
-            summary: "Return the public automation command registry."
-        ),
-        IPCQueryDescriptor(
-            name: .subscriptions,
-            summary: "Return the public subscription registry."
-        ),
-        IPCQueryDescriptor(
-            name: .capabilities,
-            summary: "Return protocol, command, query, selector, and subscription capabilities."
         )
     ]
 

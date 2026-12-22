@@ -197,7 +197,7 @@ final class ClickFocusWithoutScrollingTests: XCTestCase {
         )
         controller.settings.workspaces.configurations = [
             WorkspaceConfiguration(
-                name: "1", monitorAssignment: .specificDisplay(OutputId(from: monitor)), layoutType: .niri
+                name: "1", monitorAssignment: .specificDisplay(OutputId(from: monitor))
             )
         ]
         let manager = controller.workspaceManager

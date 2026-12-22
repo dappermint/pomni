@@ -16,7 +16,6 @@ export default defineConfig({
       favicon: '/favicon.ico',
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/dappermint/pomni' },
-        { icon: 'discord', label: 'Upstream Discord', href: 'https://discord.gg/yzkXFKPYhR' },
       ],
       editLink: { baseUrl: 'https://github.com/dappermint/pomni/edit/pomni/website/' },
       lastUpdated: true,

@@ -23,11 +23,19 @@ make setup
 make build
 ```
 
-Setup fetches the pinned development tools and GhosttyKit. The build produces `.build/debug/Pomni` and `.build/debug/pomnictl`. The upstream Homebrew cask and release downloads follow upstream development.
+Setup fetches the pinned development tools. The build produces `.build/debug/Pomni` and `.build/debug/pomnictl`.
+
+To build, verify and install the release bundle into `/Applications/Pomni.app` (backing up any existing copy, quitting gracefully and relaunching):
+
+```sh
+make install
+# or
+nix run .#install
+```
 
 ## First launch
 
-Quit any other window manager. Run `.build/debug/Pomni` for the normal settings directory, or follow the [Pomni Dev instructions](/developers/contributing/#quick-start) to build a separate application with its own settings.
+Quit any other window manager. Launch `/Applications/Pomni.app` or `.build/debug/Pomni` for the normal settings directory, or follow the [Pomni Dev instructions](/developers/contributing/#quick-start) to build a separate application with its own settings.
 
 Grant Accessibility and Input Monitoring in **System Settings → Privacy & Security**. If you had to enable **Displays have separate Spaces**, log out and back in. Continue to [Quick Start](/guides/quick-start/).
 
@@ -37,4 +45,4 @@ Use the [configuration guide](/config/configuration/#generate-settings-with-nix)
 
 ## Upgrading
 
-Quit the app, update the checkout, then run `make setup` and `make build` again. Keep your settings in `settings.yaml`. If moving from another build, start with a small file and add your preferences from the [settings reference](/config/settings-reference/).
+Quit the app, update the checkout, then run `make setup` and `make install` (or `nix run .#install`) again. Keep your settings in `settings.yaml`. If moving from another build, start with a small file and add your preferences from the [settings reference](/config/settings-reference/).

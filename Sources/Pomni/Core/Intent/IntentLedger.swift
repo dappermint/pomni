@@ -123,16 +123,6 @@ final class IntentLedger {
             origin: origin
         )
         deadlineWheel?.schedule(intentId: intent.id, after: Self.appRevealDeadline)
-        AppVisibilityTrace.record(
-            .reveal,
-            pid: token.pid,
-            outcome: .issued,
-            intentId: intent.id,
-            windowId: token.windowId,
-            workspaceId: workspaceId,
-            intentGeneration: pendingApps[token.pid],
-            destination: destination.traceDestination
-        )
         return intent
     }
 
@@ -149,12 +139,7 @@ final class IntentLedger {
             return nil
         }
         guard appVisibilityGeneration == expectedGeneration &+ 1 else {
-            _ = retire(
-                id: intentId,
-                phase: .cancelled,
-                source: nil,
-                reason: .visibilityGenerationChanged
-            )
+            _ = retire(id: intentId, phase: .cancelled, source: nil)
             deadlineWheel?.cancel(intentId: intentId)
             return nil
         }
@@ -234,9 +219,9 @@ final class IntentLedger {
                 continue
             case let .updated(kind):
                 entries[index].kind = kind
-            case let .cancel(reason):
+            case .cancel:
                 let intentId = entries[index].id
-                _ = retire(id: intentId, phase: .cancelled, source: nil, reason: reason)
+                _ = retire(id: intentId, phase: .cancelled, source: nil)
                 deadlineWheel?.cancel(intentId: intentId)
             }
         }
@@ -269,8 +254,7 @@ final class IntentLedger {
     func retire(
         id: IntentID,
         phase: IntentPhase,
-        source: ActivationEventSource?,
-        reason: AppVisibilityTrace.Reason? = nil
+        source: ActivationEventSource?
     ) -> Intent? {
         guard let index = openIndex(where: { $0.id == id }) else { return nil }
         if deferredRetryRaise?.request.requestId == id,
@@ -283,7 +267,6 @@ final class IntentLedger {
         if let source {
             entries[index].lastActivationSource = source
         }
-        entries[index].recordRetirement(reason: reason)
         return entries[index]
     }
 

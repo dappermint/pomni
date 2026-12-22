@@ -40,8 +40,7 @@ final class WindowTargetedActionIPCContractTests: XCTestCase {
                 .init(name: .cycleWindowSecondarySpan, windowId: "ow_x", cycle: .backward)
             ),
             (["toggle-column-tabbed"], .init(name: .toggleColumnTabbed, windowId: "ow_x")),
-            (["toggle-floating"], .init(name: .toggleFloating, windowId: "ow_x")),
-            (["assign-to-scratchpad", "2"], .init(name: .assignToScratchpad, windowId: "ow_x", scratchpadIndex: 2))
+            (["toggle-floating"], .init(name: .toggleFloating, windowId: "ow_x"))
         ]
     }
 
@@ -69,8 +68,7 @@ final class WindowTargetedActionIPCContractTests: XCTestCase {
             [:], [:], ["columnIndex": 3], ["direction": "left"], [:],
             ["change": ["kind": "set-proportion", "value": 50]],
             ["change": ["kind": "adjust-fixed", "value": 10]], ["cycle": "forward"],
-            ["change": ["kind": "set-proportion", "value": 50]], [:], ["cycle": "backward"], [:], [:],
-            ["scratchpadIndex": 2]
+            ["change": ["kind": "set-proportion", "value": 50]], [:], ["cycle": "backward"], [:], [:]
         ]
         let cases = try parseCases()
         XCTAssertEqual(cases.count, extras.count)
@@ -161,10 +159,10 @@ final class WindowTargetedActionIPCContractTests: XCTestCase {
         )
 
         let names = try parseCases().map { $0.0[0] }
-        let suggestions = CLICompletionSelector.suggestions(words: ["pomnictl", "window", ""])
+        let fish = CLICompletionGenerator.script(for: .fish)
         for name in names {
             XCTAssertTrue(CLIParser.usageText.contains("pomnictl window \(name) <opaque-id>"), name)
-            XCTAssertTrue(suggestions.contains(name), name)
+            XCTAssertTrue(fish.contains(name), name)
         }
     }
 

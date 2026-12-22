@@ -27,7 +27,7 @@ CERT_PASSWORD = "cert-password"
 NOTARY_KEY_ID = "ABC123KEYID"
 NOTARY_ISSUER_ID = "issuer-uuid-1234"
 KEYCHAIN_PASSWORD = "keychain-password"
-SIGNING_IDENTITY = "Developer ID Application: Oliver Nikolic (VF8LDJRGFM)"
+SIGNING_IDENTITY = "Apollo Local Signing"
 NOTARIZE_PROFILE = "Pomni-Notarize"
 
 P8_BODY = (

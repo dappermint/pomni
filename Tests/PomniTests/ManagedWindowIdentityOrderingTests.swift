@@ -420,7 +420,6 @@ final class ManagedWindowIdentityOrderingTests: XCTestCase {
         try await waitUntilSettled(fixture.successor, fixture: fixture)
         XCTAssertEqual(focusReads, [fixture.original.pid])
         XCTAssertEqual(fixture.manager.nativeManagedFocusToken, fixture.successor)
-        XCTAssertEqual(fixture.manager.borderFocusToken, fixture.successor)
         assertCanonical(fixture, token: fixture.successor)
     }
 

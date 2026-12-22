@@ -34,11 +34,11 @@ final class AutomationLayoutCompatibilityParityTests: XCTestCase {
         )
     }
 
-    func testMoveColumnCompatibilityStillVariesByDirection() {
+    func testMoveColumnCompatibilityIsShared() {
         XCTAssertEqual(ActionCatalog.layoutCompatibility(for: .moveColumn(.left)), .shared)
         XCTAssertEqual(ActionCatalog.layoutCompatibility(for: .moveColumn(.right)), .shared)
-        XCTAssertEqual(ActionCatalog.layoutCompatibility(for: .moveColumn(.up)), .dwindle)
-        XCTAssertEqual(ActionCatalog.layoutCompatibility(for: .moveColumn(.down)), .dwindle)
+        XCTAssertEqual(ActionCatalog.layoutCompatibility(for: .moveColumn(.up)), .shared)
+        XCTAssertEqual(ActionCatalog.layoutCompatibility(for: .moveColumn(.down)), .shared)
         XCTAssertEqual(
             IPCAutomationManifest.commandDescriptor(for: .column(.move))?.layoutCompatibility,
             .shared
@@ -51,7 +51,6 @@ final class AutomationLayoutCompatibilityParityTests: XCTestCase {
         switch compatibility {
         case .shared: .shared
         case .niri: .niri
-        case .dwindle: .dwindle
         }
     }
 }

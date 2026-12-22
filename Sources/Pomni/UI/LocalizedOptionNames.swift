@@ -8,7 +8,6 @@ extension LayoutType {
         switch self {
         case .defaultLayout: "Default"
         case .niri: "Niri (Scrolling)"
-        case .dwindle: "Dwindle (BSP)"
         }
     }
 }
@@ -43,15 +42,6 @@ extension CenterFocusedColumn {
     }
 }
 
-extension DwindleGroupDrag {
-    var localizedDisplayName: String {
-        switch self {
-        case .group: "Move Whole Group"
-        case .window: "Move Dragged Window"
-        }
-    }
-}
-
 extension TrackpadScrollStyle {
     var localizedDisplayName: String {
         switch self {
@@ -71,34 +61,6 @@ extension ScrollModifierKey {
         case .optionCommandShift: "Option+Command+Shift (⌥⌘⇧)"
         case .controlCommandShift: "Control+Command+Shift (⌃⌘⇧)"
         case .controlOptionCommandShift: "Control+Option+Command+Shift (⌃⌥⌘⇧)"
-        }
-    }
-}
-
-extension QuakeTerminalPosition {
-    var localizedDisplayName: String {
-        switch self {
-        case .top: "Top"
-        case .bottom: "Bottom"
-        case .left: "Left"
-        case .right: "Right"
-        case .center: "Center"
-        }
-    }
-}
-
-extension QuakeTerminalMonitorMode {
-    var localizedDisplayName: String {
-        displayName
-    }
-}
-
-extension QuakeTerminalBackgroundEffect {
-    var localizedDisplayName: String {
-        switch self {
-        case .standardBlur: "Standard Blur"
-        case .glassRegular: "Regular Glass"
-        case .glassClear: "Clear Glass"
         }
     }
 }

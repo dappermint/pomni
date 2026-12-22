@@ -57,10 +57,11 @@ final class AppInfoCache {
         for pid: pid_t,
         load: @MainActor (pid_t) -> AppInfo? = { pid in
             guard let app = NSRunningApplication(processIdentifier: pid) else { return nil }
+            let icon = app.icon ?? app.bundleURL.map { NSWorkspace.shared.icon(forFile: $0.path) }
             return AppInfo(
                 name: app.localizedName,
                 bundleId: app.bundleIdentifier,
-                icon: app.icon,
+                icon: icon,
                 activationPolicy: app.activationPolicy
             )
         }

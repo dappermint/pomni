@@ -23,12 +23,24 @@ enum FatalCapture {
     }
 
     static func consumePending(directory: URL = PomniStoragePaths.live.diagnosticsDirectory) -> PendingCrashReport? {
-        let crashLogs = DiagnosticsFileScanner.scan(directory).filter {
-            $0.name.hasPrefix("pomni-crash-") && $0.url.pathExtension == "log"
-        }
+        let fm = FileManager.default
+        let urls = (try? fm.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+        let crashLogs = urls
+            .filter { $0.lastPathComponent.hasPrefix("pomni-crash-") && $0.pathExtension == "log" }
+            .map { url in
+                let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey])
+                    .contentModificationDate) ?? .distantPast
+                return (url: url, modified: modified)
+            }
+            .sorted { $0.modified > $1.modified }
         guard let newest = crashLogs.first else { return nil }
-        let keep = Set(crashLogs.prefix(retentionLimit).map(\.url))
-        DiagnosticsRetention.wipe(directory: directory, prefixes: ["pomni-crash-"], except: keep)
+        for stale in crashLogs.dropFirst(retentionLimit) {
+            try? fm.removeItem(at: stale.url)
+        }
         return PendingCrashReport(
             url: newest.url,
             reason: reason(in: newest.url),
@@ -52,7 +64,6 @@ enum CrashReportBody {
         var sections = [
             [
                 "== Pomni Crash ==",
-                DiagnosticsSummary.crash.header,
                 "kind=fatal",
                 "reason=\(reason)",
                 "coordinate=\(coordinate)",
@@ -78,10 +89,7 @@ func fatal(
 ) -> Never {
     let coordinate = "\(file):\(line) \(function)"
     let url = crashReportURL()
-    writeCrashReport(reason: reason, coordinate: coordinate, report: nil, to: url)
-    if let report = FatalCapture.controllerProvider?().map({ RuntimeDiagnosticsReport.build($0, traceLimit: 200) }) {
-        writeCrashReport(reason: reason, coordinate: coordinate, report: report, to: url)
-    }
+    writeCrashReport(reason: reason, coordinate: coordinate, report: LogErrorTap.shared.dump(), to: url)
     Log.diagnostics.fault("FATAL \(reason) @ \(coordinate)")
     fatalError("Pomni fatal: \(reason) @ \(coordinate)")
 }

@@ -204,97 +204,6 @@ final class EventIntakeReplayTests: XCTestCase {
     }
 
     @MainActor
-    func testPerformanceCategoriesCountMixedCGSAndAXBurstExactly() throws {
-        let intake = EventIntake()
-        let sink = RecordingSink()
-        intake.open(sink: sink)
-        defer { intake.close() }
-        let axRef = AXWindowRef(
-            element: AXUIElementCreateApplication(9_001),
-            windowId: 9_002
-        )
-
-        intake.beginPerformanceCapture()
-        intake.enqueue(.cgs(.created(windowId: 1, spaceId: 11)))
-        intake.enqueue(.cgs(.destroyed(windowId: 2, spaceId: 12)))
-        intake.enqueue(.cgs(.closed(windowId: 3)))
-        for _ in 0 ..< 5 {
-            intake.enqueue(.cgs(.frameChanged(windowId: 4)))
-        }
-        for _ in 0 ..< 7 {
-            intake.enqueue(.cgs(.titleChanged(windowId: 5)))
-        }
-        for _ in 0 ..< 2 {
-            intake.enqueue(.axWindow(.focusedWindowChanged(pid: 9_001, callbackGeneration: nil)))
-        }
-        intake.enqueue(
-            .axWindow(.windowDestroyed(
-                pid: 9_001,
-                axRef: axRef,
-                callbackGeneration: nil
-            ))
-        )
-        for _ in 0 ..< 2 {
-            intake.enqueue(
-                .axWindow(.windowMiniaturized(
-                    pid: 9_001,
-                    axRef: axRef,
-                    callbackGeneration: nil
-                ))
-            )
-        }
-        intake.enqueue(
-            .axWindow(.windowDeminiaturized(
-                pid: 9_001,
-                axRef: axRef,
-                callbackGeneration: nil
-            ))
-        )
-
-        let queued = try XCTUnwrap(intake.performanceSnapshot())
-        XCTAssertEqual(queued.acceptedEvents, 21)
-        XCTAssertEqual(queued.coalescedEvents, 4)
-        XCTAssertEqual(queued.deliveredEvents, 0)
-        XCTAssertEqual(queued.currentQueueDepth, 17)
-        XCTAssertEqual(queued.maximumQueueDepth, 17)
-
-        intake.drainNow()
-
-        let snapshot = try XCTUnwrap(intake.endPerformanceCapture())
-        XCTAssertEqual(snapshot.acceptedEvents, 21)
-        XCTAssertEqual(snapshot.coalescedEvents, 4)
-        XCTAssertEqual(snapshot.deliveredEvents, 17)
-        XCTAssertEqual(snapshot.drainBatches, 1)
-        XCTAssertEqual(snapshot.currentQueueDepth, 0)
-        XCTAssertEqual(snapshot.maximumQueueDepth, 17)
-        XCTAssertEqual(snapshot.maximumBatchSize, 17)
-        XCTAssertEqual(
-            snapshot.cgsCreatedEvents,
-            .init(acceptedEvents: 1, coalescedEvents: 0, deliveredEvents: 1)
-        )
-        XCTAssertEqual(
-            snapshot.cgsDestroyedEvents,
-            .init(acceptedEvents: 2, coalescedEvents: 0, deliveredEvents: 2)
-        )
-        XCTAssertEqual(
-            snapshot.cgsFrameChangedEvents,
-            .init(acceptedEvents: 5, coalescedEvents: 4, deliveredEvents: 1)
-        )
-        XCTAssertEqual(
-            snapshot.cgsTitleChangedEvents,
-            .init(acceptedEvents: 7, coalescedEvents: 0, deliveredEvents: 7)
-        )
-        XCTAssertEqual(
-            snapshot.axLifecycleEvents,
-            .init(acceptedEvents: 4, coalescedEvents: 0, deliveredEvents: 4)
-        )
-        XCTAssertEqual(
-            snapshot.axFocusedWindowChangedEvents,
-            .init(acceptedEvents: 2, coalescedEvents: 0, deliveredEvents: 2)
-        )
-    }
-
-    @MainActor
     func testMouseMovedCoalescesLatestPayloadInPlace() {
         let intake = EventIntake()
         let sink = RecordingSink()
@@ -636,84 +545,6 @@ final class EventIntakeReplayTests: XCTestCase {
     }
 
     @MainActor
-    func testRestartReconciliationRetiresMissingApplicationBeforeTimeoutResume() throws {
-        let controller = WindowAdmissionTestSupport.controller(prefix: "PomniRestartTerminationCleanupTests")
-        defer {
-            controller.workspaceManager.cancelNativeFullscreenTransitionTimeouts()
-            controller.eventIntake.close()
-            controller.layoutRefreshController.resetState()
-            controller.surfaceReconciler.cleanup()
-            controller.nativeFullscreenPlaceholderManager.removeAll()
-        }
-
-        let workspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
-        )
-        let liveToken = WindowToken(pid: 981_701, windowId: 981_801)
-        let livePendingToken = WindowToken(pid: liveToken.pid, windowId: 981_805)
-        let deadToken = WindowToken(pid: 981_702, windowId: 981_802)
-        _ = WindowAdmissionTestSupport.track(liveToken, in: workspaceId, controller: controller)
-        _ = WindowAdmissionTestSupport.track(livePendingToken, in: workspaceId, controller: controller)
-        _ = WindowAdmissionTestSupport.track(deadToken, in: workspaceId, controller: controller)
-        XCTAssertTrue(
-            controller.workspaceManager.requestNativeFullscreenEnter(livePendingToken, in: workspaceId)
-        )
-        XCTAssertTrue(
-            controller.workspaceManager.markNativeFullscreenSuspended(
-                liveToken,
-                ownsNativeFocus: false
-            )
-        )
-        XCTAssertTrue(controller.workspaceManager.markNativeFullscreenSuspended(deadToken))
-        XCTAssertTrue(controller.workspaceManager.requestNativeFullscreenExit(deadToken))
-        XCTAssertEqual(controller.workspaceManager.activeNativeFullscreenFocusOwnerToken, deadToken)
-        XCTAssertEqual(controller.workspaceManager.nativeFullscreenTransitionTimeoutCount, 2)
-
-        controller.hasStartedServices = false
-        controller.eventIntake.close()
-        controller.workspaceManager.cancelNativeFullscreenTransitionTimeouts()
-        controller.surfaceReconciler.cleanup()
-        controller.nativeFullscreenPlaceholderManager.removeAll()
-
-        controller.hasStartedServices = true
-        controller.eventIntake.open(sink: controller.eventInterpreter)
-        NativeFullscreenPlaceholderTrace.shared.beginCapture()
-        defer { NativeFullscreenPlaceholderTrace.shared.endCapture() }
-        controller.serviceLifecycleManager.reconcileStoppedApplicationTerminationsAndResumeTimeouts(
-            liveApplicationPIDs: [liveToken.pid]
-        )
-
-        XCTAssertNil(controller.workspaceManager.entry(for: deadToken))
-        XCTAssertNil(controller.workspaceManager.nativeFullscreenRecord(for: deadToken))
-        XCTAssertFalse(controller.workspaceManager.nativeFocusOwner.isExternal)
-        XCTAssertNil(controller.workspaceManager.externalFocusToken)
-        XCTAssertNil(controller.workspaceManager.activeNativeFullscreenFocusOwnerToken)
-        XCTAssertEqual(controller.workspaceManager.nativeFullscreenTransitionTimeoutCount, 1)
-        XCTAssertNotNil(controller.workspaceManager.entry(for: liveToken))
-        XCTAssertNotNil(controller.workspaceManager.entry(for: livePendingToken))
-        XCTAssertEqual(
-            controller.workspaceManager.nativeFullscreenRecord(for: liveToken)?.transition,
-            .suspended
-        )
-        XCTAssertEqual(
-            controller.workspaceManager.nativeFullscreenRecord(for: livePendingToken)?.transition,
-            .enterRequested
-        )
-        XCTAssertEqual(controller.workspaceManager.workspace(for: liveToken), workspaceId)
-        XCTAssertEqual(controller.workspaceManager.layoutReason(for: liveToken), .nativeFullscreen)
-        XCTAssertEqual(
-            WorldView(controller: controller).nativeFullscreenPlaceholders().map(\.originalToken),
-            [liveToken, livePendingToken]
-        )
-        XCTAssertFalse(controller.eventIntake.hasPendingEvents)
-        let trace = NativeFullscreenPlaceholderTrace.shared.dump()
-        let removal = try XCTUnwrap(trace.range(of: "op=record_removed original=981702:981802"))
-        let schedule = try XCTUnwrap(trace.range(of: "op=deadline_scheduled original=981701:981805"))
-        XCTAssertLessThan(removal.lowerBound, schedule.lowerBound)
-        XCTAssertFalse(trace.contains("op=deadline_scheduled original=981702:981802"))
-    }
-
-    @MainActor
     func testRestartReconciliationPreservesLiveNativeFullscreenFocusOwner() throws {
         let controller = WindowAdmissionTestSupport.controller(prefix: "PomniRestartLiveFullscreenTests")
         defer {
@@ -978,7 +809,6 @@ final class EventIntakeReplayTests: XCTestCase {
         XCTAssertEqual(controller.workspaceManager.systemModalFocusToken, scenario.tokenB)
         XCTAssertEqual(WorldView(controller: controller).systemModalFocusToken, scenario.tokenB)
         XCTAssertTrue(controller.shouldSuppressManagedFocusRecovery)
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: WorldView(controller: controller)))
 
         reportSystemModal = false
         system.focusedWindowIdByPid[pid] = scenario.tokenA.windowId
@@ -1001,39 +831,11 @@ final class EventIntakeReplayTests: XCTestCase {
         scenario.drainToQuiescence()
 
         controller.workspaceManager.setSystemModalFocus(scenario.tokenA)
-        let world = WorldView(controller: controller, liveBoundsProvider: { windowId in
-            windowId == scenario.tokenB.windowId ? CGRect(x: 0, y: 0, width: 200, height: 150) : nil
-        })
+        let world = WorldView(controller: controller)
 
         XCTAssertEqual(controller.workspaceManager.renderableFocusToken, scenario.tokenB)
         XCTAssertEqual(world.systemModalFocusToken, scenario.tokenA)
         XCTAssertFalse(controller.shouldSuppressManagedFocusRecovery)
-        XCTAssertNotNil(SurfaceDerivation.deriveBorder(world: world))
-    }
-
-    @MainActor
-    func testDisabledBorderConfigYieldsNoBorder() throws {
-        let pid: pid_t = 100
-        let scenario = try makeScenario(pid: pid)
-        defer { scenario.tearDown() }
-        let controller = scenario.controller
-
-        scenario.system.focusedWindowIdByPid[pid] = scenario.tokenB.windowId
-        controller.eventIntake.enqueue(.axWindow(.focusedWindowChanged(pid: pid, callbackGeneration: nil)))
-        scenario.drainToQuiescence()
-
-        let frame = CGRect(x: 0, y: 0, width: 200, height: 150)
-        let enabledWorld = WorldView(controller: controller, liveBoundsProvider: { _ in frame })
-        let border = try XCTUnwrap(SurfaceDerivation.deriveBorder(world: enabledWorld))
-        XCTAssertEqual(border.windowId, scenario.tokenB.windowId)
-        XCTAssertEqual(border.frame, frame)
-
-        let zeroWorld = WorldView(controller: controller, liveBoundsProvider: { _ in .zero })
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: zeroWorld))
-
-        controller.settings.borders.enabled = false
-        let disabledWorld = WorldView(controller: controller, liveBoundsProvider: { _ in frame })
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: disabledWorld))
     }
 
     @MainActor

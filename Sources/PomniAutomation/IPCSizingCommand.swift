@@ -18,6 +18,7 @@ public enum IPCSizingCommandName: String, CaseIterable, Hashable, Sendable {
     case setCenterFocusedColumnNever = "set-center-focused-column-never"
     case setCenterFocusedColumnAlways = "set-center-focused-column-always"
     case setCenterFocusedColumnOnOverflow = "set-center-focused-column-on-overflow"
+    case balanceSizes = "balance-sizes"
 }
 
 public enum IPCSizingCommand: Equatable, Sendable {
@@ -37,6 +38,7 @@ public enum IPCSizingCommand: Equatable, Sendable {
     case setCenterFocusedColumnNever
     case setCenterFocusedColumnAlways
     case setCenterFocusedColumnOnOverflow
+    case balanceSizes
 
     public var name: IPCSizingCommandName {
         switch self {
@@ -72,6 +74,8 @@ public enum IPCSizingCommand: Equatable, Sendable {
             .setCenterFocusedColumnAlways
         case .setCenterFocusedColumnOnOverflow:
             .setCenterFocusedColumnOnOverflow
+        case .balanceSizes:
+            .balanceSizes
         }
     }
 
@@ -115,6 +119,8 @@ public enum IPCSizingCommand: Equatable, Sendable {
             self = try arguments.requireNoArguments(.setCenterFocusedColumnAlways)
         case .setCenterFocusedColumnOnOverflow:
             self = try arguments.requireNoArguments(.setCenterFocusedColumnOnOverflow)
+        case .balanceSizes:
+            self = try arguments.requireNoArguments(.balanceSizes)
         }
     }
 }

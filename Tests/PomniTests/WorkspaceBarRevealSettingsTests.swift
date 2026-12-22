@@ -195,10 +195,7 @@ final class WorkspaceBarRevealSettingsTests: XCTestCase {
                 hasNotch: false,
                 name: "Built-in"
             )
-            let workingInset = entry.customGaps ? 0 : BorderConfig.layoutClearance(
-                enabled: settings.borders.enabled, width: CGFloat(settings.borders.width),
-                scale: controller.backingScaleFactor(for: monitor)
-            )
+            let workingInset: CGFloat = 0
             let overlayWorking = entry.overlayFullscreen.insetBy(dx: workingInset, dy: workingInset)
             let reservedWorking = entry.reservedFullscreen.insetBy(dx: workingInset, dy: workingInset)
             XCTAssertFalse(controller.isWorkspaceBarVisible(on: monitor))

@@ -13,7 +13,6 @@ final class IPCQueryValidationTests: XCTestCase {
             (.windows, { IPCQuerySelectors(focused: $0) }),
             (.windows, { IPCQuerySelectors(visible: $0) }),
             (.windows, { IPCQuerySelectors(floating: $0) }),
-            (.windows, { IPCQuerySelectors(scratchpad: $0) }),
             (.workspaces, { IPCQuerySelectors(current: $0) }),
             (.displays, { IPCQuerySelectors(main: $0) })
         ]

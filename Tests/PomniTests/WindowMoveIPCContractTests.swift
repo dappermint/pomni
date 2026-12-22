@@ -86,10 +86,7 @@ final class WindowMoveIPCContractTests: XCTestCase {
 
     func testHelpAndCompletionsExposeWindowMove() {
         XCTAssertTrue(CLIParser.usageText.contains("pomnictl window move-to-workspace <opaque-id> <workspace>"))
-        XCTAssertTrue(
-            CLICompletionSelector.suggestions(words: ["pomnictl", "window", ""])
-                .contains("move-to-workspace")
-        )
+        XCTAssertTrue(CLICompletionGenerator.script(for: .fish).contains("move-to-workspace"))
     }
 
     private func parseWindowRequest(_ arguments: [String]) throws -> IPCWindowRequest {

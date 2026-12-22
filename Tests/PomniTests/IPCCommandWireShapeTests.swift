@@ -39,29 +39,16 @@ final class IPCCommandWireShapeTests: XCTestCase {
         case .workspaceNumber,
              .columnIndex,
              .windowIndex,
-             .scratchpadIndex,
              .visibleContainerCount:
             .integer(2)
         case .layout:
             .layout(.niri)
-        case .paletteMode:
-            .paletteMode(.clipboard)
-        case .switcherDirection:
-            .switcherDirection(.next)
-        case .switcherScope:
-            .switcherScope(.allWorkspaces)
         case .resizeAxis:
             .resizeAxis(.horizontal)
         case .resizeOperation:
             .resizeOperation(.grow)
         case .sizeChange:
             .sizeChange(.setProportion(0.5))
-        case .switchState:
-            .switchState(false)
-        case .dimmingDirection:
-            .dimmingDirection(.light)
-        case .dimmingStrength:
-            .dimmingStrength(IPCInactiveDimmingStrength.range.upperBound)
         }
     }
 
@@ -132,44 +119,20 @@ final class IPCCommandWireShapeTests: XCTestCase {
         #"{"name":"set-center-focused-column-never"}"#,
         #"{"name":"set-center-focused-column-always"}"#,
         #"{"name":"set-center-focused-column-on-overflow"}"#,
-        #"{"arguments":{"direction":"left"},"name":"swap-workspace-with-monitor"}"#,
         #"{"name":"balance-sizes"}"#,
-        #"{"name":"move-to-root"}"#,
-        #"{"name":"toggle-split"}"#,
-        #"{"name":"swap-split"}"#,
-        #"{"arguments":{"axis":"horizontal","operation":"grow"},"name":"resize"}"#,
-        #"{"arguments":{"operation":"grow"},"name":"resize-focused"}"#,
-        #"{"arguments":{"direction":"left"},"name":"resize-direction"}"#,
-        #"{"arguments":{"direction":"left"},"name":"preselect"}"#,
-        #"{"name":"preselect-clear"}"#,
-        #"{"name":"open-command-palette"}"#,
-        #"{"arguments":{"mode":"clipboard"},"name":"open-command-palette-mode"}"#,
-        #"{"arguments":{"direction":"next"},"name":"window-switcher"}"#,
+        #"{"arguments":{"direction":"left"},"name":"swap-workspace-with-monitor"}"#,
         #"{"name":"raise-all-floating-windows"}"#,
         #"{"name":"toggle-floating-focus"}"#,
         #"{"name":"rescue-offscreen-windows"}"#,
-        #"{"name":"toggle-workspace-layout"}"#,
         #"{"arguments":{"layout":"niri"},"name":"set-workspace-layout"}"#,
-        #"{"name":"toggle-inactive-dimming"}"#,
-        #"{"arguments":{"enabled":false},"name":"set-inactive-dimming"}"#,
-        #"{"arguments":{"direction":"light"},"name":"set-inactive-dimming-direction"}"#,
-        #"{"arguments":{"strength":1},"name":"set-inactive-dimming-strength"}"#,
         #"{"name":"toggle-fullscreen"}"#,
         #"{"name":"toggle-native-fullscreen"}"#,
         #"{"name":"toggle-overview"}"#,
         #"{"name":"toggle-system-stats"}"#,
-        #"{"name":"toggle-quake-terminal"}"#,
         #"{"name":"toggle-workspace-bar"}"#,
         #"{"name":"hidden-bar-panel"}"#,
-        #"{"name":"toggle-shortcut-pause"}"#,
-        #"{"name":"begin-prefix"}"#,
-        #"{"name":"toggle-window-mode"}"#,
-        #"{"name":"exit-keyboard-mode"}"#,
         #"{"name":"toggle-focused-window-floating"}"#,
         #"{"name":"close-focused-window"}"#,
-        #"{"arguments":{"scratchpadIndex":2},"name":"scratchpad-assign"}"#,
-        #"{"arguments":{"scratchpadIndex":2},"name":"scratchpad-toggle"}"#,
-        #"{"name":"open-menu-anywhere"}"#,
         #"{"name":"open-settings"}"#
     ]
 }

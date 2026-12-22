@@ -106,7 +106,6 @@ final class EventIntake {
         var openLeftDraggedSeq: UInt64?
         var openRightDraggedSeq: UInt64?
         var openScrollSeq: UInt64?
-        var performanceCounters: IntakePerformanceCounters?
 
         mutating func closeMouseCoalescingWindows() {
             openMouseMovedSeq = nil
@@ -152,28 +151,14 @@ final class EventIntake {
         buffer.withLock { !$0.orderedEvents.isEmpty }
     }
 
-    nonisolated func beginPerformanceCapture() {
-        buffer.withLock { state in
-            state.performanceCounters = IntakePerformanceCounters(
-                maximumQueueDepth: state.orderedEvents.count
-            )
-        }
-    }
+    nonisolated func beginPerformanceCapture() {}
 
     nonisolated func performanceSnapshot() -> PerformanceSnapshot? {
-        buffer.withLock { state in
-            state.performanceCounters?.snapshot(currentQueueDepth: state.orderedEvents.count)
-        }
+        nil
     }
 
     nonisolated func endPerformanceCapture() -> PerformanceSnapshot? {
-        buffer.withLock { state in
-            let snapshot = state.performanceCounters?.snapshot(
-                currentQueueDepth: state.orderedEvents.count
-            )
-            state.performanceCounters = nil
-            return snapshot
-        }
+        nil
     }
 
     @discardableResult
@@ -218,19 +203,7 @@ final class EventIntake {
     nonisolated func enqueue(_ event: IntakeEvent) -> Bool {
         let (didEnqueue, shouldScheduleDrain) = buffer.withLock { state -> (Bool, Bool) in
             guard state.isOpen else { return (false, false) }
-            if state.performanceCounters == nil {
-                stampAndCoalesce(event, into: &state)
-            } else {
-                let sequenceBefore = state.nextSeq
-                stampAndCoalesce(event, into: &state)
-                let wasCoalesced = state.nextSeq == sequenceBefore
-                let queueDepth = state.orderedEvents.count
-                state.performanceCounters?.recordAccepted(
-                    event,
-                    coalesced: wasCoalesced,
-                    queueDepth: queueDepth
-                )
-            }
+            stampAndCoalesce(event, into: &state)
             guard !state.drainScheduled else { return (true, false) }
             state.drainScheduled = true
             return (true, true)
@@ -273,7 +246,8 @@ final class EventIntake {
             state.hasPendingLeftMouseButtonEvent = true
             state.closeMouseCoalescingWindows()
 
-        case .mouseDragged(button: .left, _):
+        case .mouseDragged(button: .left, _),
+             .modifierMouseMove(_, released: false):
             state.closeMouseCoalescingWindows(keeping: \.openLeftDraggedSeq)
             if updatePendingEvent(seq: state.openLeftDraggedSeq, in: &state, to: event) { return }
             state.openLeftDraggedSeq = state.nextSeq
@@ -324,9 +298,11 @@ final class EventIntake {
                 switch stamped.event {
                 case .leftMouseDown,
                      .leftMouseUp,
+                     .modifierMouseMove(_, released: true),
                      .modifierMouseResizeReleased:
                     return includingButtons
                 case .mouseDragged,
+                     .modifierMouseMove(_, released: false),
                      .modifierMouseResizeDragged,
                      .mouseMoved,
                      .mouseScroll:
@@ -369,7 +345,6 @@ final class EventIntake {
             state.pendingAXTitleWindowIds.removeAll(keepingCapacity: true)
             state.closeMouseCoalescingWindows()
             state.drainScheduled = false
-            state.performanceCounters?.recordDrain(events)
             return events
         }
         defer {
@@ -381,9 +356,7 @@ final class EventIntake {
         isDeliveringEvents = true
         defer { isDeliveringEvents = wasDeliveringEvents }
         for stamped in events {
-            EventIntakeTrace.measure(stamped) {
-                sink.handleIntakeEvent(stamped)
-            }
+            sink.handleIntakeEvent(stamped)
         }
     }
 

@@ -30,22 +30,12 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "allowOverscroll": .boolean(false),
             "overscrollVisibleStripPercent": .integer(5),
             "shrinkToFit": .boolean(false),
-            "edgePeekPercent": SettingsYAMLFixture.number(BuiltInSettingsDefaults.niriEdgePeekPercent),
             "fitToVisibleContainerCount": .boolean(false),
             "keepExistingWindowWidth": .boolean(false),
             "keepSizeOnUnstack": .boolean(false),
             "keepSizesOnDisplayMove": .boolean(false),
             "keepSizesOnSettingsChange": .boolean(false),
-            "keepStripEndsOnScreen": .boolean(false),
-            "showSharedEdgePreviews": .boolean(false)
-        ]))
-        XCTAssertEqual(tree["dwindle"], .record([
-            "smartSplit": .boolean(false),
-            "defaultSplitRatio": .integer(1),
-            "splitWidthMultiplier": .integer(1),
-            "singleWindowFit": .string("fill"),
-            "useGlobalGaps": .boolean(true),
-            "moveToRootStable": .boolean(true)
+            "keepStripEndsOnScreen": .boolean(false)
         ]))
         XCTAssertEqual(try SettingsYAMLFixture.decode(data), defaults)
     }
@@ -57,10 +47,6 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             "niri": [
                 "visibleContainerCount", "infiniteLoop", "centerFocusedColumn",
                 "alwaysCenterSingleColumn", "singleWindowFit"
-            ],
-            "dwindle": [
-                "smartSplit", "defaultSplitRatio", "splitWidthMultiplier",
-                "singleWindowFit", "useGlobalGaps", "moveToRootStable"
             ]
         ]
         for (section, keys) in sections {
@@ -147,8 +133,7 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
             ("keepSizeOnUnstack", \.keepSizeOnUnstack, \.keepSizeOnUnstack),
             ("keepSizesOnDisplayMove", \.keepSizesOnDisplayMove, \.keepSizesOnDisplayMove),
             ("keepSizesOnSettingsChange", \.keepSizesOnSettingsChange, \.keepSizesOnSettingsChange),
-            ("keepStripEndsOnScreen", \.keepStripEndsOnScreen, \.keepStripEndsOnScreen),
-            ("showSharedEdgePreviews", \.showSharedEdgePreviews, \.showSharedEdgePreviews)
+            ("keepStripEndsOnScreen", \.keepStripEndsOnScreen, \.keepStripEndsOnScreen)
         ]
         let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
         for control in controls {
@@ -212,30 +197,6 @@ final class LayoutSectionsSettingsExportTests: XCTestCase {
 
         let tooWide = try loaded("defaultContainerPrimarySpan: 1.5\n")
         XCTAssertEqual(tooWide.defaultContainerPrimarySpan, NiriSettings.validatedDefaultContainerPrimarySpan(1.5))
-    }
-
-    @MainActor
-    func testPeripheralVisionDefaultsToOffRoundTripsAndIsClampedFromZeroToTen() throws {
-        XCTAssertEqual(BuiltInSettingsDefaults.niriEdgePeekPercent, 0)
-        XCTAssertEqual(SettingsExport.defaults().niri.edgePeekPercent, BuiltInSettingsDefaults.niriEdgePeekPercent)
-        XCTAssertEqual(NiriSettings().edgePeekPercent, BuiltInSettingsDefaults.niriEdgePeekPercent)
-        var export = SettingsExport.defaults()
-        export.niri.edgePeekPercent = 5
-        let encoded = try SettingsYAMLFixture.initialSource(export)
-        XCTAssertTrue(String(decoding: encoded, as: UTF8.self).contains("edgePeekPercent: 5"))
-        XCTAssertEqual(try SettingsYAMLFixture.decode(encoded), export)
-
-        let source = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
-        let omitted = try removing(key: "edgePeekPercent", from: "niri", in: source)
-        let decoded = try SettingsDocument(Data(omitted.utf8)).export
-        XCTAssertEqual(decoded.niri.edgePeekPercent, BuiltInSettingsDefaults.niriEdgePeekPercent)
-        let settings = NiriSettings()
-        settings.apply(decoded.niri, baseline: .defaults())
-        XCTAssertEqual(settings.edgePeekPercent, BuiltInSettingsDefaults.niriEdgePeekPercent)
-        settings.edgePeekPercent = 40
-        XCTAssertEqual(settings.edgePeekPercent, 10)
-        settings.edgePeekPercent = -1
-        XCTAssertEqual(settings.edgePeekPercent, 0)
     }
 
     @MainActor

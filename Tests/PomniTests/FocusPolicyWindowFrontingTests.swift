@@ -17,7 +17,7 @@ final class FocusPolicyWindowFrontingTests: XCTestCase {
             let engine = FocusPolicyEngine()
             if let owner = row.owner, let reason = row.reason {
                 engine.beginLease(
-                    owner: owner, reason: reason, suppressesFocusFollowsMouse: true, duration: nil
+                    owner: owner, reason: reason, duration: nil
                 )
             }
             let decision = engine.evaluate(.windowFronting)
@@ -35,13 +35,11 @@ final class FocusPolicyWindowFrontingTests: XCTestCase {
         engine.beginLease(
             owner: .nativeAppSwitch,
             reason: "app_switch",
-            suppressesFocusFollowsMouse: true,
             duration: nil
         )
         engine.beginLease(
             owner: .foreignTransientUI,
             reason: "foreign_menu",
-            suppressesFocusFollowsMouse: true,
             duration: nil
         )
 
@@ -52,7 +50,6 @@ final class FocusPolicyWindowFrontingTests: XCTestCase {
         let engine = FocusPolicyEngine()
         engine.beginLease(owner: .statusPanel, reason: "status_panel", duration: nil)
 
-        XCTAssertFalse(engine.evaluate(.focusFollowsMouse).allowsFocusChange)
         XCTAssertFalse(engine.evaluate(.managedFocusRecovery).allowsFocusChange)
         XCTAssertEqual(engine.evaluate(.managedFocusRecovery).reason, "status_panel")
         XCTAssertTrue(engine.evaluate(.windowFronting).allowsFocusChange)
@@ -66,23 +63,7 @@ final class FocusPolicyWindowFrontingTests: XCTestCase {
 
         engine.endLease(owner: .statusPanel)
 
-        XCTAssertTrue(engine.evaluate(.focusFollowsMouse).allowsFocusChange)
         XCTAssertTrue(engine.evaluate(.managedFocusRecovery).allowsFocusChange)
-    }
-
-    func testScreenshotSelectionSuppressesOnlyFocusFollowsMouse() {
-        let engine = FocusPolicyEngine()
-        var selectionActive = true
-        engine.screenshotSelectionActiveProvider = { selectionActive }
-
-        XCTAssertFalse(engine.evaluate(.focusFollowsMouse).allowsFocusChange)
-        XCTAssertTrue(engine.evaluate(.managedFocusRecovery).allowsFocusChange)
-        XCTAssertTrue(engine.evaluate(.windowFronting).allowsFocusChange)
-        XCTAssertTrue(engine.evaluate(.managedAppActivation(source: .cgsFrontAppChanged)).allowsFocusChange)
-
-        selectionActive = false
-
-        XCTAssertTrue(engine.evaluate(.focusFollowsMouse).allowsFocusChange)
     }
 
     func testStatusPanelAndNativeMenuLeasesEndIndependently() {
@@ -93,7 +74,6 @@ final class FocusPolicyWindowFrontingTests: XCTestCase {
         engine.endLease(owner: .statusPanel)
 
         XCTAssertEqual(engine.activeLease?.owner, .nativeMenu)
-        XCTAssertFalse(engine.evaluate(.focusFollowsMouse).allowsFocusChange)
         XCTAssertFalse(engine.evaluate(.managedAppActivation(source: .cgsFrontAppChanged)).allowsFocusChange)
         XCTAssertTrue(engine.evaluate(.managedFocusRecovery).allowsFocusChange)
 
@@ -101,14 +81,12 @@ final class FocusPolicyWindowFrontingTests: XCTestCase {
         engine.endLease(owner: .nativeMenu)
 
         XCTAssertEqual(engine.activeLease?.owner, .statusPanel)
-        XCTAssertFalse(engine.evaluate(.focusFollowsMouse).allowsFocusChange)
         XCTAssertFalse(engine.evaluate(.managedFocusRecovery).allowsFocusChange)
         XCTAssertTrue(engine.evaluate(.managedAppActivation(source: .cgsFrontAppChanged)).allowsFocusChange)
 
         engine.endLease(owner: .statusPanel)
 
         XCTAssertNil(engine.activeLease)
-        XCTAssertTrue(engine.evaluate(.focusFollowsMouse).allowsFocusChange)
         XCTAssertTrue(engine.evaluate(.managedFocusRecovery).allowsFocusChange)
     }
 

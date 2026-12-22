@@ -56,7 +56,7 @@ final class SystemStatsCommandTests: XCTestCase {
         let manager = controller.workspaceBarManager
         manager.setup(controller: controller, settings: settings)
         let snapshot = WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(items: [], scratchpads: []),
+            projection: WorkspaceBarProjection(items: []),
             showLabels: true, showSystemStatsButton: true, backgroundOpacity: 0.6,
             barHeight: 24, accentColor: nil, textColor: nil
         )

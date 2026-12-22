@@ -8,7 +8,6 @@ extension SkyLight {
     func orderWindow(_ wid: UInt32, relativeTo targetWid: UInt32, order: SkyLightWindowOrder = .above) {
         let cid = getMainConnectionID()
         guard let transaction = transactions.transactionCreate(cid)?.takeRetainedValue() else {
-            FallbackFiringRecorder.shared.note(.skylight, "transactionCreateNil")
             return
         }
         transactions.transactionOrderWindow(transaction, wid, order.rawValue, targetWid)
@@ -38,15 +37,15 @@ extension SkyLight {
     }
 
     func getWindowBounds(_ wid: UInt32) -> CGRect? {
-        MainThreadAXSpanTrace.measure(.windowServerBounds, windowId: Int(wid)) {
+        ({
             queryWindowBounds(wid)
-        } succeeded: { $0 != nil }
+        })()
     }
 
     func getWindowBounds(_ windowIds: [UInt32]) -> [UInt32: CGRect] {
-        MainThreadAXSpanTrace.measure(.windowServerBatchQuery, count: windowIds.count) {
+        ({
             queryWindowBounds(windowIds)
-        }
+        })()
     }
 
     func moveJoiningOpenTransaction(_ wid: UInt32, origin: CGPoint) -> Bool {
@@ -87,8 +86,12 @@ extension SkyLight {
     }
 
     func transactionHide(_ wid: UInt32) {
+        _ = transactionOrder(wid, .out)
+    }
+
+    func transactionOrder(_ wid: UInt32, _ order: SkyLightWindowOrder) -> Bool {
         withTransaction { transaction in
-            transactions.transactionOrderWindow(transaction, wid, SkyLightWindowOrder.out.rawValue, 0)
+            transactions.transactionOrderWindow(transaction, wid, order.rawValue, 0)
         }
     }
 }

@@ -38,13 +38,13 @@ The result must report the Swift 6.6 development snapshot named in `.swift-versi
 make setup
 ```
 
-Setup needs [Lix](https://lix.systems/install/) (or another Nix with flakes). It builds the repository's `flake.nix`: the pinned, prebuilt GhosttyKit is linked at `Frameworks/GhosttyKit.xcframework` and checked against its checksum, and the pinned SwiftFormat, SwiftLint, Python, Fish and Nushell are linked at `.cache/flake-tools`. **You do not need to compile GhosttyKit**, and no Homebrew installation is required.
+Setup needs [Lix](https://lix.systems/install/) (or another Nix with flakes). It builds the repository's `flake.nix` and links the pinned SwiftFormat, SwiftLint, Python, Fish and Nushell at `.cache/flake-tools`. No Homebrew installation is required.
 
 `nix develop` opens a shell with the pinned tools on `PATH`. With [direnv](https://direnv.net) configured for your shell, run `direnv allow` to load the same environment whenever you enter the checkout. The shell also supplies the pinned tools to `make format-check`, `make lint` and the Git hook. Put checkout-specific environment variables such as `POMNI_RELEASE_APP` in an optional `.env.local` file using `NAME=value` syntax. Git ignores this file.
 
 Run `make hooks` once to enable the pre-commit hook. If you work outside the Nix shell, `make setup-tools` installs the tools for the hook and the formatting and lint commands.
 
-Tool versions and download checksums are recorded in [Scripts/dev-tools.env](https://github.com/dappermint/pomni/blob/pomni/Scripts/dev-tools.env), which the flake reads; other packages are pinned by `flake.lock`. Ghostty's internal archive pin remains in [Scripts/build-metadata.env](https://github.com/dappermint/pomni/blob/pomni/Scripts/build-metadata.env). Setup preserves an existing framework that does not match the pin and explains the mismatch instead of overwriting it. Setup does not launch Pomni or change privacy permissions, login items, or CLI links.
+Tool versions and download checksums are recorded in [Scripts/dev-tools.env](https://github.com/dappermint/pomni/blob/pomni/Scripts/dev-tools.env), which the flake reads; other packages are pinned by `flake.lock`. Setup does not launch Pomni or change privacy permissions, login items, or CLI links.
 
 ### 4. Optionally Create a Signing Certificate
 
@@ -70,13 +70,11 @@ After `make setup`, run these checks from the repository root for app code chang
 
 ```bash
 make verify
-ghostty_library_dir="$(./Scripts/ghostty-preflight.sh print-library-dir)" &&
-  PATH="$PWD/.cache/flake-tools/bin:$PATH" \
-  LIBRARY_PATH="$ghostty_library_dir${LIBRARY_PATH:+:$LIBRARY_PATH}" \
+PATH="$PWD/.cache/flake-tools/bin:$PATH" \
   "${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin/swift" test --arch arm64
 ```
 
-`make verify` checks formatting, lint, and the build. The second command runs the serial Swift tests with the pinned toolchain, Fish, Nushell and the Ghostty library path. See [Verification](#verification) for concurrency, tooling and website checks.
+`make verify` checks formatting, lint, and the build. The second command runs the serial Swift tests with the pinned toolchain, Fish and Nushell. See [Verification](#verification) for concurrency, tooling and website checks.
 
 Commit your change, push your branch to your fork, and open a draft pull request targeting **`dappermint/pomni:pomni`**. Explain the problem, the resulting behavior, and what you verified. Say what you could not check and why.
 
@@ -177,32 +175,18 @@ For website changes, follow the [website development guide](/developers/website/
 
 ### What runs on GitHub
 
-**Pomni CI** runs on pull requests and pushes to `pomni`, `main` or a branch ending in `-release`. Changes confined to `docs/`, `website/` and root Markdown files skip this workflow. On a first contribution from a fork, a maintainer may need to [approve the workflow run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks). This is separate from reviewing the change.
+**CI** runs on `ubuntu-latest` for pull requests, pushes to `pomni`, and manual dispatch. It checks pinned downloads, generated IPC wire sources, native config checks (`python3 Scripts/check-native-config.py -v`), and `make test-dev-tools`.
 
-**Website** runs on pull requests and pushes to `main` that touch `website/`, `.do/app.yaml` or `.github/workflows/website.yml`. It installs dependencies, type-checks the site and builds it. Run `npm test` locally for the demo and documentation tests.
+**Website** runs on `ubuntu-latest` for pull requests, pushes to `pomni` touching `website/` or `.github/workflows/website.yml`, and manual dispatch. It runs `npm ci`, `npm test`, `npm run check`, and `npm run build`.
 
-In **Pomni CI**, **Changes** selects the Swift test groups. **Tooling** checks pinned downloads, the flake, formatting, lint, generated IPC files, the native configuration check and development tools. **Verify** builds the app.
-
-| Change | Swift test coverage |
-| --- | --- |
-| PR limited to Python files directly under `Scripts/`, files under `Tests/DevToolingTests/` and optional documentation | The Swift groups are skipped. The aggregate **Tests** check still runs and verifies the skip. |
-| PR whose remaining changes after those exclusions are Swift files directly in `Tests/PomniTests/` | **Tests (selected N)** runs the affected suites. The planner falls back to the full suite if it cannot safely determine coverage or selects more than half the suites. |
-| Other PRs, pushes that trigger CI and manual runs | Four shards run the full suite on macOS 27. |
-
-When Swift tests are selected, **Verify** builds and uploads one shared test bundle and separately compiles the opt-in live checks. The shards reuse that bundle with `swift test --skip-build`. The aggregate **Tests** check requires **Changes**, **Verify** and all selected groups to pass.
-
-#### Maintaining the test plan
-
-- `Scripts/ci_test_plan.py` uses timings in `Scripts/ci-suite-seconds.json`. When shard times drift, run `gh run view <run-id> --log | python3 Scripts/ci_test_plan.py seconds`. This updates measured suites and preserves timings for suites the run did not reach.
-- In the full plan, the last shard runs every suite the other shards did not select. Add suites that require Fish or Nushell to `SHELL_SUITES` so their shard installs both shells. See the [architecture notes](/developers/architecture/) for the reduced glass-rendering grid.
-- **Cache dependencies** saves `.build/ci` on `pomni` and `main`. PRs only read that cache. `Scripts/restore-mtimes.py` restores source timestamps from Git and marks files changed since the cached commit for rebuilding. If Clang hits the precompiled-module write assertion after a restore, CI discards the restored Swift Build scratch directory and retries once.
+Full macOS 27 + Swift snapshot builds, unit tests and live checks cannot run on standard GitHub-hosted macOS runners yet, so run `make verify`, `swift test --arch arm64`, and `POMNI_LIVE_CHECKS=1 swift build --build-tests --arch arm64` locally on Apple Silicon.
 
 ## Troubleshooting
 
 Start with `make doctor` and the first error reported by the failing command.
 
 - **Wrong Swift version:** from the repository directory, run `swiftly install` and check `swift --version` against `.swift-version`. Ensure swiftly's `bin` directory is on `PATH`. Use `make doctor` to check the Swift toolchain and selected Xcode installation separately.
-- **Missing dependencies:** run `make setup`. If an existing GhosttyKit fails its checksum, move your custom framework aside before running setup again; the helper will not replace it for you.
+- **Missing dependencies:** run `make setup`.
 - **Permissions requested again:** check the signing identity with `make doctor`, rebuild with the same valid certificate, and grant Dev's permissions again when prompted. Stable and Dev permissions are separate.
 - **Switching stops because Pomni is still running:** quit that copy from its menu, then retry. The helper does not force-kill it or install over a running copy.
 - **Normal app not found:** install the release or supply `POMNI_RELEASE_APP` as shown above.
@@ -220,7 +204,7 @@ The default branch is `pomni`. The original `main` branch is kept separately for
 
 ### Releases
 
-Build the Dev app with `nix run .#package`. The inherited signed-release workflows refer to upstream signing identities, reviewers and branch policies. They are not set up for Pomni releases.
+Build and install the release app locally with `make install` or `nix run .#install`, or build the Dev app with `nix run .#package`.
 
 ## Trace Files
 

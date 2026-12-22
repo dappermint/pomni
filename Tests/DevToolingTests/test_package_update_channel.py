@@ -21,7 +21,6 @@ class PackageUpdateChannelTests(unittest.TestCase):
         scripts = self.root / "Scripts"
         scripts.mkdir()
         shutil.copy2(SOURCE / "Scripts/package-app.sh", scripts / "package-app.sh")
-        self.command(scripts / "ghostty-preflight.sh", 'printf "%s\\n" "$POMNI_TEST_ROOT/lib"\n')
         tools = self.root / "tools"
         tools.mkdir()
         for name in ("make", "lipo", "spctl", "syspolicy_check"):
@@ -41,7 +40,7 @@ class PackageUpdateChannelTests(unittest.TestCase):
         bundle = build / "Pomni_Pomni.bundle/Contents"
         (bundle / "Resources").mkdir(parents=True)
         (bundle / "Info.plist").touch()
-        for file in ("PomniStatusTemplate.pdf", "kitty-quake-control.py", "stale.pdf"):
+        for file in ("PomniStatusTemplate.pdf", "stale.pdf"):
             (bundle / "Resources" / file).touch()
         resources = self.root / "Resources"
         (resources / "Licenses").mkdir(parents=True)
@@ -97,7 +96,7 @@ class PackageUpdateChannelTests(unittest.TestCase):
         bundle = self.root / "dist/Pomni.app/Contents/Resources/Pomni_Pomni.bundle/Contents"
         self.assertTrue((bundle / "Info.plist").is_file())
         self.assertEqual({f.name for f in (bundle / "Resources").iterdir()},
-                         {"PomniStatusTemplate.pdf", "kitty-quake-control.py"})
+                         {"PomniStatusTemplate.pdf"})
 
     def test_invalid_canary_identity_stops_before_building(self):
         result = self.package("v0.7.6")

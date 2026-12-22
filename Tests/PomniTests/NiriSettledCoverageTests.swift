@@ -140,14 +140,12 @@ final class NiriSettledCoverageTests: NiriInteractionTestCase {
         let uncovered = screen.width - span
         let semanticOffset = -uncovered / 2
         for scale: CGFloat in [1, 2] {
-            var input = NiriSettledCoverageEvaluator.Input(
+            let input = NiriSettledCoverageEvaluator.Input(
                 containerSpans: [span, span, span], selectedIndex: 1, activeIndex: 1,
                 semanticOffset: semanticOffset, gap: 0, workingFrame: screen, sourceMonitor: source,
                 monitors: [source, neighbor], orientation: .horizontal, scale: scale
             )
             XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: input), -uncovered)
-            input.readySharedEdgeColumns = [2]
-            XCTAssertEqual(NiriSettledCoverageEvaluator.bestOffset(for: input), semanticOffset)
         }
     }
 

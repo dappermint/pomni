@@ -24,17 +24,6 @@ final class SettingsListIdentityTests: XCTestCase {
         XCTAssertEqual(try load([other, named, first, first]), [ids[2], explicit, ids[0], ids[1]])
     }
 
-    func testEntriesWithoutIDsCanBeLocatedByTheirNativeIDsAfterAnotherLoad() throws {
-        let source = #"""
-        launcher: {entries: [{name: Editor}]}
-        """#
-        let bytes = Data(source.utf8)
-        let first = try SettingsDocument(bytes)
-        let second = try SettingsDocument(bytes)
-        let launcherID = try XCTUnwrap(first.export.launcher.entries.first?.id)
-        XCTAssertEqual(second.export.launcher.entries.first?.id, launcherID)
-    }
-
     func testRetiredAppThemingDataIsPreservedWithoutReenablingExports() throws {
         let source = Data("appTheming: {custom: [{name: Old, enabled: true}]}".utf8)
         let first = try SettingsDocument(source)
@@ -43,5 +32,49 @@ final class SettingsListIdentityTests: XCTestCase {
         settings.animationsEnabled.toggle()
         let edited = try first.updating(from: first.export, to: settings)
         XCTAssertEqual(try SettingsDocument(edited.data).value["appTheming"], first.value["appTheming"])
+    }
+
+    func testRetiredDwindleAndFirstPairKeysAndHotkeysDecodeWithoutError() throws {
+        let source = Data(#"""
+        general:
+          defaultLayoutType: niri
+        niri:
+          firstPairRatio: 0.666666667
+        dwindle:
+          smartSplit: true
+        monitorDwindleOverrides:
+          - monitorName: Main
+            defaultSplitRatio: 1.0
+        gestures:
+          dwindleGroupDragAcrossDisplays: group
+        workspaces:
+          - id: AD36F001-C57E-41A5-AC1D-DF5249D007F0
+            name: "1"
+            layoutType: niri
+            monitorAssignment:
+              type: main
+        hotkeys:
+          - id: toggleSplit
+            binding: Control+Option+Slash
+          - id: toggleWorkspaceLayout
+            binding: Control+Option+Comma
+          - id: resizeFocusedWindow.grow
+            binding: Control+Option+Equal
+          - id: resizeFocusedWindow.shrink
+            binding: Control+Option+Minus
+        """#.utf8)
+        let doc = try SettingsDocument(source)
+        let exported = try SettingsValue.fields(of: doc.export)
+        XCTAssertNil(exported["dwindle"])
+        XCTAssertNil(exported["monitorDwindleOverrides"])
+        XCTAssertNil(exported["general"]?["defaultLayoutType"])
+        XCTAssertNil(exported["niri"]?["firstPairRatio"])
+        XCTAssertNil(exported["gestures"]?["dwindleGroupDragAcrossDisplays"])
+        XCTAssertFalse(doc.keySources.local.contains("dwindle"))
+        XCTAssertFalse(doc.keySources.local.contains("monitorDwindleOverrides"))
+        XCTAssertFalse(doc.keySources.local.contains("general.defaultLayoutType"))
+        XCTAssertFalse(doc.keySources.local.contains("niri.firstPairRatio"))
+        XCTAssertFalse(doc.keySources.local.contains("gestures.dwindleGroupDragAcrossDisplays"))
+        XCTAssertThrowsError(try SettingsDocument(Data("niri: {notARealKey: 1}".utf8)))
     }
 }

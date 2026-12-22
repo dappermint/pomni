@@ -182,13 +182,11 @@ final class FloatingFocusToggleTests: XCTestCase {
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitor))
             ),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: monitors.last!)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitors.last!))
             )
         ]
         let controller = WMController(

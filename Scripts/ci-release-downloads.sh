@@ -19,11 +19,9 @@ pin() {
   sed -n "s/^$1=//p" "$PINS"
 }
 
-GHOSTTY_URL="$(pin POMNI_GHOSTTY_DOWNLOAD_URL)"
 DOWNLOADS=(
   "swiftformat.zip $(pin POMNI_SWIFTFORMAT_ZIP_SHA256)"
   "portable_swiftlint.zip $(pin POMNI_SWIFTLINT_ZIP_SHA256)"
-  "${GHOSTTY_URL##*/} $(pin POMNI_GHOSTTY_ZIP_SHA256)"
 )
 
 for download in "${DOWNLOADS[@]}"; do

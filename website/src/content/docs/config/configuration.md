@@ -16,8 +16,6 @@ general:
   animationsEnabled: true
 gaps:
   size: 8
-niri:
-  firstPairRatio: 0.666666667
 workspaceBar:
   enabled: true
   layout:
@@ -58,7 +56,6 @@ Set `editable = false` to have Home Manager own `settings.yaml` directly. You ca
   xdg.configFile."pomni/settings.yaml".text = builtins.toJSON {
     general.animationsEnabled = true;
     gaps.size = 8;
-    niri.firstPairRatio = 0.666666667;
     workspaceBar = {
       enabled = true;
       layout = {
@@ -100,7 +97,6 @@ The full schema is documented key by key in the [Settings Reference](/config/set
 | [`monitors`](/config/settings-reference/#monitors) | Optional ranking that decides which connected display is Main, Secondary, and so on |
 | [`gaps`](/config/settings-reference/#gaps) | Inner and outer gaps |
 | [`niri`](/config/settings-reference/#niri) | Scrolling (Niri) layout options |
-| [`dwindle`](/config/settings-reference/#dwindle) | Dwindle (BSP) layout options |
 | [`borders`](/config/settings-reference/#borders) | Focused-window border |
 | [`overview`](/config/settings-reference/#overview) | Overview visibility, zoom, input and colors |
 | [`windowSwitcher`](/config/settings-reference/#windowswitcher) | Command-Tab / Option-Tab window switcher |

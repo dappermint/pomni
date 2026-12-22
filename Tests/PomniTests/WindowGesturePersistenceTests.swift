@@ -66,6 +66,34 @@ final class WindowGesturePersistenceTests: XCTestCase {
     }
 
     @MainActor
+    func testMouseMoveModifierDefaultsOffAndRoundTrips() throws {
+        let key = "mouseMoveModifier"
+        let canonical = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
+        let omitted = Data(
+            canonical.components(separatedBy: "\n")
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("\(key): ") }
+                .joined(separator: "\n").utf8
+        )
+        let defaults = try SettingsYAMLFixture.decode(omitted)
+        XCTAssertEqual(defaults.gestures.mouseMoveModifier, .off)
+
+        let settings = GestureSettings()
+        XCTAssertEqual(settings.mouseMoveModifier, .off)
+        for modifier in ModifierChord.allCases {
+            var export = defaults
+            export.gestures.mouseMoveModifier = modifier
+            export.gestures.mouseResizeModifier = .option
+            let encoded = try SettingsYAMLFixture.initialSource(export)
+            let decoded = try SettingsYAMLFixture.decode(encoded)
+            settings.apply(decoded.gestures)
+            XCTAssertEqual(settings.mouseMoveModifier, modifier)
+            XCTAssertEqual(settings.mouseResizeModifier, .option)
+            XCTAssertEqual(settings.export(), export.gestures)
+        }
+        XCTAssertThrowsError(try SettingsYAMLFixture.decode(replacingDefault(key, with: "true")))
+    }
+
+    @MainActor
     func testMouseResizeModifierDefaultsOffAndRoundTrips() throws {
         let key = "mouseResizeModifier"
         let canonical = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
@@ -89,34 +117,6 @@ final class WindowGesturePersistenceTests: XCTestCase {
             XCTAssertEqual(settings.export(), export.gestures)
         }
         XCTAssertThrowsError(try SettingsYAMLFixture.decode(replacingDefault(key, with: "true")))
-    }
-
-    func testDwindleGroupDragAcrossDisplaysDefaultsToGroupAndRoundTrips() throws {
-        XCTAssertEqual(SettingsExport.defaults().gestures.dwindleGroupDragAcrossDisplays, .group)
-        for mode in DwindleGroupDrag.allCases {
-            var export = SettingsExport.defaults()
-            export.gestures.dwindleGroupDragAcrossDisplays = mode
-            let encoded = try SettingsYAMLFixture.initialSource(export)
-            XCTAssertTrue(
-                String(decoding: encoded, as: UTF8.self)
-                    .contains("dwindleGroupDragAcrossDisplays: \(mode.rawValue)")
-            )
-            XCTAssertEqual(try SettingsYAMLFixture.decode(encoded), export)
-        }
-
-        let canonical = String(decoding: try SettingsYAMLFixture.initialSource(.defaults()), as: UTF8.self)
-        let omitted = Data(
-            canonical.components(separatedBy: "\n")
-                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("dwindleGroupDragAcrossDisplays") }
-                .joined(separator: "\n").utf8
-        )
-        let result = try SettingsDocument(omitted)
-
-        XCTAssertEqual(result.export.gestures.dwindleGroupDragAcrossDisplays, .group)
-        XCTAssertThrowsError(try SettingsYAMLFixture.decode(replacingDefault(
-            "dwindleGroupDragAcrossDisplays",
-            with: "\"tile\""
-        )))
     }
 
     func testMalformedWindowGestureValuesRejectDecode() throws {

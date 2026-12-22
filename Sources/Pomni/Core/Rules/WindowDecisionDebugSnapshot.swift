@@ -19,11 +19,8 @@ struct WindowDecisionDebugSnapshot: Equatable, Sendable {
     let deferredReason: WindowDecisionDeferredReason?
     let admissionOutcome: WindowDecisionAdmissionOutcome
     let workspaceName: String?
-    let scratchpad: ScratchpadIndex?
     let minWidth: Double?
     let minHeight: Double?
-    let borderPlacement: BorderPlacement?
-    let exemptFromInactiveDimming: Bool
     let initialNiriContainerPrimarySpan: Double?
     let ruleProvenance: WindowRuleProvenance
     let heuristicReasons: [AXWindowHeuristicReason]
@@ -68,16 +65,10 @@ struct WindowDecisionDebugSnapshot: Equatable, Sendable {
             "admissionOutcome=\(admissionOutcome.rawValue)",
             "workspaceName=\(workspaceName ?? "nil")",
             "workspaceRuleId=\(ruleIdDescription(ruleProvenance.workspace))",
-            "scratchpad=\(stringValue(scratchpad))",
-            "scratchpadRuleId=\(ruleIdDescription(ruleProvenance.scratchpad))",
             "minWidth=\(stringValue(minWidth))",
             "minWidthRuleId=\(ruleIdDescription(ruleProvenance.minWidth))",
             "minHeight=\(stringValue(minHeight))",
             "minHeightRuleId=\(ruleIdDescription(ruleProvenance.minHeight))",
-            "borderPlacement=\(borderPlacement?.rawValue ?? "nil")",
-            "borderPlacementRuleId=\(ruleIdDescription(ruleProvenance.borderPlacement))",
-            "exemptFromInactiveDimming=\(exemptFromInactiveDimming)",
-            "exemptFromInactiveDimmingRuleId=\(ruleIdDescription(ruleProvenance.exemptFromInactiveDimming))",
             "initialNiriContainerPrimarySpan=\(stringValue(initialNiriContainerPrimarySpan))",
             "initialNiriContainerPrimarySpanRuleId=\(ruleIdDescription(ruleProvenance.initialContainerPrimarySpan))",
             "heuristicReasons=\(heuristicReasons.map(\.rawValue).joined(separator: ","))",

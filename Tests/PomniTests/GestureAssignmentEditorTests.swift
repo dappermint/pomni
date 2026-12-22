@@ -122,23 +122,6 @@ final class GestureAssignmentEditorTests: XCTestCase {
         }
     }
 
-    func testMonitorOverrideChangesAvailabilityAndMinimalResolution() {
-        withSettings { settings in
-            configureIndirectConflict(settings)
-            let monitor = makeMonitor(orientation: .horizontal)
-            settings.monitors.updateOrientationSettings(
-                MonitorOrientationSettings(monitorName: monitor.name, orientation: .vertical),
-                for: monitor
-            )
-            let editor = GestureAssignmentEditor()
-
-            editor.submit(.init(action: .columns, change: .enabled(true)), settings: settings, monitors: [monitor])
-
-            XCTAssertEqual(editor.proposal?.resolutions.map(\.disabledActions), [[.overview]])
-            XCTAssertFalse(settings.gestures.scrollEnabled)
-        }
-    }
-
     func testConfirmedFingerEditPreservesRequestedValueAndUnrelatedFields() {
         withSettings { settings in
             settings.gestures.scrollEnabled = false
@@ -222,73 +205,6 @@ final class GestureAssignmentEditorTests: XCTestCase {
             XCTAssertEqual(settings.gestures.windowMoveSensitivity, 2.75)
             XCTAssertEqual(settings.gestures.windowResizeSensitivity, 3.2)
             XCTAssertNil(editor.proposal)
-        }
-    }
-
-    func testChangedMonitorContextRequiresFreshConfirmation() {
-        withSettings { settings in
-            settings.gestures.fingerCount = .four
-            let editor = GestureAssignmentEditor()
-            editor.submit(
-                .init(action: .overview, change: .enabled(true)),
-                settings: settings,
-                monitors: [makeMonitor(orientation: .vertical)]
-            )
-            guard let resolution = editor.proposal?.resolutions.first else {
-                return XCTFail("Expected a replacement proposal")
-            }
-
-            editor.confirm(resolution, settings: settings, monitors: [makeMonitor(orientation: .horizontal)])
-
-            XCTAssertFalse(settings.gestures.overviewGestureEnabled)
-            XCTAssertTrue(settings.gestures.scrollEnabled)
-            XCTAssertEqual(editor.proposal?.refreshed, true)
-            XCTAssertEqual(editor.proposal?.resolutions.map(\.disabledActions), [[]])
-        }
-    }
-
-    func testRefreshAfterOverrideChangeDoesNotApplyNowValidProposal() {
-        withSettings { settings in
-            settings.gestures.fingerCount = .four
-            let monitor = makeMonitor(orientation: .vertical)
-            let editor = GestureAssignmentEditor()
-            editor.submit(.init(action: .overview, change: .enabled(true)), settings: settings, monitors: [monitor])
-            editor.refresh(settings: settings, monitors: [monitor])
-            XCTAssertEqual(editor.proposal?.refreshed, false)
-            settings.monitors.updateOrientationSettings(
-                MonitorOrientationSettings(monitorName: monitor.name, orientation: .horizontal),
-                for: monitor
-            )
-
-            editor.refresh(settings: settings, monitors: [monitor])
-
-            XCTAssertFalse(settings.gestures.overviewGestureEnabled)
-            XCTAssertTrue(settings.gestures.scrollEnabled)
-            XCTAssertEqual(editor.proposal?.refreshed, true)
-            XCTAssertNil(editor.proposal?.conflict)
-            XCTAssertEqual(editor.proposal?.resolutions.map(\.disabledActions), [[]])
-        }
-    }
-
-    func testNewSubmissionReplacesPendingEditAndDisableOnlyRecoveryRemainsAvailable() {
-        withSettings { settings in
-            settings.gestures.windowMoveEnabled = true
-            settings.gestures.windowMoveFingerCount = .three
-            settings.gestures.overviewGestureEnabled = true
-            settings.gestures.overviewGestureFingerCount = .three
-            let monitors = [makeMonitor(orientation: .vertical)]
-            let editor = GestureAssignmentEditor()
-            editor.submit(.init(action: .resize, change: .enabled(true)), settings: settings, monitors: monitors)
-            XCTAssertEqual(editor.proposal?.edit.action, .resize)
-
-            editor.submit(.init(action: .move, change: .enabled(false)), settings: settings, monitors: monitors)
-
-            XCTAssertFalse(settings.gestures.windowMoveEnabled)
-            XCTAssertFalse(settings.gestures.windowResizeEnabled)
-            XCTAssertNil(editor.proposal)
-            XCTAssertNotNil(GestureSettingsValidation.conflict(
-                gestures: settings.gestures.export(), orientationOverrides: [], monitors: monitors
-            ))
         }
     }
 

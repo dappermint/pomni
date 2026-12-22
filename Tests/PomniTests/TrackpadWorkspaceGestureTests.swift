@@ -294,9 +294,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         let fixture = try makeFixture(
             workspaceSwipeEnabled: false, scrollGestureEnabled: true, columnFingers: .four, enableNiri: false
         )
-        fixture.controller.settings.workspaces.configurations = fixture.controller.settings.workspaces.configurations
-            .map { $0.with(layoutType: .dwindle) }
-        fixture.controller.enableDwindleLayout()
         fixture.controller.setAnimationsEnabled(false)
         fixture.controller.settings.gestures.overviewGestureEnabled = true
         fixture.controller.settings.gestures.overviewGestureFingerCount = .three
@@ -722,8 +719,8 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
             event, at: CGPoint(x: 800, y: 450),
             modifiersRawValue: CGEventFlags([.maskAlternate, .maskShift]).rawValue
         )
-        XCTAssertFalse(payload.payload.isContinuous)
-        fixture.controller.mouseEventHandler.handleScrollWheelFromTap(payload.payload)
+        XCTAssertFalse(payload.isContinuous)
+        fixture.controller.mouseEventHandler.handleScrollWheelFromTap(payload)
         XCTAssertEqual(manager.niriViewportState(for: fixture.ws1).selectedNodeId, second.id)
         XCTAssertEqual(manager.pendingFocusedToken, second.token)
     }
@@ -770,84 +767,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         }
     }
 
-    func testParkingEdgesAllowGestureFramesAndDrainQueuedInputWhileOtherOwnedSurfacesBlock() throws {
-        for kind in [SurfaceKind.parkingEdgeMask, .utility] {
-            let fixture = try makeFixture(workspaceSwipeEnabled: false, scrollGestureEnabled: true)
-            try addColumnGestureWindows(to: fixture)
-            let controller = fixture.controller
-            let handler = controller.mouseEventHandler
-            controller.setAnimationsEnabled(false)
-            let frame = ParkingEdgeMaskKey.Side.left.frame(in: fixture.monitor.frame)
-            let location = frame.center
-            let surfaceId = "gesture-edge-input-test"
-            controller.ownedWindowRegistry.registerWindowNumber(
-                surfaceId: surfaceId,
-                policy: SurfacePolicy(
-                    kind: kind, hitTestPolicy: .interactive, capturePolicy: .excluded,
-                    suppressesManagedFocusRecovery: false
-                ),
-                windowNumber: 999_302, frameProvider: { frame }, visibilityProvider: { true }
-            )
-            controller.eventIntake.open(sink: controller.eventInterpreter)
-            defer {
-                controller.eventIntake.close()
-                controller.ownedWindowRegistry.unregister(surfaceId: surfaceId)
-            }
-            XCTAssertTrue(handler.shouldBlockOwnWindowInput(at: location))
-            XCTAssertFalse(handler.dispatchMouseDown(at: location, modifiers: []))
-            handler.receiveTapMouseMoved(at: location, modifiersRawValue: 0)
-            sendFrame(fixture, phase: .began, fingers: 3, x: 0.8, y: 0.5, at: 100, location: location)
-            let allowsGesture = kind == .parkingEdgeMask
-            XCTAssertEqual(handler.state.latestFocusFollowsMouseSample?.location, allowsGesture ? location : nil)
-            XCTAssertEqual(handler.tapInputs.gesturePhase, allowsGesture ? .armed : .idle)
-            sendFrame(fixture, phase: .changed, fingers: 3, x: 0.74, y: 0.5, at: 100.1, location: location)
-            XCTAssertEqual(handler.isViewportGestureActive, allowsGesture)
-            sendFrame(fixture, phase: .ended, fingers: 0, x: 0, y: 0, at: 100.2, location: location)
-        }
-    }
-
-    func testParkingEdgesAllowWheelClaimAndExecutionWhileOtherOwnedSurfacesBlock() throws {
-        for kind in [SurfaceKind.parkingEdgeMask, .utility] {
-            let fixture = try makeFixture(workspaceSwipeEnabled: false, scrollGestureEnabled: true)
-            try addColumnGestureWindows(to: fixture)
-            let controller = fixture.controller
-            let manager = controller.workspaceManager
-            let columns = try XCTUnwrap(controller.niriEngine).columns(in: fixture.ws1)
-            let first = try XCTUnwrap(columns[0].windowNodes.first)
-            let second = try XCTUnwrap(columns[1].windowNodes.first)
-            manager.withNiriViewportState(for: fixture.ws1) { state in
-                state.selectedNodeId = first.id
-                state.activeColumnIndex = 0
-            }
-            let frame = ParkingEdgeMaskKey.Side.left.frame(in: fixture.monitor.frame)
-            let surfaceId = "wheel-edge-input-test"
-            controller.ownedWindowRegistry.registerWindowNumber(
-                surfaceId: surfaceId,
-                policy: SurfacePolicy(
-                    kind: kind, hitTestPolicy: .interactive, capturePolicy: .excluded,
-                    suppressesManagedFocusRecovery: false
-                ),
-                windowNumber: 999_303, frameProvider: { frame }, visibilityProvider: { true }
-            )
-            controller.eventIntake.open(sink: controller.eventInterpreter)
-            defer {
-                controller.eventIntake.close()
-                controller.ownedWindowRegistry.unregister(surfaceId: surfaceId)
-            }
-            let payload = MouseScrollIntake(
-                location: frame.center, deltaX: 120, deltaY: 0, momentumPhase: 0, phase: 0,
-                modifiersRawValue: controller.settings.gestures.scrollModifierKey.cgEventFlag.rawValue
-            )
-            let allowsWheel = kind == .parkingEdgeMask
-            XCTAssertEqual(controller.mouseEventHandler.receiveTapScrollWheel(payload), allowsWheel)
-            controller.eventIntake.drainNow()
-            XCTAssertEqual(
-                manager.niriViewportState(for: fixture.ws1).selectedNodeId,
-                allowsWheel ? second.id : first.id
-            )
-        }
-    }
-
     func testScrollModifierChoicesClaimOnlyMatchingVerticalWheelEventsAndAdvanceOneColumn() throws {
         let event = try XCTUnwrap(CGEvent(
             scrollWheelEvent2Source: nil, units: .line, wheelCount: 1,
@@ -876,7 +795,7 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
                 let payload = MouseEventHandler.scrollPayload(
                     event, at: CGPoint(x: 800, y: 450), modifiersRawValue: mismatch.rawValue
                 )
-                XCTAssertFalse(controller.mouseEventHandler.receiveTapScrollWheel(payload.payload), modifier.rawValue)
+                XCTAssertFalse(controller.mouseEventHandler.receiveTapScrollWheel(payload), modifier.rawValue)
                 controller.eventIntake.drainNow()
                 XCTAssertEqual(manager.niriViewportState(for: fixture.ws1).selectedNodeId, first.id)
                 XCTAssertEqual(manager.pendingFocusedToken, pendingFocusBeforeMismatch)
@@ -884,7 +803,7 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
             let payload = MouseEventHandler.scrollPayload(
                 event, at: CGPoint(x: 800, y: 450), modifiersRawValue: required.rawValue
             )
-            XCTAssertTrue(controller.mouseEventHandler.receiveTapScrollWheel(payload.payload), modifier.rawValue)
+            XCTAssertTrue(controller.mouseEventHandler.receiveTapScrollWheel(payload), modifier.rawValue)
             controller.eventIntake.drainNow()
             XCTAssertEqual(manager.niriViewportState(for: fixture.ws1).selectedNodeId, second.id)
             XCTAssertEqual(manager.pendingFocusedToken, second.token)
@@ -924,9 +843,7 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
                 event, at: CGPoint(x: 800, y: 450),
                 modifiersRawValue: CGEventFlags([.maskAlternate, .maskShift]).rawValue
             )
-            XCTAssertTrue(controller.mouseEventHandler.receiveTapScrollWheel(
-                payload.payload, traceMetadata: payload.traceMetadata
-            ))
+            XCTAssertTrue(controller.mouseEventHandler.receiveTapScrollWheel(payload))
         }
         XCTAssertTrue(focusedWindowIds.isEmpty)
         controller.eventIntake.drainNow()
@@ -981,11 +898,7 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         )
         controller.layoutRefreshController.displayLinkActivationForTests = { _ in true }
         controller.layoutRefreshController.workspaceSwipe = WorkspaceSwipePresentation(
-            refreshController: controller.layoutRefreshController,
-            previewSurface: WorkspaceSwipePreview(
-                ownedWindowRegistry: controller.ownedWindowRegistry,
-                hasCaptureAccess: { false }
-            )
+            refreshController: controller.layoutRefreshController
         )
         controller.settings.gestures.scrollEnabled = scrollGestureEnabled
         controller.settings.gestures.fingerCount = columnFingers
@@ -995,9 +908,10 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         if enableNiri {
             controller.enableNiriLayout()
         }
+        let fixtureDisplayId = CGDirectDisplayID.max
         let monitor = Monitor(
-            id: .init(displayId: 1),
-            displayId: 1,
+            id: .init(displayId: fixtureDisplayId),
+            displayId: fixtureDisplayId,
             frame: CGRect(x: 0, y: 0, width: 1600, height: 900),
             visibleFrame: CGRect(x: 0, y: 0, width: 1600, height: 900),
             hasNotch: false,
@@ -1569,101 +1483,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         }
     }
 
-    func testSharedColumnSwipeDoesNotPrepareAWorkspaceOrRequestItsSnapshot() async throws {
-        let fixture = try makeFixture(scrollGestureEnabled: true)
-        let controller = fixture.controller
-        controller.setAnimationsEnabled(true)
-        var captures: [CGRect] = []
-        let preview = WorkspaceSwipePreview(
-            ownedWindowRegistry: controller.ownedWindowRegistry,
-            hasCaptureAccess: { true },
-            captureDisplay: { _, frame in
-                captures.append(frame)
-                return nil
-            }
-        )
-        let swipe = WorkspaceSwipePresentation(
-            refreshController: controller.layoutRefreshController, previewSurface: preview
-        )
-        controller.layoutRefreshController.workspaceSwipe = swipe
-        defer { swipe.cancel(reason: "test-complete") }
-        let fingers = controller.settings.gestures.fingerCount.rawValue
-        XCTAssertEqual(fingers, controller.settings.gestures.workspaceSwipeFingerCount.rawValue)
-        let start = CGPoint(x: 0.5, y: 0.5)
-        let distance = Self.recognitionDistance * 2
-        sendFrame(fixture, phase: .began, fingers: fingers, x: start.x, y: start.y, at: 0)
-        XCTAssertNil(swipe.preparation)
-        await preview.sourceSnapshotTask?.value
-        XCTAssertTrue(captures.isEmpty, "Unexpected display snapshot requests: \(captures)")
-        sendFrame(
-            fixture, phase: .changed, fingers: fingers, x: start.x + distance, y: start.y, at: Self.sampleInterval
-        )
-        XCTAssertTrue(controller.mouseEventHandler.isViewportGestureActive)
-        XCTAssertNil(swipe.preparation)
-        XCTAssertNil(preview.sourceSnapshotTask)
-        sendFrame(fixture, phase: .ended, fingers: 0, x: 0, y: 0, at: Self.sampleInterval * 2)
-        XCTAssertEqual(activeWorkspace(fixture), fixture.ws1)
-    }
-
-    func testVerticalPreviewStartsOnFirstMotionWhenSharedAndOnContactWhenDedicated() async throws {
-        for workspaceFingers in [GestureFingerCount.three, .four] {
-            let fixture = try makeFixture(workspaceFingers: workspaceFingers, scrollGestureEnabled: true)
-            let controller = fixture.controller
-            controller.setAnimationsEnabled(true)
-            let fingers = workspaceFingers.rawValue
-            let shared = fingers == controller.settings.gestures.fingerCount.rawValue
-            let wallpaper = OverviewWallpaperCache { frame in
-                CGContext(
-                    data: nil, width: Int(frame.width), height: Int(frame.height), bitsPerComponent: 8,
-                    bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
-                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-                )?.makeImage()
-            }
-            wallpaper.desktopImageURL = { _ in nil }
-            var requests = 0
-            let preview = WorkspaceSwipePreview(
-                ownedWindowRegistry: controller.ownedWindowRegistry,
-                backdrop: WorkspaceSwipeBackdrop(wallpaperCache: wallpaper),
-                hasCaptureAccess: { true },
-                captureDisplay: { _, _ in
-                    requests += 1
-                    return nil
-                }
-            )
-            let swipe = WorkspaceSwipePresentation(
-                refreshController: controller.layoutRefreshController, previewSurface: preview
-            )
-            controller.layoutRefreshController.workspaceSwipe = swipe
-            defer { swipe.cancel(reason: "test-complete") }
-            let start = CGPoint(x: 0.5, y: 0.2)
-            let travel = CGFloat(WorkspaceSwipeMotion.travelUnits) /
-                MouseEventHandler.GestureEventSnapshot.normalizedPositionToGestureUnits
-            var time: TimeInterval = 0
-            func sample(_ phase: NSEvent.Phase, distance: CGFloat) {
-                sendFrame(fixture, phase: phase, fingers: fingers, x: start.x, y: start.y + distance, at: time)
-                time += Self.sampleInterval
-            }
-            sample(.began, distance: 0)
-            XCTAssertEqual(preview.sourceSnapshotTask == nil, shared)
-            sample(.changed, distance: Self.recognitionDistance / 2)
-            XCTAssertNotNil(swipe.preparation)
-            let task = try XCTUnwrap(preview.sourceSnapshotTask)
-            await task.value
-            XCTAssertEqual(requests, 1)
-            sample(.changed, distance: Self.recognitionDistance)
-            sample(.changed, distance: travel)
-            XCTAssertEqual(controller.mouseEventHandler.state.activeGestureMode, .workspaceSwitch(axis: .vertical))
-            XCTAssertNil(preview.sourceSnapshotTask)
-            sendFrame(fixture, phase: .ended, fingers: 0, x: 0, y: 0, at: time)
-            let released = try XCTUnwrap(swipe.flight)
-            let finalFrame = TimeInterval.greatestFiniteMagnitude
-            XCTAssertTrue(released.motion.isComplete(at: finalFrame))
-            swipe.tick(displayId: fixture.monitor.displayId, timestamp: finalFrame)
-            XCTAssertEqual(activeWorkspace(fixture), fixture.ws2)
-            XCTAssertEqual(requests, 1)
-        }
-    }
-
     func testSharedCountHorizontalSwipeRoutesToColumnScroll() throws {
         let fixture = try makeFixture(scrollGestureEnabled: true)
         let swipe = fixture.controller.layoutRefreshController.workspaceSwipe
@@ -1680,41 +1499,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         time += 0.01
         sendFrame(fixture, phase: .ended, fingers: 0, x: 0, y: 0, at: time)
         XCTAssertEqual(activeWorkspace(fixture), fixture.ws1)
-    }
-
-    func testSharedSwipePreparesOnceWhenMovementFavorsTheWorkspaceAxis() throws {
-        let fixture = try makeFixture(scrollGestureEnabled: true)
-        let controller = fixture.controller
-        let refresh = controller.layoutRefreshController
-        let preview = WorkspaceSwipePreview(
-            ownedWindowRegistry: controller.ownedWindowRegistry,
-            hasCaptureAccess: { true },
-            captureDisplay: { _, _ in nil }
-        )
-        refresh.workspaceSwipe = WorkspaceSwipePresentation(refreshController: refresh, previewSurface: preview)
-        let fingers = controller.settings.gestures.workspaceSwipeFingerCount.rawValue
-        let center = CGPoint(x: 0.5, y: 0.5)
-        let drift = 1 / MouseEventHandler.GestureEventSnapshot.normalizedPositionToGestureUnits
-        let diagonal = Self.recognitionDistance / 2
-        let vertical = (diagonal + Self.recognitionDistance) / 2
-        var time: TimeInterval = 0
-        func sample(_ phase: NSEvent.Phase, x: CGFloat = 0, y: CGFloat = 0) {
-            sendFrame(fixture, phase: phase, fingers: fingers, x: center.x + x, y: center.y + y, at: time)
-            time += Self.sampleInterval
-        }
-        defer { sendFrame(fixture, phase: .cancelled, fingers: 0, x: 0, y: 0, at: time) }
-        sample(.began)
-        sample(.changed, y: drift)
-        XCTAssertNil(preview.sourceSnapshotTask)
-        sample(.changed, x: diagonal, y: diagonal + drift)
-        XCTAssertNil(refresh.workspaceSwipe.preparation)
-        XCTAssertNil(preview.sourceSnapshotTask)
-
-        sample(.changed, x: drift, y: diagonal + drift)
-        let capture = try XCTUnwrap(preview.sourceSnapshotTask)
-        sample(.changed, x: drift, y: vertical)
-        XCTAssertEqual(controller.mouseEventHandler.tapInputs.gesturePhase, .armed)
-        XCTAssertEqual(preview.sourceSnapshotTask, capture)
     }
 
     func testDedicatedWorkspaceSwipePreparesOnContact() throws {
@@ -1931,8 +1715,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
                 AXWindowRef(element: AXUIElementCreateApplication(7_004), windowId: 7_104),
                 pid: 7_004, windowId: 7_104, to: fixture.ws1, mode: .floating
             )
-            XCTAssertTrue(manager.setScratchpadMembership(pad, to: 1))
-            XCTAssertTrue(manager.setRevealedScratchpad(1))
             XCTAssertTrue(manager.setManagedFocus(pad, in: fixture.ws1))
 
             let time = beginCommittedColumnGesture(fixture)
@@ -2158,6 +1940,50 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
 
         XCTAssertTrue(focusedWindowIds.isEmpty)
         XCTAssertNil(fixture.controller.intentLedger.activeManagedRequest)
+    }
+
+    func testCoalescedRecognitionUsesOnlyMotionFromTheCrossingStep() async throws {
+        let fixture = try makeFixture(workspaceSwipeEnabled: false, scrollGestureEnabled: true)
+        try addColumnGestureWindows(to: fixture, sameApp: true)
+        let harness = try await installRecoveringMultitouchSource(fixture)
+        let controller = fixture.controller
+        let driver = controller.workspaceManager.animationDriver
+        let center = CGPoint(x: fixture.monitor.frame.midX, y: fixture.monitor.frame.midY)
+        let units = MouseEventHandler.GestureEventSnapshot.normalizedPositionToGestureUnits
+        let threshold = TrackpadGestureIntent.recognitionThreshold / units
+        let start = Float(0.5)
+        let step = Float(threshold) * 3 / 4
+        let fingerCount = controller.settings.gestures.fingerCount.rawValue
+        controller.settings.gestures.invertDirection = true
+        let gain = units * CGFloat(controller.settings.gestures.scrollSensitivity)
+        let scale = controller.niriWorkingFrame(for: fixture.monitor).width / AnimationDriver.gestureWorkingAreaMovement
+        let initial = controller.workspaceManager.niriViewportState(for: fixture.ws1).viewOffset
+        let beforeCrossing = start - step
+
+        func offer(_ x: Float, at tick: Int) {
+            harness.backend.emitFrame(
+                registryId: 303, touches: Array(repeating: (x: x, y: start), count: fingerCount),
+                timestamp: Double(tick) * Self.columnGestureSampleInterval
+            )
+        }
+
+        func checkOffset(at x: Float) throws {
+            harness.source.drainRawFrameMailbox(location: center)
+            let live = try XCTUnwrap(driver.liveViewOffset(in: fixture.ws1, semanticOffset: initial))
+            let expected = initial + (CGFloat(beforeCrossing) - CGFloat(x)) * gain * scale
+            XCTAssertEqual(live, expected, accuracy: expected.ulp)
+        }
+
+        offer(start, at: 0)
+        harness.source.drainRawFrameMailbox(location: center)
+        offer(beforeCrossing, at: 1)
+        let crossing = beforeCrossing - step
+        offer(crossing, at: 2)
+        try checkOffset(at: crossing)
+        let peak = crossing - step
+        offer(peak, at: 3)
+        offer(crossing, at: 4)
+        try checkOffset(at: crossing)
     }
 
     func testLostColumnGestureCommitsOffsetAndReleasesInputSession() throws {
@@ -2481,7 +2307,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
             fingers: Int
         )] = [
             ("workspace-only Niri", .three, false, true, 3),
-            ("Dwindle", .three, true, false, 3),
             ("distinct workspace fingers", .four, true, true, 4)
         ]
         for row in cases {
@@ -2491,12 +2316,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
                 columnFingers: .three,
                 enableNiri: row.enableNiri
             )
-            if !row.enableNiri {
-                fixture.controller.settings.workspaces.configurations = fixture.controller.settings.workspaces
-                    .configurations
-                    .map { $0.with(layoutType: .dwindle) }
-                fixture.controller.enableDwindleLayout()
-            }
             sendFrame(fixture, phase: .began, fingers: row.fingers, x: 0.5, y: 0.2, at: 100)
             XCTAssertTrue(fixture.controller.mouseEventHandler.isTrackpadSwipeSessionActive, row.label)
             XCTAssertFalse(fixture.controller.mouseEventHandler.isViewportGestureActive, row.label)
@@ -2547,17 +2366,14 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         let fixture = try makeFixture()
         let controller = fixture.controller
         controller.eventIntake.open(sink: controller.eventInterpreter)
-        controller.eventIntake.beginPerformanceCapture()
         defer { controller.eventIntake.close() }
         sendFrame(fixture, phase: .began, fingers: 3, x: 0.5, y: 0.2, at: 100)
         XCTAssertTrue(scrollVerdict(fixture, momentumPhase: 0, phase: 0))
         sendFrame(fixture, phase: .ended, fingers: 0, x: 0, y: 0, at: 100.01)
         XCTAssertTrue(scrollVerdict(fixture, momentumPhase: 0, phase: 0))
-        XCTAssertEqual(controller.eventIntake.performanceSnapshot()?.acceptedEvents, 0)
         XCTAssertFalse(scrollVerdict(fixture, momentumPhase: 0, phase: 0, senderId: nil))
         XCTAssertFalse(scrollVerdict(fixture, momentumPhase: 0, phase: 0, senderId: 0x999))
         XCTAssertFalse(scrollVerdict(fixture, momentumPhase: 0, phase: 0, isContinuous: false))
-        XCTAssertEqual(controller.eventIntake.performanceSnapshot()?.acceptedEvents, 3)
     }
 
     func testFreshTwoFingerContactRetiresCompletedTail() throws {
@@ -2782,134 +2598,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         ))
     }
 
-    func testScrollTraceExplainsSuppressionAndReleasedContactOwnership() throws {
-        let fixture = try makeFixture()
-        let recorder = TrackpadScrollTrace.shared
-        recorder.beginCapture()
-        defer {
-            recorder.endCapture()
-            recorder.releaseStorage()
-        }
-
-        sendFrame(fixture, phase: .began, fingers: 3, x: 0.5, y: 0.2, at: 100)
-        try assertTracedScroll(fixture, phase: CGScrollPhase.changed.rawValue, decision: .activeGesture)
-        try assertTracedScroll(fixture, decision: .ownedSession)
-        sendFrame(fixture, phase: .changed, fingers: 3, x: 0.5, y: 0.24, at: 100.01)
-        sendFrame(fixture, phase: .changed, fingers: 2, x: 0.5, y: 0.24, at: 100.02)
-        try assertTracedScroll(fixture, phase: CGScrollPhase.changed.rawValue, decision: .liftLatch)
-
-        sendFrame(fixture, phase: .ended, fingers: 0, x: 0, y: 0, at: 100.03)
-        let released = try assertTracedScroll(fixture, decision: .ownedSession)
-        XCTAssertTrue(released.contains("retained=1:0:1:1591 retainedCurrent=1"))
-        try assertTracedScroll(fixture, phase: CGScrollPhase.ended.rawValue, decision: .terminalTail)
-        try assertTracedScroll(fixture, phase: CGScrollPhase.cancelled.rawValue, decision: .terminalTail)
-        try assertTracedScroll(fixture, momentumPhase: 2, decision: .momentumTail)
-
-        let freshPhase = try assertTracedScroll(
-            fixture, phase: CGScrollPhase.began.rawValue, decision: .freshPhase
-        )
-        let states = freshPhase.components(separatedBy: " after={")
-        XCTAssertEqual(states.count, 2)
-        XCTAssertTrue(states.first?.contains("suppressMomentum=true") == true)
-        XCTAssertTrue(states.last?.contains("suppressMomentum=false") == true)
-        try assertTracedScroll(fixture, phase: CGScrollPhase.changed.rawValue, decision: .trackpadUnclaimed)
-        try assertTracedScroll(fixture, senderId: nil, decision: .wheelDisabled)
-        try assertTracedScroll(fixture, senderId: 0x638, decision: .wheelDisabled)
-
-        sendFrame(fixture, phase: .began, fingers: 2, x: 0.5, y: 0.5, at: 101)
-        let freshContact = try assertTracedScroll(fixture, decision: .wheelDisabled)
-        XCTAssertTrue(freshContact.contains("retained=none retainedCurrent=none"))
-        let trace = recorder.dump()
-        let retained = try XCTUnwrap(trace.range(of: "ownership action=retain contact=1:0:1:1591"))
-        let releasedGesture = try XCTUnwrap(trace.range(of: "gesture timestamp=100.03"))
-        let retired = try XCTUnwrap(trace.range(
-            of: "ownership action=retire contact=1:0:1:1591 generation=1 currentSession=2"
-        ))
-        let freshGesture = try XCTUnwrap(trace.range(of: "gesture timestamp=101.0"))
-        XCTAssertLessThan(retained.lowerBound, releasedGesture.lowerBound)
-        XCTAssertLessThan(releasedGesture.lowerBound, retired.lowerBound)
-        XCTAssertLessThan(retired.lowerBound, freshGesture.lowerBound)
-    }
-
-    func testScrollTraceReportsWheelBindingAndInputSuppressionReturns() throws {
-        let fixture = try makeFixture(scrollGestureEnabled: true)
-        let recorder = TrackpadScrollTrace.shared
-        recorder.beginCapture()
-        defer {
-            recorder.endCapture()
-            recorder.releaseStorage()
-        }
-        let requiredModifiers = fixture.controller.settings.gestures.scrollModifierKey.cgEventFlag.rawValue
-        try assertTracedScroll(
-            fixture, modifiersRawValue: requiredModifiers, isContinuous: false, decision: .wheelBinding
-        )
-        try assertTracedScroll(
-            fixture, modifiersRawValue: requiredModifiers ^ CGEventFlags.maskShift.rawValue,
-            isContinuous: false, decision: .modifierMismatch
-        )
-        fixture.controller.isLockScreenActive = true
-        try assertTracedScroll(fixture, phase: CGScrollPhase.changed.rawValue, decision: .inputSuppressed)
-        sendFrame(fixture, phase: .began, fingers: 3, x: 0.5, y: 0.2, at: 100)
-        let gesture = try XCTUnwrap(recorder.dump().split(separator: "\n").last)
-        XCTAssertTrue(gesture.contains("gesture timestamp=100.0"))
-        XCTAssertTrue(gesture.contains("processed=false"))
-    }
-
-    func testFreshScrollThatArmsAGestureReleasesTheEarlierGesturesMomentumLatch() throws {
-        let fixture = try makeFixture(workspaceFingers: .two, workspaceAxis: .horizontal)
-        let handler = fixture.controller.mouseEventHandler
-        let recorder = TrackpadScrollTrace.shared
-        recorder.beginCapture()
-        defer {
-            recorder.endCapture()
-            recorder.releaseStorage()
-        }
-
-        sendFrame(fixture, phase: .began, fingers: 2, x: 0.2, y: 0.5, at: 100)
-        sendFrame(fixture, phase: .changed, fingers: 2, x: 0.3, y: 0.5, at: 100.01)
-        sendFrame(fixture, phase: .ended, fingers: 0, x: 0, y: 0, at: 100.02)
-        XCTAssertTrue(handler.tapInputs.suppressTrackpadMomentumScroll)
-
-        sendFrame(fixture, phase: .began, fingers: 2, x: 0.5, y: 0.5, at: 101)
-        XCTAssertEqual(handler.tapInputs.gesturePhase, .armed)
-        try assertTracedScroll(fixture, phase: CGScrollPhase.began.rawValue, decision: .activeGesture)
-        sendFrame(fixture, phase: .changed, fingers: 2, x: 0.5, y: 0.6, at: 101.01)
-        XCTAssertEqual(handler.tapInputs.gesturePhase, .idle)
-
-        try assertTracedScroll(fixture, phase: CGScrollPhase.changed.rawValue, decision: .trackpadUnclaimed)
-        try assertTracedScroll(fixture, momentumPhase: 2, decision: .trackpadUnclaimed)
-    }
-
-    @discardableResult
-    private func assertTracedScroll(
-        _ fixture: Fixture,
-        momentumPhase: UInt32 = 0,
-        phase: UInt32 = 0,
-        senderId: UInt64? = 0x637,
-        modifiersRawValue: UInt64 = 0,
-        isContinuous: Bool = true,
-        decision: MouseEventHandler.ScrollDecision,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) throws -> String {
-        let suppressed = fixture.controller.mouseEventHandler.receiveTapScrollWheel(MouseScrollIntake(
-            location: CGPoint(x: 800, y: 450), deltaX: 0, deltaY: 8,
-            momentumPhase: momentumPhase, phase: phase, modifiersRawValue: modifiersRawValue,
-            isContinuous: isContinuous, senderId: senderId
-        ))
-        XCTAssertEqual(suppressed, decision.suppresses, file: file, line: line)
-        let record = try XCTUnwrap(
-            TrackpadScrollTrace.shared.dump().split(separator: "\n").last,
-            file: file, line: line
-        )
-        XCTAssertTrue(record.contains(" scroll "), file: file, line: line)
-        XCTAssertTrue(
-            record.contains("suppressed=\(suppressed) reason=\(decision.rawValue)"),
-            file: file, line: line
-        )
-        return String(record)
-    }
-
     func testCommittedPartialLiftLatchesAndBlocksChainedGesture() throws {
         let fixture = try makeFixture(
             workspaceFingers: .four,
@@ -2983,20 +2671,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         XCTAssertEqual(manager.activeWorkspaceOrFirst(on: monitorB.id)?.id, wsB2)
         XCTAssertEqual(activeWorkspace(fixture), fixture.ws1)
         XCTAssertEqual(manager.interactionMonitorId, monitorB.id)
-    }
-
-    func testDwindleWorkspaceSwipeSwitchesWorkspaces() throws {
-        let fixture = try makeFixture(enableNiri: false)
-        fixture.controller.settings.workspaces.configurations = fixture.controller.settings.workspaces.configurations
-            .map {
-                $0.with(layoutType: .dwindle)
-            }
-        fixture.controller.enableDwindleLayout()
-
-        _ = performVerticalSwipe(fixture, totalUnits: 220, startTime: 100)
-
-        XCTAssertEqual(activeWorkspace(fixture), fixture.ws2)
-        XCTAssertEqual(fixture.controller.workspaceManager.activeLayoutKind(for: fixture.ws2), .dwindle)
     }
 
     func testSingleWorkspaceCursorMonitorSwipeDoesNotMutateInteraction() throws {
@@ -3391,23 +3065,19 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         XCTAssertEqual(handler.tapInputs.gesturePhase, .committed)
         XCTAssertTrue(handler.state.consumedTrackpadSessions.isEmpty)
         controller.eventIntake.open(sink: controller.eventInterpreter)
-        controller.eventIntake.beginPerformanceCapture()
 
         handler.handleAppVisibilityChanged()
 
         XCTAssertEqual(handler.tapInputs.gesturePhase, .idle)
         XCTAssertTrue(scrollVerdict(fixture, momentumPhase: 0, phase: 0))
-        XCTAssertEqual(controller.eventIntake.performanceSnapshot()?.acceptedEvents, 0)
         harness.backend.emitFrame(registryId: 303, touches: [], timestamp: 100.02)
         XCTAssertTrue(scrollVerdict(fixture, momentumPhase: 0, phase: 0))
-        XCTAssertEqual(controller.eventIntake.performanceSnapshot()?.acceptedEvents, 0)
         harness.backend.emitFrame(
             registryId: 303,
             touches: Array(repeating: (x: Float(0.5), y: Float(0.5)), count: 2),
             timestamp: 100.03
         )
         XCTAssertFalse(scrollVerdict(fixture, momentumPhase: 0, phase: 0))
-        XCTAssertEqual(controller.eventIntake.performanceSnapshot()?.acceptedEvents, 1)
     }
 
     func testViewportTerminationRetainsPhaseLessTailWithoutTerminalFrame() async throws {
@@ -3435,7 +3105,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         let sessionID = try XCTUnwrap(controller.workspaceManager.animationDriver.gestureSessionID(in: fixture.ws1))
         XCTAssertEqual(handler.state.viewportGestureSessionID, sessionID)
         controller.eventIntake.open(sink: controller.eventInterpreter)
-        controller.eventIntake.beginPerformanceCapture()
 
         XCTAssertTrue(handler.terminateViewportGesture(
             in: fixture.ws1,
@@ -3446,7 +3115,6 @@ final class TrackpadWorkspaceGestureTests: XCTestCase {
         XCTAssertEqual(handler.tapInputs.gesturePhase, .idle)
         XCTAssertNil(handler.state.lockedGestureContext)
         XCTAssertTrue(scrollVerdict(fixture, momentumPhase: 0, phase: 0))
-        XCTAssertEqual(controller.eventIntake.performanceSnapshot()?.acceptedEvents, 0)
     }
 
     private func sendRawFrame(

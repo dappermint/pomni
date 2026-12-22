@@ -40,20 +40,6 @@ public struct IPCWorkspaceBarApp: Codable, Equatable, Sendable {
     }
 }
 
-public struct IPCWorkspaceBarScratchpad: Codable, Equatable, Sendable {
-    public let index: Int
-    public let label: String?
-    public let windows: [IPCWorkspaceBarApp]
-    public let isVisible: Bool
-
-    public init(index: Int, label: String?, windows: [IPCWorkspaceBarApp], isVisible: Bool) {
-        self.index = index
-        self.label = label
-        self.windows = windows
-        self.isVisible = isVisible
-    }
-}
-
 public struct IPCWorkspaceBarWorkspace: Codable, Equatable, Sendable {
     public let id: String
     public let rawName: String
@@ -87,7 +73,6 @@ public struct IPCWorkspaceBarMonitor: Codable, Equatable, Sendable {
     public let showLabels: Bool
     public let backgroundOpacity: Double
     public let barHeight: Double
-    public let scratchpads: [IPCWorkspaceBarScratchpad]
     public let workspaces: [IPCWorkspaceBarWorkspace]
 
     public init(
@@ -98,7 +83,6 @@ public struct IPCWorkspaceBarMonitor: Codable, Equatable, Sendable {
         showLabels: Bool,
         backgroundOpacity: Double,
         barHeight: Double,
-        scratchpads: [IPCWorkspaceBarScratchpad],
         workspaces: [IPCWorkspaceBarWorkspace]
     ) {
         self.id = id
@@ -108,7 +92,6 @@ public struct IPCWorkspaceBarMonitor: Codable, Equatable, Sendable {
         self.showLabels = showLabels
         self.backgroundOpacity = backgroundOpacity
         self.barHeight = barHeight
-        self.scratchpads = scratchpads
         self.workspaces = workspaces
     }
 }

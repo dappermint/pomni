@@ -159,7 +159,7 @@ extension SizingAction {
         case .setWindowSecondarySpan:
             .sizing(.setWindowSecondarySpan)
         case .balanceSizes:
-            .dwindle(.balanceSizes)
+            .sizing(.balanceSizes)
         case .setVisibleContainers:
             .sizing(.setVisibleContainers)
         case .setCenterFocusedColumn(.never):

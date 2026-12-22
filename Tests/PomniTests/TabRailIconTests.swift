@@ -232,7 +232,7 @@ final class TabRailIconTests: XCTestCase {
         let manager = TabRailManager()
         defer { manager.removeAll() }
         let info = TabRailInfo(
-            workspaceId: UUID(), owner: .dwindleTile(UUID()), plannedSeq: 1,
+            workspaceId: UUID(), owner: .niriColumn(NodeId()), plannedSeq: 1,
             tileFrame: CGRect(x: 200, y: 200, width: 400, height: 100),
             tabCount: 5, activeVisualIndex: 2, activeWindowId: nil,
             tabs: [.init(visualIndex: 2, token: nil, windowId: nil, appName: "Example", title: "Title", isActive: true)]

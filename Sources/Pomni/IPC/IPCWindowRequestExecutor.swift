@@ -29,7 +29,6 @@ extension WindowAction {
         let action: WindowAction? = switch request.name {
         case .focus: .focus
         case .navigate: .navigate
-        case .summonRight: .summonRight
         case .close: .close
         case .moveToWorkspace: request.workspaceTarget.map { .moveToWorkspace($0) }
         case .moveColumnToFirst: .moveColumn(.first)
@@ -45,7 +44,6 @@ extension WindowAction {
         case .cycleWindowSecondarySpan: forward.map { .cycleWindowSecondarySpan(forward: $0) }
         case .toggleColumnTabbed: .toggleColumnTabbed
         case .toggleFloating: .toggleFloating
-        case .assignToScratchpad: request.scratchpadIndex.flatMap(ScratchpadIndex.init).map { .assignToScratchpad($0) }
         }
         guard let action else { return nil }
         self = action

@@ -4,7 +4,6 @@
 public enum IPCWindowActionName: String, Codable, CaseIterable, Equatable, Sendable {
     case focus
     case navigate
-    case summonRight = "summon-right"
     case moveToWorkspace = "move-to-workspace"
     case close
     case moveColumnToFirst = "move-column-to-first"
@@ -20,7 +19,6 @@ public enum IPCWindowActionName: String, Codable, CaseIterable, Equatable, Senda
     case cycleWindowSecondarySpan = "cycle-window-secondary-span"
     case toggleColumnTabbed = "toggle-column-tabbed"
     case toggleFloating = "toggle-floating"
-    case assignToScratchpad = "assign-to-scratchpad"
 }
 
 public enum IPCCycleDirection: String, Codable, CaseIterable, Equatable, Sendable {
@@ -49,7 +47,6 @@ package struct IPCWindowActionForm: Sendable {
     package static let all: [Self] = [
         .init(.focus),
         .init(.navigate),
-        .init(.summonRight),
         .init(.close),
         .init(.moveToWorkspace, .workspace),
         .init(.moveColumnToFirst),
@@ -64,7 +61,6 @@ package struct IPCWindowActionForm: Sendable {
         .init(.resetWindowSecondarySpan),
         .init(.cycleWindowSecondarySpan, .cycleDirection),
         .init(.toggleColumnTabbed),
-        .init(.toggleFloating),
-        .init(.assignToScratchpad, .number)
+        .init(.toggleFloating)
     ]
 }

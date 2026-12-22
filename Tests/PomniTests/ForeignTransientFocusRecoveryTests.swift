@@ -278,10 +278,7 @@ final class ForeignTransientFocusRecoveryTests: XCTestCase {
             windowId: 559_213,
             to: otherWorkspaceId
         )
-        let frame = CGRect(x: 120, y: 90, width: 800, height: 600)
-        let world = WorldView(controller: fixture.controller, liveBoundsProvider: { windowId in
-            windowId == fixture.mainToken.windowId ? frame : nil
-        })
+        let world = WorldView(controller: fixture.controller)
 
         XCTAssertTrue(
             fixture.controller.workspaceManager.requestNativeFullscreenEnter(
@@ -289,7 +286,7 @@ final class ForeignTransientFocusRecoveryTests: XCTestCase {
                 in: otherWorkspaceId
             )
         )
-        XCTAssertNotNil(SurfaceDerivation.deriveBorder(world: world))
+        XCTAssertFalse(world.hasPendingNativeFullscreenTransition(in: fixture.workspaceId))
 
         let sameWorkspaceToken = fixture.controller.workspaceManager.addWindow(
             WindowAdmissionTestSupport.axRef(
@@ -305,7 +302,7 @@ final class ForeignTransientFocusRecoveryTests: XCTestCase {
                 in: fixture.workspaceId
             )
         )
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
+        XCTAssertTrue(world.hasPendingNativeFullscreenTransition(in: fixture.workspaceId))
     }
 
     func testExitRequestedPlaceholderCannotReclaimExternalFocus() async throws {

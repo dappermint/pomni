@@ -89,17 +89,6 @@ class CITestPlanTests(unittest.TestCase):
             self.assertNotRegex(case.replace(".", "_"), desktop["pattern"])
             self.assertNotRegex(case.split("/")[0] + "/testUnrelated", desktop["pattern"])
 
-    def test_only_relevant_selections_add_the_desktop_group(self):
-        for groups in ([], self.plan("Tests/PomniTests/AlphaTests.swift")):
-            self.assertEqual(plan_module.with_unlocked_desktop(groups), groups)
-        for suite in ("StatusMenuPanelTests",):
-            path = f"Tests/PomniTests/{suite}.swift"
-            (self.root / path).write_text(f"final class {suite}: XCTestCase {{}}\n")
-            groups = self.plan(path)
-            *regular, desktop = plan_module.with_unlocked_desktop(groups)
-            self.assertEqual(regular, groups)
-            self.assertTrue(desktop["unlocked"])
-
     def test_desktop_run_requires_the_unlocked_marker_and_each_pass_once(self):
         menu = "Status menu reentry after Escape, session allows key window=true"
         cases = [f"Test Case '-[{case.replace('/', ' ')}]' passed (" for case in plan_module.UNLOCKED_TESTS]

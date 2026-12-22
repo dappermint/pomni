@@ -5,22 +5,10 @@ import AppKit
 import Observation
 import PomniIPC
 
-struct MonitorSetupPresentationPolicy {
-    static func shouldAutomaticallyPresent(
-        status: MonitorSetupStatus,
-        monitors: [Monitor]
-    ) -> Bool {
-        status == .notPresented
-            && monitors.count >= 2
-            && monitors.allSatisfy { $0.frame.width > 1 && $0.frame.height > 1 }
-    }
-}
-
 @MainActor @Observable
 public final class AppBootstrapState {
     var settings: SettingsStore?
     var controller: WMController?
-    var updateCoordinator: (any AppUpdateCoordinating)?
 
     public init() {}
 
@@ -36,8 +24,7 @@ public final class AppBootstrapState {
         guard let settings, let controller else { return }
         controller.settingsWindowController.show(
             settings: settings,
-            controller: controller,
-            updateCoordinator: updateCoordinator
+            controller: controller
         )
     }
 }
@@ -50,15 +37,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         super.init()
     }
 
-    var welcomeWindowController = WelcomeWindowController.shared
     private var statusBarController: StatusBarController?
     private var ipcServer: IPCServerLifecycle?
     private var cliManager: AppCLIManager?
-    private var updateCoordinator: (any AppUpdateCoordinating)?
     private var runtimeStateStore: RuntimeStateStore?
     private var settingsConfigNoticeController: SettingsConfigNoticeController?
-    private(set) var monitorSetupScreenObserver: NSObjectProtocol?
-    private(set) var monitorSetupEvaluationTask: Task<Void, Never>?
     private var launchPermissionsWindowController: LaunchPermissionsWindowController?
     private var didFinishBootstrap = false
     private var terminationPending = false
@@ -81,21 +64,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             controller.workspaceManager.flushPersistedWindowRestoreCatalogNow()
         }
         AppDelegate.sharedBootstrap?.settings?.flushNow()
-        stopMonitorSetupPresentationObservation()
         stopIPCServer()
         runtimeStateStore?.flushNow()
     }
 
     func bootstrapApplication() {
         let checker = LaunchConflictChecker()
-        LaunchConflictGate.run(
-            scan: checker.scan,
-            present: { reason in
-                self.presentLaunchConflictAlert(reason: reason, rescan: checker.scan)
-            },
-            onClear: beginPermissionGate,
-            onQuit: { NSApplication.shared.terminate(nil) }
-        )
+        if let otherPID = checker.otherRunningInstancePID() {
+            presentSingleInstanceAlert(pid: otherPID)
+            NSApplication.shared.terminate(nil)
+            return
+        }
+        beginPermissionGate()
     }
 
     private func beginPermissionGate() {
@@ -103,7 +83,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let runtimeState = RuntimeStateStore(directory: PomniStoragePaths.live.stateDirectory)
         runtimeStateStore = runtimeState
-        InactiveWindowDimmer.recover(runtimeState)
         let windowController = LaunchPermissionsWindowController(runtimeState: runtimeState)
         guard windowController.needsPrompt else {
             finishBootstrap(runtimeState: runtimeState)
@@ -147,22 +126,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         let controller = WMController(
             settings: settings,
-            hiddenBarController: hiddenBarController,
-            clipboardHistoryDirectory: storagePaths.stateDirectory
+            hiddenBarController: hiddenBarController
         )
         controller.workspaceBarManager.menuBarHold = menuBarHold
-        controller.workspaceBarManager.installNativeObservers()
         controller.applyPersistedSettings(settings)
-        controller.surfaceReconciler.replayInactiveDimmingRecords()
         startSystemPreferenceObservation(controller)
         let cliManager = AppCLIManager()
-        let updateCoordinator = UpdateCoordinator(settings: settings, runtimeState: runtimeState)
         self.cliManager = cliManager
-        self.updateCoordinator = updateCoordinator
 
         AppDelegate.sharedBootstrap?.settings = settings
         AppDelegate.sharedBootstrap?.controller = controller
-        AppDelegate.sharedBootstrap?.updateCoordinator = updateCoordinator
 
         FatalCapture.install(controllerProvider: { AppDelegate.sharedBootstrap?.controller })
         controller.pendingCrashReport = FatalCapture.consumePending()
@@ -171,8 +144,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             settings: settings,
             controller: controller,
             hiddenBarController: hiddenBarController,
-            cliManager: cliManager,
-            updateCoordinator: updateCoordinator
+            cliManager: cliManager
         )
         controller.statusBarController = statusBarController
         settingsConfigNoticeController = SettingsConfigNoticeController(
@@ -182,9 +154,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         observeSettings(settings, controller: controller)
         statusBarController?.setup()
         startIPC(settings: settings, controller: controller)
-        updateCoordinator.startAutomaticChecks()
-
-        beginLaunchPresentation(runtimeState: runtimeState, controller: controller)
+        settingsConfigNoticeController?.refresh()
     }
 
     private func startIPC(settings: SettingsStore, controller: WMController) {
@@ -200,9 +170,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func observeSettings(_ settings: SettingsStore, controller: WMController) {
-        controller.commandHandler.openWelcome = { [weak self, weak controller] in
-            if let controller { self?.presentWelcome(settings: settings, controller: controller, reason: .reopened) }
-        }
         settings.onIPCEnabledChanged = { [weak self, weak controller] isEnabled in
             guard let self, let controller else { return }
             do {
@@ -247,119 +214,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         ipcServer = nil
     }
 
-    func startMonitorSetupPresentationObservation() {
-        guard monitorSetupScreenObserver == nil else { return }
-        monitorSetupScreenObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.scheduleMonitorSetupEvaluation()
-            }
-        }
-    }
-
-    func scheduleMonitorSetupEvaluation() {
-        guard monitorSetupScreenObserver != nil,
-              !welcomeWindowController.isVisible else { return }
-        monitorSetupEvaluationTask?.cancel()
-        monitorSetupEvaluationTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else { return }
-            self?.evaluateMonitorSetupPresentation()
-        }
-    }
-
-    func evaluateMonitorSetupPresentation(monitors: [Monitor] = Monitor.current()) {
-        guard let bootstrap = AppDelegate.sharedBootstrap,
-              let settings = bootstrap.settings,
-              let controller = bootstrap.controller
-        else { return }
-        let shouldPresent = MonitorSetupPresentationPolicy.shouldAutomaticallyPresent(
-            status: settings.monitorSetupStatus,
-            monitors: monitors
-        )
-        guard shouldPresent, !welcomeWindowController.isVisible else {
-            if settings.monitorSetupStatus != .notPresented {
-                stopMonitorSetupPresentationObservation()
-            }
-            return
-        }
-
-        settings.monitorSetupStatus = .dismissed
-        stopMonitorSetupPresentationObservation()
-        SettingsWindowController.shared.show(
-            settings: settings,
-            controller: controller,
-            updateCoordinator: bootstrap.updateCoordinator,
-            presentMonitorSetup: true
-        )
-    }
-
-    func stopMonitorSetupPresentationObservation() {
-        monitorSetupEvaluationTask?.cancel()
-        monitorSetupEvaluationTask = nil
-        if let monitorSetupScreenObserver {
-            NotificationCenter.default.removeObserver(monitorSetupScreenObserver)
-            self.monitorSetupScreenObserver = nil
-        }
-    }
-
-    private func presentLaunchConflictAlert(
-        reason: LaunchConflictBlockReason,
-        rescan: @escaping @MainActor () -> LaunchConflictCheckResult
-    ) -> LaunchConflictGateAction {
-        let previousApplication = NSWorkspace.shared.frontmostApplication.flatMap { application in
-            application.processIdentifier == getpid() ? nil : application
-        }
+    private func presentSingleInstanceAlert(pid: pid_t) {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        switch reason {
-        case let .conflicts(conflicts):
-            alert.messageText = "Conflicting Window Managers Detected"
-            let conflictList = conflicts.map { "• \($0.displayName)" }.joined(separator: "\n")
-            alert.informativeText = "Pomni has not started. Quit these window managers or stop their background services. Pomni continues automatically once they are gone, or click Check Again:\n\n\(conflictList)"
-        case let .unidentifiedProcess(pid):
-            alert.messageText = "Couldn’t Identify a Running Process"
-            alert.informativeText = "Pomni has not started because it could not identify process \(pid) (see `ps -p \(pid)`). It retries every second; click Check Again to retry now, or quit Pomni."
-        case .scanUnavailable:
-            alert.messageText = "Couldn’t Check Running Processes"
-            alert.informativeText = "Pomni has not started because it could not safely inspect every running process. It retries every second; click Check Again to retry now, or quit Pomni."
-        }
-        alert.addButton(withTitle: "Check Again")
+        alert.messageText = "Pomni Is Already Running"
+        alert.informativeText = "Another Pomni instance (process \(pid)) is already running."
         alert.addButton(withTitle: "Quit Pomni")
-        alert.buttons.last?.keyEquivalent = "\u{1b}"
         NSApplication.shared.activate(ignoringOtherApps: true)
-        let autoRecheck = LaunchConflictAutoRecheck(scan: rescan) {
-            NSApplication.shared.abortModal()
-        }
-        autoRecheck.start()
-        let response = alert.runModal()
-        autoRecheck.stop()
-        let action: LaunchConflictGateAction = response == .alertSecondButtonReturn ? .quit : .checkAgain
-        if action == .checkAgain {
-            NSApplication.shared.deactivate()
-            if let previousApplication, !previousApplication.isTerminated {
-                previousApplication.activate(options: [])
-            }
-        }
-        return action
+        _ = alert.runModal()
     }
 
-    private func confirmQuitWithoutSavingClipboardHistory(_ error: Error) -> Bool {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "Clipboard History Could Not Be Saved"
-        alert.informativeText = "\(error.localizedDescription)\n\nQuit anyway? Unsaved clipboard history will be lost."
-        alert.addButton(withTitle: "Keep Pomni Open")
-        alert.addButton(withTitle: "Quit Without Saving")
-        NSApplication.shared.activate(ignoringOtherApps: true)
-        return alert.runModal() == .alertSecondButtonReturn
-    }
-}
-
-extension AppDelegate {
     private func presentInfoAlert(title: String, message: String) {
         let alert = NSAlert()
         alert.alertStyle = .informational
@@ -371,37 +235,13 @@ extension AppDelegate {
     }
 
     private func observeConfigNotices(_ settings: SettingsStore, controller: WMController) {
-        settings.onConfigNoticeChanged = { [weak self, weak controller] in
-            controller?.refreshDiagnosticsIssues()
+        settings.onConfigNoticeChanged = { [weak self] in
             self?.refreshConfigNotice()
         }
     }
 
     private func refreshConfigNotice() {
         settingsConfigNoticeController?.refresh()
-    }
-
-    func beginLaunchPresentation(runtimeState: RuntimeStateStore, controller: WMController) {
-        startMonitorSetupPresentationObservation()
-        settingsConfigNoticeController?.refresh()
-        presentWelcomeIfNeeded(runtimeState: runtimeState, controller: controller)
-    }
-
-    private func presentWelcomeIfNeeded(runtimeState: RuntimeStateStore, controller: WMController) {
-        guard !runtimeState.welcomePresented else {
-            scheduleMonitorSetupEvaluation()
-            return
-        }
-        presentWelcome(settings: controller.settings, controller: controller, reason: .firstRun)
-        runtimeState.welcomePresented = true
-    }
-
-    func presentWelcome(settings: SettingsStore, controller: WMController, reason: WelcomeReason) {
-        monitorSetupEvaluationTask?.cancel()
-        monitorSetupEvaluationTask = nil
-        welcomeWindowController.show(settings: settings, controller: controller, reason: reason) { [weak self] in
-            self?.scheduleMonitorSetupEvaluation()
-        }
     }
 
     private func startSystemPreferenceObservation(_ controller: WMController) {
@@ -413,16 +253,6 @@ extension AppDelegate {
                 controller?.motionPolicy.systemReducesMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             }
         }
-        for name in [
-            Notification.Name("NSWorkspaceIconAppearanceConfigurationDidChangeNotification"),
-            Notification.Name("NSWorkspaceMenuBarAppearanceDidChangeNotification")
-        ] {
-            _ = NSWorkspace.shared.notificationCenter.addObserver(
-                forName: name, object: nil, queue: .main
-            ) { _ in
-                Task { @MainActor in LauncherIconStore.shared.clear() }
-            }
-        }
     }
 
     public func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
@@ -430,9 +260,9 @@ extension AppDelegate {
         return deferTermination(
             stop: { completion in
                 Task { @MainActor in
-                    guard await self.prepareForQuit(
+                    guard self.prepareForQuit(
                         controller: controller,
-                        confirmDiscard: self.confirmQuitWithoutSavingClipboardHistory
+                        confirmDiscard: { _ in true }
                     ) else {
                         self.terminationPending = false
                         application.reply(toApplicationShouldTerminate: false)

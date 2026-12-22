@@ -260,115 +260,47 @@ final class CGSPhantomEventGuardTests: XCTestCase {
         XCTAssertEqual(controller.workspaceManager.invariantViolationCountsDump(), "clean")
     }
 
-    func testNativeFullscreenCGSCloseRetiresAfterUnmatchedManagedReplacementReplay() async throws {
-        let controller = Self.controller()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.niriLayoutHandler.enableNiriLayout()
-        controller.axEventHandler.windowInfoProvider = { _ in nil }
-
-        let pid: pid_t = 948_001
-        let frame = CGRect(x: 160, y: 120, width: 720, height: 520)
-        let metadata = Self.managedReplacementMetadata(
-            workspaceId: workspaceId,
-            pid: pid,
-            frame: frame
-        )
-        let targetToken = controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(pid), windowId: 948_101),
-            pid: pid,
-            windowId: 948_101,
-            to: workspaceId,
-            managedReplacementMetadata: metadata
-        )
-        let peerToken = controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(pid), windowId: 948_102),
-            pid: pid,
-            windowId: 948_102,
-            to: workspaceId
-        )
-        let engine = try XCTUnwrap(controller.niriEngine)
-        let targetNode = engine.addWindow(token: targetToken, to: workspaceId, afterSelection: nil)
-        _ = engine.addWindow(
-            token: peerToken,
-            to: workspaceId,
-            afterSelection: targetNode.id,
-            focusedToken: targetToken
-        )
-
-        controller.axEventHandler.handleCGSEvent(
-            .destroyed(windowId: UInt32(targetToken.windowId), spaceId: 0)
-        )
-        await controller.axEventHandler.lifecycleQueries.task?.value
-        XCTAssertNotNil(controller.workspaceManager.entry(for: targetToken))
-        XCTAssertTrue(controller.workspaceManager.markNativeFullscreenSuspended(targetToken))
-
-        controller.axEventHandler.handleCGSEvent(.closed(windowId: UInt32(targetToken.windowId)))
-        await controller.axEventHandler.lifecycleQueries.task?.value
-
-        XCTAssertNotNil(controller.workspaceManager.entry(for: targetToken))
-        XCTAssertNotNil(controller.workspaceManager.nativeFullscreenRecord(for: targetToken))
-        XCTAssertTrue(
-            controller.axEventHandler.managedReplacementTraceDump()
-                .contains("deadlineReset: false")
-        )
-
-        let nativeSpaceId: UInt64 = 948_201
-        var inventoryCallCount = 0
-        var sawTargetAtInventory = false
-        controller.layoutRefreshController.nativeSpaceWindowInventoryProvider = { spaceIds in
-            XCTAssertEqual(spaceIds, [nativeSpaceId])
-            inventoryCallCount += 1
-            sawTargetAtInventory =
-                sawTargetAtInventory || controller.workspaceManager.entry(for: targetToken) != nil
-            return .authoritative([
-                nativeSpaceId: [
-                    WindowServerInfo(
-                        id: UInt32(peerToken.windowId),
-                        pid: peerToken.pid,
-                        level: 0,
-                        frame: CGRect(x: 0, y: 0, width: 800, height: 600)
-                    )
-                ]
-            ])
-        }
-        controller.layoutRefreshController.requestFullRescan(
-            reason: .activeSpaceChanged,
-            scope: .targeted(
-                appPIDs: [],
-                nativeSpaceIds: [nativeSpaceId],
-                nativeSpaceWindowIdsByPID: [
-                    pid: [peerToken.windowId]
-                ]
+    func testClosingSpringRequiresAnElementWithoutConfirmedDestruction() throws {
+        enum Evidence: CaseIterable { case serverOnly, axOnly, serverThenAX, axThenServer }
+        for evidence in Evidence.allCases {
+            let controller = Self.controller()
+            defer { controller.serviceLifecycleManager.stop() }
+            controller.setAnimationsEnabled(true, persist: false)
+            let manager = controller.workspaceManager
+            let workspace = try XCTUnwrap(manager.workspaceId(for: "1", createIfMissing: true))
+            let monitor = try XCTUnwrap(manager.monitor(for: workspace))
+            _ = manager.setActiveWorkspace(workspace, on: monitor.id)
+            let token = WindowToken(pid: 949_384, windowId: 949_385)
+            let ref = WindowAdmissionTestSupport.axRef(for: token)
+            let frame = monitor.visibleFrame
+            manager.addWindow(
+                ref, pid: token.pid, windowId: token.windowId, to: workspace,
+                managedReplacementMetadata: Self.managedReplacementMetadata(
+                    workspaceId: workspace, pid: token.pid, frame: frame
+                )
             )
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
-
-        XCTAssertEqual(inventoryCallCount, 1)
-        XCTAssertFalse(sawTargetAtInventory)
-        XCTAssertNil(controller.workspaceManager.entry(for: targetToken))
-        XCTAssertNil(controller.workspaceManager.nativeFullscreenRecord(for: targetToken))
-        XCTAssertNil(engine.findNode(for: targetToken, in: workspaceId))
-        XCTAssertFalse(controller.workspaceManager.showsNativeFullscreenPlaceholder(for: targetToken))
-        XCTAssertFalse(
-            WorldView(controller: controller)
-                .nativeFullscreenPlaceholders()
-                .contains(where: { $0.currentToken == targetToken })
-        )
-        XCTAssertNotEqual(controller.workspaceManager.selectedManagedToken, targetToken)
-        XCTAssertNotEqual(controller.workspaceManager.pendingFocusedToken, targetToken)
-        XCTAssertNotNil(controller.workspaceManager.entry(for: peerToken))
-        XCTAssertNotNil(engine.findNode(for: peerToken, in: workspaceId))
-        let replacementTraceLines = controller.axEventHandler.managedReplacementTraceDump()
-            .split(separator: "\n")
-        XCTAssertEqual(
-            replacementTraceLines.filter {
-                $0.contains(" flushed(policy:")
-                    && $0.contains("destroyCount: 1")
-            }.count,
-            1
-        )
-        XCTAssertEqual(controller.workspaceManager.invariantViolationCountsDump(), "clean")
+            var starts = 0
+            controller.layoutRefreshController.fastFrameProvider = { _, _ in frame }
+            controller.layoutRefreshController.displayLinkCreationAllowedForTests = { _ in
+                starts += 1
+                return false
+            }
+            let handler = controller.axEventHandler
+            func serverClose() {
+                handler.handleWindowDestroyed(
+                    windowId: UInt32(token.windowId), pidHint: nil, evidence: .windowClosed, windowInfo: nil
+                )
+            }
+            if evidence == .serverOnly || evidence == .serverThenAX { serverClose() }
+            if evidence != .serverOnly {
+                handler.handleRemoved(pid: token.pid, winId: token.windowId, axRef: ref)
+            }
+            if evidence == .axThenServer { serverClose() }
+            XCTAssertTrue(handler.hasPendingManagedReplacementDestroy(token))
+            handler.flushManagedReplacementBurst(for: .init(pid: token.pid, workspaceId: workspace))
+            XCTAssertNil(manager.entry(for: token))
+            XCTAssertEqual(starts, evidence == .serverOnly ? 1 : 0, "\(evidence)")
+        }
     }
 
     func testReplacementExpiryRetiresOldWindowWhileCreateMetadataIsUnresolved() async throws {
@@ -412,138 +344,6 @@ final class CGSPhantomEventGuardTests: XCTestCase {
         XCTAssertFalse(handler.hasPendingManagedReplacementDestroy(oldToken))
         gate.resume()
         await task.value
-        XCTAssertEqual(controller.workspaceManager.invariantViolationCountsDump(), "clean")
-    }
-
-    func testManagedReplacementAwaitPreservesLateMatchedCreate() async throws {
-        let controller = Self.controller()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.niriLayoutHandler.enableNiriLayout()
-        controller.axEventHandler.windowInfoProvider = { _ in nil }
-
-        let pid: pid_t = 949_001
-        let frame = CGRect(x: 160, y: 120, width: 720, height: 520)
-        let metadata = Self.managedReplacementMetadata(
-            workspaceId: workspaceId,
-            pid: pid,
-            frame: frame
-        )
-        let oldToken = controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(pid), windowId: 949_101),
-            pid: pid,
-            windowId: 949_101,
-            to: workspaceId,
-            managedReplacementMetadata: metadata
-        )
-        let peerToken = controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(pid), windowId: 949_102),
-            pid: pid,
-            windowId: 949_102,
-            to: workspaceId
-        )
-        let engine = try XCTUnwrap(controller.niriEngine)
-        let oldNode = engine.addWindow(token: oldToken, to: workspaceId, afterSelection: nil)
-        _ = engine.addWindow(
-            token: peerToken,
-            to: workspaceId,
-            afterSelection: oldNode.id,
-            focusedToken: oldToken
-        )
-        let oldHandle = try XCTUnwrap(controller.workspaceManager.handle(for: oldToken))
-        let oldColumn = try XCTUnwrap(engine.column(of: oldNode))
-        let originalColumnCount = engine.columns(in: workspaceId).count
-        let originalColumnTokens = oldColumn.windowNodes.map(\.token)
-
-        controller.axEventHandler.handleCGSEvent(
-            .destroyed(windowId: UInt32(oldToken.windowId), spaceId: 0)
-        )
-        await controller.axEventHandler.lifecycleQueries.task?.value
-        XCTAssertTrue(controller.workspaceManager.markNativeFullscreenSuspended(oldToken))
-        controller.axEventHandler.handleCGSEvent(.closed(windowId: UInt32(oldToken.windowId)))
-        await controller.axEventHandler.lifecycleQueries.task?.value
-        XCTAssertNotNil(controller.workspaceManager.entry(for: oldToken))
-        let desktopSpaceId: UInt64 = 949_201
-        controller.workspaceManager.commitSpaceTopology(
-            SpaceTopology(
-                displays: [
-                    .init(
-                        displayIdentifier: "test-display",
-                        spaceIds: [desktopSpaceId],
-                        currentSpaceId: desktopSpaceId
-                    )
-                ],
-                activeSpaceId: desktopSpaceId,
-                fullscreenSpaceIds: [],
-                windowSpace: [
-                    oldToken.windowId: desktopSpaceId,
-                    peerToken.windowId: desktopSpaceId
-                ]
-            )
-        )
-
-        let newToken = WindowToken(pid: pid, windowId: 949_103)
-        let newAXRef = AXWindowRef(
-            element: AXUIElementCreateApplication(pid),
-            windowId: newToken.windowId
-        )
-        var createDelivered = false
-        let createTask = Task { @MainActor in
-            createDelivered = true
-            controller.axEventHandler.retainPreparedWindowSubscription(UInt32(newToken.windowId))
-            controller.axEventHandler.enqueueManagedReplacementCreate(
-                .init(
-                    windowId: UInt32(newToken.windowId),
-                    token: newToken,
-                    axRef: newAXRef,
-                    ruleEffects: .none,
-                    admissionHints: .none,
-                    appFullscreen: false,
-                    replacementMetadata: metadata,
-                    structuralReplacementMatch: nil
-                )
-            )
-        }
-        defer { createTask.cancel() }
-        XCTAssertFalse(createDelivered)
-        XCTAssertTrue(controller.axEventHandler.hasPendingManagedReplacementDestroy(oldToken, workspaceId: workspaceId))
-        await controller.axEventHandler.awaitPendingManagedReplacementBursts(for: [pid])
-
-        XCTAssertTrue(createDelivered)
-        XCTAssertNil(controller.workspaceManager.entry(for: oldToken))
-        XCTAssertNotNil(controller.workspaceManager.entry(for: newToken))
-        await createTask.value
-        XCTAssertTrue(controller.workspaceManager.handle(for: newToken) === oldHandle)
-        let newNode = try XCTUnwrap(engine.findNode(for: newToken, in: workspaceId))
-        XCTAssertTrue(newNode === oldNode)
-        XCTAssertTrue(engine.column(of: newNode) === oldColumn)
-        XCTAssertEqual(engine.columns(in: workspaceId).count, originalColumnCount)
-        XCTAssertEqual(
-            oldColumn.windowNodes.map(\.token),
-            originalColumnTokens.map { $0 == oldToken ? newToken : $0 }
-        )
-        XCTAssertEqual(
-            controller.workspaceManager.nativeFullscreenRecord(for: newToken)?.currentToken,
-            newToken
-        )
-        XCTAssertTrue(controller.workspaceManager.showsNativeFullscreenPlaceholder(for: newToken))
-        XCTAssertFalse(controller.workspaceManager.showsNativeFullscreenPlaceholder(for: oldToken))
-        XCTAssertNotNil(controller.workspaceManager.entry(for: peerToken))
-        XCTAssertNil(controller.workspaceManager.spaceTopology.spaceForWindow(oldToken.windowId))
-        XCTAssertEqual(
-            controller.workspaceManager.spaceTopology.spaceForWindow(newToken.windowId),
-            desktopSpaceId
-        )
-        let replacementTraceLines = controller.axEventHandler.managedReplacementTraceDump()
-            .split(separator: "\n")
-        XCTAssertEqual(
-            replacementTraceLines.filter { $0.contains(" flushed(policy:") }.count,
-            1
-        )
-        XCTAssertEqual(
-            replacementTraceLines.filter { $0.contains(" matched(policy:") }.count,
-            1
-        )
         XCTAssertEqual(controller.workspaceManager.invariantViolationCountsDump(), "clean")
     }
 
@@ -592,62 +392,6 @@ final class CGSPhantomEventGuardTests: XCTestCase {
         XCTAssertNotNil(entry)
         XCTAssertNil(controller.workspaceManager.spaceTopology.spaceForWindow(oldToken.windowId))
         XCTAssertNil(controller.workspaceManager.spaceTopology.spaceForWindow(newToken.windowId))
-    }
-
-    func testCGSCreateForTrackedWindowVerifiesIdentityWithoutMutation() async throws {
-        let controller = Self.controller()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.niriLayoutHandler.enableNiriLayout()
-
-        let token = controller.workspaceManager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(942_001), windowId: 942_101),
-            pid: 942_001, windowId: 942_101, to: workspaceId
-        )
-        _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
-        let entryBefore = try XCTUnwrap(controller.workspaceManager.entry(for: token))
-        controller.axEventHandler.handleCGSEvent(
-            .created(windowId: UInt32(token.windowId), spaceId: 0)
-        )
-        await controller.axEventHandler.lifecycleQueries.task?.value
-
-        let entryAfter = try XCTUnwrap(controller.workspaceManager.entry(for: token))
-        let beforeReference = try XCTUnwrap(entryBefore.axRef)
-        let afterReference = try XCTUnwrap(entryAfter.axRef)
-        XCTAssertTrue(CFEqual(afterReference.element, beforeReference.element))
-        XCTAssertEqual(entryAfter.workspaceId, entryBefore.workspaceId)
-        XCTAssertEqual(entryAfter.mode, entryBefore.mode)
-        XCTAssertEqual(entryAfter.hiddenState, entryBefore.hiddenState)
-        let trace = controller.axEventHandler.createFocusTraceDump()
-        XCTAssertTrue(trace.contains("create_seen window=\(token.windowId)"))
-        XCTAssertFalse(trace.contains("create_retry_scheduled"))
-        XCTAssertFalse(trace.contains("admission_rejected"))
-        XCTAssertNil(controller.axEventHandler.pendingCreatePlacementContext(for: token.windowId))
-        XCTAssertEqual(controller.workspaceManager.invariantViolationCountsDump(), "clean")
-    }
-
-    func testCGSCreateForOwnProcessWindowSchedulesNoRetry() async throws {
-        let controller = Self.controller()
-        let windowId: UInt32 = 943_101
-        controller.axEventHandler.windowInfoProvider = { id in
-            guard id == windowId else { return nil }
-            return WindowServerInfo(
-                id: id,
-                pid: getpid(),
-                level: 0,
-                frame: CGRect(x: 0, y: 0, width: 400, height: 300)
-            )
-        }
-
-        controller.axEventHandler.handleCGSEvent(.created(windowId: windowId, spaceId: 0))
-        await controller.axEventHandler.lifecycleQueries.task?.value
-
-        let trace = controller.axEventHandler.createFocusTraceDump()
-        XCTAssertTrue(trace.contains("create_seen window=\(windowId)"))
-        XCTAssertFalse(trace.contains("create_retry_scheduled"))
-        XCTAssertNil(controller.axEventHandler.pendingCreatePlacementContext(for: Int(windowId)))
-        XCTAssertNil(controller.workspaceManager.entry(forWindowId: Int(windowId)))
-        XCTAssertEqual(controller.workspaceManager.invariantViolationCountsDump(), "clean")
     }
 
     func testCGSDestroyForUnmanagedWindowDoesNotScheduleFullRescan() async {

@@ -10,63 +10,6 @@ import XCTest
 final class LiveResizeFrameApplicationTests: XCTestCase {
     private let screenFrame = CGRect(x: 137, y: -241, width: 1440, height: 900)
 
-    func testTrackpadResizeSubmitsRealFramesBeforeRelease() async throws {
-        let fixture = try makeLayoutFixture(animationsEnabled: false)
-        let mouse = fixture.controller.mouseEventHandler
-        let resized = try XCTUnwrap(fixture.engine.findNode(for: fixture.left, in: fixture.workspaceId))
-        let frame = try XCTUnwrap(resized.renderedFrame ?? resized.frame)
-        let start = CGPoint(x: frame.maxX - FrameTolerance.frameWrite, y: frame.midY)
-        XCTAssertTrue(mouse.beginNiriResize(
-            window: resized, engine: fixture.engine, wsId: fixture.workspaceId, at: start, source: .trackpadGesture
-        ))
-        FrameApplyTrace.shared.beginCapture()
-        defer { FrameApplyTrace.shared.endCapture() }
-        fixture.controller.hasStartedServices = true
-
-        mouse.updateManagedResize(at: CGPoint(x: start.x - frame.width / 8, y: start.y))
-        try await completeRefreshes(fixture)
-
-        XCTAssertTrue(mouse.state.isResizing)
-        XCTAssertTrue(mouse.state.gestureOwnsWindowInteraction)
-        XCTAssertNil(mouse.state.activeInteractionButton)
-        XCTAssertLessThan(try XCTUnwrap(resized.renderedFrame ?? resized.frame).width, frame.width)
-        XCTAssertFalse(frameApplicationEvents(fixture).isEmpty)
-        mouse.completeActiveResize()
-        try await completeRefreshes(fixture)
-        XCTAssertFalse(mouse.state.isResizing)
-        XCTAssertNil(fixture.engine.interactiveResize)
-        XCTAssertFalse(fixture.controller.workspaceManager.animationDriver.hasMotion(in: fixture.workspaceId))
-    }
-
-    func testKeyboardResizeSubmitsRealFramesDuringAnimation() async throws {
-        let fixture = try makeLayoutFixture()
-        let handler = fixture.controller.layoutRefreshController.niriHandler
-        let handle = try XCTUnwrap(fixture.controller.workspaceManager.handle(for: fixture.left))
-        FrameApplyTrace.shared.beginCapture()
-        defer { FrameApplyTrace.shared.endCapture() }
-        fixture.controller.hasStartedServices = true
-        XCTAssertTrue(fixture.controller.niriLayoutHandler.setContainerPrimarySpan(
-            .adjustProportion(10), target: .window(handle)
-        ))
-        let springs = fixture.engine.columns(in: fixture.workspaceId).compactMap(\.widthAnimation)
-        let spring = try XCTUnwrap(springs.first)
-        try await completeRefreshes(fixture)
-        let beforeTick = frameApplicationEvents(fixture).count
-
-        handler.tickScrollAnimation(
-            targetTime: spring.startTime + spring.duration / 2, displayId: fixture.monitor.displayId
-        )
-        try await completeRefreshes(fixture)
-
-        XCTAssertGreaterThan(frameApplicationEvents(fixture).count, beforeTick)
-        XCTAssertTrue(fixture.engine.columns(in: fixture.workspaceId).contains { $0.widthAnimation != nil })
-        let settled = try XCTUnwrap(springs.map { ($0.startTime + $0.duration).nextUp }.max())
-        handler.tickScrollAnimation(targetTime: settled, displayId: fixture.monitor.displayId)
-        try await completeRefreshes(fixture)
-        XCTAssertFalse(frameApplicationEvents(fixture).isEmpty)
-        XCTAssertTrue(fixture.engine.columns(in: fixture.workspaceId).allSatisfy { $0.widthAnimation == nil })
-    }
-
     private struct LayoutFixture {
         let controller: WMController
         let engine: NiriLayoutEngine
@@ -141,12 +84,5 @@ final class LiveResizeFrameApplicationTests: XCTestCase {
         }
         XCTAssertNil(refresh.layoutState.activeRefresh)
         XCTAssertNil(refresh.layoutState.pendingRefresh)
-    }
-
-    private func frameApplicationEvents(_ fixture: LayoutFixture) -> [Substring] {
-        FrameApplyTrace.shared.dump().split(separator: "\n").filter { line in
-            !line.contains("cancelled") && [fixture.left, fixture.right]
-                .contains { line.contains("win=\($0.windowId) ") }
-        }
     }
 }

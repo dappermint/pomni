@@ -5,8 +5,8 @@ import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general, appearance, bar, menuBar
-    case workspaces, layouts, monitors, appRules, overview, windowSwitcher
-    case hotkeys, mouseTrackpad, commandPalette, launcher, quakeTerminal, diagnostics, advanced
+    case workspaces, layouts, monitors, appRules, overview
+    case hotkeys, mouseTrackpad, advanced
 
     var id: String {
         rawValue
@@ -42,7 +42,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
             Presentation(
                 "General",
                 "gearshape",
-                "Startup and updates."
+                "Startup and system integration."
             )
         case .appearance:
             Presentation(
@@ -92,12 +92,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 "rectangle.grid.2x2",
                 "Customize the workspace overview and its controls."
             )
-        case .windowSwitcher:
-            Presentation(
-                "Window Switcher",
-                "rectangle.stack",
-                "Hold a shortcut to cycle through window previews."
-            )
         case .hotkeys:
             Presentation(
                 "Keyboard Shortcuts",
@@ -109,29 +103,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
                 "Mouse & Trackpad",
                 "computermouse",
                 "Configure gestures, window manipulation, and pointer focus."
-            )
-        case .commandPalette:
-            Presentation(
-                "Command Palette",
-                "magnifyingglass",
-                "Choose how the palette searches windows, apps, commands, and files."
-            )
-        case .launcher:
-            Presentation(
-                "Launcher", "square.grid.2x2",
-                "Launch apps, CLI tools, saved commands, and scripts."
-            )
-        case .quakeTerminal:
-            Presentation(
-                "Quake Terminal",
-                "terminal",
-                "Configure your drop-down terminal’s placement and appearance."
-            )
-        case .diagnostics:
-            Presentation(
-                "Troubleshooting",
-                "stethoscope",
-                "Check app health and record a problem or performance capture."
             )
         case .advanced:
             Presentation(
@@ -164,10 +135,10 @@ enum SettingsSectionGroup: String, CaseIterable, Identifiable {
         switch self {
         case .app: [.general, .appearance]
         case .desktop: [.bar, .menuBar]
-        case .windows: [.workspaces, .layouts, .monitors, .appRules, .overview, .windowSwitcher]
+        case .windows: [.workspaces, .layouts, .monitors, .appRules, .overview]
         case .input: [.hotkeys, .mouseTrackpad]
-        case .tools: [.commandPalette, .launcher, .quakeTerminal]
-        case .support: [.diagnostics, .advanced]
+        case .tools: []
+        case .support: [.advanced]
         }
     }
 }

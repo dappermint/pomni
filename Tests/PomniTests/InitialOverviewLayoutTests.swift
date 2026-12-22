@@ -70,56 +70,15 @@ final class InitialOverviewLayoutTests: XCTestCase {
         assertInactiveWorkspaceStayedInactive(fixture)
     }
 
-    func testInitialFullRescanRestoresInactiveDwindleGroupBeforeFirstOverview() throws {
-        let fixture = try makeFixture(layoutType: .dwindle)
-        defer { cleanUp(fixture) }
-        let controller = fixture.controller
-        let manager = controller.workspaceManager
-        let engine = try XCTUnwrap(controller.dwindleEngine)
-        let placements = Dictionary(uniqueKeysWithValues: fixture.inactiveTokens.enumerated().map { index, token in
-            (token, PersistedDwindlePlacement(
-                steps: [PersistedDwindleSplitStep(
-                    orientation: .horizontal,
-                    ratio: 1,
-                    childIndex: index == 2 ? 1 : 0
-                )],
-                memberIndex: index == 1 ? 1 : 0,
-                isActiveMember: index != 0
-            ))
-        })
-        manager.setDwindleRestorePlacements(placements)
-        XCTAssertTrue(engine.currentFrames(in: fixture.inactiveWorkspaceId).isEmpty)
-
-        try applyInitialPlan(fixture)
-
-        let group = try XCTUnwrap(engine.groupedTileSnapshots(in: fixture.inactiveWorkspaceId).first)
-        XCTAssertEqual(group.members.map(\.token), Array(fixture.inactiveTokens.prefix(2)))
-        XCTAssertEqual(group.activeToken, fixture.inactiveTokens[1])
-        for token in fixture.inactiveTokens {
-            XCTAssertEqual(manager.restoreIntent(for: token)?.dwindlePlacement, placements[token])
-        }
-        let snapshot = try assertOverviewContainsInactiveCards(fixture)
-        let overviewGroup = try XCTUnwrap(snapshot.dwindleGroupsByWorkspace[fixture.inactiveWorkspaceId]?.first)
-        XCTAssertEqual(overviewGroup.windowHandles.map(\.id), Array(fixture.inactiveTokens.prefix(2)))
-        XCTAssertEqual(overviewGroup.activeHandle.id, fixture.inactiveTokens[1])
-        assertInactiveWorkspaceStayedInactive(fixture)
-    }
-
     func testLaterFullRescansKeepInactiveWorkspacesOutsideImplicitLayoutScope() throws {
-        for layoutType in [LayoutType.niri, .dwindle] {
-            let fixture = try makeFixture(layoutType: layoutType)
-            defer { cleanUp(fixture) }
-            fixture.controller.layoutRefreshController.layoutState.hasCompletedInitialRefresh = true
+        let fixture = try makeFixture(layoutType: .niri)
+        defer { cleanUp(fixture) }
+        fixture.controller.layoutRefreshController.layoutState.hasCompletedInitialRefresh = true
 
-            let plan = fullRescanPlan(fixture)
+        let plan = fullRescanPlan(fixture)
 
-            XCTAssertEqual(plan.workspacePlans.map(\.workspaceId), [fixture.activeWorkspaceId])
-            XCTAssertTrue(fixture.controller.niriEngine?.columns(in: fixture.inactiveWorkspaceId).isEmpty == true)
-            XCTAssertTrue(
-                fixture.controller.dwindleEngine?.currentFrames(in: fixture.inactiveWorkspaceId)
-                    .isEmpty == true
-            )
-        }
+        XCTAssertEqual(plan.workspacePlans.map(\.workspaceId), [fixture.activeWorkspaceId])
+        XCTAssertTrue(fixture.controller.niriEngine?.columns(in: fixture.inactiveWorkspaceId).isEmpty == true)
     }
 
     private func makeFixture(layoutType: LayoutType) throws -> Fixture {
@@ -145,8 +104,7 @@ final class InitialOverviewLayoutTests: XCTestCase {
         controller.settings.workspaces.configurations = ["1", "2"].map {
             WorkspaceConfiguration(
                 name: $0,
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: layoutType
+                monitorAssignment: .specificDisplay(OutputId(from: monitor))
             )
         }
         let manager = controller.workspaceManager
@@ -156,7 +114,6 @@ final class InitialOverviewLayoutTests: XCTestCase {
         let inactiveWorkspaceId = try XCTUnwrap(manager.workspaceId(named: "2"))
         XCTAssertTrue(manager.setActiveWorkspace(activeWorkspaceId, on: monitor.id))
         controller.enableNiriLayout()
-        controller.enableDwindleLayout()
         controller.layoutRefreshController.resetState()
         controller.layoutRefreshController.layoutState.hasCompletedInitialRefresh = false
         controller.layoutRefreshController.displayLinkActivationForTests = { _ in
@@ -261,7 +218,6 @@ final class InitialOverviewLayoutTests: XCTestCase {
         XCTAssertEqual(fixture.effects.focusCalls, 0)
         XCTAssertEqual(fixture.effects.displayLinkStarts, 0)
         XCTAssertFalse(controller.niriLayoutHandler.hasScrollAnimation(for: fixture.inactiveWorkspaceId))
-        XCTAssertFalse(controller.dwindleLayoutHandler.hasDwindleAnimationRunning(in: fixture.inactiveWorkspaceId))
         for token in fixture.inactiveTokens {
             XCTAssertTrue(controller.axManager.inactiveWorkspaceWindowIds.contains(token.windowId))
             XCTAssertFalse(controller.axManager.frameLedger.hasPendingFrameWrite(for: token.windowId))

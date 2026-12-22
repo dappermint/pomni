@@ -16,27 +16,6 @@ public enum IPCResizeAxis: String, Codable, CaseIterable, Equatable, Sendable {
 public enum IPCWorkspaceLayout: String, Codable, CaseIterable, Equatable, Sendable {
     case defaultLayout = "default"
     case niri
-    case dwindle
-}
-
-public enum IPCWindowSwitcherDirection: String, Codable, CaseIterable, Equatable, Sendable {
-    case next
-    case previous
-}
-
-public enum IPCWindowSwitcherScope: String, Codable, CaseIterable, Equatable, Sendable {
-    case activeWorkspace = "active-workspace"
-    case visibleWorkspaces = "visible-workspaces"
-    case allWorkspaces = "all-workspaces"
-}
-
-public enum IPCCommandPaletteMode: String, Codable, CaseIterable, Equatable, Sendable {
-    case windows
-    case menu
-    case clipboard
-    case commands
-    case applications
-    case files
 }
 
 public enum IPCSwitchState: String, Codable, CaseIterable, Equatable, Sendable {
@@ -86,15 +65,9 @@ public enum IPCCommandArgumentValue: Equatable, Sendable {
     case direction(IPCDirection)
     case integer(Int)
     case layout(IPCWorkspaceLayout)
-    case paletteMode(IPCCommandPaletteMode)
-    case switcherDirection(IPCWindowSwitcherDirection)
-    case switcherScope(IPCWindowSwitcherScope)
     case resizeAxis(IPCResizeAxis)
     case resizeOperation(IPCResizeOperation)
     case sizeChange(IPCSizeChange)
-    case switchState(Bool)
-    case dimmingDirection(IPCInactiveDimmingDirection)
-    case dimmingStrength(Double)
 }
 
 public enum IPCCommandRequestConstructionError: Error, Equatable, Sendable {
@@ -107,37 +80,23 @@ public enum IPCCommandArgumentKind: String, Codable, CaseIterable, Equatable, Se
     case workspaceNumber = "workspace-number"
     case columnIndex = "column-index"
     case windowIndex = "window-index"
-    case scratchpadIndex = "scratchpad-index"
     case visibleContainerCount = "visible-container-count"
     case layout
-    case paletteMode = "palette-mode"
-    case switcherDirection = "switcher-direction"
-    case switcherScope = "switcher-scope"
     case resizeAxis = "resize-axis"
     case resizeOperation = "resize-operation"
     case sizeChange = "size-change"
-    case switchState = "state"
-    case dimmingDirection = "dimming-direction"
-    case dimmingStrength = "dimming-strength"
 
     public var literalValues: [String]? {
         switch self {
         case .direction: IPCDirection.allCases.map(\.rawValue)
         case .layout: IPCWorkspaceLayout.allCases.map(\.rawValue)
-        case .paletteMode: IPCCommandPaletteMode.allCases.map(\.rawValue)
-        case .switcherDirection: IPCWindowSwitcherDirection.allCases.map(\.rawValue)
-        case .switcherScope: IPCWindowSwitcherScope.allCases.map(\.rawValue)
         case .resizeAxis: IPCResizeAxis.allCases.map(\.rawValue)
         case .resizeOperation: IPCResizeOperation.allCases.map(\.rawValue)
-        case .scratchpadIndex: IPCScratchpadSlots.range.map(String.init)
         case .visibleContainerCount: IPCVisibleContainerCounts.range.map(String.init)
-        case .switchState: IPCSwitchState.allCases.map(\.rawValue)
-        case .dimmingDirection: IPCInactiveDimmingDirection.allCases.map(\.rawValue)
         case .workspaceNumber,
              .columnIndex,
              .windowIndex,
-             .sizeChange,
-             .dimmingStrength: nil
+             .sizeChange: nil
         }
     }
 }

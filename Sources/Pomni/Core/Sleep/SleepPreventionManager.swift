@@ -161,7 +161,6 @@ final class SleepPreventionManager {
         if result == kIOReturnSuccess {
             return assertionID
         }
-        FallbackFiringRecorder.shared.note(.system, "sleepAssertionCreateFailed")
         return nil
     }
 
@@ -174,7 +173,6 @@ final class SleepPreventionManager {
 
     private static func releaseAssertion(_ assertionID: IOPMAssertionID) {
         if IOPMAssertionRelease(assertionID) != kIOReturnSuccess {
-            FallbackFiringRecorder.shared.note(.system, "sleepAssertionReleaseFailed")
         }
     }
 

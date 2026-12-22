@@ -57,20 +57,9 @@ final class WorkspaceSlotIPCCommandTests: XCTestCase {
     func testHelpAndCompletionsExposeSlotCommands() {
         XCTAssertTrue(CLIParser.usageText.contains("switch-workspace slot <number>"))
         XCTAssertTrue(CLIParser.usageText.contains("move-to-workspace slot <number>"))
-        XCTAssertTrue(
-            CLICompletionCatalog.commandSlotThreeSuggestionsByFirst["switch-workspace"]?
-                .contains("slot") == true
-        )
-        XCTAssertTrue(
-            CLICompletionCatalog.commandSlotThreeSuggestionsByFirst["move-to-workspace"]?
-                .contains("slot") == true
-        )
-        for command in ["switch-workspace", "move-to-workspace"] {
-            XCTAssertTrue(
-                CLICompletionSelector.suggestions(words: ["pomnictl", "command", command, ""])
-                    .contains("slot")
-            )
-        }
+        let fish = CLICompletionGenerator.script(for: .fish)
+        XCTAssertTrue(fish.contains("switch-workspace"))
+        XCTAssertTrue(fish.contains("move-to-workspace"))
     }
 
     private func commandPayload(_ words: [String]) throws -> IPCCommandRequest {

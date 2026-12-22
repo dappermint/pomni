@@ -3,6 +3,7 @@
 
 import AppKit
 import Carbon
+import CoreGraphics
 import Foundation
 import PomniIPC
 
@@ -10,62 +11,9 @@ import PomniIPC
 final class FocusSettings {
     private nonisolated static let defaults = SettingsExport.Focus.defaults()
     @ObservationIgnored var onChange: (() -> Void)?
-    @ObservationIgnored var onParkingEdgeSettingsChange: (() -> Void)?
-
-    nonisolated static let edgeNavigationIntervalRange = 0.25 ... 2.0
-    nonisolated static let edgeNavigationIntervalStep = 0.25
-
-    nonisolated static func normalizedEdgeNavigationInterval(_ value: Double) -> Double {
-        guard value.isFinite else { return defaults.edgeNavigationInterval }
-        let clamped = min(max(value, edgeNavigationIntervalRange.lowerBound), edgeNavigationIntervalRange.upperBound)
-        return (clamped / edgeNavigationIntervalStep).rounded() * edgeNavigationIntervalStep
-    }
-
-    var followsMouse = FocusSettings.defaults.followsMouse {
-        didSet { onChange?() }
-    }
-
-    var followsMouseOnlyFullyVisible = FocusSettings.defaults.followsMouseOnlyFullyVisible {
-        didSet { onChange?() }
-    }
 
     var clickFocusWithoutScrolling = FocusSettings.defaults.clickFocusWithoutScrolling {
         didSet { onChange?() }
-    }
-
-    var parkingEdgeMasksEnabled = FocusSettings.defaults.parkingEdgeMasksEnabled {
-        didSet {
-            guard oldValue != parkingEdgeMasksEnabled else { return }
-            onParkingEdgeSettingsChange?()
-            onChange?()
-        }
-    }
-
-    var parkingEdgeMasksEnabledUntracked: Bool {
-        _parkingEdgeMasksEnabled
-    }
-
-    var edgeNavigationEnabled = FocusSettings.defaults.edgeNavigationEnabled {
-        didSet {
-            guard oldValue != edgeNavigationEnabled else { return }
-            onParkingEdgeSettingsChange?()
-            onChange?()
-        }
-    }
-
-    var edgeNavigationEnabledUntracked: Bool {
-        _edgeNavigationEnabled
-    }
-
-    var edgeNavigationInterval = FocusSettings.defaults.edgeNavigationInterval {
-        didSet {
-            let normalized = FocusSettings.normalizedEdgeNavigationInterval(edgeNavigationInterval)
-            guard normalized == edgeNavigationInterval else {
-                edgeNavigationInterval = normalized
-                return
-            }
-            onChange?()
-        }
     }
 
     var raiseOnMouseFocus = FocusSettings.defaults.raiseOnMouseFocus {
@@ -98,12 +46,7 @@ final class FocusSettings {
 
     func export() -> SettingsExport.Focus {
         SettingsExport.Focus(
-            followsMouse: followsMouse,
-            followsMouseOnlyFullyVisible: followsMouseOnlyFullyVisible,
             clickFocusWithoutScrolling: clickFocusWithoutScrolling,
-            parkingEdgeMasksEnabled: parkingEdgeMasksEnabled,
-            edgeNavigationEnabled: edgeNavigationEnabled,
-            edgeNavigationInterval: edgeNavigationInterval,
             raiseOnMouseFocus: raiseOnMouseFocus,
             lockModifier: lockModifier,
             moveMouseToFocusedWindow: moveMouseToFocusedWindow,
@@ -114,17 +57,246 @@ final class FocusSettings {
     }
 
     func apply(_ focus: SettingsExport.Focus) {
-        followsMouse = focus.followsMouse
-        followsMouseOnlyFullyVisible = focus.followsMouseOnlyFullyVisible
         clickFocusWithoutScrolling = focus.clickFocusWithoutScrolling
-        parkingEdgeMasksEnabled = focus.parkingEdgeMasksEnabled
-        edgeNavigationEnabled = focus.edgeNavigationEnabled
-        edgeNavigationInterval = focus.edgeNavigationInterval
         raiseOnMouseFocus = focus.raiseOnMouseFocus
         lockModifier = focus.lockModifier
         moveMouseToFocusedWindow = focus.moveMouseToFocusedWindow
         followsWindowToMonitor = focus.followsWindowToMonitor
         crossesMonitorAtEdge = focus.crossesMonitorAtEdge
         moveCrossesMonitorAtEdge = focus.moveCrossesMonitorAtEdge
+    }
+}
+
+enum FocusLockModifier: String, CaseIterable, Codable {
+    case off
+    case option
+    case leftOption
+    case rightOption
+    case command
+    case leftCommand
+    case rightCommand
+    case control
+    case leftControl
+    case rightControl
+    case shift
+    case leftShift
+    case rightShift
+
+    var displayName: String {
+        switch self {
+        case .off: "Off"
+        case .option: "Option"
+        case .leftOption: "Left Option"
+        case .rightOption: "Right Option"
+        case .command: "Command"
+        case .leftCommand: "Left Command"
+        case .rightCommand: "Right Command"
+        case .control: "Control"
+        case .leftControl: "Left Control"
+        case .rightControl: "Right Control"
+        case .shift: "Shift"
+        case .leftShift: "Left Shift"
+        case .rightShift: "Right Shift"
+        }
+    }
+
+    func isHeld(inRawFlags rawFlags: UInt64) -> Bool {
+        guard let mask = modifierMask, rawFlags & mask.independent != 0 else { return false }
+        switch side {
+        case .either: return true
+        case .left: return rawFlags & mask.left != 0 && rawFlags & mask.right == 0
+        case .right: return rawFlags & mask.right != 0 && rawFlags & mask.left == 0
+        case .both: return rawFlags & mask.left != 0 && rawFlags & mask.right != 0
+        }
+    }
+
+    private var side: ModifierSide {
+        switch self {
+        case .leftOption,
+             .leftCommand,
+             .leftControl,
+             .leftShift:
+            .left
+        case .rightOption,
+             .rightCommand,
+             .rightControl,
+             .rightShift:
+            .right
+        default:
+            .either
+        }
+    }
+
+    private var carbonKey: UInt32? {
+        switch self {
+        case .off: nil
+        case .option,
+             .leftOption,
+             .rightOption:
+            UInt32(optionKey)
+        case .command,
+             .leftCommand,
+             .rightCommand:
+            UInt32(cmdKey)
+        case .control,
+             .leftControl,
+             .rightControl:
+            UInt32(controlKey)
+        case .shift,
+             .leftShift,
+             .rightShift:
+            UInt32(shiftKey)
+        }
+    }
+
+    private var modifierMask: ModifierFlagMask? {
+        guard let carbonKey else { return nil }
+        return ModifierFlagMask.all.first { $0.carbon == carbonKey }
+    }
+}
+
+enum MouseWarpAlignment: String, Codable, CaseIterable {
+    case proportional
+    case start
+    case center
+    case end
+
+    var title: String {
+        switch self {
+        case .proportional: "Proportionally"
+        case .start: "At Top or Left Edges"
+        case .center: "At Centers"
+        case .end: "At Bottom or Right Edges"
+        }
+    }
+}
+
+@MainActor @Observable
+final class PointerSettings {
+    private nonisolated static let defaults = SettingsExport.MouseWarp.defaults()
+    @ObservationIgnored var onChange: (() -> Void)?
+
+    var margin = PointerSettings.defaults.margin {
+        didSet { onChange?() }
+    }
+
+    var enabled = PointerSettings.defaults.enabled {
+        didSet { onChange?() }
+    }
+
+    var constrainToArrangement = PointerSettings.defaults.constrainToArrangement {
+        didSet { onChange?() }
+    }
+
+    var crossingAlignment = PointerSettings.defaults.crossingAlignment {
+        didSet { onChange?() }
+    }
+
+    var crossingAlignmentUntracked: MouseWarpAlignment {
+        _crossingAlignment
+    }
+
+    func apply(_ values: SettingsExport.MouseWarp) {
+        margin = values.margin
+        enabled = values.enabled
+        constrainToArrangement = values.constrainToArrangement
+        crossingAlignment = values.crossingAlignment
+    }
+
+    func export() -> SettingsExport.MouseWarp {
+        SettingsExport.MouseWarp(
+            margin: margin,
+            enabled: enabled,
+            constrainToArrangement: constrainToArrangement,
+            crossingAlignment: crossingAlignment
+        )
+    }
+}
+
+enum ModifierChord: String, CaseIterable, Codable, Sendable {
+    case off
+    case option
+    case control
+    case command
+    case shift
+    case controlOption
+    case optionCommand
+    case optionShift
+    case controlCommand
+    case controlShift
+    case commandShift
+    case controlOptionCommand
+    case controlOptionShift
+    case optionCommandShift
+    case controlCommandShift
+    case controlOptionCommandShift
+
+    var displayName: String {
+        switch self {
+        case .off: "Off"
+        case .option: "Option"
+        case .control: "Control"
+        case .command: "Command"
+        case .shift: "Shift"
+        case .controlOption: "Control+Option"
+        case .optionCommand: "Option+Command"
+        case .optionShift: "Option+Shift"
+        case .controlCommand: "Control+Command"
+        case .controlShift: "Control+Shift"
+        case .commandShift: "Command+Shift"
+        case .controlOptionCommand: "Control+Option+Command"
+        case .controlOptionShift: "Control+Option+Shift"
+        case .optionCommandShift: "Option+Command+Shift"
+        case .controlCommandShift: "Control+Command+Shift"
+        case .controlOptionCommandShift: "Control+Option+Command+Shift"
+        }
+    }
+
+    func isHeld(inRawFlags rawFlags: UInt64) -> Bool {
+        let required = cgEventFlags.rawValue
+        return required != 0 && rawFlags & required == required
+    }
+
+    nonisolated var cgEventFlags: CGEventFlags {
+        switch self {
+        case .off: []
+        case .option: .maskAlternate
+        case .control: .maskControl
+        case .command: .maskCommand
+        case .shift: .maskShift
+        case .controlOption: [.maskControl, .maskAlternate]
+        case .optionCommand: [.maskAlternate, .maskCommand]
+        case .optionShift: [.maskAlternate, .maskShift]
+        case .controlCommand: [.maskControl, .maskCommand]
+        case .controlShift: [.maskControl, .maskShift]
+        case .commandShift: [.maskCommand, .maskShift]
+        case .controlOptionCommand: [.maskControl, .maskAlternate, .maskCommand]
+        case .controlOptionShift: [.maskControl, .maskAlternate, .maskShift]
+        case .optionCommandShift: [.maskAlternate, .maskCommand, .maskShift]
+        case .controlCommandShift: [.maskControl, .maskCommand, .maskShift]
+        case .controlOptionCommandShift: [.maskControl, .maskAlternate, .maskCommand, .maskShift]
+        }
+    }
+}
+
+enum ScrollModifierKey: String, CaseIterable, Codable {
+    case optionShift
+    case controlShift
+    case commandShift
+    case controlOptionShift
+    case optionCommandShift
+    case controlCommandShift
+    case controlOptionCommandShift
+
+    var displayName: String {
+        switch self {
+        case .optionShift: "Option+Shift (⌥⇧)"
+        case .controlShift: "Control+Shift (⌃⇧)"
+        case .commandShift: "Command+Shift (⌘⇧)"
+        case .controlOptionShift: "Control+Option+Shift (⌃⌥⇧)"
+        case .optionCommandShift: "Option+Command+Shift (⌥⌘⇧)"
+        case .controlCommandShift: "Control+Command+Shift (⌃⌘⇧)"
+        case .controlOptionCommandShift: "Control+Option+Command+Shift (⌃⌥⌘⇧)"
+        }
     }
 }

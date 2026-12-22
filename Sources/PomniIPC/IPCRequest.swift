@@ -14,15 +14,9 @@ public struct IPCRequest: Codable, Equatable, Sendable {
     public enum Payload: Equatable, Sendable {
         case none(IPCNoPayload)
         case command(IPCCommandRequest)
-        case capture(IPCCaptureRequest)
         case query(IPCQueryRequest)
-        case rule(IPCRuleRequest)
         case workspace(IPCWorkspaceRequest)
         case window(IPCWindowRequest)
-        case windowMark(IPCWindowMarkRequest)
-        case windowGather(IPCWindowGatherRequest)
-        case dwindle(IPCDwindleRequest)
-        case subscribe(IPCSubscribeRequest)
     }
 
     public let version: Int
@@ -49,16 +43,8 @@ public struct IPCRequest: Codable, Equatable, Sendable {
         self.init(id: id, kind: .command, authorizationToken: authorizationToken, payload: .command(command))
     }
 
-    public init(id: String, capture: IPCCaptureRequest, authorizationToken: String? = nil) {
-        self.init(id: id, kind: .capture, authorizationToken: authorizationToken, payload: .capture(capture))
-    }
-
     public init(id: String, query: IPCQueryRequest, authorizationToken: String? = nil) {
         self.init(id: id, kind: .query, authorizationToken: authorizationToken, payload: .query(query))
-    }
-
-    public init(id: String, rule: IPCRuleRequest, authorizationToken: String? = nil) {
-        self.init(id: id, kind: .rule, authorizationToken: authorizationToken, payload: .rule(rule))
     }
 
     public init(id: String, workspace: IPCWorkspaceRequest, authorizationToken: String? = nil) {
@@ -67,27 +53,6 @@ public struct IPCRequest: Codable, Equatable, Sendable {
 
     public init(id: String, window: IPCWindowRequest, authorizationToken: String? = nil) {
         self.init(id: id, kind: .window, authorizationToken: authorizationToken, payload: .window(window))
-    }
-
-    public init(id: String, windowMark: IPCWindowMarkRequest, authorizationToken: String? = nil) {
-        self.init(id: id, kind: .windowMark, authorizationToken: authorizationToken, payload: .windowMark(windowMark))
-    }
-
-    public init(id: String, windowGather: IPCWindowGatherRequest, authorizationToken: String? = nil) {
-        self.init(
-            id: id,
-            kind: .windowGather,
-            authorizationToken: authorizationToken,
-            payload: .windowGather(windowGather)
-        )
-    }
-
-    public init(id: String, dwindle: IPCDwindleRequest, authorizationToken: String? = nil) {
-        self.init(id: id, kind: .dwindle, authorizationToken: authorizationToken, payload: .dwindle(dwindle))
-    }
-
-    public init(id: String, subscribe: IPCSubscribeRequest, authorizationToken: String? = nil) {
-        self.init(id: id, kind: .subscribe, authorizationToken: authorizationToken, payload: .subscribe(subscribe))
     }
 
     public init(id: String, kind: IPCRequestKind, authorizationToken: String? = nil) {
@@ -125,24 +90,12 @@ public struct IPCRequest: Codable, Equatable, Sendable {
             payload = .none(try container.decodeIfPresent(IPCNoPayload.self, forKey: .payload) ?? .init())
         case .command:
             payload = .command(try container.decode(IPCCommandRequest.self, forKey: .payload))
-        case .capture:
-            payload = .capture(try container.decode(IPCCaptureRequest.self, forKey: .payload))
         case .query:
             payload = .query(try container.decode(IPCQueryRequest.self, forKey: .payload))
-        case .rule:
-            payload = .rule(try container.decode(IPCRuleRequest.self, forKey: .payload))
         case .workspace:
             payload = .workspace(try container.decode(IPCWorkspaceRequest.self, forKey: .payload))
         case .window:
             payload = .window(try container.decode(IPCWindowRequest.self, forKey: .payload))
-        case .windowMark:
-            payload = .windowMark(try container.decode(IPCWindowMarkRequest.self, forKey: .payload))
-        case .windowGather:
-            payload = .windowGather(try container.decode(IPCWindowGatherRequest.self, forKey: .payload))
-        case .dwindle:
-            payload = .dwindle(try container.decode(IPCDwindleRequest.self, forKey: .payload))
-        case .subscribe:
-            payload = .subscribe(try container.decode(IPCSubscribeRequest.self, forKey: .payload))
         }
     }
 
@@ -158,23 +111,11 @@ public struct IPCRequest: Codable, Equatable, Sendable {
             try container.encode(payload, forKey: .payload)
         case let .command(payload):
             try container.encode(payload, forKey: .payload)
-        case let .capture(payload):
-            try container.encode(payload, forKey: .payload)
         case let .query(payload):
-            try container.encode(payload, forKey: .payload)
-        case let .rule(payload):
             try container.encode(payload, forKey: .payload)
         case let .workspace(payload):
             try container.encode(payload, forKey: .payload)
         case let .window(payload):
-            try container.encode(payload, forKey: .payload)
-        case let .windowMark(payload):
-            try container.encode(payload, forKey: .payload)
-        case let .windowGather(payload):
-            try container.encode(payload, forKey: .payload)
-        case let .dwindle(payload):
-            try container.encode(payload, forKey: .payload)
-        case let .subscribe(payload):
             try container.encode(payload, forKey: .payload)
         }
     }

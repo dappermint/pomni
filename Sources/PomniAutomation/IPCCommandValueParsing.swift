@@ -29,21 +29,12 @@ extension IPCCommandArgumentValue {
              .windowIndex:
             guard let value = Int(token), value > 0 else { return nil }
             self = .integer(value)
-        case .scratchpadIndex,
-             .visibleContainerCount:
-            let range = kind == .scratchpadIndex ? IPCScratchpadSlots.range : IPCVisibleContainerCounts.range
-            guard let value = Int(token), range.contains(value) else { return nil }
+        case .visibleContainerCount:
+            guard let value = Int(token), IPCVisibleContainerCounts.range.contains(value) else { return nil }
             self = .integer(value)
         case .layout:
             guard let layout = IPCWorkspaceLayout(rawValue: token) else { return nil }
             self = .layout(layout)
-        case .paletteMode:
-            guard let mode = IPCCommandPaletteMode(rawValue: token) else { return nil }
-            self = .paletteMode(mode)
-        case .switcherDirection,
-             .switcherScope:
-            guard let value = Self.windowSwitcherValue(token: token, kind: kind) else { return nil }
-            self = value
         case .resizeAxis:
             guard let axis = IPCResizeAxis(rawValue: token) else { return nil }
             self = .resizeAxis(axis)
@@ -53,32 +44,6 @@ extension IPCCommandArgumentValue {
         case .sizeChange:
             guard let change = IPCSizeChange(token: token) else { return nil }
             self = .sizeChange(change)
-        case .switchState,
-             .dimmingDirection,
-             .dimmingStrength:
-            self.init(inactiveDimmingToken: token, kind: kind)
         }
-    }
-
-    private init?(inactiveDimmingToken token: String, kind: IPCCommandArgumentKind) {
-        switch kind {
-        case .switchState:
-            guard let state = IPCSwitchState(rawValue: token) else { return nil }
-            self = .switchState(state == .on)
-        case .dimmingDirection:
-            guard let direction = IPCInactiveDimmingDirection(rawValue: token) else { return nil }
-            self = .dimmingDirection(direction)
-        case .dimmingStrength:
-            guard let strength = Double(token) else { return nil }
-            self = .dimmingStrength(strength)
-        default:
-            return nil
-        }
-    }
-
-    private static func windowSwitcherValue(token: String, kind: IPCCommandArgumentKind) -> Self? {
-        kind == .switcherScope
-            ? IPCWindowSwitcherScope(rawValue: token).map(Self.switcherScope)
-            : IPCWindowSwitcherDirection(rawValue: token).map(Self.switcherDirection)
     }
 }

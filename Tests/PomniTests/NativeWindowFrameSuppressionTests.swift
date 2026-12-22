@@ -75,9 +75,7 @@ final class NativeWindowFrameSuppressionTests: XCTestCase {
         delivery.setWindowNativeSuppressed(true, for: request.windowId)
         delivery.unsuppressFrameWrite(for: request.windowId)
 
-        let cancelled = delivery.closingExecution(
-            metricsToken: .init(pid: request.pid, callbackGeneration: 0)
-        ).execute(drain, job: RunLoopJob())
+        let cancelled = delivery.closingExecution().execute(drain, job: RunLoopJob())
 
         XCTAssertEqual(cancelled, 1)
     }
@@ -120,7 +118,7 @@ final class NativeWindowFrameSuppressionTests: XCTestCase {
             )
         }
         let drain = try XCTUnwrap(delivery.enqueueClosingFrames(targets))
-        let execution = delivery.closingExecution(metricsToken: .init(pid: request.pid, callbackGeneration: 0))
+        let execution = delivery.closingExecution()
         delivery.setWindowNativeSuppressed(true, for: request.windowId)
         delivery.setWindowNativeSuppressed(false, for: request.windowId)
         var writtenWindowIds: [Int] = []
@@ -244,12 +242,7 @@ final class NativeWindowFrameSuppressionTests: XCTestCase {
         lane: AppAXFrameLane,
         delivery: AppAXFrameDelivery
     ) -> [AXFrameApplyResult] {
-        delivery.writer(trace: .init(
-            context: .init(pid: 688_201, callbackGeneration: 0),
-            bundleId: nil,
-            lane: lane,
-            drainId: drain.id
-        )).execute(
+        delivery.writer(pid: 688_201, lane: lane).execute(
             drain.items.span,
             axApp: AppAXEnhancedUISession(AXUIElementCreateApplication(688_201)),
             isCancelled: { false }

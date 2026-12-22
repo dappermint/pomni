@@ -350,7 +350,7 @@ final class WindowServerSubscriptionTests: XCTestCase {
             windowInfo: controller.axEventHandler.resolveWindowInfo(UInt32(tracked.windowId))
         )
 
-        XCTAssertEqual(controller.surfaceReconciler.pendingReconcileScope, .borderOnly)
+        XCTAssertEqual(controller.surfaceReconciler.pendingReconcileScope, .fullScene)
         XCTAssertTrue(controller.surfaceReconciler.forceOrderingOnNextReconcile)
     }
 }

@@ -65,17 +65,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         }
 
         func frames(animationTime: TimeInterval? = nil) throws -> [WindowToken: CGRect] {
-            if manager.activeLayoutKind(for: workspaceId) == .dwindle {
-                let engine = try XCTUnwrap(controller.dwindleEngine)
-                return engine.calculateLayout(
-                    for: workspaceId,
-                    screen: controller.insetWorkingFrame(for: monitor),
-                    calculationSettings: controller.dwindleLayoutHandler.calculationSettings(
-                        controller.resolvedDwindleSettings(for: monitor),
-                        from: engine
-                    )
-                )
-            }
             let gap = controller.innerGap(for: monitor)
             return try XCTUnwrap(controller.niriEngine).calculateLayoutWithVisibility(
                 state: manager.niriViewportState(for: workspaceId),
@@ -170,48 +159,19 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         }
     }
 
-    func testPortraitTitleBarDragReordersRowsAndRecordsOneUndoableChange() throws {
-        let display = CGRect(x: -260, y: 180, width: 900, height: 1_500)
-        let fixture = try makeFixture(pid: 938_001, portrait: true, displayFrame: display)
-        XCTAssertEqual(fixture.handler.liveColumnContext(for: fixture.workspaceId)?.orientation, .vertical)
-        let original = fixture.tokens
-        let expected = [1, 0, 2, 3].map { fixture.tokens[$0] }
-        let dragged = fixture.tokens[0]
-        let start = try fixture.frame(dragged)
-        try fixture.startLiveDrag(dragged)
-        XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
-        let desired = try fixture.farHalf(of: fixture.tokens[1])
-        let target = CGPoint(x: desired.x, y: desired.y + start.height / 2 - Fixture.titleBarInset)
-        fixture.drag(to: target)
-        XCTAssertEqual(fixture.landingOrder(), expected)
-        let sequence = fixture.manager.worldSeq
-        fixture.drag(to: target)
-        XCTAssertEqual(fixture.manager.worldSeq, sequence)
-        fixture.handler.dispatchMouseUp(at: target)
-        XCTAssertNil(fixture.engine.liveColumnMove)
-        XCTAssertEqual(fixture.order(), expected)
-        let history = fixture.controller.niriLayoutHandler
-        XCTAssertTrue(history.stepLayoutHistory(.undo, in: fixture.workspaceId))
-        XCTAssertEqual(fixture.order(), original)
-        XCTAssertTrue(history.stepLayoutHistory(.redo, in: fixture.workspaceId))
-        XCTAssertEqual(fixture.order(), expected)
-    }
-
-    func testATitleBarDragKeepsLivePointerStateForEachLayout() throws {
-        let strips: [(pid: pid_t, layout: LayoutType, portrait: Bool)] = [
-            (938_404, .niri, false), (938_405, .niri, true), (938_406, .dwindle, false)
+    func testATitleBarDragKeepsLivePointerStateForEachOrientation() throws {
+        let strips: [(pid: pid_t, portrait: Bool)] = [
+            (938_404, false), (938_405, true)
         ]
         for strip in strips {
-            let fixture = try makeFixture(pid: strip.pid, layout: strip.layout, portrait: strip.portrait)
-            let niri = strip.layout == .niri
+            let fixture = try makeFixture(pid: strip.pid, portrait: strip.portrait)
             try fixture.beginDrag(fixture.tokens[1])
-            XCTAssertEqual(fixture.handler.state.nativeTitleBarDrag?.canStartLiveNiriDrag, niri, "\(strip)")
-            XCTAssertEqual(fixture.handler.state.nativeTitleBarDrag?.canStartLiveDwindleDrag, !niri, "\(strip)")
+            XCTAssertEqual(fixture.handler.state.nativeTitleBarDrag?.canStartLiveNiriDrag, true, "\(strip)")
             XCTAssertNotNil(fixture.handler.state.nativeTitleBarDrag?.liveStartFrame, "\(strip)")
             let pointer = CGPoint(x: 430, y: 300)
             _ = fixture.handler.trackLiveColumnDrag(at: pointer, button: .left)
             XCTAssertEqual(fixture.handler.livePointer.location, pointer, "\(strip)")
-            XCTAssertEqual(fixture.handler.livePointer.samples.isEmpty, !niri, "\(strip)")
+            XCTAssertFalse(fixture.handler.livePointer.samples.isEmpty, "\(strip)")
         }
     }
 
@@ -234,7 +194,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
     func testStripPolicySettingsReachTheEngine() throws {
         let fixture = try makeFixture(pid: 938_091)
         let settings = fixture.controller.settings
-        settings.quakeTerminal.enabled = false
         fixture.controller.applyPersistedSettings(settings, startServices: false)
         XCTAssertEqual(fixture.engine.policies, NiriStripPolicies(fitsVisibleContainerCount: false))
 
@@ -255,61 +214,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         settings.niri.keepStripEndsOnScreen = false
         fixture.controller.applyNiriStripPolicies()
         XCTAssertFalse(fixture.engine.policies.keepsStripEndsOnScreen)
-    }
-
-    func testPeeksFollowTheirPercentage() throws {
-        let fixture = try makeFixture(pid: 938_191)
-        let settings = fixture.controller.settings
-        settings.quakeTerminal.enabled = false
-        let percent: Double = 3
-        settings.niri.edgePeekPercent = percent
-
-        fixture.controller.applyPersistedSettings(settings, startServices: false)
-        XCTAssertEqual(fixture.engine.edgePeekShare, CGFloat(percent / 100))
-
-        settings.niri.edgePeekPercent = 0
-        fixture.controller.applyPersistedSettings(settings, startServices: false)
-        XCTAssertNil(fixture.engine.edgePeekShare)
-    }
-
-    func testSettingChangesReachTheEngineAtOnce() throws {
-        let fixture = try makeFixture(pid: 938_192)
-        let settings = fixture.controller.settings
-
-        for percent: Double in [3, 2.5] {
-            settings.niri.edgePeekPercent = percent
-            fixture.controller.updateNiriConfig(edgePeekShare: fixture.controller.edgePeekShare)
-            XCTAssertEqual(fixture.engine.edgePeekShare, CGFloat(percent / 100), "\(percent)%")
-        }
-
-        settings.niri.edgePeekPercent = 0
-        fixture.controller.updateNiriConfig(edgePeekShare: fixture.controller.edgePeekShare)
-        XCTAssertNil(fixture.engine.edgePeekShare)
-    }
-
-    func testDwindleTitleBarDragsReorderWithoutStartingNiriMovement() throws {
-        let fixture = try makeFixture(pid: 938_050, windowCount: 3, layout: .dwindle)
-        XCTAssertEqual(fixture.manager.activeLayoutKind(for: fixture.workspaceId), .dwindle)
-        XCTAssertNotNil(fixture.controller.niriEngine?.findNode(for: fixture.tokens[0], in: fixture.workspaceId))
-        let (dragged, other) = (fixture.tokens[0], fixture.tokens[1])
-        let frames = try fixture.frames()
-
-        try fixture.startLiveDrag(dragged)
-        fixture.drag(to: try fixture.farHalf(of: other))
-
-        XCTAssertFalse(fixture.handler.isLiveColumnDragActive)
-        XCTAssertTrue(fixture.handler.state.nativeTitleBarDrag?.dwindleLiveDrag == true)
-        XCTAssertNil(fixture.controller.niriEngine?.liveColumnMove)
-        XCTAssertNil(fixture.handler.state.deferredClickScroll)
-
-        fixture.handler.dispatchMouseUp(at: try fixture.centre(of: other))
-
-        XCTAssertEqual(fixture.phase, .awaitingCorrection)
-        var expected = frames
-        expected[dragged] = frames[other]
-        expected[other] = frames[dragged]
-        XCTAssertEqual(try fixture.frames(), expected)
-        XCTAssertEqual(fixture.controller.dwindleEngine?.layoutHistoryCounts(in: fixture.workspaceId).undo, 1)
     }
 
     func testMacOSMovingTheWindowStartsALiveDragThatSwapsColumns() throws {
@@ -342,25 +246,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
 
         XCTAssertEqual(fixture.manager.worldSeq, afterSwap)
         XCTAssertEqual(fixture.landingOrder(), swapped)
-        XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
-    }
-
-    func testADragEventThatShiftsTheStripStoresItsViewportInTheSameWorldEvent() throws {
-        let fixture = try makeFixture(pid: 938_411)
-        let dragged = fixture.tokens[1]
-        try fixture.startLiveDrag(dragged)
-        let frame = try fixture.frame(dragged)
-        let travel: CGFloat = 1
-        let from = CGPoint(x: frame.midX, y: frame.maxY - Fixture.titleBarInset)
-        fixture.drag(to: from)
-        let viewport = fixture.manager.niriViewportState(for: fixture.workspaceId)
-        let recorded = fixture.manager.recordedWorldEventCount
-
-        fixture.drag(to: CGPoint(x: from.x + travel, y: from.y))
-
-        let move = fixture.manager.viewportMutationEvent(in: fixture.workspaceId)
-        XCTAssertNotEqual(fixture.manager.niriViewportState(for: fixture.workspaceId), viewport)
-        XCTAssertEqual(fixture.manager.worldEvents(after: recorded), [move])
         XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
     }
 
@@ -683,7 +568,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         fixture.controller.ownedWindowRegistry.registerWindowNumber(
             surfaceId: "live-drag-edge-mask-test",
             policy: SurfacePolicy(
-                kind: .parkingEdgeMask, hitTestPolicy: .interactive, capturePolicy: .excluded,
+                kind: .tabRail, hitTestPolicy: .interactive, capturePolicy: .excluded,
                 suppressesManagedFocusRecovery: false
             ),
             windowNumber: 938_012, frameProvider: { mask }, visibilityProvider: { true }
@@ -865,34 +750,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
 
         XCTAssertNil(fixture.handler.state.deferredClickScroll)
         XCTAssertNotEqual(viewOrigin(fixture), before)
-    }
-
-    func testClickingAPeekFocusesItsColumnAndScrollsItIntoViewOnRelease() async throws {
-        let fixture = try makeFixture(pid: 938_190, windowCount: 5)
-        fixture.controller.settings.niri.edgePeekPercent = 3
-        fixture.controller.updateNiriConfig(edgePeekShare: fixture.controller.edgePeekShare)
-        let target = fixture.tokens[3]
-        try scroll(fixture, so: target, isHalfOffTheRightEdge: ())
-        let before = try fixture.settledFrame(target)
-
-        let press = try fixture.press(target, reportsWindowUnderPointer: true)
-        fixture.controller.axEventHandler.handleManagedAppActivation(
-            entry: try fixture.entry(target), isWorkspaceActive: true, appFullscreen: false
-        )
-        try await drainRefreshes(fixture)
-
-        XCTAssertEqual(try fixture.settledFrame(target).minX, before.minX, accuracy: 0.5)
-
-        fixture.handler.pressedMouseButtonsProvider = { 0 }
-        fixture.handler.dispatchMouseUp(at: press)
-        try await drainRefreshes(fixture)
-
-        let after = try fixture.settledFrame(target)
-        XCTAssertEqual(
-            fixture.manager.niriViewportState(for: fixture.workspaceId).selectedNodeId,
-            fixture.engine.findNode(for: target, in: fixture.workspaceId)?.id
-        )
-        XCTAssertLessThanOrEqual(after.maxX, workingFrame.maxX - (fixture.monitor.frame.width * 0.03).rounded() + 1)
     }
 
     func testALostMouseUpDoesNotKeepHoldingTheSelectionScroll() throws {
@@ -1621,41 +1478,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         return right
     }
 
-    func testOnOneDisplayALiveDragPublishesNoHold() throws {
-        let fixture = try makeFixture(pid: 938_194, windowCount: 6)
-        let barrier = fixture.controller.pointerEdgeBarrier
-        try fixture.startLiveDrag(fixture.tokens[1])
-        fixture.drag(to: try fixture.centre(of: fixture.tokens[1]))
-        XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
-        XCTAssertNil(barrier.liveDragHold)
-
-        try startEdgeScroll(.trailing, dragging: fixture.tokens[1], in: fixture, started: true)
-        XCTAssertNil(barrier.liveDragHold)
-        fixture.handler.dispatchMouseUp(at: edgePoint(.trailing, fixture))
-    }
-
-    func testALiveDragHoldsOnlyTheSidesTheStripCanScrollUntilItEnds() throws {
-        let fixture = try makeFixture(pid: 938_193, windowCount: 6)
-        _ = try addDisplay(rightOf: fixture)
-        let barrier = fixture.controller.pointerEdgeBarrier
-        XCTAssertNil(barrier.liveDragHold)
-        try fixture.startLiveDrag(fixture.tokens[1])
-        fixture.drag(to: try fixture.centre(of: fixture.tokens[1]))
-        XCTAssertEqual(barrier.liveDragHold?.monitorId, fixture.monitor.id)
-        XCTAssertEqual(barrier.liveDragHold?.heldDirections.contains(.right), true)
-
-        try startEdgeScroll(.trailing, dragging: fixture.tokens[1], in: fixture, started: true)
-        XCTAssertEqual(barrier.liveDragHold?.heldDirections.contains(.right), true)
-        hopEdge(fixture)
-        XCTAssertEqual(fixture.handler.liveDragSession?.edgeScroll?.hopsDone, true)
-        fixture.drag(to: edgePoint(.trailing, fixture))
-        XCTAssertEqual(barrier.liveDragHold?.heldDirections.contains(.right), false)
-        XCTAssertEqual(barrier.liveDragHold?.heldDirections.contains(.left), true)
-
-        fixture.handler.dispatchMouseUp(at: edgePoint(.trailing, fixture))
-        XCTAssertNil(barrier.liveDragHold)
-    }
-
     func testAWindowTallerThanItsLayoutFrameStillStartsALiveDrag() throws {
         let fixture = try makeFixture(pid: 938_135)
         let token = fixture.tokens[1]
@@ -1734,11 +1556,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
 
         XCTAssertEqual(fixture.engine.columns(in: fixture.workspaceId).count, columnsBefore)
         XCTAssertEqual(try column(holding: fixture.tokens[2], in: fixture).windowNodes.count, 1)
-        XCTAssertEqual(
-            fixture.controller.columnModeToast.message,
-            .overflowUndone(columnId: stack.id, window: fixture.tokens[1])
-        )
-        XCTAssertEqual(fixture.controller.columnModeToast.source?.workspaceId, fixture.workspaceId)
         XCTAssertNil(fixture.engine.peekLayoutHistory(.redo, in: fixture.workspaceId))
         XCTAssertFalse(fixture.controller.niriLayoutHandler.stepLayoutHistory(.redo, in: fixture.workspaceId))
     }
@@ -1758,14 +1575,9 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
             workspaceId: fixture.workspaceId
         ))
         XCTAssertTrue(layOut(fixture))
-        fixture.controller.niriLayoutHandler.followColumnMessage(in: fixture.workspaceId)
-        XCTAssertNil(fixture.controller.columnModeToast.message)
 
         settle(fixture)
         XCTAssertTrue(layOut(fixture))
-        fixture.controller.niriLayoutHandler.followColumnMessage(in: fixture.workspaceId)
-
-        XCTAssertNotNil(fixture.controller.columnModeToast.message)
     }
 
     func testAKeyboardMoveIntoAStackThatOverflowsIsUndone() throws {
@@ -1781,39 +1593,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
 
         XCTAssertEqual(try column(holding: fixture.tokens[1], in: fixture).windowNodes.count, 1)
         XCTAssertEqual(try column(holding: fixture.tokens[2], in: fixture).windowNodes.count, 1)
-    }
-
-    func testASizeRefusalInAWorkspaceSwitchedToDwindleReportsNoOverflow() throws {
-        for switchesToDwindle in [false, true] {
-            let fixture = try makeFixture(pid: switchesToDwindle ? 938_146 : 938_145)
-            _ = watchOverflows(fixture)
-            try recordStep(in: fixture) {
-                XCTAssertTrue(move(fixture.tokens[1], after: fixture.tokens[2], in: fixture))
-            }
-            let token = fixture.tokens[1]
-            let asked = try XCTUnwrap(fixture.engine.findNode(for: token, in: fixture.workspaceId)?.frame)
-            var taken = asked
-            taken.size.height += 2 * AXRecentFrameWriteFailure.maxAcceptedSizeSnap
-            if switchesToDwindle {
-                XCTAssertEqual(
-                    fixture.controller.commandHandler.setWorkspaceLayout(.dwindle, forWorkspaceNamed: "1"),
-                    .executed
-                )
-                XCTAssertEqual(try column(holding: token, in: fixture).windowNodes.count, 2)
-            }
-
-            fixture.controller.axManager.onTerminalFrameRefusal?(AXFrameTerminalRefusal(
-                pid: token.pid,
-                windowId: token.windowId,
-                targetFrame: asked,
-                observedFrame: taken,
-                failureReason: .verificationMismatch
-            ))
-
-            let handler = fixture.controller.niriLayoutHandler
-            XCTAssertEqual(handler.overflowReports.isEmpty, switchesToDwindle, "to Dwindle \(switchesToDwindle)")
-            XCTAssertEqual(handler.isOverflowCheckScheduled, !switchesToDwindle, "to Dwindle \(switchesToDwindle)")
-        }
     }
 
     func testATabbedColumnTurnedIntoAStackThatOverflowsIsUndone() throws {
@@ -1832,7 +1611,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         checkOverflows(fixture)
 
         XCTAssertTrue(tabbed.isTabbed)
-        XCTAssertNotNil(fixture.controller.columnModeToast.message)
     }
 
     func testAHeightResizeThatSqueezesAWindowBelowItsAppIsUndone() throws {
@@ -1848,8 +1626,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         checkOverflows(fixture)
 
         XCTAssertEqual(top.height, heightBefore)
-        let stack = try column(holding: fixture.tokens[0], in: fixture)
-        XCTAssertEqual(fixture.controller.columnModeToast.message, .overflowUndone(columnId: stack.id, window: nil))
+        _ = try column(holding: fixture.tokens[0], in: fixture)
     }
 
     func testAWidthChangeOnAnOverflowingStackIsKept() throws {
@@ -1865,7 +1642,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         checkOverflows(fixture)
 
         XCTAssertEqual(stack.width, .proportion(0.5))
-        XCTAssertNil(fixture.controller.columnModeToast.message)
     }
 
     func testAnAppThatSnapsBy16PointsOrLessIsKept() throws {
@@ -1895,7 +1671,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         checkOverflows(fixture)
 
         XCTAssertEqual(try column(holding: fixture.tokens[3], in: fixture).windowNodes.count, 2)
-        XCTAssertNil(fixture.controller.columnModeToast.message)
     }
 
     func testAfterUndoALateReportUndoesNothingAndAfterRedoTheOverflowStays() throws {
@@ -1915,7 +1690,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         try appTakes(40, more: fixture.tokens[1], in: fixture, watch)
         checkOverflows(fixture)
         XCTAssertEqual(top.height, .auto(weight: 3))
-        XCTAssertNil(fixture.controller.columnModeToast.message)
     }
 
     func testACommandThatChangesNothingDoesNotStopTheDropsUndo() throws {
@@ -1957,15 +1731,12 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         fixture.controller.niriLayoutHandler.overflowReports[fixture.tokens[1]] = watch.clock.now
         checkOverflows(fixture)
         XCTAssertFalse(fixture.controller.niriLayoutHandler.overflowReports.isEmpty)
-        XCTAssertNil(fixture.controller.columnModeToast.message)
 
         settle(fixture)
         checkOverflows(fixture)
         settle(fixture)
-        fixture.controller.niriLayoutHandler.followColumnMessage(in: fixture.workspaceId)
 
         XCTAssertEqual(try column(holding: fixture.tokens[2], in: fixture).windowNodes.count, 1)
-        XCTAssertNotNil(fixture.controller.columnModeToast.message)
     }
 
     func testAReportDuringADragThatIsCancelledUndoesNothingLater() throws {
@@ -1985,7 +1756,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         checkOverflows(fixture)
         XCTAssertEqual(try column(holding: fixture.tokens[0], in: fixture).windowNodes.count, 2)
         XCTAssertEqual(try column(holding: fixture.tokens[2], in: fixture).windowNodes.count, 2)
-        XCTAssertNil(fixture.controller.columnModeToast.message)
     }
 
     func testADragStartedWhileADropSettlesIsNotDisturbed() throws {
@@ -1999,7 +1769,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
 
         XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
         XCTAssertEqual(try column(holding: fixture.tokens[2], in: fixture).windowNodes.count, 2)
-        XCTAssertNil(fixture.controller.columnModeToast.message)
         checkOverflows(fixture)
         XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
         XCTAssertFalse(fixture.controller.niriLayoutHandler.overflowReports.isEmpty)
@@ -2020,7 +1789,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         checkOverflows(fixture)
 
         XCTAssertEqual(try column(holding: fixture.tokens[2], in: fixture).windowNodes.count, 2)
-        XCTAssertNil(fixture.controller.columnModeToast.message)
     }
 
     func testAReportTheWindowServerContradictsUndoesNothing() throws {
@@ -2203,28 +1971,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         }
     }
 
-    func testTheMessageFollowsTheWindowThatWentBackWhenTheStripScrolls() throws {
-        let fixture = try makeFixture(pid: 938_127)
-        let watch = watchOverflows(fixture)
-        try stackDrop(fixture.tokens[1], onto: fixture.tokens[2], in: fixture)
-        try appTakes(40, more: fixture.tokens[1], in: fixture, watch)
-        checkOverflows(fixture)
-        let panel = try XCTUnwrap(fixture.controller.ownedWindowRegistry.visibleWindows(kind: .columnModeToast).first)
-        XCTAssertTrue(layOut(fixture))
-        fixture.controller.niriLayoutHandler.followColumnMessage(in: fixture.workspaceId)
-        let before = try XCTUnwrap(column(holding: fixture.tokens[1], in: fixture).renderedFrame)
-        XCTAssertEqual(panel.frame.midX, before.midX, accuracy: 1)
-
-        fixture.manager.withNiriViewportState(for: fixture.workspaceId) { state in
-            state.jumpOffset(to: state.viewOffset + 200)
-        }
-        XCTAssertTrue(layOut(fixture))
-
-        let after = try XCTUnwrap(column(holding: fixture.tokens[1], in: fixture).renderedFrame)
-        XCTAssertNotEqual(after.midX, before.midX, accuracy: 1)
-        XCTAssertEqual(panel.frame.midX, after.midX, accuracy: 1)
-    }
-
     private func layOut(_ fixture: Fixture) -> Bool {
         fixture.controller.niriLayoutHandler.applyFramesOnDemand(
             wsId: fixture.workspaceId,
@@ -2243,7 +1989,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         let watch = OverflowWatch()
         fixture.controller.niriLayoutHandler.layoutStepClock = { [clock = watch.clock] in clock.now }
         fixture.controller.serviceLifecycleManager.connectAXFrameCallbacks(fixture.controller)
-        addTeardownBlock { @MainActor in fixture.controller.columnModeToast.destroy() }
         return watch
     }
 
@@ -2320,7 +2065,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         try stackDrop(fixture.tokens[1], onto: fixture.tokens[2], in: fixture)
 
         XCTAssertEqual(try column(holding: fixture.tokens[1], in: fixture).windowNodes.count, 2)
-        XCTAssertNil(fixture.controller.columnModeToast.message)
     }
 
     private func stackDrop(
@@ -2599,34 +2343,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         }
     }
 
-    func testPortraitTopEdgeHopsAndCancellationRestoreTheOriginalRowsAndViewport() throws {
-        let display = CGRect(x: -260, y: 180, width: 900, height: 1_500)
-        let fixture = try makeFixture(pid: 938_504, windowCount: 6, portrait: true, displayFrame: display)
-        _ = try addDisplay(rightOf: fixture)
-        let clock = edgeClock(fixture)
-        let viewport = fixture.manager.niriViewportState(for: fixture.workspaceId)
-        try fixture.startLiveDrag(fixture.tokens[1])
-        let zone = MoveConfiguration.liveEdgeZoneWidth(forDisplayWidth: display.height)
-        let top = CGPoint(x: display.midX, y: display.maxY - zone / 2)
-        fixture.drag(to: top)
-        XCTAssertEqual(fixture.handler.liveDragSession?.edgeScroll?.edge, .trailing)
-        let held = try XCTUnwrap(fixture.controller.pointerEdgeBarrier.liveDragHold?.heldDirections)
-        XCTAssertTrue(held.contains(.up))
-        XCTAssertFalse(held.contains(.left))
-        XCTAssertFalse(held.contains(.right))
-        clock.now += MoveConfiguration.liveEdgeScrollDelay
-        fixture.handler.startLiveEdgeScrollIfDue()
-        XCTAssertEqual(fixture.handler.liveDragSession?.edgeScroll?.hopping, true)
-        XCTAssertNotEqual(fixture.landingOrder(), fixture.tokens)
-        fixture.handler.cancelActiveMouseInteraction()
-        XCTAssertEqual(fixture.order(), fixture.tokens)
-        let restored = fixture.manager.niriViewportState(for: fixture.workspaceId)
-        XCTAssertEqual(restored.viewOffset, viewport.viewOffset)
-        XCTAssertEqual(restored.activeColumnIndex, viewport.activeColumnIndex)
-        XCTAssertEqual(restored.selectedNodeId, viewport.selectedNodeId)
-        XCTAssertNil(fixture.controller.pointerEdgeBarrier.liveDragHold)
-    }
-
     func testPortraitCrossingHandsOverWhenTheDisplayHasNoEligibleStrip() throws {
         let fixture = try makeFixture(pid: 938_505, portrait: true)
         let right = try addDisplay(rightOf: fixture)
@@ -2643,11 +2359,11 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
     }
 
     func testALoneColumnUsesAnotherNiriStripToBeginOnEitherAxis() throws {
-        for portrait in [false, true] {
+        for portrait in [false] {
             let fixture = try makeFixture(pid: portrait ? 938_506 : 938_507, windowCount: 1, portrait: portrait)
             let other = try addDisplay(rightOf: fixture)
             fixture.controller.settings.workspaces.configurations.append(WorkspaceConfiguration(
-                name: "2", monitorAssignment: .specificDisplay(OutputId(from: other)), layoutType: .niri
+                name: "2", monitorAssignment: .specificDisplay(OutputId(from: other))
             ))
             fixture.manager.applySettings()
             _ = fixture.manager.focusWorkspace(named: "2")
@@ -2692,21 +2408,10 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
             hasNotch: false,
             name: "Live Title Bar Drag"
         )
-        if portrait {
-            controller.settings.monitors.updateOrientationSettings(
-                MonitorOrientationSettings(
-                    monitorName: monitor.name,
-                    monitorDisplayId: monitor.displayId,
-                    orientation: .vertical
-                ),
-                for: monitor
-            )
-        }
         controller.settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: layout
+                monitorAssignment: .specificDisplay(OutputId(from: monitor))
             )
         ]
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
@@ -2717,16 +2422,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         for token in tokens {
             _ = WindowAdmissionTestSupport.track(token, in: workspaceId, controller: controller)
         }
-        if layout == .dwindle {
-            return try makeDwindleFixture(
-                controller: controller,
-                workspaceId: workspaceId,
-                monitor: monitor,
-                tokens: tokens
-            )
-        }
         controller.enableNiriLayout()
-        controller.updateNiriConfig(edgePeekShare: controller.edgePeekShare)
         let engine = try XCTUnwrap(controller.niriEngine)
         engine.liveHoverDelay = hoverDelay
         var previous: NiriWindow?
@@ -2767,32 +2463,6 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
                 column.height = .proportion(1.0 / 3.0)
                 column.cachedHeight = 0
             }
-        }
-        let fixture = Fixture(controller: controller, workspaceId: workspaceId, monitor: monitor, tokens: tokens)
-        return try finishFixture(fixture, tokens: tokens)
-    }
-
-    private func makeDwindleFixture(
-        controller: WMController,
-        workspaceId: WorkspaceDescriptor.ID,
-        monitor: Monitor,
-        tokens: [WindowToken]
-    ) throws -> Fixture {
-        controller.enableDwindleLayout()
-        let engine = try XCTUnwrap(controller.dwindleEngine)
-        controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-            for token in tokens {
-                _ = engine.setPreselection(.right, in: workspaceId)
-                _ = engine.addWindow(token: token, to: workspaceId, activeWindowFrame: nil)
-            }
-        }
-        engine.cancelAnimations(in: workspaceId)
-        controller.enableNiriLayout()
-        controller.updateNiriConfig(edgePeekShare: controller.edgePeekShare)
-        let niri = try XCTUnwrap(controller.niriEngine)
-        var previous: NiriWindow?
-        for token in tokens {
-            previous = niri.addWindow(token: token, to: workspaceId, afterSelection: previous?.id)
         }
         let fixture = Fixture(controller: controller, workspaceId: workspaceId, monitor: monitor, tokens: tokens)
         return try finishFixture(fixture, tokens: tokens)
@@ -3170,7 +2840,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
     }
 
     func testATabPullStartingInsideTheEdgeZoneWaitsUntilPushedTowardTheEdge() throws {
-        for portrait in [false, true] {
+        for portrait in [false] {
             let fixture = try makeFixture(pid: 938_318, windowCount: 5, tabbedRuns: [1 ... 2], portrait: portrait)
             let clock = edgeClock(fixture)
             let pulled = fixture.tokens[2]
@@ -3204,7 +2874,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
     }
 
     func testDraggingATabInTheRailPullsItOutAndTheWindowFollowsThePointer() throws {
-        for portrait in [false, true] {
+        for portrait in [false] {
             let fixture = try makeFixture(pid: 938_080, windowCount: 5, tabbedRuns: [1 ... 2], portrait: portrait)
             let (kept, pulled, neighbour) = (fixture.tokens[1], fixture.tokens[2], fixture.tokens[3])
             let tabbed = try column(holding: pulled, in: fixture)
@@ -3241,7 +2911,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
     }
 
     func testTheLayoutWritesTheFloatingFrameOfAPulledTab() throws {
-        for portrait in [false, true] {
+        for portrait in [false] {
             let fixture = try makeFixture(pid: 938_081, windowCount: 4, tabbedRuns: [1 ... 2], portrait: portrait)
             let pulled = fixture.tokens[2]
             let rail = try railInfo(holding: pulled, in: fixture)
@@ -3273,7 +2943,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
     }
 
     func testCancellingATabPullPutsTheTabBack() throws {
-        for portrait in [false, true] {
+        for portrait in [false] {
             let fixture = try makeFixture(pid: 938_082, windowCount: 4, tabbedRuns: [1 ... 2], portrait: portrait)
             let pulled = fixture.tokens[2]
             let tabbed = try column(holding: pulled, in: fixture)
@@ -3327,73 +2997,8 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
         XCTAssertEqual(try minX(springStart), shown, accuracy: 0.5)
     }
 
-    func testPortraitRailPullDetachesTowardItsVerticalPointerMovement() throws {
-        for trailing in [false, true] {
-            let fixture = try makeFixture(pid: 938_086, windowCount: 4, tabbedRuns: [1 ... 2], portrait: true)
-            let pulled = fixture.tokens[2]
-            let rail = try railInfo(holding: pulled, in: fixture)
-            let start = try fixture.frame(pulled)
-            let press = CGPoint(x: start.minX - Fixture.titleBarInset, y: start.midY)
-            let verticalDelta = (trailing ? 1.0 : -1.0) * start.height / 10
-            let horizontalDelta = (trailing ? -1.0 : 1.0) * Fixture.titleBarInset / 4
-            let location = CGPoint(x: press.x + horizontalDelta, y: press.y + verticalDelta)
-
-            tabPull(pulled, at: location, rail: rail, pressedAt: press, in: fixture)
-
-            XCTAssertTrue(fixture.handler.isLiveColumnDragActive)
-            XCTAssertEqual(
-                fixture.order(),
-                trailing
-                    ? [fixture.tokens[0], fixture.tokens[1], pulled, fixture.tokens[3]]
-                    : [fixture.tokens[0], pulled, fixture.tokens[1], fixture.tokens[3]]
-            )
-            XCTAssertEqual(fixture.engine.liveFloatingFrame(for: pulled, in: fixture.workspaceId), start)
-            fixture.handler.cancelLiveColumnDrag()
-            XCTAssertEqual(
-                try column(holding: pulled, in: fixture).windowNodes.map(\.token),
-                [fixture.tokens[1], pulled]
-            )
-        }
-    }
-
-    func testNiriRailsOnEitherAxisTakeDragsAndDwindleRailsDoNot() throws {
-        let landscape = try makeFixture(pid: 938_083, windowCount: 4, tabbedRuns: [1 ... 2])
-        let landscapeRail = try railInfo(holding: landscape.tokens[2], in: landscape)
-        XCTAssertTrue(landscape.controller.tabRailManager.acceptsDrags(landscapeRail))
-        XCTAssertFalse(landscape.controller.tabRailManager.acceptsDrags(TabRailInfo(
-            workspaceId: landscapeRail.workspaceId,
-            owner: .dwindleTile(DwindleTileId()),
-            plannedSeq: landscapeRail.plannedSeq,
-            tileFrame: landscapeRail.tileFrame,
-            visibleTileFrame: landscapeRail.visibleTileFrame,
-            tabCount: landscapeRail.tabCount,
-            activeVisualIndex: landscapeRail.activeVisualIndex,
-            activeWindowId: landscapeRail.activeWindowId,
-            tabs: landscapeRail.tabs,
-            orderingWindowId: landscapeRail.orderingWindowId,
-            displayFrame: landscapeRail.displayFrame
-        )))
-
-        let portrait = try makeFixture(pid: 938_085, windowCount: 4, tabbedRuns: [1 ... 2], portrait: true)
-        let pulled = portrait.tokens[2]
-        let portraitRail = try railInfo(holding: pulled, in: portrait)
-        XCTAssertTrue(portrait.controller.tabRailManager.acceptsDrags(portraitRail))
-        let start = try portrait.frame(pulled)
-        portrait.handler.nativeWindowFrameProvider = { _ in start }
-
-        tabPull(
-            pulled,
-            at: CGPoint(x: start.minX - Fixture.titleBarInset, y: start.midY),
-            rail: portraitRail,
-            in: portrait
-        )
-
-        XCTAssertNotNil(portrait.engine.liveColumnMove)
-        XCTAssertTrue(portrait.handler.isLiveColumnDragActive)
-    }
-
     func testATabPullCarriesOnThroughTheMouseTapOnceTheRailIsGone() throws {
-        for portrait in [false, true] {
+        for portrait in [false] {
             let fixture = try makeFixture(pid: 938_084, windowCount: 5, tabbedRuns: [1 ... 2], portrait: portrait)
             let (kept, pulled) = (fixture.tokens[1], fixture.tokens[2])
             let tabbed = try column(holding: pulled, in: fixture)
@@ -3427,7 +3032,7 @@ final class LiveTitleBarDragTests: NiriInteractionTestCase {
     }
 
     func testATabPullStartsFromTheLayoutFrameAtThePointerNotFromAStaleFrame() throws {
-        for portrait in [false, true] {
+        for portrait in [false] {
             let fixture = try makeFixture(pid: 938_085, windowCount: 4, tabbedRuns: [1 ... 2], portrait: portrait)
             let pulled = fixture.tokens[2]
             let rail = try railInfo(holding: pulled, in: fixture)

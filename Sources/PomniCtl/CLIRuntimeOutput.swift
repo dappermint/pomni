@@ -1,31 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
-import Darwin
 import Foundation
-import PomniIPC
 
 enum CLIRuntimeOutput {
-    static func reportSubscriptionError(_ error: Error, format: CLIOutputFormat) -> Int32 {
-        switch error {
-        case is CancellationError:
-            return CLIExitCode.success.rawValue
-        case let error as CLIWatchChild.Failure:
-            if Task.isCancelled {
-                return CLIExitCode.success.rawValue
-            }
-            switch error {
-            case let .childLaunch(underlying):
-                return reportInternalError(underlying, format: format)
-            }
-        default:
-            if Task.isCancelled {
-                return CLIExitCode.success.rawValue
-            }
-            return report(error, format: format)
-        }
-    }
-
     static func reportParseError(_ error: CLIParseError, format: CLIOutputFormat) -> Int32 {
         writeLocalFailure(
             try? CLIRenderer.parseErrorOutput(error, format: format),
@@ -90,7 +68,12 @@ enum CLIRuntimeOutput {
         exitCode: CLIExitCode,
         message: String
     ) -> Data {
-        let escapedMessage = jsonEscaped(message)
+        let escapedMessage = message
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\t", with: "\\t")
         let json = """
         {
           "code" : "\(code.rawValue)",
@@ -104,25 +87,10 @@ enum CLIRuntimeOutput {
         return Data((json + "\n").utf8)
     }
 
-    private static func jsonEscaped(_ string: String) -> String {
-        string
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "\\r")
-            .replacingOccurrences(of: "\t", with: "\\t")
-    }
-
     static func isTransportError(_ error: Error) -> Bool {
         if error is POSIXError {
             return true
         }
-
-        let nsError = error as NSError
-        return nsError.domain == NSPOSIXErrorDomain
-    }
-
-    static func writeNotice(_ message: String) {
-        FileHandle.standardError.write(Data((message + "\n").utf8))
+        return (error as NSError).domain == NSPOSIXErrorDomain
     }
 }

@@ -121,35 +121,6 @@ final class NiriColumnIPCTests: XCTestCase {
         try assertRelations([shown, shown, after, after], active: 1, offset: -644, fixture, [monitor, neighbor])
     }
 
-    func testWorkspaceDataChannelsFollowWhatChanged() {
-        let workspaceId = WorkspaceDescriptor.ID()
-        let token = WindowToken(pid: 788, windowId: 1)
-        func scene(columnIndex: Int, viewport: [NiriColumnViewportRelation]) -> DesiredSurfaceScene {
-            var scene = DesiredSurfaceScene()
-            scene.niriColumns = [
-                workspaceId: NiriColumnSummary(columnIndexByToken: [token: columnIndex], viewport: viewport)
-            ]
-            return scene
-        }
-        func channels(to desired: DesiredSurfaceScene, from previous: DesiredSurfaceScene) -> [IPCSubscriptionChannel] {
-            WMController.workspaceDataChannels(from: previous, to: desired)
-        }
-        let resting = scene(columnIndex: 1, viewport: [.intersecting, .after])
-
-        XCTAssertEqual(channels(to: resting, from: resting), [])
-        XCTAssertEqual(channels(to: scene(columnIndex: 1, viewport: [.before, .intersecting]), from: resting), [
-            .layoutChanged
-        ])
-        XCTAssertEqual(channels(to: scene(columnIndex: 2, viewport: [.intersecting, .after]), from: resting), [
-            .windowsChanged
-        ])
-        XCTAssertEqual(channels(to: scene(columnIndex: 2, viewport: [.before, .intersecting]), from: resting), [
-            .windowsChanged,
-            .layoutChanged
-        ])
-        XCTAssertEqual(channels(to: resting, from: .empty), [.windowsChanged, .layoutChanged])
-    }
-
     func testQueriesReportColumnFieldsOnlyWhenRequested() throws {
         let fixture = try makeFixture()
         let tokens = fixture.windows.map(\.token)
@@ -193,77 +164,6 @@ final class NiriColumnIPCTests: XCTestCase {
         XCTAssertTrue(IPCAutomationManifest.workspaceFieldCatalog.contains("columns"))
     }
 
-    func testWorkspacePillsUseNiriViewportAndWindowState() throws {
-        let fixture = try makeFixture()
-        fixture.controller.settings.statusBar.pillStyle = true
-        XCTAssertEqual(fixture.controller.statusBarWorkspacePills().first?.badges, [.after(1, vertical: false)])
-
-        let column = try XCTUnwrap(fixture.engine.column(of: fixture.windows[1]))
-        fixture.controller.workspaceManager.withEngineMutationScope {
-            fixture.engine.setColumnDisplay(
-                .tabbed, for: column, in: fixture.workspaceId, motion: .disabled, orientation: .horizontal
-            )
-            fixture.engine.setSizingMode(.fullscreen, for: fixture.windows[2])
-        }
-        let badges = try XCTUnwrap(fixture.controller.statusBarWorkspacePills().first?.badges)
-        XCTAssertTrue(badges.contains(.tabbed))
-        XCTAssertFalse(badges.contains(.fullscreen))
-
-        fixture.controller.workspaceManager.withEngineMutationScope {
-            fixture.engine.setSizingMode(.fullscreen, for: fixture.windows[0])
-        }
-        XCTAssertTrue(fixture.controller.statusBarWorkspacePills().first?.badges.contains(.fullscreen) == true)
-    }
-
-    func testWorkspacePillsCountColumnsCoveredByManagedFullscreen() throws {
-        let fixture = try makeFixture()
-        fixture.controller.settings.statusBar.pillStyle = true
-        let manager = fixture.controller.workspaceManager
-        manager.withEngineMutationScope {
-            fixture.engine.setSizingMode(.fullscreen, for: fixture.windows[0])
-        }
-        XCTAssertEqual(
-            fixture.controller.statusBarWorkspacePills().first?.badges,
-            [.fullscreen, .after(2, vertical: false)]
-        )
-
-        manager.withEngineMutationScope {
-            fixture.engine.setSizingMode(.fullscreen, for: fixture.windows[1])
-        }
-        manager.withNiriViewportState(for: fixture.workspaceId) { $0.selectedNodeId = fixture.windows[1].id }
-        XCTAssertEqual(
-            fixture.controller.statusBarWorkspacePills().first?.badges,
-            [.fullscreen, .before(1, vertical: false), .after(1, vertical: false)]
-        )
-    }
-
-    func testWorkspacePillFullscreenBadgeFollowsTheVisibleTab() throws {
-        let fixture = try makeFixture()
-        let engine = fixture.engine
-        let workspaceId = fixture.workspaceId
-        fixture.controller.settings.statusBar.pillStyle = true
-        let fullscreen = fixture.windows[0]
-        let normal = fixture.windows[1]
-        let column = try XCTUnwrap(engine.column(of: fullscreen))
-        let source = try XCTUnwrap(engine.column(of: normal))
-
-        fixture.controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-            engine.moveWindowToColumn(normal, from: source, to: column, in: workspaceId)
-            source.remove()
-            engine.setColumnDisplay(.tabbed, for: column, in: workspaceId, motion: .disabled, orientation: .horizontal)
-            engine.setSizingMode(.fullscreen, for: fullscreen)
-            engine.updateActiveTileIdx(for: normal.id, in: column)
-        }
-        XCTAssertTrue(fullscreen.isFullscreen)
-        XCTAssertTrue(engine.projectedActiveWindow(in: column, workspaceId: workspaceId) === normal)
-        XCTAssertFalse(try XCTUnwrap(fixture.controller.statusBarWorkspacePills().first).badges.contains(.fullscreen))
-
-        fixture.controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-            engine.updateActiveTileIdx(for: fullscreen.id, in: column)
-        }
-        XCTAssertTrue(try XCTUnwrap(fixture.controller.statusBarWorkspacePills().first).badges.contains(.fullscreen))
-    }
-
     func testWorkspaceColumnsReportDisplayMode() throws {
         let fixture = try makeFixture()
         let secondColumn = try XCTUnwrap(fixture.engine.column(of: fixture.windows[1]))
@@ -285,135 +185,6 @@ final class NiriColumnIPCTests: XCTestCase {
         let data = try IPCWire.makeEncoder().encode(columns[1])
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         XCTAssertEqual(json["mode"] as? String, "tabbed")
-    }
-
-    func testColumnChangesWithoutBarChangesDeliverCurrentPayloads() async throws {
-        let fixture = try makeFixture()
-        let manager = fixture.controller.workspaceManager
-        let bridge = IPCApplicationBridge(
-            controller: fixture.controller,
-            appVersion: "0.0.0-test",
-            sessionToken: "session",
-            authorizationToken: "token"
-        )
-        var windowEvents = await bridge.stream(for: .windowsChanged).makeAsyncIterator()
-        var layoutEvents = await bridge.stream(for: .layoutChanged).makeAsyncIterator()
-        fixture.controller.ipcApplicationBridge = bridge
-        fixture.controller.hasStartedServices = true
-
-        fixture.controller.surfaceReconciler.reconcileNow()
-        let initialWindows = await windowEvents.next()
-        let initialLayout = await layoutEvents.next()
-        XCTAssertEqual(try columnIndex(of: fixture.windows[2].token, in: initialWindows), 3)
-        XCTAssertEqual(try viewport(in: initialLayout), [.intersecting, .intersecting, .after])
-
-        manager.withNiriViewportState(for: fixture.workspaceId) { $0.activeColumnIndex = 2 }
-        fixture.controller.surfaceReconciler.reconcileNow()
-        let scrolledLayout = await layoutEvents.next()
-        XCTAssertEqual(try viewport(in: scrolledLayout), [.before, .before, .intersecting])
-
-        let secondColumn = try XCTUnwrap(fixture.engine.column(of: fixture.windows[1]))
-        manager.withEngineMutationScope {
-            var state = manager.niriViewportState(for: fixture.workspaceId)
-            XCTAssertTrue(fixture.engine.consumeWindow(
-                fixture.windows[2], into: secondColumn, enteringFrom: .right,
-                context: .init(
-                    workspaceId: fixture.workspaceId, motion: .disabled, workingFrame: screen,
-                    gaps: 12, orientation: .horizontal
-                ),
-                state: &state
-            ))
-        }
-        fixture.controller.surfaceReconciler.reconcileNow()
-
-        let renumberedWindows = await windowEvents.next()
-        let renumberedLayout = await layoutEvents.next()
-        XCTAssertEqual(try columnIndex(of: fixture.windows[2].token, in: renumberedWindows), 2)
-        XCTAssertEqual(try viewport(in: renumberedLayout), [.before, .intersecting])
-        await bridge.shutdown()
-    }
-
-    func testFullscreenCommandEmitsWindowsChangedInNiriWithBarDisabled() async throws {
-        let fixture = try makeFixture()
-        let controller = fixture.controller
-        let manager = controller.workspaceManager
-        controller.settings.workspaceBar.enabled = false
-
-        let bridge = IPCApplicationBridge(
-            controller: controller,
-            appVersion: "0.0.0-test",
-            sessionToken: "session",
-            authorizationToken: "token"
-        )
-        let windowEvents = await bridge.stream(for: .windowsChanged)
-        controller.ipcApplicationBridge = bridge
-        controller.hasStartedServices = true
-        controller.surfaceReconciler.reconcileNow()
-        _ = try await nextEvent(in: windowEvents)
-
-        let token = fixture.windows[0].token
-        manager.withNiriViewportState(for: fixture.workspaceId) { state in
-            state.activeColumnIndex = 0
-            state.selectedNodeId = fixture.windows[0].id
-        }
-
-        XCTAssertEqual(controller.commandHandler.perform(.managed, controller: controller), .executed)
-        try await awaitWindowsEvent(in: windowEvents, reportingFullscreen: true, for: token)
-
-        XCTAssertEqual(controller.commandHandler.perform(.managed, controller: controller), .executed)
-        try await awaitWindowsEvent(in: windowEvents, reportingFullscreen: false, for: token)
-
-        await bridge.shutdown()
-    }
-
-    func testFullscreenCommandEmitsWindowsChangedInDwindleWithBarDisabled() async throws {
-        let controller = WindowAdmissionTestSupport.controller(prefix: "DwindleFullscreenIPCTests")
-        let manager = controller.workspaceManager
-        controller.settings.workspaceBar.enabled = false
-        controller.settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "86", layoutType: .dwindle)
-        ]
-        manager.applyMonitorConfigurationChange([
-            Monitor(
-                id: .init(displayId: 1), displayId: 1, frame: screen, visibleFrame: screen,
-                hasNotch: false, name: "DwindleColumns"
-            )
-        ])
-        let workspaceId = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-            named: "86", layoutType: .dwindle, controller: controller
-        ))
-        _ = manager.focusWorkspace(named: "86")
-
-        let token = WindowToken(pid: 890_787, windowId: 787_001)
-        _ = WindowAdmissionTestSupport.track(token, in: workspaceId, controller: controller)
-        let dwindle = DwindleLayoutEngine()
-        dwindle.animationClock = controller.animationClock
-        controller.dwindleEngine = dwindle
-        manager.withEngineMutationScope {
-            let leaf = dwindle.addWindow(token: token, to: workspaceId, activeWindowFrame: nil)
-            dwindle.setSelectedNode(leaf, in: workspaceId)
-        }
-        controller.layoutRefreshController.resetState()
-
-        let bridge = IPCApplicationBridge(
-            controller: controller,
-            appVersion: "0.0.0-test",
-            sessionToken: "session",
-            authorizationToken: "token"
-        )
-        let windowEvents = await bridge.stream(for: .windowsChanged)
-        controller.ipcApplicationBridge = bridge
-        controller.hasStartedServices = true
-        controller.surfaceReconciler.reconcileNow()
-        _ = try await nextEvent(in: windowEvents)
-
-        XCTAssertEqual(controller.commandHandler.perform(.managed, controller: controller), .executed)
-        try await awaitWindowsEvent(in: windowEvents, reportingFullscreen: true, for: token)
-
-        XCTAssertEqual(controller.commandHandler.perform(.managed, controller: controller), .executed)
-        try await awaitWindowsEvent(in: windowEvents, reportingFullscreen: false, for: token)
-
-        await bridge.shutdown()
     }
 
     private struct RelationFixture {
@@ -465,42 +236,6 @@ final class NiriColumnIPCTests: XCTestCase {
         XCTAssertEqual(shown, expected.map { $0 == .intersecting }, line: line)
     }
 
-    private func awaitWindowsEvent(
-        in events: AsyncStream<IPCEventEnvelope>,
-        reportingFullscreen expected: Bool,
-        for token: WindowToken
-    ) async throws {
-        _ = try await nextEvent(in: events) { event in
-            try self.isFullscreen(of: token, in: event) == expected
-        }
-    }
-
-    private func isFullscreen(of token: WindowToken, in event: IPCEventEnvelope) throws -> Bool? {
-        guard case let .windows(result) = event.result.payload else {
-            XCTFail("unexpected payload \(event.result.payload)")
-            return nil
-        }
-        return try XCTUnwrap(result.windows.first { $0.windowId == token.windowId }).isFullscreen
-    }
-
-    private func columnIndex(of token: WindowToken, in event: IPCEventEnvelope?) throws -> Int? {
-        let event = try XCTUnwrap(event)
-        guard case let .windows(result) = event.result.payload else {
-            XCTFail("unexpected payload \(event.result.payload)")
-            return nil
-        }
-        return try XCTUnwrap(result.windows.first { $0.windowId == token.windowId }).columnIndex
-    }
-
-    private func viewport(in event: IPCEventEnvelope?) throws -> [IPCColumnViewport]? {
-        let event = try XCTUnwrap(event)
-        guard case let .workspaces(result) = event.result.payload else {
-            XCTFail("unexpected payload \(event.result.payload)")
-            return nil
-        }
-        return try XCTUnwrap(result.workspaces.first { $0.rawName == "86" }).columns?.map(\.viewport)
-    }
-
     private func makeFixture() throws -> Fixture {
         let controller = WindowAdmissionTestSupport.controller(prefix: "NiriColumnIPCTests")
         let manager = controller.workspaceManager
@@ -511,7 +246,7 @@ final class NiriColumnIPCTests: XCTestCase {
             )
         ])
         let workspaceId = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-            named: "86", layoutType: .niri, controller: controller
+            named: "86", controller: controller
         ))
         _ = manager.focusWorkspace(named: "86")
         let tokens = (1 ... 3).map { WindowToken(pid: 890_786, windowId: 786_000 + $0) }

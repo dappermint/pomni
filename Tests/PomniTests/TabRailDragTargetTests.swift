@@ -71,7 +71,7 @@ final class TabRailDragTargetTests: XCTestCase {
         let tokens = (0 ..< 2).map { WindowToken(pid: 941_701, windowId: $0 + 1) }
         let tile = CGRect(x: 300, y: 200, width: 600, height: 600)
         let info = TabRailInfo(
-            workspaceId: WorkspaceDescriptor.ID(), owner: .dwindleTile(UUID()), plannedSeq: 1,
+            workspaceId: WorkspaceDescriptor.ID(), owner: .niriColumn(NodeId()), plannedSeq: 1,
             tileFrame: tile, tabCount: tokens.count, activeVisualIndex: 0, activeWindowId: nil,
             tabs: tokens.enumerated().map { index, token in
                 TabRailTabInfo(

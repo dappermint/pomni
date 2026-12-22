@@ -3,7 +3,6 @@ import Foundation
 import PackageDescription
 
 let packageDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().path
-let ghosttyMacOSLibraryDirectory = "\(packageDirectory)/Frameworks/GhosttyKit.xcframework/macos-arm64"
 let liveChecks = ProcessInfo.processInfo.environment["POMNI_LIVE_CHECKS"] != nil
 
 let package = Package(
@@ -25,10 +24,6 @@ let package = Package(
         .package(url: "https://github.com/jpsim/Yams.git", exact: "6.4.1")
     ],
     targets: [
-        .binaryTarget(
-            name: "GhosttyKit",
-            path: "Frameworks/GhosttyKit.xcframework"
-        ),
         .target(
             name: "PomniAutomation",
             swiftSettings: [
@@ -53,26 +48,16 @@ let package = Package(
             ]
         ),
         .target(
-            name: "PomniLauncherSPI",
-            path: "Sources/PomniLauncherSPI",
-            cSettings: [
-                .treatAllWarnings(as: .error)
-            ]
-        ),
-        .target(
             name: "Pomni",
             dependencies: [
-                "GhosttyKit",
                 "PomniAutomation",
                 "PomniIPC",
                 "PomniLayerCorners",
-                "PomniLauncherSPI",
                 .product(name: "Yams", package: "Yams")
             ],
             path: "Sources/Pomni",
             resources: [
-                .process("Resources/PomniStatusTemplate.pdf"),
-                .process("Resources/kitty-quake-control.py")
+                .process("Resources/PomniStatusTemplate.pdf")
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -91,7 +76,6 @@ let package = Package(
                 .linkedFramework("QuartzCore"),
                 .linkedLibrary("z"),
                 .linkedLibrary("c++"),
-                .unsafeFlags(["-L\(ghosttyMacOSLibraryDirectory)"]),
                 .unsafeFlags(["-F/System/Library/PrivateFrameworks", "-framework", "SkyLight"])
             ]
         ),
@@ -113,19 +97,10 @@ let package = Package(
                 .treatAllWarnings(as: .error)
             ]
         ),
-        .executableTarget(
-            name: "LauncherCaptureFixture",
-            path: "Tests/LauncherCaptureFixture",
-            swiftSettings: [
-                .swiftLanguageMode(.v6),
-                .treatAllWarnings(as: .error)
-            ]
-        ),
         .testTarget(
             name: "PomniTests",
             dependencies: [
-                "Pomni", "PomniAutomation", "PomniCtl", "PomniLayerCorners",
-                "LauncherCaptureFixture"
+                "Pomni", "PomniAutomation", "PomniCtl", "PomniLayerCorners"
             ],
             path: "Tests/PomniTests",
             resources: [

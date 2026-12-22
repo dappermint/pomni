@@ -48,9 +48,6 @@ final class EventInterpreter: EventIntakeSink {
         case let .hotkeyInvocation(invocation):
             handleHotkeyInvocation(invocation, sequence: stamped.seq, controller: controller)
 
-        case let .windowSwitcherAction(action, generation):
-            controller.handleWindowSwitcherAction(action, generation: generation)
-
         case let .intentExpired(intentId, deadlineGeneration):
             controller.axEventHandler.handleIntentExpired(
                 intentId,
@@ -64,6 +61,7 @@ final class EventInterpreter: EventIntakeSink {
         case .leftMouseDown,
              .leftMouseUp,
              .mouseDragged,
+             .modifierMouseMove,
              .modifierMouseResizeDragged,
              .modifierMouseResizeReleased,
              .mouseMoved,
@@ -99,6 +97,9 @@ final class EventInterpreter: EventIntakeSink {
 
         case let .mouseDragged(button, location):
             handler.dispatchQueuedMouseDragged(at: location, button: button)
+
+        case let .modifierMouseMove(location, released):
+            handler.handleModifierMouseMove(at: location, released: released)
 
         case let .modifierMouseResizeDragged(location):
             handler.queueModifierMouseResize(at: location)
@@ -151,19 +152,8 @@ final class EventInterpreter: EventIntakeSink {
     }
 
     private func handleHotkeyInvocation(_ invocation: HotkeyInvocation, sequence: UInt64, controller: WMController) {
-        InputTrace.record(
-            "hotkey.dispatch.begin seq=\(sequence)"
-                + " source=\(TraceFormat.token(controller.workspaceManager.selectedManagedToken))"
-                + " repeat=\(invocation.trigger?.isRepeat.description ?? "unknown")"
-                + " cmd=\(invocation.command.displayName)"
-        )
-        let result = CommandHandler.handleHotkeyInvocation(invocation, controller: controller)
-        InputTrace.record(
-            "hotkey.dispatch.end seq=\(sequence)"
-                + " selected=\(TraceFormat.token(controller.workspaceManager.selectedManagedToken))"
-                + " pending=\(TraceFormat.token(controller.workspaceManager.pendingFocusedToken))"
-                + " result=\(result)"
-        )
+        _ = sequence
+        _ = CommandHandler.handleHotkeyInvocation(invocation, controller: controller)
     }
 
     private func handleSecureInputNotification(session: UInt32, controller: WMController) {
@@ -177,20 +167,16 @@ final class EventInterpreter: EventIntakeSink {
         return callbackGenerationProvider(pid) == callbackGeneration
     }
 
+    private enum AppVisibility {
+        case hidden, visible
+    }
+
     private func handleAppVisibility(
-        _ visibility: AppVisibilityTrace.Visibility,
+        _ visibility: AppVisibility,
         pid: pid_t,
         sequence: UInt64,
         controller: WMController
     ) {
-        AppVisibilityTrace.record(
-            .intake,
-            pid: pid,
-            visibility: visibility,
-            outcome: .dispatched,
-            intakeSequence: sequence,
-            source: .service
-        )
         switch visibility {
         case .hidden: controller.axEventHandler.handleAppHidden(pid: pid, source: .service)
         case .visible: controller.axEventHandler.handleNativeAppUnhide(pid: pid)

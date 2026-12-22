@@ -79,15 +79,7 @@ final class MultitouchDeviceRegistration {
     }
 
     func recordTraceSnapshot(generation: UInt) {
-        guard TrackpadScrollTrace.shared.isActive else { return }
-        for (slot, registration) in registrations.enumerated() {
-            TrackpadScrollTrace.record(.source(
-                generation: generation,
-                slot: slot,
-                registryId: registration.device.registryId,
-                senderId: registration.device.senderId
-            ))
-        }
+        _ = generation
     }
 
     func allRunning() -> Bool {

@@ -101,8 +101,7 @@ final class OverviewPreviewTestDriver {
     private var isFinished = false
 
     func makeCapture(
-        consumer: OverviewFrameTrace.PreviewConsumer = .overview,
-        traceRecorder: OverviewFrameTrace.Recorder = OverviewFrameTrace.shared,
+        consumer: OverviewThumbnailCapture.PreviewConsumer = .overview,
         hasCaptureAccess: @escaping @MainActor () -> Bool = { true },
         adoptsProvisionalPreviews: Bool = true,
         maximumRetainedBytes: Int = 128 * 1_024 * 1_024,
@@ -111,7 +110,6 @@ final class OverviewPreviewTestDriver {
         OverviewThumbnailCapture(
             coordinator: coordinator,
             consumer: consumer,
-            traceRecorder: traceRecorder,
             hasCaptureAccess: hasCaptureAccess,
             adoptsProvisionalPreviews: adoptsProvisionalPreviews,
             maximumRetainedBytes: maximumRetainedBytes,

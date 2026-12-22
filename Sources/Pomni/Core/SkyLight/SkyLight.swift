@@ -63,9 +63,9 @@ final class SkyLight {
     }
 
     func commit(_ transaction: CFTypeRef) {
-        MainThreadAXSpanTrace.measure(.windowServerCommit) {
+        ({
             transactions.transactionCommit(transaction, 0)
-        }
+        })()
     }
 
     func windowInfoConnection() -> WindowInfoConnection? {
@@ -202,7 +202,6 @@ final class SkyLight {
             return true
         }
         guard let transaction = transactions.transactionCreate(getMainConnectionID())?.takeRetainedValue() else {
-            FallbackFiringRecorder.shared.note(.skylight, "transactionCreateNil")
             return false
         }
         ops(transaction)
@@ -232,7 +231,6 @@ final class SkyLight {
             return .deferred
         }
         guard let transaction = transactions.transactionCreate(getMainConnectionID())?.takeRetainedValue() else {
-            FallbackFiringRecorder.shared.note(.skylight, "transactionCreateNil")
             return .unavailable
         }
         for position in positions {

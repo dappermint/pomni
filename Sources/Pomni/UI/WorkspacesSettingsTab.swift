@@ -65,19 +65,6 @@ struct WorkspacesSettingsTab: View {
 
     var body: some View {
         Form {
-            Section("Default Layout") {
-                Picker("Layout Algorithm", selection: Bindable(settings.workspaces).defaultLayoutType) {
-                    ForEach(LayoutType.allCases.filter { $0 != .defaultLayout }) { layout in
-                        Text(layout.localizedDisplayName).tag(layout)
-                    }
-                }
-                .id("Layout Algorithm")
-                .onChange(of: settings.workspaces.defaultLayoutType) { _, _ in
-                    controller.updateWorkspaceConfig()
-                }
-            }
-            .id("Default Layout")
-
             Section("Workspace Switching") {
                 Toggle("Wrap Around", isOn: Bindable(settings.workspaces).switchWrapAround)
                     .id("Wrap Around")
@@ -301,7 +288,7 @@ struct WorkspaceConfigurationRow: View {
             Divider()
                 .frame(height: 24)
 
-            Text(configuration.layoutType.localizedDisplayName)
+            Text(LayoutType.niri.localizedDisplayName)
                 .font(.caption)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
@@ -408,12 +395,6 @@ struct WorkspaceEditSheet: View {
                 )
                 .font(.caption)
                 .foregroundColor(.secondary)
-
-                Picker("Layout", selection: $configuration.layoutType) {
-                    ForEach(LayoutType.allCases) { layout in
-                        Text(layout.localizedDisplayName).tag(layout)
-                    }
-                }
             }
 
             HStack {

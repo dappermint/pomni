@@ -50,12 +50,9 @@ final class IPCCommandBoundaryTests: XCTestCase {
         let payloads: [(name: String, firstField: String)] = [
             ("focus", "direction"), ("switch-workspace", "workspaceNumber"),
             ("switch-workspace-slot", "slotNumber"), ("focus-column", "columnIndex"),
-            ("scratchpad-assign", "scratchpadIndex"), ("focus-window-in-column", "windowIndex"),
+            ("focus-window-in-column", "windowIndex"),
             ("move-to-workspace-on-monitor", "workspaceNumber"), ("set-workspace-layout", "layout"),
-            ("open-command-palette-mode", "mode"),
-            ("resize", "axis"), ("resize-focused", "operation"), ("set-container-primary-span", "change"),
-            ("set-inactive-dimming", "enabled"), ("set-inactive-dimming-direction", "direction"),
-            ("set-inactive-dimming-strength", "strength")
+            ("set-container-primary-span", "change")
         ]
         for payload in payloads {
             try IPCCommandAssertions.assertFailure(
@@ -98,10 +95,6 @@ final class IPCCommandBoundaryTests: XCTestCase {
             kind: "typeMismatch", subject: "Int", path: ["arguments", "columnIndex"]
         )
         try IPCCommandAssertions.assertFailure(
-            #"{"name":"resize","arguments":{"axis":"horizontal"}}"#,
-            kind: "keyNotFound", subject: "operation", path: ["arguments"]
-        )
-        try IPCCommandAssertions.assertFailure(
             #"{"name":"move-to-workspace-on-monitor","arguments":{"workspaceNumber":1}}"#,
             kind: "keyNotFound", subject: "direction", path: ["arguments"]
         )
@@ -124,29 +117,16 @@ final class IPCCommandBoundaryTests: XCTestCase {
         case .workspaceNumber,
              .columnIndex,
              .windowIndex,
-             .scratchpadIndex,
              .visibleContainerCount:
             .integer(1)
         case .layout:
             .layout(.niri)
-        case .paletteMode:
-            .paletteMode(.clipboard)
-        case .switcherDirection:
-            .switcherDirection(.next)
-        case .switcherScope:
-            .switcherScope(.allWorkspaces)
         case .resizeAxis:
             .resizeAxis(.horizontal)
         case .resizeOperation:
             .resizeOperation(.grow)
         case .sizeChange:
             .sizeChange(.setFixed(100))
-        case .switchState:
-            .switchState(true)
-        case .dimmingDirection:
-            .dimmingDirection(.dark)
-        case .dimmingStrength:
-            .dimmingStrength(IPCInactiveDimmingStrength.range.lowerBound)
         }
     }
 }

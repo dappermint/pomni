@@ -232,7 +232,6 @@ enum MenuBarItemLocator {
                             "AXPress" as CFString,
                             noteKey: "hiddenBarAXPressFailed"
                         )
-                        MouseTrace.record("status.axPress pid=\(target.pid) result=\(result.rawValue)")
                         if result == .success { return .axPressed }
                     }
                     return fallback(for: candidate, frame: item.frame, hosted: item.hosted)

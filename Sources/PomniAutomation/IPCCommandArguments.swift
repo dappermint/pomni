@@ -27,24 +27,6 @@ struct IPCCommandArgumentSource {
         return value
     }
 
-    func paletteMode() throws(IPCCommandRequestConstructionError) -> IPCCommandPaletteMode {
-        guard values.count == 1, case let .paletteMode(value) = values[0] else {
-            throw .invalidArgumentType
-        }
-        return value
-    }
-
-    func windowSwitcher() throws(IPCCommandRequestConstructionError) -> IPCCommand {
-        guard (1 ... 2).contains(values.count), case let .switcherDirection(direction) = values[0] else {
-            throw .invalidArgumentType
-        }
-        guard values.count == 2 else { return .windowSwitcher(direction: direction, scope: nil) }
-        guard case let .switcherScope(scope) = values[1] else {
-            throw .invalidArgumentType
-        }
-        return .windowSwitcher(direction: direction, scope: scope)
-    }
-
     func sizeChange() throws(IPCCommandRequestConstructionError) -> IPCSizeChange {
         guard values.count == 1, case let .sizeChange(value) = values[0] else {
             throw .invalidArgumentType
@@ -54,29 +36,6 @@ struct IPCCommandArgumentSource {
 
     func resizeOperation() throws(IPCCommandRequestConstructionError) -> IPCResizeOperation {
         guard values.count == 1, case let .resizeOperation(value) = values[0] else {
-            throw .invalidArgumentType
-        }
-        return value
-    }
-
-    func switchState() throws(IPCCommandRequestConstructionError) -> Bool {
-        guard values.count == 1, case let .switchState(value) = values[0] else {
-            throw .invalidArgumentType
-        }
-        return value
-    }
-
-    func dimmingDirection() throws(IPCCommandRequestConstructionError) -> IPCInactiveDimmingDirection {
-        guard values.count == 1, case let .dimmingDirection(value) = values[0] else {
-            throw .invalidArgumentType
-        }
-        return value
-    }
-
-    func dimmingStrength() throws(IPCCommandRequestConstructionError) -> Double {
-        guard values.count == 1, case let .dimmingStrength(value) = values[0],
-              IPCInactiveDimmingStrength.range.contains(value)
-        else {
             throw .invalidArgumentType
         }
         return value

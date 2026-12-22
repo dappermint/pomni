@@ -46,7 +46,7 @@ extension TrackpadWindowMoveFrameTests {
     }
 
     func testOffCentreTrackpadGrabAimsWithTheWindowMidpointOnBothStripAxes() throws {
-        for kind in [MoveKind.horizontal, .vertical] {
+        for kind in [MoveKind.horizontal] {
             let fixture = try makeMoveFixture(kind)
             let start = fixture.startFrame
             let grab = kind == .horizontal
@@ -112,7 +112,7 @@ extension TrackpadWindowMoveFrameTests {
     }
 
     func testTrackpadLiftSettlesFromTheLastCarriedFrameOnBothStripAxes() throws {
-        for kind in [MoveKind.horizontal, .vertical] {
+        for kind in [MoveKind.horizontal] {
             let fixture = try makeMoveFixture(kind)
             fixture.controller.motionPolicy.animationsEnabled = true
             let touch = fixture.slideWithinStartingWindow(1 / 4)
@@ -171,7 +171,6 @@ extension TrackpadWindowMoveFrameTests {
         let virtual = try XCTUnwrap(handler.livePointer.location)
         XCTAssertTrue(source.contains(virtual))
         XCTAssertEqual(handler.liveDragSession?.edgeScroll?.edge, .trailing)
-        XCTAssertNil(fixture.controller.pointerEdgeBarrier.liveDragHold)
         let previousSlot = fixture.base.niri.liveColumnMove?.dropSpaceId
         handler.liveDragClock = { MoveConfiguration.liveEdgeScrollDelay }
         try XCTUnwrap(handler.liveDragSession?.edgeScroll?.delayTimer).fire()
@@ -179,7 +178,6 @@ extension TrackpadWindowMoveFrameTests {
         XCTAssertEqual(move.workspaceId, fixture.workspace)
         XCTAssertEqual(handler.liveDragSession?.edgeScroll?.hopping, true)
         XCTAssertNotEqual(move.dropSpaceId, previousSlot)
-        XCTAssertNil(fixture.controller.pointerEdgeBarrier.liveDragHold)
         fixture.cancel()
         XCTAssertEqual(fixture.order(), original)
         XCTAssertNil(handler.liveDragSession)

@@ -6,7 +6,6 @@ import AppKit
 struct WorkspaceBarPressTracker {
     enum EventKind: Equatable {
         case leftDown
-        case leftDragged
         case leftUp
         case rightDown
     }
@@ -17,62 +16,35 @@ struct WorkspaceBarPressTracker {
         case showMenu(WorkspaceBarHitTarget)
         case moveFocusedWindow(WorkspaceDescriptor.ID)
         case activateWindow(WorkspaceDescriptor.ID, WindowToken)
-        case beginDrag(WorkspaceDescriptor.ID, WindowToken)
-        case continueDrag
-        case endDrag
     }
 
     private enum Press: Equatable {
-        case window(WorkspaceDescriptor.ID, WindowToken, origin: CGPoint)
-        case dragging
+        case window(WorkspaceDescriptor.ID, WindowToken)
         case consumedUntilRelease
     }
-
-    static let dragThreshold: CGFloat = 6
 
     private var press: Press?
 
     mutating func handle(
         _ kind: EventKind,
         modifiers: NSEvent.ModifierFlags,
-        target: WorkspaceBarHitTarget?,
-        location: CGPoint = .zero
+        target: WorkspaceBarHitTarget?
     ) -> Decision {
         switch kind {
         case .rightDown:
-            guard press != .dragging else { return .consume }
             return target.map(Decision.showMenu) ?? .passThrough
         case .leftDown:
-            return handleLeftDown(modifiers: modifiers, target: target, location: location)
-        case .leftDragged:
-            return handleDrag(location: location)
+            return handleLeftDown(modifiers: modifiers, target: target)
         case .leftUp:
             defer { press = nil }
             switch press {
-            case let .window(workspaceId, token, _):
+            case let .window(workspaceId, token):
                 return target == .window(workspaceId, token) ? .activateWindow(workspaceId, token) : .consume
-            case .dragging:
-                return .endDrag
             case .consumedUntilRelease:
                 return .consume
             case nil:
                 return .passThrough
             }
-        }
-    }
-
-    private mutating func handleDrag(location: CGPoint) -> Decision {
-        switch press {
-        case let .window(workspaceId, token, origin)
-            where hypot(location.x - origin.x, location.y - origin.y) >= Self.dragThreshold:
-            press = .dragging
-            return .beginDrag(workspaceId, token)
-        case .dragging:
-            return .continueDrag
-        case nil:
-            return .passThrough
-        default:
-            return .consume
         }
     }
 
@@ -82,8 +54,7 @@ struct WorkspaceBarPressTracker {
 
     private mutating func handleLeftDown(
         modifiers: NSEvent.ModifierFlags,
-        target: WorkspaceBarHitTarget?,
-        location: CGPoint
+        target: WorkspaceBarHitTarget?
     ) -> Decision {
         press = nil
         guard let target else { return .passThrough }
@@ -96,7 +67,7 @@ struct WorkspaceBarPressTracker {
             return .moveFocusedWindow(workspaceId)
         }
         if case let .window(workspaceId, token) = target {
-            press = .window(workspaceId, token, origin: location)
+            press = .window(workspaceId, token)
             return .consume
         }
         return .passThrough

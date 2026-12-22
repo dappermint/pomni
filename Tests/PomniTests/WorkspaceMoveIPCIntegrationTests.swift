@@ -963,7 +963,6 @@ final class WorkspaceMoveIPCIntegrationTests: XCTestCase {
             controller.layoutRefreshController.requestWindowRemoval(
                 .init(
                     workspaceId: fixture.centerWorkspaceId,
-                    layoutType: .niri,
                     removedNodeId: nil,
                     removedNiriColumn: false,
                     niriOldFrames: [:],
@@ -1010,7 +1009,6 @@ final class WorkspaceMoveIPCIntegrationTests: XCTestCase {
             controller.layoutRefreshController.requestWindowRemoval(
                 .init(
                     workspaceId: fixture.centerWorkspaceId,
-                    layoutType: .niri,
                     removedNodeId: nil,
                     removedNiriColumn: false,
                     niriOldFrames: [:],
@@ -1165,18 +1163,15 @@ final class WorkspaceMoveIPCIntegrationTests: XCTestCase {
             WorkspaceConfiguration(
                 name: "1",
                 displayName: "Slack",
-                monitorAssignment: .specificDisplay(OutputId(from: left)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: left))
             ),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: center)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: center))
             ),
             WorkspaceConfiguration(
                 name: "3",
-                monitorAssignment: .specificDisplay(OutputId(from: right)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: right))
             )
         ]
         let controller = WMController(

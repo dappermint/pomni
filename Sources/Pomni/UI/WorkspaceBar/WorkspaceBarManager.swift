@@ -23,34 +23,18 @@ final class WorkspaceBarManager {
     private weak var settings: SettingsStore?
     var pressTracker = WorkspaceBarPressTracker()
     let menuPresenter = WorkspaceBarMenuPresenter()
-    var renamePanel: WorkspaceBarRenamePanel?
     var menuMonitorId: Monitor.ID?
-    var renameMonitorId: Monitor.ID?
-    let dragController = WorkspaceBarDragController()
     var autoHideState = WorkspaceBarAutoHideState()
     let autoHideDelays = WorkspaceBarAutoHideDelays()
-    var hoverPreview: WorkspaceBarHoverPreviewController?
     let shellRuntime = PomniShellRuntime()
-    let notificationBadges: WorkspaceBarBadgeService
     private let motionPolicy: MotionPolicy
     private let surfaceCoordinator = SurfaceCoordinator.shared
     private var hiddenBarJoin: HiddenBarPanelPlacement.Join?
     var menuBarHold: MenuBarAutohideHold?
     var menuBarIsDark = false
-    var bannerWatcher: NativeNotificationBannerWatcher?
 
-    var menuBarOverflow: NativeMenuBarOverflowWatcher? {
-        didSet {
-            oldValue?.setActive(false)
-            menuBarOverflow?.onChange = { [weak self] in
-                self?.controller?.requestWorkspaceBarRefresh()
-            }
-        }
-    }
-
-    init(motionPolicy: MotionPolicy, notificationBadges: WorkspaceBarBadgeService = WorkspaceBarBadgeService()) {
+    init(motionPolicy: MotionPolicy) {
         self.motionPolicy = motionPolicy
-        self.notificationBadges = notificationBadges
     }
 
     func setup(controller: WMController, settings: SettingsStore) {
@@ -63,8 +47,6 @@ final class WorkspaceBarManager {
         controller.hiddenBarController.onWorkspaceBarJoin = { [weak self] join in
             self?.setHiddenBarJoin(join)
         }
-        configureDragController(controller: controller)
-        syncHoverPreview(controller: controller, settings: settings)
     }
 
     func apply(_ bars: [DesiredBarSurface]) {
@@ -93,18 +75,9 @@ final class WorkspaceBarManager {
             removeBarForMonitor(monitorId)
         }
         shellRuntime.configure(.init(layouts: bars.filter(\.visible).compactMap(\.snapshot.layout)))
-        updateNotificationBadgeTargets(bars)
-        dragController.barsDidUpdate()
-        hoverPreview?.targetsDidChange { [weak self] key in
-            self?.hoverTarget(for: key)
-        }
         controller.hiddenBarController.updatePanelPlacement(hiddenBarPanelPlacement(on:))
         rebuildAutoHideTargets()
-        menuBarOverflow?.setActive(bars.contains {
-            settings.workspaceBar.resolved(for: $0.monitor).notchMode == .fillLeftOfNotch
-        })
         menuBarHold?.update(hiding: anyBarRequestsMenuBarAutohide(bars, controller: controller, settings: settings))
-        bannerWatcher?.setActive(!barsByMonitor.isEmpty)
     }
 
     func updateAppearance() {
@@ -143,7 +116,6 @@ final class WorkspaceBarManager {
             appearance: appearance
         )
 
-        if let bannerWatcher { primary.applyNotificationBanners(bannerWatcher.banners) }
         let instance = WorkspaceBarInstance(
             monitor: monitor,
             primary: primary,
@@ -151,19 +123,13 @@ final class WorkspaceBarManager {
             model: model,
             screenDisplayId: screen?.displayId
         )
-        let preparedSnapshot = instance.scratchpadCompactedSnapshot(
-            snapshot,
-            monitor: monitor,
-            resolved: resolved
-        )
-        model.snapshot = preparedSnapshot
         barsByMonitor[monitor.id] = instance
 
         measurementView.appearance = appearance
         updateBarFrameAndPosition(
             for: monitor,
             resolved: resolved,
-            snapshot: preparedSnapshot,
+            snapshot: snapshot,
             instance: instance
         )
         surfaceCoordinator.register(
@@ -182,18 +148,13 @@ final class WorkspaceBarManager {
         let screen = screenProvider(monitor.displayId)
         guard instance.updateMonitor(monitor, screen: screen) else { return false }
 
-        let preparedSnapshot = instance.scratchpadCompactedSnapshot(
-            snapshot,
-            monitor: monitor,
-            resolved: resolved
-        )
-        instance.updateSnapshot(preparedSnapshot)
+        instance.updateSnapshot(snapshot)
         instance.applyAppearance(barAppearance(for: resolved, on: monitor))
         instance.applyPanelSettings(resolved: resolved)
         updateBarFrameAndPosition(
             for: monitor,
             resolved: resolved,
-            snapshot: preparedSnapshot,
+            snapshot: snapshot,
             instance: instance
         )
         return true
@@ -217,10 +178,6 @@ final class WorkspaceBarManager {
             onFocusWindow: { [weak self] handle in
                 self?.controller?.focusWindowFromBar(handle: handle)
             },
-            onActivateScratchpad: { [weak self] index in
-                guard let index = ScratchpadIndex(index) else { return }
-                self?.controller?.activateScratchpadFromBar(index: index, on: monitorId)
-            },
             onPomniClick: { [weak self] anchor, event in
                 guard let self, let instance = barsByMonitor[monitorId], let settings else { return }
                 controller?.statusBarController?.routeClick(
@@ -230,9 +187,7 @@ final class WorkspaceBarManager {
                     monitorId: monitorId
                 )
             },
-            onLaunch: { [weak self] in
-                self?.controller?.openCommandPalette(mode: .applications)
-            },
+            onLaunch: {},
             onToggleSystemStats: { [weak self] in
                 self?.controller?.toggleSystemStatsFromBar(on: monitorId)
             },
@@ -240,8 +195,6 @@ final class WorkspaceBarManager {
                 self?.barsByMonitor[monitorId]?.statsAnchorView = anchor
             },
             interaction: interaction,
-            dragPresentation: dragController.presentation,
-            notificationBadges: notificationBadges,
             shellRuntime: shellRuntime,
             shellMonitor: monitorId
         )
@@ -249,7 +202,6 @@ final class WorkspaceBarManager {
 
     private func removeBarForMonitor(_ monitorId: Monitor.ID) {
         if let instance = barsByMonitor[monitorId] {
-            dragController.cancel()
             pressTracker.reset()
             controller?.dismissSystemStatsPopup(anchoredTo: monitorId)
             removeSecondaryPanel(from: instance)
@@ -266,24 +218,16 @@ final class WorkspaceBarManager {
         autoHideDelays.cancelAll()
         if !autoHideState.targets.isEmpty {
             autoHideState.replaceTargets([])
-            controller?.pointerEdgeBarrier.publishBarRevealTargets([])
         }
         handleAutoHideMouseMoved(at: .zero)
         controller?.mouseEventHandler.reconcileMouseMoveSubscription()
         shellRuntime.configure(.init(layouts: []))
-        notificationBadges.stop()
-        hoverPreview?.dismiss()
-        dragController.cancel()
         menuPresenter.cancel()
-        renamePanel?.dismiss()
         menuMonitorId = nil
-        renameMonitorId = nil
         pressTracker.reset()
         for monitorId in Array(barsByMonitor.keys) {
             removeBarForMonitor(monitorId)
         }
-        menuBarOverflow?.setActive(false)
-        bannerWatcher?.setActive(false)
         menuBarHold?.update(hiding: false)
     }
 }
@@ -429,7 +373,6 @@ extension WorkspaceBarManager {
             monitor: instance.monitor,
             appearance: barAppearance(for: resolved, on: instance.monitor)
         )
-        if let bannerWatcher { island.applyNotificationBanners(bannerWatcher.banners) }
         surfaceCoordinator.register(
             window: island.panel,
             id: instance.secondarySurfaceId(),
@@ -440,7 +383,6 @@ extension WorkspaceBarManager {
 
     private func removeSecondaryPanel(from instance: WorkspaceBarInstance) {
         guard let secondary = instance.secondary else { return }
-        dragController.cancel()
         surfaceCoordinator.unregister(id: instance.secondarySurfaceId())
         secondary.panel.orderOut(nil)
         secondary.panel.close()

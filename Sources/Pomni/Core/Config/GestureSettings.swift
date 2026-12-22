@@ -179,8 +179,11 @@ final class GestureSettings {
         }
     }
 
-    var dwindleGroupDragAcrossDisplays = GestureSettings.defaults.dwindleGroupDragAcrossDisplays ?? .group {
-        didSet { notifyChange() }
+    var mouseMoveModifier = GestureSettings.defaults.mouseMoveModifier ?? .off {
+        didSet {
+            guard oldValue != mouseMoveModifier else { return }
+            notifyChange()
+        }
     }
 
     var mouseResizeModifier = GestureSettings.defaults.mouseResizeModifier ?? .off {
@@ -219,7 +222,7 @@ final class GestureSettings {
             windowResizeFingerCount: windowResizeFingerCount,
             windowMoveSensitivity: windowMoveSensitivity,
             windowGestureSensitivity: windowResizeSensitivity,
-            dwindleGroupDragAcrossDisplays: dwindleGroupDragAcrossDisplays,
+            mouseMoveModifier: mouseMoveModifier,
             mouseResizeModifier: mouseResizeModifier,
             mouseWheelSensitivity: mouseWheelSensitivity
         )
@@ -254,11 +257,184 @@ final class GestureSettings {
         windowResizeFingerCount = gestures.windowResizeFingerCount ?? .three
         windowMoveSensitivity = gestures.windowMoveSensitivity ?? SettingsExport.Gestures.defaultMoveSensitivity
         windowResizeSensitivity = gestures.windowGestureSensitivity ?? SettingsExport.Gestures.defaultResizeSensitivity
-        dwindleGroupDragAcrossDisplays = gestures.dwindleGroupDragAcrossDisplays ?? .group
+        mouseMoveModifier = gestures.mouseMoveModifier ?? .off
         mouseResizeModifier = gestures.mouseResizeModifier ?? .off
         isApplying = false
         if export() != previous {
             notifyChange()
+        }
+    }
+}
+
+struct TrackpadGestureConflict: Error, Equatable, LocalizedError {
+    let fingerCount: Int
+    let gesture: TrackpadGestureMode
+    let otherGesture: TrackpadGestureMode
+
+    var errorDescription: String? {
+        let first = Self.name(for: gesture)
+        let second = Self.name(for: otherGesture)
+        if gesture == .overview(.open) {
+            return "\(first) and \(second) both use a \(fingerCount)-finger upward swipe. Choose different fingers or disable one gesture."
+        }
+        return "\(first) and \(second) both use a \(fingerCount)-finger gesture. Choose different fingers or disable one gesture."
+    }
+
+    private static func name(for gesture: TrackpadGestureMode) -> String {
+        switch gesture {
+        case .columnScroll: "Niri column scrolling"
+        case .workspaceSwitch: "workspace switching"
+        case .overview: "Overview"
+        case .windowMove: "window moving"
+        case .windowResize: "window resizing"
+        }
+    }
+}
+
+enum GestureSettingsValidation {
+    static func validate(_ export: SettingsExport, monitorProvider: () -> [Monitor]) throws {
+        guard export.gestures.overviewGestureEnabled == true || export.gestures.windowMoveEnabled == true
+            || export.gestures.windowResizeEnabled == true else { return }
+        if let conflict = conflict(
+            gestures: export.gestures,
+            monitors: export.gestures.overviewGestureEnabled == true ? monitorProvider() : []
+        ) {
+            throw conflict
+        }
+    }
+
+    static func conflict(
+        gestures: SettingsExport.Gestures,
+        monitors: [Monitor]
+    ) -> TrackpadGestureConflict? {
+        let config = TrackpadGestureIntent.Config(
+            columnScrollEnabled: gestures.scrollEnabled,
+            columnScrollFingerCount: gestures.fingerCount.rawValue,
+            workspaceSwipeEnabled: gestures.workspaceSwipeEnabled,
+            workspaceSwipeFingerCount: gestures.workspaceSwipeFingerCount.rawValue,
+            workspaceSwipeAxis: gestures.workspaceSwipeAxis,
+            overviewAction: gestures.overviewGestureEnabled == true ? .open : nil,
+            overviewFingerCount: (gestures.overviewGestureFingerCount ?? .four).rawValue,
+            windowMoveEnabled: gestures.windowMoveEnabled ?? false,
+            windowMoveFingerCount: (gestures.windowMoveFingerCount ?? .four).rawValue,
+            windowResizeEnabled: gestures.windowResizeEnabled ?? false,
+            windowResizeFingerCount: (gestures.windowResizeFingerCount ?? .three).rawValue
+        )
+        for (enabled, mode, fingers) in [
+            (config.windowMoveEnabled, TrackpadGestureMode.windowMove, config.windowMoveFingerCount),
+            (config.windowResizeEnabled, .windowResize, config.windowResizeFingerCount)
+        ] where enabled {
+            if let other = TrackpadGestureIntent.windowGestureConflict(config, mode: mode) {
+                return TrackpadGestureConflict(fingerCount: fingers, gesture: mode, otherGesture: other)
+            }
+        }
+        guard gestures.overviewGestureEnabled == true else { return nil }
+        if let other = TrackpadGestureIntent.overviewConflict(config, columnScrollAxis: nil) {
+            return TrackpadGestureConflict(
+                fingerCount: config.overviewFingerCount,
+                gesture: .overview(.open),
+                otherGesture: other
+            )
+        }
+        for _ in monitors {
+            if let other = TrackpadGestureIntent.overviewConflict(
+                config,
+                columnScrollAxis: .horizontal
+            ) {
+                return TrackpadGestureConflict(
+                    fingerCount: config.overviewFingerCount,
+                    gesture: .overview(.open),
+                    otherGesture: other
+                )
+            }
+        }
+        return nil
+    }
+}
+
+enum GestureFingerCount: Int, CaseIterable, Codable {
+    case two = 2
+    case three = 3
+    case four = 4
+
+    var displayName: String {
+        switch self {
+        case .two: "2 Fingers"
+        case .three: "3 Fingers"
+        case .four: "4 Fingers"
+        }
+    }
+}
+
+enum ThreeOrFourFingerCount: Int, Codable, CaseIterable {
+    case three = 3
+    case four = 4
+}
+
+enum TrackpadScrollStyle: String, CaseIterable, Codable, Identifiable {
+    case snap
+    case momentum
+
+    var id: String {
+        rawValue
+    }
+
+    var displayName: String {
+        switch self {
+        case .snap: "Snap to Columns"
+        case .momentum: "Momentum"
+        }
+    }
+}
+
+enum WorkspaceSwipeAxis: String, CaseIterable, Codable, Identifiable {
+    case horizontal
+    case vertical
+
+    var id: String {
+        rawValue
+    }
+
+    var displayName: String {
+        switch self {
+        case .horizontal: "Horizontal"
+        case .vertical: "Vertical"
+        }
+    }
+}
+
+enum WorkspaceSwipeEdgeBehavior: String, CaseIterable, Codable, Identifiable {
+    case cycle
+    case none
+    case onePast
+
+    var id: String {
+        rawValue
+    }
+}
+
+enum WorkspaceSlideDirection: String, CaseIterable, Codable, Identifiable {
+    case swipe
+    case horizontal
+    case vertical
+
+    var id: String {
+        rawValue
+    }
+
+    var displayName: String {
+        switch self {
+        case .swipe: "Match Trackpad Swipe"
+        case .horizontal: "Horizontal"
+        case .vertical: "Vertical"
+        }
+    }
+
+    var fixedAxis: WorkspaceSwipeAxis? {
+        switch self {
+        case .swipe: nil
+        case .horizontal: .horizontal
+        case .vertical: .vertical
         }
     }
 }

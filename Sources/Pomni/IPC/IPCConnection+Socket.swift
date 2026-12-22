@@ -209,10 +209,6 @@ extension IPCConnection {
         guard !isClosed else { return }
         isClosed = true
 
-        let tasks = Array(eventTasks.values)
-        eventTasks.removeAll()
-        for task in tasks { task.cancel() }
-
         cancelReadSource()
         cancelWriteSource()
 

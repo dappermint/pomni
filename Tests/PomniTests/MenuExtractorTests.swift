@@ -523,44 +523,6 @@ final class MenuExtractorTests: XCTestCase {
         ])
     }
 
-    func testMenuAnywhereRestoresAlternatesOnlyInAppleSubmenu() throws {
-        let apple = AXUIElementCreateApplication(91_660)
-        let file = AXUIElementCreateApplication(91_661)
-        let root = AXUIElementCreateApplication(91_662)
-        let restart = AXUIElementCreateApplication(91_663)
-        let alternate = AXUIElementCreateApplication(91_664)
-        let modifiers: AXMenuItemModifiers = [.option, .noCommand]
-        let extractor = contentExtractor(
-            children: [(root, [restart, alternate])],
-            attributes: [
-                (restart, ["AXTitle": "Restart…", "AXRole": "AXMenuItem", "AXEnabled": true]),
-                (alternate, [
-                    "AXTitle": "Restart", "AXRole": "AXMenuItem", "AXEnabled": true,
-                    "AXMenuItemCmdModifiers": Int(modifiers.rawValue)
-                ])
-            ]
-        )
-        let controller = MenuAnywhereController(extractor: extractor)
-        let snapshots = [
-            MenuItemSnapshot(element: apple, attributes: menuAttributes(title: "Apple", root: root), submenuRoot: root),
-            MenuItemSnapshot(element: file, attributes: menuAttributes(title: "File", root: root), submenuRoot: root)
-        ]
-        let items = extractor.buildMenuItems(from: snapshots, target: controller, action: nil, isSubmenu: false)
-        let appleMenu = try XCTUnwrap(items.first { $0.title == "Apple" }?.submenu)
-        let fileMenu = try XCTUnwrap(items.first { $0.title == "File" }?.submenu)
-
-        XCTAssertTrue(appleMenu.items.isEmpty)
-        XCTAssertEqual(appleMenu.identifier, NSMenu.appleSubmenuIdentifier)
-        XCTAssertNil(fileMenu.identifier)
-        controller.menuNeedsUpdate(appleMenu)
-        controller.menuNeedsUpdate(fileMenu)
-
-        XCTAssertEqual(appleMenu.items.map(\.title), ["Restart…", "Restart"])
-        XCTAssertEqual(appleMenu.items.map(\.isAlternate), [false, true])
-        XCTAssertEqual(fileMenu.items.map(\.title), ["Restart…", "Restart"])
-        XCTAssertEqual(fileMenu.items.map(\.isAlternate), [false, false])
-    }
-
     func testAppleSelectionDistinguishesEmptyContentsFromMissingAppleRoot() throws {
         let menuBar = AXUIElementCreateApplication(91_620)
         let apple = AXUIElementCreateApplication(91_621)

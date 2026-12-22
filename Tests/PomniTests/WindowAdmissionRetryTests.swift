@@ -25,20 +25,6 @@ private final class FocusedFactReadGate {
 
 @MainActor
 final class WindowAdmissionRetryTests: XCTestCase {
-    func testMissingWindowInfoRetryRecordsTypedReason() async {
-        let controller = WindowAdmissionTestSupport.controller()
-        let windowId: UInt32 = 467_201
-        controller.axEventHandler.windowInfoProvider = { _ in nil }
-
-        controller.axEventHandler.handleCGSEvent(.created(windowId: windowId, spaceId: 0))
-        await controller.axEventHandler.lifecycleQueries.task?.value
-
-        let trace = controller.axEventHandler.createFocusTraceDump()
-        XCTAssertTrue(trace.contains("window=\(windowId) pid=nil reason=window_info_missing attempt=1"))
-        controller.axEventHandler.handleCGSEvent(.destroyed(windowId: windowId, spaceId: 0))
-        await controller.axEventHandler.lifecycleQueries.task?.value
-    }
-
     func testWindowCreatedEventRunsAWaitingFocusedAdmissionRetryWithoutItsTimer() async {
         let controller = WindowAdmissionTestSupport.controller()
         let handler = controller.axEventHandler

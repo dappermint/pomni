@@ -13,12 +13,12 @@ enum IntakeEvent: Sendable {
     case cgs(CGSWindowEvent)
     case display(DisplayConfigurationObserver.DisplayEvent)
     case hotkeyInvocation(HotkeyInvocation)
-    case windowSwitcherAction(WindowSwitcherAction, generation: UInt64)
     case intentExpired(intentId: IntentID, deadlineGeneration: UInt64)
     case ipcCommand(IPCCommandIntake)
     case leftMouseDown(LeftMouseDownIntake)
     case leftMouseUp(location: CGPoint, receivedDragWithoutWindow: Bool = false)
     case mouseDragged(button: MouseEventHandler.MouseButton, location: CGPoint)
+    case modifierMouseMove(CGPoint, released: Bool)
     case modifierMouseResizeDragged(CGPoint)
     case modifierMouseResizeReleased(CGPoint)
     case mouseMoved(location: CGPoint, modifiersRawValue: UInt64, windowIdUnderPointer: Int?)
@@ -40,7 +40,7 @@ struct StampedIntakeEvent: Sendable {
     init(
         seq: UInt64,
         event: IntakeEvent,
-        enqueuedUptimeNs: UInt64? = EventIntakeTrace.shared.isActive ? DispatchTime.now().uptimeNanoseconds : nil
+        enqueuedUptimeNs: UInt64? = nil
     ) {
         self.seq = seq
         self.event = event

@@ -45,14 +45,6 @@
         pkgs: name: version: url: sha256:
         unzipped pkgs name version url sha256 "install -Dm755 ${name} $out/bin/${name}";
 
-      ghosttykit =
-        pkgs:
-        unzipped pkgs "GhosttyKit.xcframework" pins.POMNI_GHOSTTY_SOURCE_COMMIT pins.POMNI_GHOSTTY_DOWNLOAD_URL
-          pins.POMNI_GHOSTTY_ZIP_SHA256 ''
-            cp -R GhosttyKit.xcframework "$out"
-            find "$out" -type f -name '._*' -delete
-          '';
-
       tools =
         pkgs:
         [
@@ -75,7 +67,7 @@
     {
       homeManagerModules.default = import ./nix/home-manager.nix;
 
-      apps.aarch64-darwin.package =
+      apps.aarch64-darwin =
         let
           pkgs = nixpkgs.legacyPackages.aarch64-darwin;
           package = pkgs.writeShellScript "pomni-package" ''
@@ -87,10 +79,21 @@
             export POMNI_BUNDLE_ID="io.github.dappermint.Pomni.dev"
             exec ./Scripts/package-app.sh debug dev
           '';
+          install = pkgs.writeShellScript "pomni-install" ''
+            set -eu
+            export PATH="''${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin:$PATH"
+            exec ./Scripts/install-app.sh
+          '';
         in
         {
-          type = "app";
-          program = "${package}";
+          package = {
+            type = "app";
+            program = "${package}";
+          };
+          install = {
+            type = "app";
+            program = "${install}";
+          };
         };
 
       packages = forAllSystems (
@@ -105,9 +108,6 @@
           };
           example-settings = pkgs.writeText "settings.yaml" (builtins.toJSON (import ./nix/example.nix) + "\n");
           inherit (pkgs) gettext;
-        }
-        // lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-          ghosttykit = ghosttykit pkgs;
         }
       );
 

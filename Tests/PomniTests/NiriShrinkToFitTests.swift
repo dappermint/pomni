@@ -337,23 +337,6 @@ final class NiriShrinkToFitTests: XCTestCase {
         XCTAssertEqual(frames[1].maxX, monitorFrame.width - padding, accuracy: pixel)
     }
 
-    func testPortraitNeighbourFillsTheRest() throws {
-        let fixture = try makeFixture(shrinkToFit: true, portrait: true)
-        let neighbour = fixture.columns[1]
-        let spec = neighbour.height
-
-        XCTAssertTrue(fixture.setSpan(.setProportion(70), onColumn: 0))
-        fixture.settle()
-
-        XCTAssertEqual(neighbour.height, spec)
-        XCTAssertNotNil(neighbour.fittedHeight)
-        let frames = try fixture.frames()
-        let pixel = 1 / fixture.scale
-        let portrait = CGRect(x: 0, y: 0, width: monitorFrame.height, height: monitorFrame.width)
-        XCTAssertEqual(frames.map(\.minY).min() ?? 0, padding, accuracy: pixel)
-        XCTAssertEqual(frames.map(\.maxY).max() ?? 0, portrait.height - padding, accuracy: pixel)
-    }
-
     func testSettingDefaultsOffAndRoundTrips() throws {
         var legacy = SettingsExport.defaults()
         legacy.niri.shrinkToFit = nil
@@ -386,71 +369,6 @@ final class NiriShrinkToFitTests: XCTestCase {
         XCTAssertTrue(engine.shrinkToFit)
     }
 
-    func testColumnModeMessageCentersOnTheResizedColumn() throws {
-        let fixture = try makeFixture(shrinkToFit: false, singleWindowFill: true)
-        let controller = fixture.controller
-        let handler = controller.niriLayoutHandler
-        defer { controller.columnModeToast.destroy() }
-        let column = try XCTUnwrap(fixture.columns.first)
-        XCTAssertEqual(fixture.columns.count, 1)
-        for tabbed in [true, false, true, false] {
-            let before = try XCTUnwrap(column.renderedFrame)
-            let generation = controller.columnModeToast.generation
-            XCTAssertTrue(handler.toggleColumnTabbed(target: .focused))
-            XCTAssertEqual(controller.columnModeToast.generation, generation)
-            XCTAssertEqual(column.isTabbed, tabbed)
-            fixture.settle()
-            handler.followColumnMessage(in: fixture.workspaceId)
-            let after = try XCTUnwrap(column.renderedFrame)
-            XCTAssertNotEqual(after.midX, before.midX)
-            XCTAssertEqual(controller.columnModeToast.message, .columnMode(isTabbed: tabbed, columnId: column.id))
-            XCTAssertEqual(controller.columnModeToast.generation, generation + 1)
-            let panel = try XCTUnwrap(
-                controller.ownedWindowRegistry.visibleWindows(kind: .columnModeToast).first as? NSPanel
-            )
-            XCTAssertTrue(panel.isVisible)
-            XCTAssertEqual(panel.frame.midX, after.midX, accuracy: 1 / panel.backingScaleFactor)
-        }
-    }
-
-    func testColumnModeMessageTracksTheToggledColumnWithoutRestarting() throws {
-        let fixture = try makeFixture(shrinkToFit: false)
-        let controller = fixture.controller
-        let handler = controller.niriLayoutHandler
-        defer { controller.columnModeToast.destroy() }
-        let column = try XCTUnwrap(fixture.columns.first)
-        let before = try XCTUnwrap(column.renderedFrame)
-        XCTAssertTrue(handler.toggleColumnTabbed(target: .focused))
-        fixture.settle()
-        handler.followColumnMessage(in: fixture.workspaceId)
-        let panel = try XCTUnwrap(
-            controller.ownedWindowRegistry.visibleWindows(kind: .columnModeToast).first as? NSPanel
-        )
-        XCTAssertEqual(panel.frame.midX, before.midX, accuracy: 1 / panel.backingScaleFactor)
-        let generation = controller.columnModeToast.generation
-        try fixture.focus(column: 1)
-        XCTAssertTrue(fixture.setSpan(.setProportion(40), onColumn: 0))
-        fixture.settle()
-        handler.followColumnMessage(in: fixture.workspaceId)
-        let after = try XCTUnwrap(column.renderedFrame)
-        XCTAssertNotEqual(before.midX, after.midX)
-        XCTAssertEqual(panel.frame.midX, after.midX, accuracy: 1 / panel.backingScaleFactor)
-        XCTAssertEqual(controller.columnModeToast.generation, generation)
-    }
-
-    func testNewActionCancelsThePendingColumnModeMessage() throws {
-        let fixture = try makeFixture(shrinkToFit: false, singleWindowFill: true)
-        let controller = fixture.controller
-        let handler = controller.niriLayoutHandler
-        defer { controller.columnModeToast.destroy() }
-        XCTAssertTrue(handler.toggleColumnTabbed(target: .focused))
-        controller.noteUserAction()
-        fixture.settle()
-        handler.followColumnMessage(in: fixture.workspaceId)
-        XCTAssertNil(handler.pendingColumnMessage)
-        XCTAssertNil(controller.columnModeToast.message)
-    }
-
     private func makeFixture(
         shrinkToFit: Bool,
         portrait: Bool = false,
@@ -474,7 +392,6 @@ final class NiriShrinkToFitTests: XCTestCase {
             ),
             autosaveEnabled: false
         )
-        settings.borders.enabled = false
         settings.workspaceBar.enabled = false
         settings.gaps.size = Double(gap)
         settings.gaps.outerGapLeft = portrait ? 0 : Double(padding)
@@ -500,8 +417,7 @@ final class NiriShrinkToFitTests: XCTestCase {
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitor))
             )
         ]
         let controller = WMController(settings: settings)

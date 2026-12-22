@@ -14,9 +14,7 @@ import XCTest
 final class MonitorOverrideYAMLTests: XCTestCase {
     private let overrides = [
         "monitorBarOverrides": "enabled: false",
-        "monitorOrientationOverrides": "orientation: vertical",
         "monitorNiriOverrides": "visibleContainerCount: 2",
-        "monitorDwindleOverrides": "defaultSplitRatio: 0.6",
         "monitorGapOverrides": "outerGapTop: 4.0"
     ]
 
@@ -87,7 +85,6 @@ final class MonitorOverrideYAMLTests: XCTestCase {
             workspaceBar: {enabled: false}
             monitorGapOverrides: [{\(displayFields(uuid)), innerGap: 17}]
             monitorNiriOverrides: [{\(displayFields(uuid)), visibleContainerCount: 4, fitToVisibleContainerCount: false}]
-            monitorDwindleOverrides: [{\(displayFields(uuid)), defaultSplitRatio: 1.3}]
             monitorBarOverrides: [{\(displayFields(uuid)), xOffset: 47}]
             """.utf8).write(to: persistence.fileURL)
             let settings = SettingsStore(
@@ -95,7 +92,7 @@ final class MonitorOverrideYAMLTests: XCTestCase {
                 runtimeState: RuntimeStateStore(directory: directory)
             )
             let controller = WMController(
-                settings: settings, clipboardHistoryDirectory: directory.appendingPathComponent("clipboard"),
+                settings: settings,
                 diagnosticsDirectory: directory.appendingPathComponent("diagnostics"),
                 ownedWindowRegistry: OwnedWindowRegistry()
             )
@@ -108,8 +105,7 @@ final class MonitorOverrideYAMLTests: XCTestCase {
                     "niri",
                     AnyView(NiriSettingsTab(settings: settings, controller: controller)),
                     "Saved Visible Container Count"
-                ),
-                ("dwindle", AnyView(DwindleSettingsTab(settings: settings, controller: controller)), "1.3")
+                )
             ]
             for (name, page, value) in pages {
                 await panel.present(page)
@@ -119,8 +115,7 @@ final class MonitorOverrideYAMLTests: XCTestCase {
                 await panel.draw()
                 switch name {
                 case "spacing": expected.monitorGapSettings = []
-                case "niri": expected.monitorNiriSettings = []
-                default: expected.monitorDwindleSettings = []
+                default: expected.monitorNiriSettings = []
                 }
                 XCTAssertEqual(try SettingsYAMLFixture.decode(Data(contentsOf: persistence.fileURL)), expected)
                 try panel.observe(["All Displays"], snapshot: "\(name)-reset")
@@ -279,13 +274,12 @@ extension MonitorOverrideYAMLTests {
             deferSaves: false,
             monitorProvider: { [] }
         )
-        let uuid = UUID(), gap = UUID(), niri = UUID(), dwindle = UUID(), bar = UUID(), sibling = UUID()
+        let uuid = UUID(), gap = UUID(), niri = UUID(), bar = UUID(), sibling = UUID()
         let source = """
         monitorGapOverrides:
           - {id: '\(gap)', monitorName: Panel, monitorDisplayUUID: '\(uuid)', innerGap: 9, outerGapTop: 6}
           - {id: '\(sibling)', monitorName: Panel, outerGapTop: 9}
         monitorNiriOverrides: [{id: '\(niri)', monitorName: Panel, visibleContainerCount: 4}]
-        monitorDwindleOverrides: [{id: '\(dwindle)', monitorName: Panel, smartSplit: false, innerGap: 11}]
         monitorBarOverrides: [{id: '\(bar)', monitorName: Panel, yOffset: 7}]
         """
         try Data(source.utf8).write(to: persistence.fileURL)
@@ -312,14 +306,6 @@ extension MonitorOverrideYAMLTests {
         XCTAssertEqual(niriTarget.settings(in: settings.niri.monitorOverrides)?.visibleContainerCount, 4)
         niriTarget.store(nil, in: &settings.niri.monitorOverrides)
         expected.monitorNiriSettings = []
-        let dwindleTarget = try XCTUnwrap(MonitorOverrideTarget.choices(
-            monitors: [],
-            layers: [settings.dwindle.monitorOverrides]
-        ).first)
-        var dwindleRow = try XCTUnwrap(dwindleTarget.settings(in: settings.dwindle.monitorOverrides))
-        dwindleRow.smartSplit = nil
-        dwindleTarget.store(dwindleRow, in: &settings.dwindle.monitorOverrides)
-        expected.monitorDwindleSettings[0].smartSplit = nil
         let saved = try Data(contentsOf: persistence.fileURL)
         XCTAssertEqual(try SettingsYAMLFixture.decode(saved), expected)
     }

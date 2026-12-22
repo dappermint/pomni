@@ -388,28 +388,12 @@ final class MonitorSettingsIdentityTests: XCTestCase {
                     enabled: true
                 )
             ]
-            export.monitorOrientationSettings = [
-                MonitorOrientationSettings(
-                    monitorName: "Display",
-                    monitorDisplayUUID: uuid,
-                    monitorDisplayId: 7,
-                    orientation: .horizontal
-                )
-            ]
             export.monitorNiriSettings = [
                 MonitorNiriSettings(
                     monitorName: "Display",
                     monitorDisplayUUID: uuid,
                     monitorDisplayId: 7,
                     visibleContainerCount: 2
-                )
-            ]
-            export.monitorDwindleSettings = [
-                MonitorDwindleSettings(
-                    monitorName: "Display",
-                    monitorDisplayUUID: uuid,
-                    monitorDisplayId: 7,
-                    smartSplit: true
                 )
             ]
             export.monitorGapSettings = [
@@ -425,19 +409,15 @@ final class MonitorSettingsIdentityTests: XCTestCase {
             let source = String(decoding: data, as: UTF8.self)
             let decoded = try SettingsYAMLFixture.decode(data)
 
-            XCTAssertEqual(source.components(separatedBy: persistedKey).count - 1, 6)
+            XCTAssertEqual(source.components(separatedBy: persistedKey).count - 1, 4)
             XCTAssertFalse(source.contains(absentKey))
             XCTAssertEqual(decoded.routing.arrangements.first?.monitors.first?.monitorDisplayUUID, uuid)
             XCTAssertEqual(decoded.monitorBarSettings.first?.monitorDisplayUUID, uuid)
-            XCTAssertEqual(decoded.monitorOrientationSettings.first?.monitorDisplayUUID, uuid)
             XCTAssertEqual(decoded.monitorNiriSettings.first?.monitorDisplayUUID, uuid)
-            XCTAssertEqual(decoded.monitorDwindleSettings.first?.monitorDisplayUUID, uuid)
             XCTAssertEqual(decoded.monitorGapSettings.first?.monitorDisplayUUID, uuid)
             XCTAssertEqual(decoded.routing.arrangements.first?.monitors.first?.monitorDisplayId, expectedRuntimeId)
             XCTAssertEqual(decoded.monitorBarSettings.first?.monitorDisplayId, expectedRuntimeId)
-            XCTAssertEqual(decoded.monitorOrientationSettings.first?.monitorDisplayId, expectedRuntimeId)
             XCTAssertEqual(decoded.monitorNiriSettings.first?.monitorDisplayId, expectedRuntimeId)
-            XCTAssertEqual(decoded.monitorDwindleSettings.first?.monitorDisplayId, expectedRuntimeId)
             XCTAssertEqual(decoded.monitorGapSettings.first?.monitorDisplayId, expectedRuntimeId)
         }
     }
@@ -456,30 +436,12 @@ final class MonitorSettingsIdentityTests: XCTestCase {
             ),
             for: monitor
         )
-        settings.monitors.updateOrientationSettings(
-            MonitorOrientationSettings(
-                monitorName: "Wrong",
-                monitorDisplayUUID: displayUUIDB,
-                monitorDisplayId: 7,
-                orientation: .vertical
-            ),
-            for: monitor
-        )
         settings.niri.update(
             MonitorNiriSettings(
                 monitorName: "Wrong",
                 monitorDisplayUUID: displayUUIDB,
                 monitorDisplayId: 7,
                 visibleContainerCount: 1
-            ),
-            for: monitor
-        )
-        settings.dwindle.update(
-            MonitorDwindleSettings(
-                monitorName: "Wrong",
-                monitorDisplayUUID: displayUUIDB,
-                monitorDisplayId: 7,
-                smartSplit: true
             ),
             for: monitor
         )
@@ -495,9 +457,7 @@ final class MonitorSettingsIdentityTests: XCTestCase {
         )
 
         assertIdentity(try XCTUnwrap(settings.workspaceBar.monitorOverrides.first), monitor: monitor)
-        assertIdentity(try XCTUnwrap(settings.monitors.orientationOverrides.first), monitor: monitor)
         assertIdentity(try XCTUnwrap(settings.niri.monitorOverrides.first), monitor: monitor)
-        assertIdentity(try XCTUnwrap(settings.dwindle.monitorOverrides.first), monitor: monitor)
         assertIdentity(try XCTUnwrap(settings.gaps.monitorOverrides.first), monitor: monitor)
         XCTAssertEqual(settings.gaps.monitorOverrides.first?.fullscreenUsesOuterGaps, false)
     }
@@ -985,17 +945,13 @@ extension MonitorSettingsIdentityTests {
         XCTAssertEqual(connected.first?.settings(in: rows), second)
     }
 
-    func testNiriAndDwindleRowsWithoutOverridesAreEmpty() {
+    func testNiriRowsWithoutOverridesAreEmpty() {
         var niri = MonitorNiriSettings(monitorName: "Panel", monitorDisplayUUID: displayUUIDA, infiniteLoop: true)
-        var dwindle = MonitorDwindleSettings(monitorName: "Panel", monitorDisplayUUID: displayUUIDA, innerGap: 4)
         XCTAssertTrue(niri.hasOverrides)
-        XCTAssertTrue(dwindle.hasOverrides)
 
         niri.infiniteLoop = nil
-        dwindle.innerGap = nil
 
         XCTAssertFalse(niri.hasOverrides)
-        XCTAssertFalse(dwindle.hasOverrides)
     }
 
     func testPickerUsesTheSameCaseInsensitiveLegacyMatchAsLayout() throws {

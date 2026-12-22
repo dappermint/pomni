@@ -87,18 +87,6 @@ struct AppRevealFocusPayload: Equatable, Sendable {
 
 enum AppRevealFocusDestination: Equatable, Sendable {
     case window
-    case scratchpad(index: ScratchpadIndex, monitorId: Monitor.ID?)
-    case scratchpadWindow(index: ScratchpadIndex, monitorId: Monitor.ID?)
-
-    var traceDestination: AppVisibilityTrace.Destination {
-        switch self {
-        case .window:
-            .window
-        case .scratchpad,
-             .scratchpadWindow:
-            .scratchpad
-        }
-    }
 }
 
 enum AppRevealFocusDrainResult: Equatable, Sendable {

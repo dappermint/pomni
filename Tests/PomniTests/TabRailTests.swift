@@ -37,7 +37,7 @@ final class TabRailTests: XCTestCase {
     func testDefaultTabsClampActiveSelection() {
         let info = TabRailInfo(
             workspaceId: WorkspaceDescriptor.ID(),
-            owner: .dwindleTile(UUID()),
+            owner: .niriColumn(NodeId()),
             plannedSeq: 1,
             tileFrame: .zero,
             tabCount: 3,
@@ -65,7 +65,7 @@ final class TabRailTests: XCTestCase {
         let manager = TabRailManager()
         defer { manager.removeAll() }
         let workspaceId = WorkspaceDescriptor.ID()
-        let owner = TabRailOwner.dwindleTile(UUID())
+        let owner = TabRailOwner.niriColumn(NodeId())
         let tileFrame = CGRect(x: 100, y: 120, width: 420, height: 300)
         let info = TabRailInfo(
             workspaceId: workspaceId,
@@ -161,7 +161,7 @@ final class TabRailTests: XCTestCase {
         defer { manager.removeAll() }
         let workspaceId = WorkspaceDescriptor.ID()
         let foreignWorkspaceId = WorkspaceDescriptor.ID()
-        let owner = TabRailOwner.dwindleTile(UUID())
+        let owner = TabRailOwner.niriColumn(NodeId())
         let key = TabRailKey(workspaceId: workspaceId, owner: owner)
         let foreignKey = TabRailKey(workspaceId: foreignWorkspaceId, owner: owner)
         let tileFrame = CGRect(x: 100, y: 120, width: 420, height: 300)

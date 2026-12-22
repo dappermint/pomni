@@ -62,7 +62,6 @@ actor IPCConnection {
     var backlogStartedAt: DispatchTime?
     var stallWatchdogScheduled = false
 
-    var eventTasks: [IPCSubscriptionChannel: Task<Void, Never>] = [:]
     var isProcessing = false
     var inputFinished = false
     var isClosing = false
@@ -132,42 +131,11 @@ actor IPCConnection {
             return
         }
 
-        var pendingRegistrations: [IPCEventStreamRegistration] = []
         do {
             let request = try IPCWire.decodeRequest(from: data)
             let response = await bridge.response(for: request)
-
-            guard response.ok,
-                  case let .subscribe(subscribeRequest) = request.payload
-            else {
-                try send(response)
-                return
-            }
-
-            let channels = IPCAutomationManifest.expandedChannels(for: subscribeRequest)
-            let newChannels = channels.filter { eventTasks[$0] == nil }
-
-            pendingRegistrations.reserveCapacity(newChannels.count)
-            for channel in newChannels {
-                let registration = await bridge.registerStream(for: channel)
-                pendingRegistrations.append(registration)
-            }
-
-            let initialEvents = subscribeRequest.sendInitial
-                ? await bridge.initialEvents(for: newChannels)
-                : []
-
             try send(response)
-
-            for event in initialEvents {
-                try send(event)
-            }
-
-            startEventTasks(for: pendingRegistrations)
         } catch {
-            for registration in pendingRegistrations {
-                await bridge.unregisterStream(registration)
-            }
             do {
                 try send(IPCResponse.failure(id: "", kind: .error, code: .invalidRequest))
             } catch {
@@ -176,31 +144,9 @@ actor IPCConnection {
         }
     }
 
-    private func startEventTasks(for registrations: [IPCEventStreamRegistration]) {
-        for registration in registrations {
-            let task = Task(priority: .utility) {
-                for await event in registration.stream {
-                    do {
-                        try self.send(event)
-                    } catch {
-                        self.stop()
-                        return
-                    }
-                }
-            }
-            eventTasks[registration.channel] = task
-        }
-    }
-
     func send(_ response: IPCResponse) throws {
         guard !isClosed else { throw POSIXError(.ECANCELED) }
         enqueue(try IPCWire.encodeResponseLine(response))
-        guard !isClosed else { throw POSIXError(.ECANCELED) }
-    }
-
-    func send(_ event: IPCEventEnvelope) throws {
-        guard !isClosed else { throw POSIXError(.ECANCELED) }
-        enqueue(try IPCWire.encodeEventLine(event))
         guard !isClosed else { throw POSIXError(.ECANCELED) }
     }
 

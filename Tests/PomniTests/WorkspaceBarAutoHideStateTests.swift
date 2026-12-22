@@ -121,13 +121,8 @@ final class WorkspaceBarAutoHideStateTests: XCTestCase {
     func testChangingBarPresentationKeepsPublishedGeometryAndReplacingTargetsResetsFlags() {
         var state = WorkspaceBarAutoHideState()
         state.replaceTargets([makeTarget(position: .bottom)])
-        var recognizer = PointerEdgeRecognizer()
-        recognizer.barRevealTargets = state.targets
         state.setPresentation(at: 0, isVisible: true, isPinned: true)
         XCTAssertEqual(state.desired(pointer: monitor.frame.center), [monitor.id])
-        XCTAssertTrue(recognizer.barRevealTargets.withUnsafeBufferPointer { published in
-            state.targets.withUnsafeBufferPointer { $0.baseAddress == published.baseAddress }
-        })
 
         state.replaceTargets([makeTarget(position: .left)])
         XCTAssertEqual(state.isVisible(on: monitor.id), false)
@@ -135,9 +130,6 @@ final class WorkspaceBarAutoHideStateTests: XCTestCase {
         XCTAssertTrue(state.desired(pointer: monitor.frame.center).isEmpty)
         state.replaceTargets([])
         XCTAssertNil(state.isVisible(on: monitor.id))
-        state.replaceTargets(recognizer.barRevealTargets)
-        XCTAssertEqual(state.isVisible(on: monitor.id), false)
-        XCTAssertTrue(state.desired(pointer: monitor.frame.center).isEmpty)
     }
 
     func testSplitBarOnlyActivatesAlongItsIslands() {

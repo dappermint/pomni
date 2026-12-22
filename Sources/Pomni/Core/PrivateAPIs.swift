@@ -41,7 +41,7 @@ func getWindowId(from windowRef: AXUIElement) -> CGWindowID? {
 @discardableResult
 func performAXAction(_ element: AXUIElement, _ action: CFString, noteKey: String) -> AXError {
     let result = AXUIElementPerformAction(element, action)
-    if result != .success { FallbackFiringRecorder.shared.note(.ax, noteKey) }
+    _ = noteKey
     return result
 }
 
@@ -125,7 +125,6 @@ func makeKeyWindow(psn: inout ProcessSerialNumber, windowId: UInt32) -> Bool {
         let status = SLPSPostEventRecordTo(&psn, &eventBytes)
         if status != noErr {
             succeeded = false
-            FallbackFiringRecorder.shared.note(.skylight, "postEventRecordFailed")
         }
     }
     return succeeded
@@ -134,12 +133,10 @@ func makeKeyWindow(psn: inout ProcessSerialNumber, windowId: UInt32) -> Bool {
 func focusWindow(pid: pid_t, windowId: UInt32) {
     var psn = ProcessSerialNumber()
     guard getProcessForPID(pid, &psn) == noErr else {
-        FallbackFiringRecorder.shared.note(.skylight, "getProcessForPIDFailed")
         return
     }
 
     if _SLPSSetFrontProcessWithOptions(&psn, windowId, kCPSUserGenerated) != noErr {
-        FallbackFiringRecorder.shared.note(.skylight, "setFrontProcessFailed")
     }
     makeKeyWindow(psn: &psn, windowId: windowId)
 }
@@ -148,13 +145,11 @@ func focusWindow(pid: pid_t, windowId: UInt32) {
 func deactivateSameAppWindow(pid: pid_t, windowId: UInt32) -> Bool {
     var psn = ProcessSerialNumber()
     guard getProcessForPID(pid, &psn) == noErr else {
-        FallbackFiringRecorder.shared.note(.skylight, "getProcessForPIDFailed")
         return false
     }
     var eventBytes = SameAppFocusHandoffEventRecord.deactivate(windowId: windowId)
     let succeeded = SLPSPostEventRecordTo(&psn, &eventBytes) == noErr
     if !succeeded {
-        FallbackFiringRecorder.shared.note(.skylight, "postFocusHandoffDeactivateFailed")
     }
     return succeeded
 }
@@ -167,18 +162,15 @@ func activateAndFocusSameAppWindow(
 ) -> Bool {
     var psn = ProcessSerialNumber()
     guard getProcessForPID(pid, &psn) == noErr else {
-        FallbackFiringRecorder.shared.note(.skylight, "getProcessForPIDFailed")
         return false
     }
 
     var eventBytes = SameAppFocusHandoffEventRecord.activate(windowId: windowId)
     var succeeded = SLPSPostEventRecordTo(&psn, &eventBytes) == noErr
     if !succeeded {
-        FallbackFiringRecorder.shared.note(.skylight, "postFocusHandoffActivateFailed")
     }
     if _SLPSSetFrontProcessWithOptions(&psn, windowId, kCPSUserGenerated) != noErr {
         succeeded = false
-        FallbackFiringRecorder.shared.note(.skylight, "setFrontProcessFailed")
     }
     return makeKeyWindow(psn: &psn, windowId: windowId) && succeeded
 }

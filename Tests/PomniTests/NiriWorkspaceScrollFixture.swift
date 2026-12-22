@@ -37,7 +37,7 @@ struct NiriWorkspaceScrollFixture {
         manager.applyMonitorConfigurationChange([monitor])
         let workspaceName = "1"
         controller.settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: workspaceName, layoutType: layout),
+            WorkspaceConfiguration(name: workspaceName),
             WorkspaceConfiguration(name: "2")
         ]
         manager.applySettings()
@@ -45,7 +45,6 @@ struct NiriWorkspaceScrollFixture {
         _ = manager.focusWorkspace(named: workspaceName)
         XCTAssertEqual(controller.settings.workspaces.layoutType(for: workspaceName), layout)
         controller.motionPolicy.animationsEnabled = false
-        controller.settings.borders.enabled = false
         controller.settings.workspaceBar.enabled = false
         controller.settings.niri.shrinkToFit = false
         controller.settings.niri.centerFocusedColumn = center

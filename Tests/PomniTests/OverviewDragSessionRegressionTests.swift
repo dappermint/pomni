@@ -153,68 +153,6 @@ final class OverviewDragSessionRegressionTests: XCTestCase {
         }
     }
 
-    func testFloatingDropRepositionsWithinWorkspaceAndAcrossMonitorsWithoutTiling() async throws {
-        let original = CGRect(x: 100, y: 200, width: 500, height: 300)
-        let fixture = try makeFixture(floatingFrame: original)
-        let manager = fixture.controller.workspaceManager
-        for (index, workspaceId) in [(0, fixture.workspaceIds[0]), (1, fixture.workspaceIds[2])] {
-            let monitor = fixture.monitors[index]
-            let layout = try XCTUnwrap(fixture.projection.layoutsByMonitor[monitor.id])
-            let section = try XCTUnwrap(layout.workspaceSections.first { $0.workspaceId == workspaceId })
-            let point = CGPoint(
-                x: section.visibleFrame.midX + 30,
-                y: section.visibleFrame.midY - layout.scrollOffset
-            )
-            let resolution = layout.resolveDrop(
-                at: point, draggedHandle: fixture.handle,
-                sourceWorkspaceId: try XCTUnwrap(manager.workspace(for: fixture.handle.id)),
-                floatingSize: original.size, monitor: monitor
-            )
-            guard case let .floatingPlacement(_, expectedFrame, _) = resolution.target else {
-                return XCTFail("Expected floating placement")
-            }
-            FrameApplyTrace.shared.beginCapture()
-            defer { FrameApplyTrace.shared.endCapture() }
-            fixture.drag.beginDrag(on: monitor.id, handle: fixture.handle, startPoint: .zero)
-            fixture.drag.endDrag(on: monitor.id, at: point)
-
-            XCTAssertEqual(manager.workspace(for: fixture.handle.id), workspaceId)
-            XCTAssertEqual(manager.windowMode(for: fixture.handle.id), .floating)
-            XCTAssertEqual(manager.floatingState(for: fixture.handle.id)?.lastFrame, expectedFrame)
-            XCTAssertEqual(manager.floatingState(for: fixture.handle.id)?.referenceMonitorId, monitor.id)
-            let placements = frameSubmissions(for: fixture.handle)
-            XCTAssertEqual(placements.count, 1)
-            XCTAssertTrue(try XCTUnwrap(placements.first).contains("target=\(TraceFormat.rect(expectedFrame))"))
-            while let task = fixture.controller.layoutRefreshController.layoutState
-                .activeRefreshTask { await task.value }
-        }
-    }
-
-    func testFloatingCreationHoverAndInvalidReleaseDoNotWriteOrAllocate() throws {
-        let original = CGRect(x: 100, y: 200, width: 500, height: 300)
-        let fixture = try makeFixture(floatingFrame: original)
-        let manager = fixture.controller.workspaceManager
-        let before = manager.workspaces
-        let monitor = fixture.monitors[0]
-        let point = try newWorkspacePoint(on: monitor.id, fixture: fixture)
-        FrameApplyTrace.shared.beginCapture()
-        defer { FrameApplyTrace.shared.endCapture() }
-        for cancel in [true, false] {
-            fixture.drag.beginDrag(on: monitor.id, handle: fixture.handle, startPoint: .zero)
-            fixture.drag.updateDrag(on: monitor.id, at: point)
-            guard case .floatingPlacement(.newWorkspace(monitor.id), _, _) = fixture.projection
-                .layoutsByMonitor[monitor.id]?.dragTarget else { return XCTFail("Expected creation preview") }
-            if cancel {
-                fixture.drag.cancelDrag()
-            } else {
-                fixture.drag.endDrag(on: monitor.id, at: CGPoint(x: 10, y: monitor.frame.maxY - 1))
-            }
-            XCTAssertEqual(manager.workspaces, before)
-            XCTAssertEqual(manager.floatingState(for: fixture.handle.id)?.lastFrame, original)
-            XCTAssertTrue(frameSubmissions(for: fixture.handle).isEmpty)
-        }
-    }
-
     func testFloatingCreationUsesReleasePlacementAndKeepsOverviewOpen() async throws {
         let original = CGRect(x: 100, y: 200, width: 500, height: 300)
         let fixture = try makeFixture(floatingFrame: original)
@@ -234,36 +172,6 @@ final class OverviewDragSessionRegressionTests: XCTestCase {
         XCTAssertEqual(manager.floatingState(for: fixture.handle.id)?.referenceMonitorId, monitor.id)
         guard case .open = fixture.overview.state else { return XCTFail("Drop closed overview") }
         while let task = fixture.controller.layoutRefreshController.layoutState.activeRefreshTask { await task.value }
-    }
-
-    func testParkedFloatingPlacementStoresGeometryWithoutDuplicatingRevealWrite() throws {
-        let fixture = try makeFixture(floatingFrame: CGRect(x: 100, y: 200, width: 500, height: 300))
-        let manager = fixture.controller.workspaceManager
-        let hidden = HiddenState(
-            proportionalPosition: .zero, referenceMonitorId: fixture.monitors[0].id, reason: .workspaceInactive
-        )
-        manager.setHiddenState(hidden, for: fixture.handle.id)
-        FrameApplyTrace.shared.beginCapture()
-        defer { FrameApplyTrace.shared.endCapture() }
-        let target = CGRect(x: 700, y: 300, width: 500, height: 300)
-
-        fixture.controller.placeFloatingWindow(fixture.handle, frame: target)
-
-        XCTAssertEqual(manager.floatingState(for: fixture.handle.id)?.lastFrame, target)
-        XCTAssertEqual(manager.resolvedFloatingFrame(for: fixture.handle.id), target)
-        XCTAssertEqual(manager.hiddenState(for: fixture.handle.id), hidden)
-        XCTAssertTrue(frameSubmissions(for: fixture.handle).isEmpty)
-        let entry = try XCTUnwrap(manager.entry(for: fixture.handle))
-        guard case let .asyncFrame(restoredFrame) = fixture.controller.layoutRefreshController
-            .restoreWindowFromHiddenState(entry, monitor: fixture.monitors[0], hiddenState: hidden)
-        else { return XCTFail("Parked placement did not use the existing floating reveal") }
-        XCTAssertEqual(restoredFrame, target)
-    }
-
-    private func frameSubmissions(for handle: WindowHandle) -> [Substring] {
-        FrameApplyTrace.shared.dump().split(separator: "\n").filter {
-            $0.contains("win=\(handle.id.windowId) ") && $0.contains("event=outcome=skip/contextUnavailable")
-        }
     }
 
     private func newWorkspacePoint(on monitorId: Monitor.ID, fixture: Fixture) throws -> CGPoint {
@@ -307,8 +215,7 @@ final class OverviewDragSessionRegressionTests: XCTestCase {
         settings.workspaces.configurations = (0 ... 2).map { index in
             WorkspaceConfiguration(
                 name: String(index + 1),
-                monitorAssignment: .specificDisplay(OutputId(from: monitors[index == 2 ? 1 : 0])),
-                layoutType: .dwindle
+                monitorAssignment: .specificDisplay(OutputId(from: monitors[index == 2 ? 1 : 0]))
             )
         }
         let controller = WMController(
@@ -318,7 +225,6 @@ final class OverviewDragSessionRegressionTests: XCTestCase {
             )
         )
         controller.niriEngine = NiriLayoutEngine()
-        controller.dwindleEngine = DwindleLayoutEngine()
         addTeardownBlock { @MainActor in
             let activeRefresh = controller.layoutRefreshController.layoutState.activeRefreshTask
             let debounce = controller.layoutRefreshController.layoutState.pendingDebounceTask
@@ -346,7 +252,7 @@ final class OverviewDragSessionRegressionTests: XCTestCase {
             manager.updateFloatingGeometry(frame: floatingFrame, for: token, referenceMonitor: monitors[0])
         } else {
             manager.withEngineMutationScope(in: workspaceIds[0]) {
-                _ = controller.dwindleEngine?.addWindow(token: token, to: workspaceIds[0], activeWindowFrame: nil)
+                _ = controller.niriEngine?.addWindow(token: token, to: workspaceIds[0], afterSelection: nil)
             }
         }
         let handle = try XCTUnwrap(manager.handle(for: token))

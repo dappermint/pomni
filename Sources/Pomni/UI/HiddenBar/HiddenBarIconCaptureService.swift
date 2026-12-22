@@ -21,7 +21,6 @@ enum HiddenBarIconCaptureService {
     ) async -> [MenuBarItemKey: CapturedIcon] {
         guard !Task.isCancelled, !items.isEmpty, allowed() else { return [:] }
         guard let icons = await captureMenuBarBand(items, content: content) else {
-            if !Task.isCancelled { FallbackFiringRecorder.shared.note(.capture, "hiddenBarVisibleCaptureFailed") }
             return [:]
         }
         return icons

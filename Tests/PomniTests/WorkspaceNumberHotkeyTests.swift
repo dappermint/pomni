@@ -76,7 +76,7 @@ final class WorkspaceNumberHotkeyTests: XCTestCase {
         let settings = makeSettingsStore()
         let original = settings.workspaces.configurations
         settings.workspaces.configurations = original + [
-            WorkspaceConfiguration(id: UUID(), name: "10", monitorAssignment: .main, layoutType: .niri)
+            WorkspaceConfiguration(id: UUID(), name: "10", monitorAssignment: .main)
         ]
         XCTAssertNotNil(settings.hotkeyBindings.first { $0.id == "moveToWorkspace.9" })
 
@@ -107,7 +107,6 @@ final class WorkspaceNumberHotkeyTests: XCTestCase {
 
         let chord = KeyBinding(keyCode: UInt32(kVK_ANSI_0), modifiers: UInt32(optionKey))
         settings.updateBinding(for: "switchWorkspace.9", newBinding: chord)
-        settings.workspaces.defaultLayoutType = .dwindle
         XCTAssertEqual(settings.hotkeyBindings.first { $0.id == "switchWorkspace.9" }?.binding, .chord(chord))
         XCTAssertEqual(reregistrations, 1)
 

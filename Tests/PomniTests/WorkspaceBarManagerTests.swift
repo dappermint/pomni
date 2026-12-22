@@ -95,52 +95,6 @@ final class WorkspaceBarManagerTests: XCTestCase {
         XCTAssertEqual(appearance(on: external), .aqua)
     }
 
-    func testFillBarWithACustomWidthStepsAsideOnlyForItemsOverThatWidth() {
-        controller.settings.workspaceBar.notchMode = .fillLeftOfNotch
-        let watcher = NativeMenuBarOverflowWatcher()
-        controller.workspaceBarManager.menuBarOverflow = watcher
-        let bar = ScreenCoordinateSpace.toWindowServer(rect: automaticFillFrame)
-        let custom = bar.width / 2
-        let itemWidth = (bar.width - custom) / 4
-        func item(at offset: CGFloat) -> CGRect {
-            CGRect(x: bar.minX + offset, y: bar.minY, width: itemWidth, height: bar.height)
-        }
-        controller.settings.workspaceBar.fillLeftOfNotchWidth = .points(Double(custom))
-
-        watcher.overflow = NativeMenuBarOverflow(itemFrames: [item(at: custom + itemWidth)])
-        XCTAssertTrue(controller.isWorkspaceBarVisible(on: monitor))
-        controller.settings.workspaceBar.fillLeftOfNotchWidth = .auto
-        XCTAssertFalse(controller.isWorkspaceBarVisible(on: monitor))
-
-        controller.settings.workspaceBar.fillLeftOfNotchWidth = .points(Double(custom))
-        watcher.overflow = NativeMenuBarOverflow(itemFrames: [item(at: custom - 2 * itemWidth)])
-        XCTAssertFalse(controller.isWorkspaceBarVisible(on: monitor))
-    }
-
-    func testFillBarStepsAsideWhileNativeMenuBarItemsExpandOverIt() {
-        controller.settings.workspaceBar.notchMode = .fillLeftOfNotch
-        let watcher = NativeMenuBarOverflowWatcher()
-        controller.workspaceBarManager.menuBarOverflow = watcher
-        let fill = controller.settings.workspaceBar.resolved(for: monitor)
-        let bar = ScreenCoordinateSpace.toWindowServer(
-            rect: WorkspaceBarGeometry.resolve(monitor: monitor, resolved: fill, isVisible: true)
-                .frame(fittingLength: 0, monitor: monitor, resolved: fill)
-        )
-        XCTAssertTrue(controller.isWorkspaceBarVisible(on: monitor))
-
-        watcher.overflow = NativeMenuBarOverflow(itemFrames: [bar.offsetBy(dx: bar.width + 40, dy: 0)])
-        XCTAssertTrue(controller.isWorkspaceBarVisible(on: monitor))
-
-        watcher.overflow = NativeMenuBarOverflow(
-            itemFrames: [CGRect(x: bar.maxX - 60, y: bar.minY, width: 32, height: bar.height)]
-        )
-        XCTAssertFalse(controller.isWorkspaceBarVisible(on: monitor))
-        XCTAssertTrue(controller.isWorkspaceBarConfiguredVisible(on: monitor, resolved: fill))
-
-        controller.settings.workspaceBar.notchMode = .off
-        XCTAssertTrue(controller.isWorkspaceBarVisible(on: monitor))
-    }
-
     func testPrimaryBarFrameChangesWithContent() {
         let manager = makeManager()
         defer { manager.cleanup() }
@@ -151,31 +105,6 @@ final class WorkspaceBarManagerTests: XCTestCase {
 
         manager.apply([barSurface(itemCount: 4)])
         XCTAssertNotEqual(manager.barsByMonitor[monitor.id]?.primary.lastAppliedFrame, originalFrame)
-    }
-
-    func testPressingABarCancelsAnUnfinishedDrag() throws {
-        let manager = makeManager()
-        defer { manager.cleanup() }
-        let bar = barSurface(itemCount: 1)
-        manager.apply([bar])
-        let panel = try XCTUnwrap(manager.barsByMonitor[monitor.id]?.primary.panel)
-        manager.dragController.sourceIsValid = { _ in true }
-        manager.dragController.begin(
-            source: .init(
-                tokens: [WindowToken(pid: 42, windowId: 42)],
-                workspaceId: bar.snapshot.items[0].id,
-                isFloating: false
-            ),
-            icon: nil, at: .zero
-        )
-        XCTAssertTrue(manager.dragController.isDragging)
-
-        let press = try XCTUnwrap(NSEvent.mouseEvent(
-            with: .rightMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
-            windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0
-        ))
-        panel.sendEvent(press)
-        XCTAssertFalse(manager.dragController.isDragging)
     }
 
     func testIdenticalSceneKeepsPrimaryBarFrame() {
@@ -403,22 +332,6 @@ final class WorkspaceBarManagerTests: XCTestCase {
         XCTAssertNil(manager.hiddenBarPanelPlacement(on: monitor.id))
     }
 
-    func testDragGhostShowsItsIconFromTheStartAndFitsItsWholeLabel() throws {
-        let ghost = WorkspaceBarDragGhost(icon: nil, ownedWindowRegistry: OwnedWindowRegistry())
-        defer { ghost.destroy() }
-        let content = try XCTUnwrap(ghost.contentView)
-        let icon = try XCTUnwrap(content.subviews.compactMap { $0 as? NSImageView }.first)
-        let label = try XCTUnwrap(content.subviews.compactMap { $0 as? NSTextField }.first)
-        XCTAssertFalse(icon.frame.isEmpty)
-        XCTAssertTrue(label.isHidden)
-        XCTAssertEqual(ghost.frame.width, icon.frame.maxX + icon.frame.minX)
-
-        ghost.update(label: "Stack with Finder", isValid: true)
-        XCTAssertFalse(label.isHidden)
-        XCTAssertGreaterThanOrEqual(label.frame.width, try XCTUnwrap(label.cell).cellSize.width)
-        XCTAssertGreaterThanOrEqual(ghost.frame.width, label.frame.maxX)
-    }
-
     func testHiddenBarJoinSquaresOnlyTheJoinedBar() throws {
         let manager = makeManager()
         defer { manager.cleanup() }
@@ -590,27 +503,6 @@ final class WorkspaceBarManagerTests: XCTestCase {
         applyVisibility()
         XCTAssertFalse(panel.isVisible)
         XCTAssertTrue(manager.barsByMonitor[monitor.id]?.primary.panel === panel)
-
-        pointer = CGPoint(x: panel.frame.midX, y: monitor.frame.maxY - 0.5)
-        manager.handleAutoHideMouseMoved(at: pointer)
-        applyVisibility()
-        manager.dragController.sourceIsValid = { _ in true }
-        manager.dragController.begin(
-            source: .init(
-                tokens: [WindowToken(pid: 42, windowId: 42)],
-                workspaceId: bar.snapshot.items[0].id,
-                isFloating: false
-            ),
-            icon: nil, at: pointer
-        )
-        pointer = monitor.frame.center
-        manager.handleAutoHideMouseMoved(at: pointer)
-        applyVisibility()
-        XCTAssertTrue(panel.isVisible)
-        manager.dragController.cancel()
-        XCTAssertFalse(manager.isPointerRevealed(on: monitor.id))
-        applyVisibility()
-        XCTAssertFalse(panel.isVisible)
         manager.cleanup()
         XCTAssertFalse(manager.needsAutoHideMouseMoves)
         XCTAssertFalse(manager.isPointerRevealed(on: monitor.id))
@@ -777,7 +669,6 @@ final class WorkspaceBarManagerTests: XCTestCase {
         )
         controller.workspaceManager.applyMonitorConfigurationChange([monitor, second])
         controller.settings.pointer.enabled = false
-        controller.setFocusFollowsMouse(false)
         var pointer = monitor.frame.center
         controller.currentMouseLocation = { pointer }
         let manager = controller.workspaceBarManager
@@ -812,10 +703,8 @@ final class WorkspaceBarManagerTests: XCTestCase {
         manager.handleAutoHideMouseMoved(at: monitor.frame.center)
         XCTAssertFalse(manager.isPointerRevealed(on: monitor.id))
         XCTAssertTrue(controller.isPointInOwnWindow(pointer))
-        controller.setFocusFollowsMouse(true)
         handler.dispatchMouseMoved(at: pointer)
         XCTAssertTrue(manager.isPointerRevealed(on: monitor.id))
-        controller.setFocusFollowsMouse(false)
 
         pointer = CGPoint(x: -1720, y: 2159.5)
         handler.dispatchQueuedMouseDragged(at: pointer, button: .left)
@@ -1107,7 +996,7 @@ final class WorkspaceBarManagerTests: XCTestCase {
             )
         }
         return WorkspaceBarSnapshot(
-            projection: WorkspaceBarProjection(items: items, scratchpads: []),
+            projection: WorkspaceBarProjection(items: items),
             showLabels: true,
             showSystemStatsButton: false,
             backgroundOpacity: 0.6,

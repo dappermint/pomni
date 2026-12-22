@@ -171,8 +171,6 @@ struct NiriSettledCoverageEvaluator {
         let monitors: [HiddenPlacementMonitorContext]
         let orientation: Monitor.Orientation
         let scale: CGFloat
-        var edgePicturesAvailable = true
-        var readySharedEdgeColumns: Set<Int> = []
 
         fileprivate func renderedContainerRect(
             position: CGFloat,
@@ -208,24 +206,8 @@ struct NiriSettledCoverageEvaluator {
 
         fileprivate func visibleContainerRect(
             _ renderedRect: CGRect,
-            within revealFrame: CGRect,
-            isActive: Bool,
-            hasSharedEdgePicture: Bool = false
+            within revealFrame: CGRect
         ) -> CGRect? {
-            if orientation == .horizontal, hasSharedEdgePicture,
-               NiriMonitorPlaneGeometry.sharedHorizontalOverflowEdge(
-                   renderedRect, source: sourceMonitor, monitors: monitors
-               ) != nil
-            {
-                let visible = renderedRect.intersection(sourceMonitor.frame).intersection(workingFrame)
-                return visible.isEmpty ? nil : visible
-            }
-            if orientation == .vertical, !edgePicturesAvailable, !isActive,
-               renderedRect.maxY > sourceMonitor.frame.maxY,
-               monitors.contains(where: { $0.id != sourceMonitor.id })
-            {
-                return nil
-            }
             if NiriSettledCoverageEvaluator.primaryIntersects(
                 renderedRect,
                 revealFrame,
@@ -342,8 +324,7 @@ struct NiriSettledCoverageEvaluator {
             )
 
             if let visibleRect = input.visibleContainerRect(
-                renderedRect, within: revealFrame, isActive: index == input.activeIndex,
-                hasSharedEdgePicture: input.readySharedEdgeColumns.contains(index)
+                renderedRect, within: revealFrame
             ) {
                 let start = primaryOrigin(of: visibleRect, orientation: input.orientation)
                 let end = primaryMaximum(of: visibleRect, orientation: input.orientation)

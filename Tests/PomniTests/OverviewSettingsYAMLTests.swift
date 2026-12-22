@@ -15,7 +15,6 @@ final class OverviewSettingsYAMLTests: XCTestCase {
         XCTAssertEqual(defaults.overview.mouseScrollSpeed, 1)
         XCTAssertNil(defaults.overview.mouseButton)
         XCTAssertEqual(defaults.overview.backdrop, color(0.05, 0.05, 0.08, 0))
-        XCTAssertEqual(defaults.overview.matchFocusBorder, true)
         XCTAssertEqual(defaults.overview.windowBorders.normal, color(0.3, 0.3, 0.35, 0.5))
         XCTAssertEqual(defaults.overview.windowBorders.hovered, color(0.4, 0.6, 1.0, 1.0))
         XCTAssertEqual(defaults.overview.windowBorders.selected, color(0.3, 0.8, 0.4, 1.0))
@@ -32,7 +31,6 @@ final class OverviewSettingsYAMLTests: XCTestCase {
         export.overview.windowBorders.normal = color(0.2, 0.3, 0.4, 0.5)
         export.overview.windowBorders.hovered = color(0.3, 0.4, 0.5, 0.6)
         export.overview.windowBorders.selected = color(0.4, 0.5, 0.6, 0.7)
-        export.overview.matchFocusBorder = false
 
         let data = try SettingsYAMLFixture.initialSource(export)
         let fields = try SettingsYAMLFixture.fields(in: data)
@@ -53,57 +51,6 @@ final class OverviewSettingsYAMLTests: XCTestCase {
         XCTAssertEqual(decoded.overview.windowBorders.normal, export.overview.windowBorders.normal)
         XCTAssertEqual(decoded.overview.windowBorders.hovered, export.overview.windowBorders.hovered)
         XCTAssertEqual(decoded.overview.windowBorders.selected, export.overview.windowBorders.selected)
-        XCTAssertEqual(decoded.overview.matchFocusBorder, false)
-    }
-
-    @MainActor
-    func testAppearanceFollowsFocusBorderUnlessDetached() {
-        let settings = makeSettingsStore()
-        settings.borders.enabled = true
-        settings.borders.width = 9
-        settings.borders.color = SettingsColor(red: 0.9, green: 0.1, blue: 0.2, alpha: 1)
-        settings.borders.darkColor = SettingsColor(red: 0.1, green: 0.9, blue: 0.2, alpha: 1)
-        settings.borders.gradient = BorderGradient(
-            enabled: true,
-            start: SettingsColor(red: 1, green: 0, blue: 0, alpha: 1),
-            end: SettingsColor(red: 0, green: 0, blue: 1, alpha: 1),
-            direction: .topLeftToBottomRight,
-            dark: nil
-        )
-        let darkStart = SettingsColor(red: 0.6, green: 0.2, blue: 0.8, alpha: 1)
-        let darkGlow = SettingsColor(red: 0.8, green: 0.3, blue: 0.1, alpha: 1)
-        settings.borders.gradient?.dark = BorderGradientColors(start: darkStart, end: nil)
-        settings.borders.glow = BorderGlow(enabled: true, radius: 12, opacity: 0.6, darkColor: darkGlow)
-        settings.overview.selectedBorderColor = SettingsColor(red: 0.3, green: 0.8, blue: 0.4, alpha: 1)
-
-        settings.overview.matchFocusBorder = true
-        XCTAssertEqual(OverviewAppearance(settings: settings, isDark: false).selectedBorder, settings.borders.color)
-        XCTAssertEqual(OverviewAppearance(settings: settings, isDark: true).selectedBorder, settings.borders.darkColor)
-        XCTAssertEqual(OverviewAppearance(settings: settings, isDark: false).focusBorder?.gradient?.enabled, true)
-
-        let matched = OverviewAppearance(settings: settings, isDark: true)
-        XCTAssertEqual(matched.focusBorder?.enabled, true)
-        XCTAssertEqual(matched.focusBorder?.width, 9)
-        XCTAssertEqual(matched.focusBorder?.gradient?.start, darkStart)
-        XCTAssertEqual(matched.focusBorder?.gradient?.end, settings.borders.gradient?.end)
-        XCTAssertNil(matched.focusBorder?.gradient?.dark)
-        XCTAssertEqual(matched.focusBorder?.glow?.color, darkGlow)
-        XCTAssertNil(matched.focusBorder?.glow?.darkColor)
-        settings.borders.enabled = false
-        XCTAssertEqual(OverviewAppearance(settings: settings, isDark: false).focusBorder?.enabled, false)
-
-        settings.overview.matchFocusBorder = false
-        let detached = OverviewAppearance(settings: settings, isDark: true)
-        XCTAssertEqual(detached.selectedBorder, settings.overview.selectedBorderColor)
-        XCTAssertNil(detached.focusBorder)
-    }
-
-    func testMissingMatchFocusBorderDefaultsToMatching() throws {
-        var export = SettingsExport.defaults()
-        export.overview.matchFocusBorder = nil
-        let source = String(decoding: try SettingsYAMLFixture.initialSource(export), as: UTF8.self)
-        XCTAssertFalse(source.contains("matchFocusBorder"))
-        XCTAssertEqual(try SettingsYAMLFixture.decode(Data(source.utf8)).overview.matchFocusBorder, true)
     }
 
     func testMissingEnabledDefaultsToOn() throws {

@@ -30,69 +30,13 @@ final class InputTapRecoveryTests: XCTestCase {
         }
     }
 
-    func testWindowSwitcherRecoversAfterTransientCreationFailure() async throws {
-        let tap = Tap()
-        let center = HotkeyCenter(tapOverride: tap.operations)
-        center.tapRecovery.sleep = { _ in tap.available = true }
-        center.configureWindowSwitcher(.init(enabled: true))
-        center.start()
-        defer { center.stop() }
-
-        XCTAssertFalse(center.isWindowSwitcherAvailable)
-        let task = try XCTUnwrap(center.tapRecovery.retryTask)
-        await task.value
-        XCTAssertTrue(center.isWindowSwitcherAvailable)
-        XCTAssertTrue(tap.enabled)
-        XCTAssertEqual(tap.enablementChecks, 1)
-        XCTAssertFalse(center.tapRecovery.needsAttention)
-        center.tapRecovery.retryNow()
-        XCTAssertEqual(tap.attempts, 2)
-    }
-
-    func testRepeatedFailuresShareOneBoundedRetryScheduleAndAllowManualRecovery() async throws {
-        let tap = Tap()
-        let center = HotkeyCenter(tapOverride: tap.operations)
-        let recovery = center.tapRecovery
-        var delays: [Duration] = []
-        var warnings: [Bool] = []
-        recovery.sleep = { delays.append($0) }
-        recovery.onChange = { [weak recovery] in warnings.append(recovery?.needsAttention == true) }
-        center.configureWindowSwitcher(.init(enabled: true))
-        center.start()
-        defer { center.stop() }
-        let task = try XCTUnwrap(recovery.retryTask)
-        center.refreshCommandHotkeyRegistrations()
-        XCTAssertFalse(recovery.needsAttention)
-        await task.value
-
-        XCTAssertEqual(delays, InputTapRecovery.backoff)
-        XCTAssertEqual(tap.attempts, InputTapRecovery.backoff.count + 2)
-        XCTAssertEqual(recovery.failureCount, tap.attempts)
-        XCTAssertNotNil(recovery.lastFailure)
-        XCTAssertNil(recovery.retryTask)
-        XCTAssertEqual(warnings, [true])
-
-        tap.available = true
-        recovery.retryNow()
-        XCTAssertTrue(center.isWindowSwitcherAvailable)
-        XCTAssertEqual(warnings, [true, false])
-        XCTAssertNil(recovery.lastFailure)
-        XCTAssertEqual(recovery.failureCount, 0)
-    }
-
     func testFailedManualRetryPublishesAllShortcutFailuresAfterRebuilding() async throws {
         let tap = Tap()
         let center = HotkeyCenter(tapOverride: tap.operations)
         let sided = try XCTUnwrap(KeySymbolMapper.fromHumanReadable("Left Option+B"))
-        let leader = try XCTUnwrap(KeySymbolMapper.fromHumanReadable("Control+Option+Shift+P"))
         center.updateBindings([
-            HotkeyBinding(id: "focus.left", command: .focus(.left), binding: sided),
-            HotkeyBinding(id: "prefix", command: .keyboardMode(.beginPrefix), binding: leader),
-            HotkeyBinding(
-                id: "focus.right", command: .focus(.right), trigger: .unassigned,
-                modeKey: KeySymbolMapper.fromHumanReadable("L")
-            )
-        ], systemHyperTrigger: .none)
+            HotkeyBinding(id: "focus.left", command: .focus(.left), binding: sided)
+        ])
         var snapshots: [[HotkeyCommand: HotkeyRegistrationFailureReason]] = []
         center.tapRecovery.sleep = { _ in }
         center.tapRecovery.onChange = { [weak center] in
@@ -103,69 +47,12 @@ final class InputTapRecoveryTests: XCTestCase {
         let task = try XCTUnwrap(center.tapRecovery.retryTask)
         await task.value
         let expected: [HotkeyCommand: HotkeyRegistrationFailureReason] = [
-            .focus(.left): .eventTapUnavailable, .keyboardMode(.beginPrefix): .eventTapUnavailable
+            .focus(.left): .eventTapUnavailable
         ]
         XCTAssertEqual(snapshots, [expected])
         center.tapRecovery.retryNow()
         XCTAssertEqual(center.registrationFailures, expected)
         XCTAssertEqual(snapshots, [expected, expected])
-    }
-
-    func testRecoveredTapRetainsFailedCapsLockRestoreForLaterCleanup() async throws {
-        let tap = Tap()
-        let escapeKey: UInt64 = 0x700000029
-        let original = HIDKeyboardModifierMapping(source: CapsLockHyperMapping.capsLockSource, destination: escapeKey)
-        var stored = CapsLockHyperMapping.propertyValue(for: [original])
-        var acceptsWrites = true
-        let remapper = CapsLockHyperRemapper(
-            readUserKeyMapping: { stored },
-            writeUserKeyMapping: { value in
-                guard acceptsWrites else { return false }
-                stored = value
-                return true
-            }
-        )
-        let center = HotkeyCenter(capsLockHyperRemapper: remapper, tapOverride: tap.operations)
-        center.tapRecovery.sleep = { _ in tap.available = true }
-        center.updateBindings([], systemHyperTrigger: .key(UInt32(kVK_CapsLock)))
-        center.start()
-        let task = try XCTUnwrap(center.tapRecovery.retryTask)
-        await task.value
-        XCTAssertEqual(CapsLockHyperMapping.mappings(fromPropertyValue: stored), [CapsLockHyperMapping.omniMapping])
-        acceptsWrites = false
-        center.stop()
-        XCTAssertTrue(center.capsLockHyperRemapActive)
-        acceptsWrites = true
-        center.stop()
-        XCTAssertFalse(center.capsLockHyperRemapActive)
-        XCTAssertEqual(CapsLockHyperMapping.mappings(fromPropertyValue: stored), [original])
-    }
-
-    func testFailedTapCreationNeverWritesCapsLockMappings() async throws {
-        let tap = Tap()
-        var writes = 0
-        let remapper = CapsLockHyperRemapper(
-            readUserKeyMapping: { nil },
-            writeUserKeyMapping: { _ in
-                writes += 1
-                return true
-            }
-        )
-        let center = HotkeyCenter(capsLockHyperRemapper: remapper, tapOverride: tap.operations)
-        center.tapRecovery.sleep = { _ in }
-        center.updateBindings([], systemHyperTrigger: .key(UInt32(kVK_CapsLock)))
-        center.start()
-        let task = try XCTUnwrap(center.tapRecovery.retryTask)
-        await task.value
-        XCTAssertEqual(tap.attempts, InputTapRecovery.backoff.count + 1)
-        XCTAssertEqual(writes, 0)
-        XCTAssertFalse(center.capsLockHyperRemapActive)
-        tap.available = true
-        center.tapRecovery.retryNow()
-        XCTAssertTrue(center.capsLockHyperRemapActive)
-        XCTAssertEqual(writes, 1)
-        center.stop()
-        XCTAssertEqual(writes, 2)
     }
 }
 
@@ -297,65 +184,6 @@ extension InputTapRecoveryTests {
         }
     }
 
-    func testExternalSwitcherDefersRetriesUntilItsLastKeyUp() async throws {
-        let tap = Tap()
-        let center = HotkeyCenter(tapOverride: tap.operations)
-        center.tapRecovery.sleep = { _ in }
-        center.configureWindowSwitcher(.init(enabled: true))
-        center.start()
-        defer { center.stop() }
-        let pending = try XCTUnwrap(center.tapRecovery.retryTask)
-        let generation = try XCTUnwrap(center.beginExternalWindowSwitcherSession(holding: .maskAlternate) {
-            _, _, _, _, _, _ in CFMachPortCreate(kCFAllocatorDefault, nil, nil, nil)
-        })
-        await pending.value
-        XCTAssertFalse(center.tapRecovery.needsAttention)
-        XCTAssertEqual(tap.attempts, 1)
-        let press = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_W), keyDown: true))
-        press.flags = .maskAlternate
-        XCTAssertTrue(center.handleWindowSwitcherEvent(type: .keyDown, event: press, source: .external))
-        center.cancelWindowSwitcherSession(generation: generation)
-        center.tapRecovery.retryNow()
-        XCTAssertEqual(tap.attempts, 1)
-        XCTAssertNotNil(center.externalWindowSwitcherTap)
-        XCTAssertTrue(center.handleWindowSwitcherEvent(type: .keyUp, event: press, source: .external))
-        center.releaseExternalWindowSwitcherTapIfIdle()
-        XCTAssertNil(center.externalWindowSwitcherTap)
-        await center.tapRecovery.retryTask?.value
-        XCTAssertEqual(tap.attempts, InputTapRecovery.backoff.count + 1)
-        XCTAssertTrue(center.tapRecovery.needsAttention)
-        tap.available = true
-        center.tapRecovery.retryNow()
-        XCTAssertTrue(center.isWindowSwitcherAvailable)
-    }
-
-    func testPendingRetryCannotReinstallAnUnneededTap() async throws {
-        for stop in [false, true] {
-            let tap = Tap()
-            let center = HotkeyCenter(tapOverride: tap.operations)
-            var changes = 0
-            center.tapRecovery.onChange = { changes += 1 }
-            center.tapRecovery.sleep = { _ in }
-            center.updateBindings([], systemHyperTrigger: .none)
-            center.configureWindowSwitcher(.init(enabled: true))
-            center.start()
-            defer { center.stop() }
-            let task = try XCTUnwrap(center.tapRecovery.retryTask)
-            tap.available = true
-            if stop {
-                center.stop()
-            } else {
-                center.configureWindowSwitcher(.init(enabled: false))
-            }
-            await task.value
-            center.tapRecovery.retryNow()
-            XCTAssertEqual(tap.attempts, 1)
-            XCTAssertEqual(changes, 1)
-            XCTAssertNil(center.hyperTriggerTap)
-            XCTAssertFalse(center.tapRecovery.needsAttention)
-        }
-    }
-
     func testLastAttemptSuccessPublishesRecoveryOnlyOnce() async throws {
         let recovery = InputTapRecovery()
         var attempts = 0
@@ -394,22 +222,13 @@ extension InputTapRecoveryTests {
         await retry.value
 
         let issue = try XCTUnwrap(controller.inputTapIssue)
-        XCTAssertTrue(controller.diagnosticsIssues.contains(issue))
         XCTAssertTrue(issue.message.contains("mouse input"))
-        let panel = try XCTUnwrap(controller.inputTapNotice.panel)
-        XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
-        XCTAssertFalse(panel.canBecomeKey)
         XCTAssertTrue(key === NSApp?.keyWindow)
-        XCTAssertFalse(controller.ownedWindowRegistry.isCaptureEligible(windowNumber: panel.windowNumber))
-        panel.orderOut(nil)
         recovery.failed {}
-        XCTAssertFalse(panel.isVisible)
         ready = true
         controller.retryInputTaps()
         XCTAssertEqual(attempts, InputTapRecovery.backoff.count + 1)
-        XCTAssertNil(controller.inputTapNotice.panel)
         XCTAssertNil(controller.inputTapIssue)
-        XCTAssertFalse(controller.diagnosticsIssues.contains { $0.id == issue.id })
     }
 
     func testMouseCleanupCancelsPendingRetry() async throws {
@@ -434,7 +253,6 @@ extension InputTapRecoveryTests {
             )
             let issue = DiagnosticsIssue(kind: .inputTapUnavailable(failure))
             XCTAssertTrue(issue.localizedMessage.contains("keyboard or mouse"))
-            XCTAssertEqual(issue.systemSettingsURLString, permission?.settingsURL?.absoluteString)
             XCTAssertEqual(issue.remediation.contains("Permissions appear enabled"), permission == nil)
         }
     }
@@ -459,28 +277,5 @@ extension InputTapRecoveryTests {
         await recovery.retryTask?.value
         XCTAssertEqual(cancelled, Array(repeating: false, count: InputTapRecovery.backoff.count))
         XCTAssertEqual(delays, InputTapRecovery.backoff)
-    }
-
-    func testLocalSwitcherSessionEndsBeforeFailedReinstallationRetries() async throws {
-        let tap = Tap()
-        tap.available = true
-        let center = HotkeyCenter(tapOverride: tap.operations)
-        center.configureWindowSwitcher(.init(enabled: true))
-        center.tapRecovery.sleep = { _ in tap.available = true }
-        center.start()
-        defer { center.stop() }
-        let key = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Tab), keyDown: true))
-        key.flags = .maskCommand
-        XCTAssertNil(center.handleHyperTriggerEvent(type: .keyDown, event: key))
-        XCTAssertEqual(center.windowSwitcherInput.activeSource, .shortcut)
-        tap.available = false
-        center.refreshCommandHotkeyRegistrations()
-        XCTAssertNil(center.windowSwitcherInput.activeSource)
-        XCTAssertNil(center.externalWindowSwitcherTap)
-        XCTAssertFalse(center.isWindowSwitcherAvailable)
-        let pending = try XCTUnwrap(center.tapRecovery.retryTask)
-        await pending.value
-        XCTAssertEqual(tap.attempts, 3)
-        XCTAssertTrue(center.isWindowSwitcherAvailable)
     }
 }

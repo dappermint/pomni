@@ -130,15 +130,7 @@ final class WorkspaceMoveIPCContractTests: XCTestCase {
                 "pomnictl workspace move-to-monitor <workspace> <left|right|up|down> [--force]"
             )
         )
-
-        XCTAssertTrue(
-            CLICompletionSelector.suggestions(words: ["pomnictl", "workspace", ""])
-                .contains("move-to-monitor")
-        )
-        XCTAssertEqual(
-            Set(CLICompletionSelector.suggestions(words: ["pomnictl", "workspace", "move-to-monitor", "S", ""])),
-            Set(["left", "right", "up", "down", "--force"])
-        )
+        XCTAssertTrue(CLICompletionGenerator.script(for: .fish).contains("move-to-monitor"))
     }
 
     func testRenameWireShapeIsPreserved() throws {
@@ -216,48 +208,7 @@ final class WorkspaceMoveIPCContractTests: XCTestCase {
 
     func testHelpAndCompletionsExposeWorkspaceRenameContract() {
         XCTAssertTrue(CLIParser.usageText.contains("pomnictl workspace rename <workspace> <display-name>"))
-
-        XCTAssertTrue(CLICompletionSelector.suggestions(words: ["pomnictl", "workspace", ""]).contains("rename"))
-    }
-
-    func testWorkspaceMoveCompletionsTrackNonFlagPositionals() throws {
-        for shell in [CLIShell.zsh, .bash] {
-            try assertWorkspaceMoveCompletions(shell: shell)
-        }
-    }
-
-    func testNuWorkspaceMoveCompletionsTrackNonFlagPositionals() throws {
-        try assertWorkspaceMoveCompletions(shell: .nu)
-    }
-
-    func testFishWorkspaceMoveCompletionsTrackNonFlagPositionals() throws {
-        try assertWorkspaceMoveCompletions(shell: .fish)
-    }
-
-    func testBashAndZshScratchpadCompletionsSeparateActionsFromSlots() throws {
-        let slots = Set(IPCScratchpadSlots.range.map(String.init))
-        for shell in [CLIShell.zsh, .bash] {
-            let results = try shellCompletions(
-                shell: shell,
-                arguments: ["command scratchpad", "command scratchpad assign", "command scratchpad toggle"]
-            )
-            XCTAssertEqual(Set(results[0]), ["assign", "toggle"], shell.rawValue)
-            XCTAssertEqual(Set(results[1]), slots, "\(shell.rawValue): assign")
-            XCTAssertEqual(Set(results[2]), slots, "\(shell.rawValue): toggle")
-        }
-    }
-
-    func testFishScratchpadCompletionsSeparateActionsFromSlots() throws {
-        let slots = Set(IPCScratchpadSlots.range.map(String.init))
-        let results = try shellCompletions(
-            shell: .fish,
-            arguments: ["command scratchpad", "command scratchpad assign", "command scratchpad toggle"]
-        )
-        let root = Set(results[0])
-        XCTAssertTrue(Set(["assign", "toggle"]).isSubset(of: root))
-        XCTAssertTrue(root.isDisjoint(with: slots))
-        XCTAssertTrue(slots.isSubset(of: Set(results[1])), "assign")
-        XCTAssertTrue(slots.isSubset(of: Set(results[2])), "toggle")
+        XCTAssertTrue(CLICompletionGenerator.script(for: .fish).contains("rename"))
     }
 
     func testNoChangeRendering() throws {
@@ -295,48 +246,6 @@ final class WorkspaceMoveIPCContractTests: XCTestCase {
             throw TestFailure.unexpectedPayload
         }
         return request
-    }
-
-    private func assertWorkspaceMoveCompletions(shell: CLIShell) throws {
-        let cases = workspaceMoveCompletionCases
-        let results = try shellCompletions(
-            shell: shell,
-            arguments: cases.map { "workspace move-to-monitor \($0.arguments)" }
-        )
-        for (completions, completionCase) in zip(results, cases) {
-            XCTAssertEqual(Set(completions), completionCase.expected, "\(shell.rawValue): \(completionCase.arguments)")
-        }
-    }
-
-    private func shellCompletions(shell: CLIShell, arguments: [String]) throws -> [[String]] {
-        if shell == .nu {
-            return try NuCompletionTestSupport.completions(arguments.map { "pomnictl \($0) " })
-        }
-        let inputs = arguments.map { ["pomnictl"] + $0.split(separator: " ").map(String.init) + [""] }
-        return try CLICompletionTestSupport.completions(shell: shell, inputs: inputs)
-    }
-
-    private var workspaceMoveCompletionCases: [(arguments: String, expected: Set<String>)] {
-        [
-            ("", ["--force"]),
-            ("S", ["left", "right", "up", "down", "--force"]),
-            ("--format json", ["--force"]),
-            ("--format json S", ["left", "right", "up", "down", "--force"]),
-            ("S --format table", ["left", "right", "up", "down", "--force"]),
-            ("S --format tsv right", ["--force"]),
-            ("S right --format text", ["--force"]),
-            ("--json S", ["left", "right", "up", "down", "--force"]),
-            ("S --json", ["left", "right", "up", "down", "--force"]),
-            ("S --json right", ["--force"]),
-            ("S right --json", ["--force"]),
-            ("--force S", ["left", "right", "up", "down"]),
-            ("S --force", ["left", "right", "up", "down"]),
-            ("S right --force", []),
-            ("--force --format json S", ["left", "right", "up", "down"]),
-            ("S --format json --force", ["left", "right", "up", "down"]),
-            ("S right", ["--force"]),
-            ("S --format json right --force", [])
-        ]
     }
 
     private enum TestFailure: Error {

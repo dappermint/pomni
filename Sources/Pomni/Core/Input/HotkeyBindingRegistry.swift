@@ -92,9 +92,87 @@ enum HotkeyBindingRegistry {
         WorkspaceNumberActionKind.parse(id)?.kind.rowGroup
     }
 
+    static let retiredActionIDs: Set<String> = [
+        "toggleSplit",
+        "toggleWorkspaceLayout",
+        "moveToRoot",
+        "swapSplit",
+        "resizeGrow.horizontal",
+        "resizeGrow.vertical",
+        "resizeShrink.horizontal",
+        "resizeShrink.vertical",
+        "resizeFocusedWindow.grow",
+        "resizeFocusedWindow.shrink",
+        "resizeInDirection.left",
+        "resizeInDirection.right",
+        "resizeInDirection.up",
+        "resizeInDirection.down",
+        "preselect.left",
+        "preselect.right",
+        "preselect.up",
+        "preselect.down",
+        "preselectClear",
+        "toggleInactiveDimming",
+        "toggleQuakeTerminal",
+        "openCommandPalette",
+        "openCommandPalette.applications",
+        "openCommandPalette.files",
+        "openCommandPalette.clipboard",
+        "openCommandPalette.windows",
+        "openCommandPalette.menu",
+        "openCommandPalette.commands",
+        "palette.mode.applications",
+        "palette.mode.files",
+        "palette.mode.clipboard",
+        "palette.mode.windows",
+        "palette.mode.menu",
+        "palette.mode.commands",
+        "palette.topHit.1",
+        "palette.topHit.2",
+        "palette.topHit.3",
+        "palette.togglePreview",
+        "palette.quickLook",
+        "palette.nextGroup",
+        "palette.previousGroup",
+        "palette.nextResult",
+        "palette.previousResult",
+        "palette.reveal",
+        "palette.alternate",
+        "palette.setMark",
+        "palette.removeMark",
+        "openMenuAnywhere",
+        "setWindowMark",
+        "removeWindowMark",
+        "toggleShortcutPause",
+        "beginPrefix",
+        "toggleWindowMode",
+        "exitKeyboardMode",
+        "toggleScratchpad.1",
+        "toggleScratchpad.2",
+        "toggleScratchpad.3",
+        "toggleScratchpad.4",
+        "toggleScratchpad.5",
+        "toggleScratchpad.6",
+        "toggleScratchpad.7",
+        "toggleScratchpad.8",
+        "toggleScratchpad.9",
+        "toggleScratchpad.10",
+        "assignFocusedWindowToScratchpad.1",
+        "assignFocusedWindowToScratchpad.2",
+        "assignFocusedWindowToScratchpad.3",
+        "assignFocusedWindowToScratchpad.4",
+        "assignFocusedWindowToScratchpad.5",
+        "assignFocusedWindowToScratchpad.6",
+        "assignFocusedWindowToScratchpad.7",
+        "assignFocusedWindowToScratchpad.8",
+        "assignFocusedWindowToScratchpad.9",
+        "assignFocusedWindowToScratchpad.10"
+    ]
+
     static func resolve(_ persisted: [PersistedHotkeyBinding]) throws -> [HotkeyBinding] {
         var overrides: [String: PersistedHotkeyBinding] = [:]
         for entry in persisted {
+            if retiredActionIDs.contains(entry.id) { continue }
             guard let command = command(for: entry.id) else {
                 if ActionCatalog.visibility(for: entry.id) == .unassignable {
                     throw HotkeyBindingResolutionError.unassignableActionID(entry.id)
@@ -119,7 +197,7 @@ enum HotkeyBindingRegistry {
             )
         }
         let workspaceNumberBindings = persisted
-            .filter { bindingsByID[$0.id] == nil }
+            .filter { bindingsByID[$0.id] == nil && !retiredActionIDs.contains($0.id) }
             .compactMap { makeBinding(id: $0.id, trigger: $0.binding, modeKey: $0.modeKey) }
         return staticBindings + workspaceNumberBindings
     }

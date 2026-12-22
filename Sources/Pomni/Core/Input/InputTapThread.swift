@@ -5,19 +5,6 @@ import CoreGraphics
 import Foundation
 import os
 
-struct TapFilterSnapshot: Sendable {
-    var activeCapture: MouseEventHandler.MouseButton?
-    var ownsRightResizePress = false
-    var claimedOtherButtonMask: UInt32 = 0
-    var capturesNativeResizeBaseline = false
-    var scrollModifier: CGEventFlags = []
-    var rightResizeModifier: CGEventFlags = []
-    var minGestureFingers: Int = 3
-    var gestureActiveOrLatched: Bool = false
-    var isInputSuppressed: Bool = false
-    var fusionDoubleClickArmedAt: CGPoint?
-}
-
 private struct TouchCountProviderBox: Sendable {
     var provider: (@Sendable () -> Int)?
 }
@@ -94,6 +81,7 @@ final class InputTapThread: @unchecked Sendable {
     }
 
     func stop() {
+        clearLeftMovePress()
         clearRightResizePress()
         condition.lock()
         guard started, let targetThread = thread else {
@@ -112,10 +100,19 @@ final class InputTapThread: @unchecked Sendable {
             CFRunLoopStop(loop)
         }
     }
+}
 
+extension InputTapThread {
     nonisolated func evaluateTap(type: CGEventType, event: CGEvent) -> CGEvent? {
         let snap = filterSnapshot
         if snap.isInputSuppressed {
+            if snap.activeCapture?.isMove == true {
+                if type == .leftMouseUp {
+                    releaseLeftMovePress(at: ScreenCoordinateSpace.toAppKit(point: event.location))
+                    return nil
+                }
+                if type == .leftMouseDragged { return nil }
+            }
             if snap.ownsRightResizePress {
                 if type == .rightMouseUp {
                     releaseRightResizePress(at: ScreenCoordinateSpace.toAppKit(point: event.location))
@@ -171,15 +168,23 @@ final class InputTapThread: @unchecked Sendable {
         case .leftMouseDown:
             return evaluateLeftMouseDown(event, location: location, snap: snap)
         case .leftMouseDragged:
-            guard snap.activeCapture == .left else {
+            guard snap.activeCapture?.button == .left else {
                 EventIntake.post(.mouseDragged(button: .left, location: location))
                 return event
             }
+            if snap.activeCapture?.isMove == true {
+                EventIntake.post(.modifierMouseMove(location, released: false))
+                return nil
+            }
             return forwardCapturedDrag(event, type: type, location: location, buttonNumber: 0)
         case .leftMouseUp:
-            guard snap.activeCapture == .left else {
+            guard snap.activeCapture?.button == .left else {
                 EventIntake.post(.leftMouseUp(location: location))
                 return event
+            }
+            if snap.activeCapture?.isMove == true {
+                releaseLeftMovePress(at: location)
+                return nil
             }
             let suppress = evaluateAuthoritativeTapOnMain(
                 type: type, location: location, modifiers: event.flags, buttonNumber: 0, scrollPayload: nil
@@ -242,6 +247,17 @@ final class InputTapThread: @unchecked Sendable {
         }
     }
 
+    nonisolated func clearLeftMovePress() {
+        updateFilterSnapshot {
+            if $0.activeCapture == .leftMove { $0.activeCapture = nil }
+        }
+    }
+
+    private nonisolated func releaseLeftMovePress(at location: CGPoint) {
+        clearLeftMovePress()
+        EventIntake.post(.modifierMouseMove(location, released: true))
+    }
+
     nonisolated func clearRightResizePress() {
         updateFilterSnapshot { $0.ownsRightResizePress = false }
     }
@@ -284,7 +300,7 @@ final class InputTapThread: @unchecked Sendable {
                 && MouseEventHandler.mouseWheelModifiersMatch(flags, required: snap.scrollModifier)
             guard isModified else {
                 let payload = MouseEventHandler.scrollPayload(event, at: location, modifiersRawValue: flags.rawValue)
-                EventIntake.post(.mouseScroll(payload.payload))
+                EventIntake.post(.mouseScroll(payload))
                 return event
             }
             let payload = MouseEventHandler.scrollPayload(event, at: location, modifiersRawValue: flags.rawValue)
@@ -311,36 +327,37 @@ final class InputTapThread: @unchecked Sendable {
         location: CGPoint,
         modifiers: CGEventFlags,
         buttonNumber: Int64,
-        scrollPayload: (payload: MouseScrollIntake, traceMetadata: TrackpadScrollTrace.ScrollMetadata?)?,
+        scrollPayload: MouseScrollIntake?,
         clickCount: Int64 = 1,
         windowIdUnderPointer: Int? = nil
     ) -> Bool {
-        if Thread.isMainThread {
-            return MainActor.assumeIsolated {
-                MouseEventHandler._instance?.dispatchAuthoritativeTap(
-                    type: type,
-                    location: location,
-                    modifiers: modifiers,
-                    buttonNumber: buttonNumber,
-                    scrollPayload: scrollPayload,
-                    clickCount: clickCount,
-                    windowIdUnderPointer: windowIdUnderPointer
-                ) ?? false
-            }
+        evaluateOnMain {
+            MouseEventHandler._instance?.dispatchAuthoritativeTap(
+                type: type,
+                location: location,
+                modifiers: modifiers,
+                buttonNumber: buttonNumber,
+                scrollPayload: scrollPayload,
+                clickCount: clickCount,
+                windowIdUnderPointer: windowIdUnderPointer
+            ) ?? false
         }
+    }
 
-        return DispatchQueue.main.sync {
-            MainActor.assumeIsolated {
-                MouseEventHandler._instance?.dispatchAuthoritativeTap(
-                    type: type,
-                    location: location,
-                    modifiers: modifiers,
-                    buttonNumber: buttonNumber,
-                    scrollPayload: scrollPayload,
-                    clickCount: clickCount,
-                    windowIdUnderPointer: windowIdUnderPointer
-                ) ?? false
-            }
+    private nonisolated func evaluateOnMain(_ action: @MainActor @Sendable () -> Bool) -> Bool {
+        if Thread.isMainThread { return MainActor.assumeIsolated(action) }
+        return DispatchQueue.main.sync { MainActor.assumeIsolated(action) }
+    }
+
+    private nonisolated func captureModifierMove(
+        at location: CGPoint, modifiers: CGEventFlags, windowId: Int?
+    ) -> Bool {
+        evaluateOnMain {
+            guard let handler = MouseEventHandler._instance else { return false }
+            if handler.isCapturingPerformance { handler.recordCGEvent(.leftMouseDown) }
+            return handler.beginModifierMouseInteraction(
+                .left, at: location, modifiers: modifiers, windowIdUnderPointer: windowId
+            )
         }
     }
 }
@@ -390,17 +407,27 @@ extension InputTapThread {
     ) -> CGEvent? {
         let flags = event.flags
         let clickCount = event.getIntegerValueField(.mouseEventClickState)
-        if MouseEventHandler.asksAboutFusionDoubleClick(
-            clickCount: clickCount,
-            flags: flags,
-            armedAt: snap.fusionDoubleClickArmedAt,
-            location: location
-        ) {
-            let suppress = evaluateAuthoritativeTapOnMain(
-                type: .leftMouseDown, location: location, modifiers: flags, buttonNumber: 0, scrollPayload: nil,
-                clickCount: clickCount
-            )
-            return suppress ? nil : event
+        if let press = snap.leftPress {
+            if !press.move.isEmpty, MouseEventHandler.modifierFlagsMatch(flags, required: press.move),
+               captureModifierMove(
+                   at: location, modifiers: flags, windowId: MouseEventHandler.eventWindowIdUnderPointer(event)
+               )
+            {
+                updateFilterSnapshot {
+                    $0.activeCapture = .leftMove
+                    $0.fusionDoubleClickArmedAt = nil
+                }
+                return nil
+            }
+            if MouseEventHandler.asksAboutFusionDoubleClick(
+                clickCount: clickCount, flags: flags, armedAt: press.armedAt, location: location
+            ) {
+                let suppress = evaluateAuthoritativeTapOnMain(
+                    type: .leftMouseDown, location: location, modifiers: flags, buttonNumber: 0, scrollPayload: nil,
+                    clickCount: clickCount
+                )
+                return suppress ? nil : event
+            }
         }
         evaluateLeftMouseDown(
             at: location,

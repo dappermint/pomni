@@ -14,7 +14,6 @@ final class SettingsStore {
     let monitors = MonitorConfigurationSettings()
     let gaps = GapSettings()
     let niri = NiriSettings()
-    let dwindle: DwindlePreferences
     let gestures = GestureSettings()
     let workspaceBar = WorkspaceBarSettings()
     let workspaces = WorkspaceSettings()
@@ -23,7 +22,6 @@ final class SettingsStore {
     let runtimeState: RuntimeStateStore
     private let autosaveEnabled: Bool
     private(set) var isApplyingExport = false
-    private var isApplyingRuntimeState = false
     @ObservationIgnored private var lastEffectiveTrackpadAvailability: Bool?
     @ObservationIgnored private(set) var layoutConfigurationRevision: UInt64 = 0
 
@@ -45,18 +43,8 @@ final class SettingsStore {
         didSet { scheduleSave() }
     }
 
-    let borders = BorderSettings()
-
     let overview = OverviewSettings()
-    let windowSwitcher = WindowSwitcherSettings()
-    let keyboardModes = KeyboardModeSettings()
-    let commandPalette = CommandPaletteSettings()
-
     var hotkeyBindings = SettingsStore.defaultExport.hotkeyBindings {
-        didSet { scheduleSave() }
-    }
-
-    var systemHyperTrigger = SettingsStore.defaultExport.systemHyperTrigger {
         didSet { scheduleSave() }
     }
 
@@ -75,12 +63,6 @@ final class SettingsStore {
         scheduleSave()
     }
 
-    private(set) var scratchpadLabels = SettingsStore.normalizedScratchpadLabels(
-        SettingsStore.defaultExport.scratchpads.labels
-    ) {
-        didSet { scheduleSave() }
-    }
-
     private static let defaultRuleSet = EffectiveAppRules(configured: SettingsStore.defaultExport.appRules)
     @ObservationIgnored private(set) var ruleSet = SettingsStore.defaultRuleSet
 
@@ -95,10 +77,6 @@ final class SettingsStore {
         didSet { scheduleSave() }
     }
 
-    var updateChecksEnabled = SettingsStore.defaultExport.updateChecksEnabled {
-        didSet { scheduleSave() }
-    }
-
     var tileSettingsWindow = SettingsStore.defaultExport.tileSettingsWindow {
         didSet { scheduleSave() }
     }
@@ -108,13 +86,8 @@ final class SettingsStore {
     }
 
     let statusBar = StatusBarSettings()
-    let statusMenu = StatusMenuSettings()
 
     let hiddenBar = HiddenBarSettings()
-
-    var commandPaletteLastMode = RuntimeStateStore.defaultCommandPaletteLastMode {
-        didSet { runtimeState.commandPaletteLastMode = commandPaletteLastMode }
-    }
 
     var animationsEnabled = SettingsStore.defaultExport.animationsEnabled {
         didSet { scheduleSave() }
@@ -143,49 +116,9 @@ final class SettingsStore {
         didSet { scheduleSave() }
     }
 
-    var pausePalettePasteDuringSecureInput = SettingsStore.defaultExport.pausePalettePasteDuringSecureInput {
-        didSet { scheduleSave() }
-    }
-
     var showSecureInputExplanation = SettingsStore.defaultExport.showSecureInputExplanation {
         didSet {
             saveChange(\.showSecureInputExplanation, from: oldValue) { onShowSecureInputExplanationChanged?($0) }
-        }
-    }
-
-    var launcher = LauncherConfiguration() {
-        didSet {
-            if launcher.entries != oldValue.entries { reconcileDynamicHotkeys() }
-            scheduleSave()
-        }
-    }
-
-    let clipboard = ClipboardSettings()
-
-    let quakeTerminal = QuakeTerminalSettings()
-
-    var quakeTerminalUseCustomFrame = RuntimeStateStore.defaultQuakeTerminalUseCustomFrame {
-        didSet {
-            if !quakeTerminalUseCustomFrame, quakeTerminalCustomFrameStorage != nil {
-                quakeTerminalCustomFrameStorage = nil
-            }
-            syncQuakeTerminalCustomFrameToRuntimeState()
-        }
-    }
-
-    private var quakeTerminalCustomFrameStorage: NSRect? {
-        didSet { syncQuakeTerminalCustomFrameToRuntimeState() }
-    }
-
-    var quakeTerminalCustomFrame: NSRect? {
-        get { quakeTerminalCustomFrameStorage }
-        set {
-            if let frame = QuakeTerminalGeometryPolicy.normalizedCustomFrame(newValue) {
-                quakeTerminalCustomFrameStorage = frame
-            } else {
-                quakeTerminalCustomFrameStorage = nil
-                quakeTerminalUseCustomFrame = false
-            }
         }
     }
 
@@ -201,43 +134,26 @@ final class SettingsStore {
         _tabRailMode
     }
 
-    var monitorSetupStatus = RuntimeStateStore.defaultMonitorSetupStatus {
-        didSet { runtimeState.monitorSetupStatus = monitorSetupStatus }
-    }
-
     init(
         persistence: SettingsFilePersistence = SettingsFilePersistence(),
         runtimeState: RuntimeStateStore = RuntimeStateStore(),
         autosaveEnabled: Bool = true
     ) {
-        dwindle = DwindlePreferences(gaps: gaps)
         self.persistence = persistence
         self.runtimeState = runtimeState
         self.autosaveEnabled = autosaveEnabled
-        commandPaletteLastMode = runtimeState.commandPaletteLastMode
-        monitorSetupStatus = runtimeState.monitorSetupStatus
-        isApplyingRuntimeState = true
-        quakeTerminalCustomFrameStorage = QuakeTerminalGeometryPolicy.normalizedCustomFrame(
-            runtimeState.quakeTerminalCustomFrame
-        )
-        quakeTerminalUseCustomFrame = runtimeState.quakeTerminalUseCustomFrame && quakeTerminalCustomFrameStorage != nil
-        isApplyingRuntimeState = false
-        syncQuakeTerminalCustomFrameToRuntimeState()
 
         focus.onChange = { [weak self] in self?.scheduleSave() }
         pointer.onChange = { [weak self] in self?.pointerSettingsDidChange() }
         monitors.onChange = { [weak self] in self?.scheduleSave() }
         gaps.onChange = { [weak self] in self?.layoutConfigurationDidChange() }
         niri.onChange = { [weak self] in self?.scheduleSave() }
-        dwindle.onChange = { [weak self] in self?.scheduleSave() }
         gestures.onChange = { [weak self] in
             self?.pointerSettingsDidChange()
             self?.notifyTrackpadAvailabilityIfChanged()
         }
         workspaceBar.onChange = { [weak self] in self?.layoutConfigurationDidChange() }
-        workspaceBar.onNotificationBadgesChange = { [weak self] in self?.scheduleSave() }
         workspaces.onChange = { [weak self] in self?.workspacesDidChange(configuredNamesChanged: $0) }
-        borders.onChange = { [weak self] in self?.layoutConfigurationDidChange() }
         overview.onChange = { [weak self] in
             self?.scheduleSave()
             self?.notifyTrackpadAvailabilityIfChanged()
@@ -287,6 +203,11 @@ extension SettingsStore {
         }
     }
 
+    func reloadConfigFromDisk() {
+        guard let outcome = persistence.reloadOutcomeIfChanged() else { return }
+        handleExternalReload(outcome)
+    }
+
     func commitSettingsDraft(_ draft: SettingsExport, verifyUnchanged: Bool = false) throws {
         let changesSettings = draft != toExport()
         guard changesSettings || verifyUnchanged else { return }
@@ -305,17 +226,6 @@ extension SettingsStore {
             persistence.save(toExport())
         }
         runtimeState.flushNow()
-    }
-
-    private func syncQuakeTerminalCustomFrameToRuntimeState() {
-        guard !isApplyingRuntimeState else { return }
-        if let quakeTerminalCustomFrameStorage, quakeTerminalUseCustomFrame {
-            runtimeState.quakeTerminalCustomFrame = quakeTerminalCustomFrameStorage
-            runtimeState.quakeTerminalUseCustomFrame = true
-        } else {
-            runtimeState.quakeTerminalUseCustomFrame = false
-            runtimeState.quakeTerminalCustomFrame = nil
-        }
     }
 
     private func handleExternalReload(_ outcome: SettingsFileLoadOutcome) {
@@ -375,33 +285,21 @@ extension SettingsStore {
         niri.apply(export.niri, baseline: SettingsStore.defaultExport.niri)
 
         workspaces.configurations = WorkspaceSettings.normalizedConfigurations(export.workspaceConfigurations)
-        workspaces.defaultLayoutType = export.defaultLayoutType
         workspaces.applyBehavior(from: export)
 
-        borders.apply(export.borders)
-
         overview.apply(export.overview, baseline: SettingsStore.defaultExport.overview)
-        windowSwitcher.apply(export.windowSwitcher)
-        keyboardModes.apply(export.keyboardModes)
 
         hyperKeyModifiersStorage = export.hyperKeyModifiers
         KeySymbolMapper.setHyperKeyModifiers(export.hyperKeyModifiers)
         hotkeyBindings = withDynamicHotkeys(export.hotkeyBindings)
-        systemHyperTrigger = export.systemHyperTrigger
 
         workspaceBar.pomniShell = export.pomniShell
         workspaceBar.applyIdentity(export.workspaceBar)
-        scratchpadLabels = SettingsStore.normalizedScratchpadLabels(export.scratchpads.labels)
         workspaceBar.applyAppearance(export.workspaceBar, monitorOverrides: export.monitorBarSettings)
 
         appRules = export.appRules
-        monitors.orientationOverrides = export.monitorOrientationSettings
         niri.monitorOverrides = export.monitorNiriSettings
-
-        dwindle.apply(export.dwindle)
-        dwindle.monitorOverrides = export.monitorDwindleSettings
         gaps.monitorOverrides = export.monitorGapSettings.filter(\.hasOverrides)
-        borders.monitorOverrides = export.monitorBorderSettings.filter(\.hasOverrides)
 
         applyServiceSettings(export)
     }
@@ -417,5 +315,224 @@ extension SettingsStore {
         guard available != lastEffectiveTrackpadAvailability else { return }
         lastEffectiveTrackpadAvailability = available
         onTrackpadGestureAvailabilityChanged?(available)
+    }
+}
+
+extension SettingsStore {
+    func scheduleSaveOnPlainTableChanges() {
+        statusBar.onChange = { [weak self] in self?.scheduleSave() }
+        hiddenBar.onChange = { [weak self] in self?.scheduleSave() }
+    }
+}
+
+extension SettingsStore {
+    var appRulesRevision: UInt64 {
+        ruleSet.revision
+    }
+
+    var effectiveAppRules: [AppRule] {
+        ruleSet.effective
+    }
+}
+
+extension SettingsStore {
+    var runtimeStateDirectory: URL {
+        runtimeState.directoryURL
+    }
+
+    func loadPersistedWindowRestoreCatalog() -> PersistedWindowRestoreCatalog {
+        runtimeState.windowRestoreCatalog ?? .empty
+    }
+
+    func savePersistedWindowRestoreCatalog(_ catalog: PersistedWindowRestoreCatalog) {
+        runtimeState.windowRestoreCatalog = catalog.entries.isEmpty ? nil : catalog
+    }
+}
+
+extension SettingsStore {
+    func toExport() -> SettingsExport {
+        var export = SettingsExport(
+            hotkeysEnabled: hotkeysEnabled,
+            focus: focus.export(),
+            mouseWarp: pointer.export(),
+            routing: monitors.export(),
+            monitorRanking: monitors.ranking,
+            gaps: gaps.export(),
+            niri: niri.export(),
+            workspaceConfigurations: workspaces.configurations,
+            overview: overview.export(),
+            hotkeyBindings: hotkeyBindings,
+            hyperKeyModifiers: hyperKeyModifiers,
+            workspaceBar: workspaceBar.export(),
+            pomniShell: workspaceBar.pomniShell,
+            monitorBarSettings: workspaceBar.monitorOverrides,
+            appRules: appRules,
+            monitorNiriSettings: niri.monitorOverrides,
+            monitorGapSettings: gaps.monitorOverrides.filter(\.hasOverrides),
+            preventSleepEnabled: preventSleepEnabled,
+            ipcEnabled: ipcEnabled,
+            gestures: gestures.export(),
+            statusBar: statusBar.export(),
+            hiddenBar: hiddenBar.export(),
+            animationsEnabled: animationsEnabled,
+            animationSpeed: animationSpeed,
+            slideWorkspaceSwitches: slideWorkspaceSwitches,
+            showSecureInputExplanation: showSecureInputExplanation
+        )
+        workspaces.exportBehavior(into: &export)
+        exportWindowBehavior(into: &export)
+        return export
+    }
+
+    private func exportWindowBehavior(into export: inout SettingsExport) {
+        export.tabRailAppIcons = tabRailAppIcons
+        export.tabRailMode = tabRailMode
+        export.tileSettingsWindow = tileSettingsWindow
+        export.workspaceSlideDirection = workspaceSlideDirection
+    }
+
+    func applyServiceSettings(_ export: SettingsExport) {
+        preventSleepEnabled = export.preventSleepEnabled
+        tileSettingsWindow = export.tileSettingsWindow
+        ipcEnabled = export.ipcEnabled
+        gestures.apply(export.gestures)
+        statusBar.apply(export.statusBar)
+        hiddenBar.apply(export.hiddenBar)
+        animationsEnabled = export.animationsEnabled
+        animationSpeed = export.animationSpeed
+        slideWorkspaceSwitches = export.slideWorkspaceSwitches
+        workspaceSlideDirection = export.workspaceSlideDirection
+        showSecureInputExplanation = export.showSecureInputExplanation
+
+        tabRailAppIcons = export.tabRailAppIcons
+        tabRailMode = export.tabRailMode
+    }
+}
+
+extension SettingsStore {
+    var effectiveTrackpadGesturesEnabled: Bool {
+        gestures.scrollEnabled || gestures.workspaceSwipeEnabled ||
+            (gestures.overviewGestureEnabled && overview.enabled) ||
+            gestures.windowMoveEnabled || gestures.windowResizeEnabled
+    }
+
+    func updateGestureSettings(
+        _ candidate: SettingsExport.Gestures,
+        monitors: [Monitor]
+    ) -> TrackpadGestureConflict? {
+        var disabledCandidate = gestures.export()
+        disabledCandidate.scrollEnabled = disabledCandidate.scrollEnabled && candidate.scrollEnabled
+        disabledCandidate.workspaceSwipeEnabled = disabledCandidate.workspaceSwipeEnabled && candidate
+            .workspaceSwipeEnabled
+        disabledCandidate.overviewGestureEnabled =
+            (disabledCandidate.overviewGestureEnabled ?? false) && (candidate.overviewGestureEnabled ?? false)
+        disabledCandidate.windowMoveEnabled =
+            (disabledCandidate.windowMoveEnabled ?? false) && (candidate.windowMoveEnabled ?? false)
+        disabledCandidate.windowResizeEnabled =
+            (disabledCandidate.windowResizeEnabled ?? false) && (candidate.windowResizeEnabled ?? false)
+        if candidate != disabledCandidate,
+           let conflict = GestureSettingsValidation.conflict(
+               gestures: candidate,
+               monitors: monitors
+           )
+        {
+            return conflict
+        }
+        gestures.apply(candidate)
+        return nil
+    }
+}
+
+extension SettingsStore {
+    func isCommandFeatureEnabled(_ command: HotkeyCommand) -> Bool {
+        switch command {
+        case .presentation(.overview): overview.enabled
+        default: true
+        }
+    }
+
+    func updateBinding(for commandId: String, newBinding: KeyBinding) {
+        updateTrigger(for: commandId, newTrigger: newBinding.isUnassigned ? .unassigned : .chord(newBinding))
+    }
+
+    func updateTrigger(for commandId: String, newTrigger: HotkeyTrigger) {
+        guard let index = hotkeyBindings.firstIndex(where: { $0.id == commandId }) else { return }
+        hotkeyBindings[index] = HotkeyBinding(
+            id: hotkeyBindings[index].id,
+            command: hotkeyBindings[index].command,
+            trigger: newTrigger,
+            modeKey: hotkeyBindings[index].modeKey
+        )
+    }
+
+    func updateModeKey(for commandId: String, newModeKey: KeyBinding?) {
+        guard let index = hotkeyBindings.firstIndex(where: { $0.id == commandId }) else { return }
+        guard !hotkeyBindings[index].command.isPresentationLocal else { return }
+        hotkeyBindings[index].modeKey = HotkeyBindingRegistry.canonicalizeModeKey(newModeKey)
+    }
+
+    func clearBinding(for commandId: String) {
+        updateBinding(for: commandId, newBinding: .unassigned)
+    }
+
+    func resetBindings(for commandId: String) {
+        guard let defaultBinding = HotkeyBindingRegistry.defaultBinding(for: commandId),
+              let index = hotkeyBindings.firstIndex(where: { $0.id == commandId })
+        else { return }
+        hotkeyBindings[index] = defaultBinding
+    }
+
+    func findConflicts(for trigger: HotkeyTrigger, excluding commandId: String) -> [HotkeyBinding] {
+        if let command = HotkeyBindingRegistry.command(for: commandId), command.isPresentationLocal {
+            return PresentationShortcuts.overlappingLocals(for: trigger, command: command, in: hotkeyBindings)
+        }
+        return hotkeyBindings.filter { row in
+            row.id != commandId && !row.command.isPresentationLocal && row.binding.conflicts(with: trigger)
+        }
+    }
+}
+
+struct DynamicHotkeyInputs: Equatable {
+    let bindings: [HotkeyBinding]
+    let workspaceNames: Set<String>
+    let bundleIDs: Set<String>
+}
+
+extension SettingsStore {
+    func resetHotkeysToDefaults() {
+        hyperKeyModifiers = SettingsStore.defaultExport.hyperKeyModifiers
+        hotkeyBindings = withDynamicHotkeys(HotkeyBindingRegistry.defaults())
+    }
+
+    func withDynamicHotkeys(_ bindings: [HotkeyBinding]) -> [HotkeyBinding] {
+        let workspaceNames = workspaces.configuredNames() + (liveWorkspaceNamesForHotkeys?() ?? [])
+        let bundleIDs: [String] = []
+        let inputs = DynamicHotkeyInputs(
+            bindings: bindings,
+            workspaceNames: Set(workspaceNames),
+            bundleIDs: Set(bundleIDs)
+        )
+        if let lastDynamicHotkeys, lastDynamicHotkeys.inputs == inputs { return lastDynamicHotkeys.result }
+        let result = HotkeyBindingRegistry.reconcilingOpenAppBindings(
+            HotkeyBindingRegistry.reconcilingWorkspaceNumberBindings(bindings, workspaceNames: workspaceNames),
+            bundleIDs: bundleIDs
+        )
+        lastDynamicHotkeys = (inputs, result)
+        return result
+    }
+
+    func workspacesDidChange(configuredNamesChanged: Bool) {
+        if configuredNamesChanged { reconcileDynamicHotkeys() }
+        scheduleSave()
+    }
+
+    func reconcileDynamicHotkeys() {
+        let reconciled = withDynamicHotkeys(hotkeyBindings)
+        if reconciled != hotkeyBindings {
+            hotkeyBindings = reconciled
+            if !isApplyingExport {
+                onDynamicHotkeysChanged?()
+            }
+        }
     }
 }

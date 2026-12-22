@@ -18,15 +18,13 @@ struct LayoutHistoryHotkeyRow: View {
                 binding: binding,
                 recordingTarget: $recordingTarget,
                 failureReason: controller.hotkeyRegistrationFailures[binding.command],
-                modeKeyFailure: nil,
-                showsModeKey: false,
                 pausedDuringSecureInput: SecureInputShortcutRisk.isPaused(
                     binding.binding,
-                    hyperTriggerConfigured: settings.systemHyperTrigger != .none,
+                    hyperTriggerConfigured: false,
                     hyperModifiers: settings.hyperKeyModifiers.carbonMask,
                     shiftedCharacters: SecureInputShortcutRisk.currentLayoutShiftedCharacters()
                 ),
-                isHyperActive: { controller.isHyperTriggerActive },
+                isHyperActive: { false },
                 onStartChordRecording: { recordingTarget = .chord($0) },
                 onChordCaptured: handleChordCaptured,
                 onCancelRecording: cancelRecording,
@@ -38,9 +36,7 @@ struct LayoutHistoryHotkeyRow: View {
                     settings.resetBindings(for: actionId)
                     applyBindings()
                 },
-                onSetSide: setSide,
-                onModeKeyCaptured: { _, _ in },
-                onClearModeKey: { _ in }
+                onSetSide: setSide
             )
             .id(anchor)
             .onChange(of: recordingTarget) { _, _ in

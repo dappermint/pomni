@@ -15,7 +15,6 @@ import QuartzCore
     enum HideReason {
         case workspaceInactive
         case layoutTransient
-        case scratchpad
     }
 
     enum HiddenRevealTerminalOutcome {
@@ -45,8 +44,6 @@ import QuartzCore
 
     var layoutState = LayoutRefreshState()
     var carriedWindowDrawStamp: CarriedWindowDrawStamp?
-    private var layoutBuildMetrics = LayoutBuildMetrics()
-    var displayTickMetrics = DisplayTickMetrics()
     var performanceCounters: PerformanceCounters?
     var displayLinkActivationForTests: ((CGDirectDisplayID) -> Bool)?
     var screenParametersHandledForTests: (() -> Void)?
@@ -57,13 +54,9 @@ import QuartzCore
     private var nextPendingRevealTransactionId: UInt64 = 1
     private var pendingRevealTransactionsByWindowId: [Int: PendingRevealTransaction] = [:]
     private var pendingRevealVerificationTasksByWindowId: [Int: Task<Void, Never>] = [:]
-    private(set) lazy var revealGroups = ScratchpadRevealGroups(controller: controller)
     var closingAnimationIdsByObjectId: [ObjectIdentifier: UUID] = [:]
     var lastSubmittedClosingFramesByAnimationId: [UUID: CGRect] = [:]
     var nativeFullscreenRestoredFrameApplyTokens: Set<WindowToken> = []
-    var steamBootstrapForPID = SteamUpdaterWindow.bootstrap(for:)
-    var steamUpdaterWindow: SteamUpdaterWindow?
-    var pendingSteamUpdaterRestoration: (updater: SteamUpdaterWindow, task: Task<Void, Never>?)?
 
     var fastFrameProvider: (WindowToken, AXWindowRef) -> CGRect? = { _, axRef in
         AXWindowService.framePreferFast(axRef)
@@ -80,6 +73,22 @@ import QuartzCore
         activeFrameContext?.prime(targets, skipping: isKnown, using: windowBoundsProvider)
     }
 
+    @inline(never)
+    func withTerminalHideBounds(
+        for targets: borrowing [HideTarget],
+        eligible: Bool,
+        _ apply: ([UInt32: CGRect]?) -> Void
+    ) {
+        guard eligible, targets.count > 1, activeFrameContext == nil, SkyLight.shared.isTransactionScopeActive else {
+            return apply(nil)
+        }
+        let ids = targets.compactMap { target in
+            target.entry.axRef == nil ? nil : UInt32(exactly: target.entry.windowId)
+        }
+        guard ids.count > 1 else { return apply(nil) }
+        apply(windowBoundsProvider(ids))
+    }
+
     func fastFrame(for token: WindowToken, axRef: AXWindowRef?) -> CGRect? {
         guard let axRef else { return controller?.hostedWindowManager.frame(for: token) }
         return activeFrameContext?.fastFrame(for: token, axRef: axRef)
@@ -88,7 +97,6 @@ import QuartzCore
 
     private(set) lazy var niriHandler = NiriLayoutHandler(controller: controller)
     lazy var workspaceSwipe = WorkspaceSwipePresentation(refreshController: self)
-    private(set) lazy var dwindleHandler = DwindleLayoutHandler(controller: controller)
     private(set) lazy var diffExecutor = LayoutDiffExecutor(refreshController: self)
 
     var isDiscoveryInProgress: Bool {
@@ -113,9 +121,7 @@ import QuartzCore
     }
 
     func resetState() {
-        retireSteamUpdaterWindow()
         workspaceSwipe.cancelAll(reason: "reset")
-        let discardedScratchpadIndices = revealGroups.indices()
         layoutState.activeRefreshTask?.cancel()
         layoutState.activeRefreshTask = nil
         layoutState.pendingDebounceTask?.cancel()
@@ -140,13 +146,7 @@ import QuartzCore
         }
         pendingRevealVerificationTasksByWindowId.removeAll()
         pendingRevealTransactionsByWindowId.removeAll()
-        revealGroups.discardAll()
-        for index in discardedScratchpadIndices {
-            reconcileRevealedScratchpadAfterGroupDiscard(index)
-        }
         nextPendingRevealTransactionId = 1
-        revealGroups.resetIdentitySequence()
-        dwindleHandler.groupReveals.resetPendingGroupReveals()
         nativeFullscreenRestoredFrameApplyTokens.removeAll()
 
         resetDisplayLinkAndAnimationState()
@@ -159,42 +159,10 @@ import QuartzCore
             layoutState.screenChangeObserver = nil
         }
     }
-
-    func displayTickMetricsSnapshot() -> DisplayTickMetrics {
-        displayTickMetrics
-    }
-
-    func layoutBuildMetricsCounts() -> (totalBuilds: Int, completedRelayoutCycles: Int) {
-        (layoutBuildMetrics.totalBuilds, layoutBuildMetrics.completedRelayoutCycles)
-    }
-
-    func layoutBuildMetricsDump() -> String {
-        layoutBuildMetrics.dump()
-    }
-
-    func recordScrollBuild(seconds: Double, workspaceCount: Int, windowCount: Int) {
-        recordLayoutBuild(
-            seconds: seconds,
-            route: .scrollTick,
-            workspaceCount: workspaceCount,
-            windowCount: windowCount
-        )
-    }
 }
 
 extension LayoutRefreshController {
-    func recordLayoutBuild(seconds: Double, route: LayoutBuildMetrics.Route, workspaceCount: Int, windowCount: Int) {
-        layoutBuildMetrics.recordBuild(
-            seconds: seconds,
-            route: route,
-            workspaceCount: workspaceCount,
-            windowCount: windowCount
-        )
-    }
-
-    func recordCompletedLayoutCycle() {
-        layoutBuildMetrics.recordCompletedCycle()
-    }
+    func recordCompletedLayoutCycle() {}
 
     func pendingRevealTransaction(for windowId: Int) -> PendingRevealTransaction? {
         pendingRevealTransactionsByWindowId[windowId]
@@ -227,38 +195,11 @@ extension LayoutRefreshController {
         pendingRevealTransactionsByWindowId[windowId]?.id
     }
 
-    func currentScratchpadRevealTransactionIds(
-        in groupId: UInt64,
-        using workspaceManager: WorkspaceManager
-    ) -> Set<UInt64> {
-        Set(pendingRevealTransactionsByWindowId.values.compactMap { transaction in
-            guard transaction.revealGroupId == groupId,
-                  pendingRevealTransactionIsCurrent(transaction, using: workspaceManager)
-            else {
-                return nil
-            }
-            return transaction.id
-        })
-    }
-
-    func rebaseScratchpadRevealTransactions(
-        _ transactionIds: Set<UInt64>,
-        to plannedSeq: UInt64
-    ) {
-        guard !transactionIds.isEmpty else { return }
-        for (windowId, var transaction) in pendingRevealTransactionsByWindowId
-            where transactionIds.contains(transaction.id)
-        {
-            transaction.plannedSeq = plannedSeq
-            pendingRevealTransactionsByWindowId[windowId] = transaction
-        }
-    }
-
     func shouldUsePendingRevealTransaction(
         for entry: WindowState,
         hiddenState: HiddenState
     ) -> Bool {
-        entry.axRef != nil && entry.mode == .floating && hiddenState.isScratchpad
+        false
     }
 
     func beginPendingRevealTransaction(
@@ -273,27 +214,16 @@ extension LayoutRefreshController {
         let entry = controller.workspaceManager.entry(for: entry.token) ?? entry
         if var pendingTransaction = pendingRevealTransactionsByWindowId[entry.windowId] {
             if let revealGroupId {
-                if let previousGroupId = pendingTransaction.revealGroupId,
-                   previousGroupId != revealGroupId
-                {
-                    revealGroups.detach(pendingTransaction.id, groupId: previousGroupId)
-                }
                 pendingTransaction.revealGroupId = revealGroupId
-                if pendingTransaction.hiddenState.isScratchpad {
-                    pendingTransaction.postSuccessActions.removeAll(keepingCapacity: false)
-                }
                 pendingRevealTransactionsByWindowId[entry.windowId] = pendingTransaction
-                revealGroups.register(pendingTransaction.id, groupId: revealGroupId)
                 return nil
             }
             if let onSuccess = makePostLayoutAction(
                 onSuccess,
                 workspaceIds: [entry.workspaceId]
             ) {
-                if !pendingTransaction.hiddenState.isScratchpad || pendingTransaction.postSuccessActions.isEmpty {
-                    pendingTransaction.postSuccessActions.append(onSuccess)
-                    pendingRevealTransactionsByWindowId[entry.windowId] = pendingTransaction
-                }
+                pendingTransaction.postSuccessActions.append(onSuccess)
+                pendingRevealTransactionsByWindowId[entry.windowId] = pendingTransaction
             }
             return nil
         }
@@ -315,9 +245,6 @@ extension LayoutRefreshController {
             ).map { [$0] } ?? [],
             revealGroupId: revealGroupId
         )
-        if let revealGroupId {
-            revealGroups.register(transactionId, groupId: revealGroupId)
-        }
         nextPendingRevealTransactionId &+= 1
         return transactionId
     }
@@ -365,24 +292,6 @@ extension LayoutRefreshController {
         pendingRevealTransactionsByWindowId[windowId] = transaction
     }
 
-    func cancelPendingScratchpadReveal(for token: WindowToken) {
-        guard let transaction = pendingRevealTransactionsByWindowId[token.windowId],
-              transaction.token == token,
-              transaction.hiddenState.isScratchpad
-        else {
-            return
-        }
-        if let revealGroupId = transaction.revealGroupId {
-            discardScratchpadRevealGroupAndReconcile(revealGroupId)
-        }
-        pendingRevealTransactionsByWindowId.removeValue(forKey: token.windowId)
-        pendingRevealVerificationTasksByWindowId.removeValue(forKey: token.windowId)?.cancel()
-        controller?.axManager.cancelPendingFrameJobs(
-            [(transaction.pid, transaction.windowId)],
-            reason: "scratchpad-reveal-cancelled"
-        )
-    }
-
     func completePendingRevealTransaction(
         with result: AXFrameApplyResult,
         transactionId: UInt64
@@ -423,12 +332,7 @@ extension LayoutRefreshController {
         _ transaction: PendingRevealTransaction,
         using workspaceManager: WorkspaceManager
     ) -> Bool {
-        if let revealGroupId = transaction.revealGroupId,
-           !revealGroups.contains(revealGroupId)
-        {
-            return false
-        }
-        return workspaceManager.isSeqCurrent(
+        workspaceManager.isSeqCurrent(
             transaction.plannedSeq,
             for: transaction.workspaceId,
             domains: .layoutCommit
@@ -476,7 +380,6 @@ extension LayoutRefreshController {
                 controller.hostedWindowManager.reconcileAttachedGeometry(in: plan.workspaceId)
             }
             controller.workspaceManager.setNiriRestorePlacements(plan.niriRestorePlacements)
-            controller.workspaceManager.setDwindleRestorePlacements(plan.dwindleRestorePlacements)
         }
     }
 }

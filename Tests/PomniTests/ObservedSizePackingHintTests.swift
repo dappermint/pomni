@@ -19,27 +19,6 @@ final class ObservedSizePackingHintTests: XCTestCase {
     private let workingHeight: CGFloat = 1564
     private let columnHeight: CGFloat = 1558
 
-    func testDirectionalMovesWithoutLearnedEvidence() throws {
-        let fixture = try makeFixture()
-        defer { cleanup(fixture) }
-        NiriLayoutTrace.shared.beginCapture()
-        defer { NiriLayoutTrace.shared.endCapture() }
-
-        XCTAssertEqual(fixture.controller.niriLayoutHandler.moveWindow(direction: .right), .atWorkspaceEdge)
-        XCTAssertEqual(fixture.controller.niriLayoutHandler.moveWindow(direction: .left), .movedWithinWorkspace)
-        XCTAssertEqual(fixture.controller.niriEngine?.columns(in: fixture.workspaceId).count, 1)
-
-        let trace = NiriLayoutTrace.shared.dump()
-        XCTAssertTrue(
-            trace
-                .contains("move ws=\(fixture.workspaceId.uuidString) right win=709202 outcome=atWorkspaceEdge")
-        )
-        XCTAssertTrue(
-            trace
-                .contains("move ws=\(fixture.workspaceId.uuidString) left win=709202 outcome=movedWithinWorkspace")
-        )
-    }
-
     func testDirectionalMoveSwapsColumnsWhenStackingDisabled() throws {
         let fixture = try makeFixture()
         defer { cleanup(fixture) }
@@ -443,7 +422,37 @@ final class ObservedSizePackingHintTests: XCTestCase {
         XCTAssertEqual(positionOnly.first?.frame, frame)
         XCTAssertEqual(manager.observedSizeEvidence(for: token), learned)
 
-        let target = try plannedAXTarget(for: token, in: fixture)
+        let node = try XCTUnwrap(engine.findNode(for: token, in: fixture.workspaceId))
+        let generation = try XCTUnwrap(engine.column(of: node)?.widthPresetRecheck?.generation)
+        controller.axManager.confirmFrameWrite(for: token.windowId, frame: frame)
+        let driver = manager.animationDriver
+        let prior = manager.niriViewportState(for: fixture.workspaceId)
+        var moving = prior
+        moving.viewOffset += frame.width
+        driver.reconcileViewportCommit(
+            workspaceId: fixture.workspaceId, previous: prior, next: moving,
+            transition: OffsetTransition(kind: .navigationSpring(.niriHorizontalViewMovement)), at: 0
+        )
+        XCTAssertTrue(controller.niriLayoutHandler.registerScrollAnimation(fixture.workspaceId, on: monitor.displayId))
+        let plan = try layout(fixture)
+        let pending = try XCTUnwrap(plan.diff.frameChanges.first { $0.token == token })
+        XCTAssertEqual(driver.navigationSpring(in: fixture.workspaceId), .forward)
+        XCTAssertEqual(pending.frame.size, frame.size)
+        XCTAssertEqual(pending.components, .all)
+        XCTAssertFalse(pending.isForwardNavigationSample)
+        XCTAssertEqual(pending.widthPresetGeneration, .none)
+        driver.removeMotions(for: [fixture.workspaceId])
+        controller.layoutRefreshController.stopScrollAnimation(for: monitor.displayId)
+        let settledPlan = try layout(fixture)
+        let settled = try XCTUnwrap(settledPlan.diff.frameChanges.first { $0.token == token })
+        XCTAssertTrue(settled.forceApply)
+        XCTAssertEqual(settled.frame.width, narrow)
+        XCTAssertEqual(settled.widthPresetGeneration, generation)
+        let executor = LayoutDiffExecutor(refreshController: controller.layoutRefreshController)
+        let target = try XCTUnwrap(
+            executor.prepareFrameOnlyUpdates([settled], controller: controller).frameUpdates
+                .first
+        )
         XCTAssertEqual(target.frame.width, narrow)
         XCTAssertNotEqual(target.widthPresetGeneration, .none)
     }
@@ -708,24 +717,6 @@ final class ObservedSizePackingHintTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(frames[token]).width, initialWidth)
     }
 
-    func testDiagnosticsReportListsObservedSizing() throws {
-        let fixture = try makeFixture()
-        defer { cleanup(fixture) }
-        let controller = fixture.controller
-        var report = RuntimeDiagnosticsReport.build(controller, traceLimit: 10)
-        XCTAssertTrue(report.contains("== Observed Sizing ==\nnone"))
-
-        XCTAssertTrue(controller.workspaceManager.setObservedSizeEvidence(
-            ObservedSizeEvidence(
-                minSize: CGSize(width: 520, height: 1),
-                hints: ObservedPackingHints(height: ObservedAxisHint(requested: columnHeight, observed: workingHeight))
-            ),
-            for: fixture.tokens[1]
-        ))
-        report = RuntimeDiagnosticsReport.build(controller, traceLimit: 10)
-        XCTAssertTrue(report.contains("== Observed Sizing ==\nwin=709202 minSize=520.0x1.0 heightHint=1558.0→1564.0"))
-    }
-
     private func learnBoundedHeightGrowth(for token: WindowToken, in fixture: Fixture) throws {
         let target = try XCTUnwrap(fixture.frames[token])
         let window = try XCTUnwrap(fixture.controller.workspaceManager.entry(for: token)?.axRef)
@@ -786,18 +777,16 @@ final class ObservedSizePackingHintTests: XCTestCase {
         controller.settings.animationsEnabled = false
         controller.settings.focus.crossesMonitorAtEdge = false
         controller.settings.focus.moveCrossesMonitorAtEdge = false
-        controller.settings.gaps.size = 2
-        controller.settings.gaps.outerGapLeft = 0
-        controller.settings.gaps.outerGapRight = 0
-        controller.settings.gaps.outerGapTop = 0
-        controller.settings.gaps.outerGapBottom = 0
-        controller.settings.borders.enabled = true
-        controller.settings.borders.width = 3
+        controller.settings.gaps.size = 3
+        controller.settings.gaps.outerGapLeft = 3
+        controller.settings.gaps.outerGapRight = 3
+        controller.settings.gaps.outerGapTop = 33
+        controller.settings.gaps.outerGapBottom = 3
         controller.settings.workspaceBar.reserveLayoutSpace = false
         controller.settings.niri.infiniteLoop = false
         controller.settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "1", monitorAssignment: .main, layoutType: .niri),
-            WorkspaceConfiguration(name: "6", monitorAssignment: .secondary, layoutType: .niri)
+            WorkspaceConfiguration(name: "1", monitorAssignment: .main),
+            WorkspaceConfiguration(name: "6", monitorAssignment: .secondary)
         ]
         controller.workspaceManager.applySettings()
         let primary = Monitor(
@@ -816,7 +805,7 @@ final class ObservedSizePackingHintTests: XCTestCase {
         controller.settings.monitors.ranking = [primary, secondary].map(OutputId.init(from:))
         manager.applyMonitorConfigurationChange([primary, secondary])
         manager.applySettings()
-        manager.setGaps(to: 2)
+        manager.setGaps(to: 3)
         let workspaceId = try XCTUnwrap(manager.workspaceId(for: "6", createIfMissing: true))
         manager.assignWorkspaceToMonitor(workspaceId, monitorId: secondary.id)
         XCTAssertTrue(manager.setActiveWorkspace(workspaceId, on: secondary.id))

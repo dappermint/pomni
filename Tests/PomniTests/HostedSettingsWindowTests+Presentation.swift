@@ -71,7 +71,7 @@ extension HostedSettingsWindowTests {
     }
 
     func testFirstShowWithServicesStartedAdmitsAndFocusesSettingsOnTheActiveWorkspace() async throws {
-        for layout in [LayoutType.niri, .dwindle] {
+        for layout in [LayoutType.niri] {
             let fixture = try HostedSettingsWindowFixture(layout: layout)
             defer { fixture.close() }
             let controller = fixture.controller
@@ -98,7 +98,7 @@ extension HostedSettingsWindowTests {
     }
 
     func testShowingSettingsHiddenOnAnInactiveWorkspaceSwitchesToItRevealsAndFocusesIt() async throws {
-        for layout in [LayoutType.niri, .dwindle] {
+        for layout in [LayoutType.niri] {
             let fixture = try HostedSettingsWindowFixture(layout: layout)
             defer { fixture.close() }
             let controller = fixture.controller
@@ -133,7 +133,7 @@ extension HostedSettingsWindowTests {
     }
 
     func testReturningToTheSettingsWorkspaceFrontsSettingsThroughNativeFocus() async throws {
-        for layout in [LayoutType.niri, .dwindle] {
+        for layout in [LayoutType.niri] {
             let fixture = try HostedSettingsWindowFixture(layout: layout)
             defer { fixture.close() }
             let controller = fixture.controller
@@ -180,7 +180,7 @@ extension HostedSettingsWindowTests {
     }
 
     func testPendingKeySettingsWindowIsRevealedAndFocusedOnItsWorkspaceWhenServicesStart() async throws {
-        for layout in [LayoutType.niri, .dwindle] {
+        for layout in [LayoutType.niri] {
             let fixture = try HostedSettingsWindowFixture(layout: layout)
             defer { fixture.close() }
             let controller = fixture.controller

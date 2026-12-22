@@ -7,22 +7,6 @@ import Foundation
 import XCTest
 
 final class WorkspaceBarFeatureSwitchTests: XCTestCase {
-    func testHoverPreviewSettingRoundTripsAndDefaultsWhenMissing() throws {
-        var export = SettingsExport.defaults()
-        XCTAssertTrue(export.workspaceBar.hoverPreviewsEnabled)
-
-        export.workspaceBar.hoverPreviewsEnabled = false
-        let data = try SettingsYAMLFixture.initialSource(export)
-        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("hoverPreviewsEnabled: false"))
-        XCTAssertFalse(try SettingsYAMLFixture.decode(data).workspaceBar.hoverPreviewsEnabled)
-
-        let withoutKey = String(decoding: data, as: UTF8.self)
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .filter { !$0.contains("hoverPreviewsEnabled") }
-            .joined(separator: "\n")
-        XCTAssertTrue(try SettingsYAMLFixture.decode(Data(withoutKey.utf8)).workspaceBar.hoverPreviewsEnabled)
-    }
-
     @MainActor
     func testGlobalOffOverridesMonitorEnabledAndRestoresPreference() {
         let settings = makeSettingsStore()
@@ -52,7 +36,7 @@ final class WorkspaceBarFeatureSwitchTests: XCTestCase {
         XCTAssertFalse(controller.isWorkspaceBarVisible(on: monitor))
         XCTAssertEqual(
             controller.insetWorkingFrame(for: monitor),
-            CGRect(x: 5, y: 5, width: 1_430, height: 850)
+            CGRect(x: 0, y: 0, width: 1_440, height: 860)
         )
 
         settings.workspaceBar.enabled = true
@@ -64,35 +48,6 @@ final class WorkspaceBarFeatureSwitchTests: XCTestCase {
         settings.workspaceBar.enabled = false
         XCTAssertFalse(settings.workspaceBar.resolved(for: monitor).enabled)
         XCTAssertEqual(settings.workspaceBar.settings(for: monitor)?.enabled, true)
-    }
-
-    @MainActor
-    func testHoverCaptureFollowsGlobalAndPreviewSwitches() {
-        let settings = makeSettingsStore()
-        settings.workspaceBar.enabled = false
-        let controller = WMController(settings: settings)
-        let manager = controller.workspaceBarManager
-
-        controller.setWorkspaceBarEnabled(false)
-        XCTAssertNil(manager.hoverPreview)
-
-        controller.setWorkspaceBarEnabled(true)
-        weak let firstPreview = manager.hoverPreview
-        XCTAssertNotNil(firstPreview)
-
-        settings.workspaceBar.hoverPreviewsEnabled = false
-        controller.updateWorkspaceBarSettings()
-        XCTAssertNil(manager.hoverPreview)
-        XCTAssertNil(firstPreview)
-
-        settings.workspaceBar.hoverPreviewsEnabled = true
-        controller.updateWorkspaceBarSettings()
-        weak let secondPreview = manager.hoverPreview
-        XCTAssertNotNil(secondPreview)
-
-        controller.setWorkspaceBarEnabled(false)
-        XCTAssertNil(manager.hoverPreview)
-        XCTAssertNil(secondPreview)
     }
 
     @MainActor

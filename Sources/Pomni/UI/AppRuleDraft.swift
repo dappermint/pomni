@@ -47,16 +47,12 @@ struct AppRuleDraft: Identifiable, Equatable {
     var assignToWorkspaceEnabled: Bool
     var assignToWorkspace: String
     var assignToWorkspaceForAllWindows: Bool
-    var scratchpadEnabled: Bool
-    var scratchpad: Int
     var initialContainerPrimarySpanEnabled: Bool
     var initialContainerPrimarySpan: Double
     var minWidthEnabled: Bool
     var minWidth: Double
     var minHeightEnabled: Bool
     var minHeight: Double
-    var borderPlacement: BorderPlacement?
-    var exemptFromInactiveDimming: Bool
     var appNameMatcherEnabled: Bool
     var appNameSubstring: String
     var titleMatcherMode: TitleMatcherMode
@@ -75,16 +71,12 @@ struct AppRuleDraft: Identifiable, Equatable {
         assignToWorkspaceEnabled = false
         assignToWorkspace = ""
         assignToWorkspaceForAllWindows = false
-        scratchpadEnabled = false
-        scratchpad = 1
         initialContainerPrimarySpanEnabled = false
         initialContainerPrimarySpan = 0.5
         minWidthEnabled = false
         minWidth = 400
         minHeightEnabled = false
         minHeight = 300
-        borderPlacement = nil
-        exemptFromInactiveDimming = false
         appNameMatcherEnabled = false
         appNameSubstring = ""
         titleMatcherMode = .none
@@ -104,16 +96,12 @@ struct AppRuleDraft: Identifiable, Equatable {
         assignToWorkspace = rule.assignToWorkspace ?? ""
         assignToWorkspaceForAllWindows = rule.assignedWorkspaceName != nil && rule
             .assignToWorkspaceForAllWindows == true
-        scratchpadEnabled = rule.scratchpad != nil
-        scratchpad = rule.scratchpad ?? 1
         initialContainerPrimarySpanEnabled = rule.initialContainerPrimarySpan != nil
         initialContainerPrimarySpan = rule.initialContainerPrimarySpan ?? 0.5
         minWidthEnabled = rule.minWidth != nil
         minWidth = rule.minWidth ?? 400
         minHeightEnabled = rule.minHeight != nil
         minHeight = rule.minHeight ?? 300
-        borderPlacement = rule.borderPlacement
-        exemptFromInactiveDimming = rule.exemptFromInactiveDimming == true
         appNameMatcherEnabled = rule.appNameSubstring?.isEmpty == false
         appNameSubstring = rule.appNameSubstring ?? ""
         if rule.titleRegex?.isEmpty == false {
@@ -139,16 +127,12 @@ struct AppRuleDraft: Identifiable, Equatable {
             lhs.assignToWorkspaceEnabled == rhs.assignToWorkspaceEnabled &&
             lhs.assignToWorkspace == rhs.assignToWorkspace &&
             lhs.assignToWorkspaceForAllWindows == rhs.assignToWorkspaceForAllWindows &&
-            lhs.scratchpadEnabled == rhs.scratchpadEnabled &&
-            lhs.scratchpad == rhs.scratchpad &&
             lhs.initialContainerPrimarySpanEnabled == rhs.initialContainerPrimarySpanEnabled &&
             nanStableEqual(lhs.initialContainerPrimarySpan, rhs.initialContainerPrimarySpan) &&
             lhs.minWidthEnabled == rhs.minWidthEnabled &&
             nanStableEqual(lhs.minWidth, rhs.minWidth) &&
             lhs.minHeightEnabled == rhs.minHeightEnabled &&
             nanStableEqual(lhs.minHeight, rhs.minHeight) &&
-            lhs.borderPlacement == rhs.borderPlacement &&
-            lhs.exemptFromInactiveDimming == rhs.exemptFromInactiveDimming &&
             lhs.appNameMatcherEnabled == rhs.appNameMatcherEnabled &&
             lhs.appNameSubstring == rhs.appNameSubstring &&
             lhs.titleMatcherMode == rhs.titleMatcherMode &&
@@ -195,7 +179,7 @@ struct AppRuleDraft: Identifiable, Equatable {
     }
 
     var bundleIdError: String? {
-        IPCRuleValidator.bundleIdError(for: bundleId)
+        AppRuleValidation.bundleIdError(for: bundleId)
     }
 
     var titleRegexError: String? {
@@ -224,10 +208,6 @@ struct AppRuleDraft: Identifiable, Equatable {
         )
     }
 
-    var scratchpadError: String? {
-        AppRuleDraftValidation.scratchpadError(for: makeRule())
-    }
-
     var effectHint: String? {
         let rule = makeRule()
         guard rule.hasIdentifyingMatcher, !rule.hasEffect else { return nil }
@@ -237,7 +217,7 @@ struct AppRuleDraft: Identifiable, Equatable {
     var isValid: Bool {
         let rule = makeRule()
         return bundleIdError == nil && titleRegexError == nil && initialContainerPrimarySpanError == nil &&
-            scratchpadError == nil && minSizeError == nil
+            minSizeError == nil
             && rule.hasIdentifyingMatcher && rule.hasEffect
     }
 
@@ -293,9 +273,6 @@ struct AppRuleDraft: Identifiable, Equatable {
             initialContainerPrimarySpan: initialContainerPrimarySpanEnabled ? initialContainerPrimarySpan : nil,
             minWidth: minWidthEnabled ? minWidth : nil,
             minHeight: minHeightEnabled ? minHeight : nil,
-            borderPlacement: borderPlacement,
-            exemptFromInactiveDimming: exemptFromInactiveDimming ? true : nil,
-            scratchpad: scratchpadEnabled ? scratchpad : nil,
             passThrough: passThrough
         )
     }
@@ -307,31 +284,17 @@ struct AppRuleDraft: Identifiable, Equatable {
 
 enum AppRuleDraftValidation {
     static func initialContainerPrimarySpanError(for value: Double?) -> String? {
-        guard IPCRuleValidator.initialContainerPrimarySpanError(for: value) != nil else { return nil }
+        guard AppRuleValidation.initialContainerPrimarySpanError(for: value) != nil else { return nil }
         return "Initial container primary span must be a finite proportion from 0.05 through 1.0 (5% through 100%)"
     }
 
-    static func scratchpadError(for rule: AppRule) -> String? {
-        if let scratchpad = rule.scratchpad, ScratchpadIndex(scratchpad) == nil {
-            return "Scratchpad must be a slot from 1 to 10"
-        }
-        switch rule.scratchpadConflict {
-        case .assignToWorkspace:
-            return "Choose a scratchpad or a workspace, not both"
-        case .tileLayout:
-            return "Scratchpad windows float, so the layout can't be Tile"
-        case nil:
-            return nil
-        }
-    }
-
     static func titleRegexError(for pattern: String?) -> String? {
-        IPCRuleValidator.invalidRegexMessage(for: trimmedRuleValue(pattern))
+        AppRuleValidation.invalidRegexMessage(for: trimmedRuleValue(pattern))
     }
 }
 
 private func matchableBundleId(_ value: String?) -> String? {
-    guard let id = trimmedRuleValue(value), IPCRuleValidator.bundleIdError(for: id) == nil else { return nil }
+    guard let id = trimmedRuleValue(value), AppRuleValidation.bundleIdError(for: id) == nil else { return nil }
     return id
 }
 

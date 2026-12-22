@@ -132,56 +132,6 @@ final class WorkspaceMoveFocusBehaviorTests: XCTestCase {
         }
     }
 
-    func testDwindleAdjacentWindowMoveHonorsFollowSetting() throws {
-        for followsFocus in [false, true] {
-            let fixture = try makeFixture(layouts: [.dwindle], followsFocus: followsFocus)
-            let sourceWorkspaceId = fixture.workspaceIds[0]
-            let fallback = try addManagedWindow(
-                pid: 488_002,
-                windowId: followsFocus ? 12 : 11,
-                to: sourceWorkspaceId,
-                fixture: fixture
-            )
-            let moved = try addManagedWindow(
-                pid: 488_002,
-                windowId: followsFocus ? 14 : 13,
-                to: sourceWorkspaceId,
-                fixture: fixture
-            )
-            try select(moved, in: sourceWorkspaceId, fixture: fixture)
-
-            try withBlockedLayoutRefreshes(fixture) {
-                fixture.controller.workspaceNavigationHandler.moveWindowToAdjacentWorkspace(direction: .down)
-
-                let destinationWorkspaceId = try XCTUnwrap(
-                    fixture.controller.workspaceManager.workspaceId(named: "2")
-                )
-                XCTAssertEqual(
-                    fixture.controller.workspaceManager.workspace(for: fallback.id),
-                    sourceWorkspaceId
-                )
-                XCTAssertEqual(
-                    fixture.controller.workspaceManager.workspace(for: moved.id),
-                    destinationWorkspaceId
-                )
-                XCTAssertEqual(
-                    fixture.controller.workspaceManager.lastFocusedToken(in: sourceWorkspaceId),
-                    fallback.id
-                )
-                XCTAssertEqual(
-                    fixture.controller.workspaceManager.lastFocusedToken(in: destinationWorkspaceId),
-                    moved.id
-                )
-
-                try assertCompletion(
-                    fixture,
-                    activeWorkspaceId: followsFocus ? destinationWorkspaceId : sourceWorkspaceId,
-                    expectedFocusToken: followsFocus ? moved.id : fallback.id
-                )
-            }
-        }
-    }
-
     func testNiriAdjacentWindowMoveUpHonorsFollowSetting() throws {
         for followsFocus in [false, true] {
             let fixture = try makeFixture(layouts: [.niri, .niri], followsFocus: followsFocus)
@@ -285,76 +235,75 @@ final class WorkspaceMoveFocusBehaviorTests: XCTestCase {
     }
 
     func testIndexedWindowMoveHonorsFollowSettingAfterLayoutVisibility() throws {
-        for layout in [LayoutType.niri, .dwindle] {
-            for followsFocus in [false, true] {
-                let fixture = try makeFixture(layouts: [layout, layout], followsFocus: followsFocus)
-                let controller = fixture.controller
-                let manager = controller.workspaceManager
-                let refreshController = controller.layoutRefreshController
-                let sourceWorkspaceId = fixture.workspaceIds[0]
-                let destinationWorkspaceId = fixture.workspaceIds[1]
-                let fallback = try addManagedWindow(
-                    pid: 488_014,
-                    windowId: 488_141,
-                    to: sourceWorkspaceId,
-                    fixture: fixture
+        let layout = LayoutType.niri
+        for followsFocus in [false, true] {
+            let fixture = try makeFixture(layouts: [layout, layout], followsFocus: followsFocus)
+            let controller = fixture.controller
+            let manager = controller.workspaceManager
+            let refreshController = controller.layoutRefreshController
+            let sourceWorkspaceId = fixture.workspaceIds[0]
+            let destinationWorkspaceId = fixture.workspaceIds[1]
+            let fallback = try addManagedWindow(
+                pid: 488_014,
+                windowId: 488_141,
+                to: sourceWorkspaceId,
+                fixture: fixture
+            )
+            let moved = try addManagedWindow(
+                pid: 488_014,
+                windowId: 488_142,
+                to: sourceWorkspaceId,
+                fixture: fixture
+            )
+            try select(moved, in: sourceWorkspaceId, fixture: fixture)
+            refreshController.fastFrameProvider = { _, _ in
+                CGRect(x: 100, y: 100, width: 600, height: 500)
+            }
+
+            try withBlockedLayoutRefreshes(fixture) {
+                controller.workspaceNavigationHandler.moveFocusedWindow(toWorkspaceIndex: 1)
+
+                let pending = try XCTUnwrap(refreshController.layoutState.pendingRefresh)
+                XCTAssertEqual(pending.reason, .workspaceTransition)
+                XCTAssertEqual(pending.postLayoutActions.count, 1)
+                XCTAssertEqual(
+                    manager.activeWorkspace(on: fixture.monitor.id)?.id,
+                    followsFocus ? destinationWorkspaceId : sourceWorkspaceId
                 )
-                let moved = try addManagedWindow(
-                    pid: 488_014,
-                    windowId: 488_142,
-                    to: sourceWorkspaceId,
-                    fixture: fixture
+                XCTAssertEqual(manager.interactionMonitorId, fixture.monitor.id)
+                XCTAssertTrue(fixture.focusRecorder.focusedTokens.isEmpty)
+                XCTAssertNil(controller.intentLedger.activeManagedRequest)
+                var plan = refreshController.buildRelayoutEffectPlan(
+                    useScrollAnimationPath: false,
+                    recoverFocus: false,
+                    affectedWorkspaceIds: pending.affectedWorkspaceIds
                 )
-                try select(moved, in: sourceWorkspaceId, fixture: fixture)
-                refreshController.fastFrameProvider = { _, _ in
-                    CGRect(x: 100, y: 100, width: 600, height: 500)
-                }
+                plan.postLayoutActions = pending.postLayoutActions
+                let completionContext = "\(layout), followsFocus=\(followsFocus)"
+                XCTAssertTrue(
+                    pending.postLayoutActions.first?.isCurrent(using: manager) == true,
+                    completionContext
+                )
+                refreshController.applyEffectPlan(plan, controller: controller)
 
-                try withBlockedLayoutRefreshes(fixture) {
-                    controller.workspaceNavigationHandler.moveFocusedWindow(toWorkspaceIndex: 1)
-
-                    let pending = try XCTUnwrap(refreshController.layoutState.pendingRefresh)
-                    XCTAssertEqual(pending.reason, .workspaceTransition)
-                    XCTAssertEqual(pending.postLayoutActions.count, 1)
-                    XCTAssertEqual(
-                        manager.activeWorkspace(on: fixture.monitor.id)?.id,
-                        followsFocus ? destinationWorkspaceId : sourceWorkspaceId
-                    )
-                    XCTAssertEqual(manager.interactionMonitorId, fixture.monitor.id)
-                    XCTAssertTrue(fixture.focusRecorder.focusedTokens.isEmpty)
-                    XCTAssertNil(controller.intentLedger.activeManagedRequest)
-                    var plan = refreshController.buildRelayoutEffectPlan(
-                        useScrollAnimationPath: false,
-                        recoverFocus: false,
-                        affectedWorkspaceIds: pending.affectedWorkspaceIds
-                    )
-                    plan.postLayoutActions = pending.postLayoutActions
-                    let completionContext = "\(layout), followsFocus=\(followsFocus)"
-                    XCTAssertTrue(
-                        pending.postLayoutActions.first?.isCurrent(using: manager) == true,
-                        completionContext
-                    )
-                    refreshController.applyEffectPlan(plan, controller: controller)
-
-                    let expectedFocusToken = followsFocus ? moved.id : fallback.id
-                    let parkedToken = followsFocus ? fallback.id : moved.id
-                    XCTAssertEqual(manager.workspace(for: moved.id), destinationWorkspaceId)
-                    XCTAssertEqual(manager.workspace(for: fallback.id), sourceWorkspaceId)
-                    XCTAssertEqual(
-                        manager.activeWorkspace(on: fixture.monitor.id)?.id,
-                        followsFocus ? destinationWorkspaceId : sourceWorkspaceId
-                    )
-                    XCTAssertEqual(manager.interactionMonitorId, fixture.monitor.id)
-                    XCTAssertEqual(manager.hiddenState(for: parkedToken)?.workspaceInactive, true)
-                    XCTAssertNil(manager.hiddenState(for: expectedFocusToken))
-                    XCTAssertEqual(fixture.focusRecorder.focusedTokens, [expectedFocusToken], completionContext)
-                    XCTAssertEqual(manager.pendingFocusedToken, expectedFocusToken, completionContext)
-                    XCTAssertEqual(
-                        controller.intentLedger.activeManagedRequest?.token,
-                        expectedFocusToken,
-                        completionContext
-                    )
-                }
+                let expectedFocusToken = followsFocus ? moved.id : fallback.id
+                let parkedToken = followsFocus ? fallback.id : moved.id
+                XCTAssertEqual(manager.workspace(for: moved.id), destinationWorkspaceId)
+                XCTAssertEqual(manager.workspace(for: fallback.id), sourceWorkspaceId)
+                XCTAssertEqual(
+                    manager.activeWorkspace(on: fixture.monitor.id)?.id,
+                    followsFocus ? destinationWorkspaceId : sourceWorkspaceId
+                )
+                XCTAssertEqual(manager.interactionMonitorId, fixture.monitor.id)
+                XCTAssertEqual(manager.hiddenState(for: parkedToken)?.workspaceInactive, true)
+                XCTAssertNil(manager.hiddenState(for: expectedFocusToken))
+                XCTAssertEqual(fixture.focusRecorder.focusedTokens, [expectedFocusToken], completionContext)
+                XCTAssertEqual(manager.pendingFocusedToken, expectedFocusToken, completionContext)
+                XCTAssertEqual(
+                    controller.intentLedger.activeManagedRequest?.token,
+                    expectedFocusToken,
+                    completionContext
+                )
             }
         }
     }
@@ -518,85 +467,84 @@ final class WorkspaceMoveFocusBehaviorTests: XCTestCase {
     }
 
     func testDirectMonitorMoveTargetsActiveWorkspaceAndHonorsFollowSetting() throws {
-        for layout in [LayoutType.niri, .dwindle] {
-            for followsFocus in [false, true] {
-                let fixture = try makeMonitorMoveFixture(layout: layout, followsFocus: followsFocus)
-                let idOffset = (layout == .niri ? 0 : 100) + (followsFocus ? 10 : 0)
-                let fallback = try addManagedWindow(
-                    pid: pid_t(488_100 + idOffset),
-                    windowId: 1,
-                    to: fixture.sourceWorkspaceId,
-                    controller: fixture.controller
-                )
-                let moved = try addManagedWindow(
-                    pid: pid_t(488_100 + idOffset),
-                    windowId: 2,
-                    to: fixture.sourceWorkspaceId,
-                    controller: fixture.controller
-                )
-                _ = try addManagedWindow(
-                    pid: pid_t(488_100 + idOffset),
-                    windowId: 3,
-                    to: fixture.activeTargetWorkspaceId,
-                    controller: fixture.controller
-                )
-                try select(
-                    moved,
-                    in: fixture.sourceWorkspaceId,
-                    on: fixture.sourceMonitor,
-                    controller: fixture.controller,
-                    focusRecorder: fixture.focusRecorder
+        let layout = LayoutType.niri
+        for followsFocus in [false, true] {
+            let fixture = try makeMonitorMoveFixture(layout: layout, followsFocus: followsFocus)
+            let idOffset = (layout == .niri ? 0 : 100) + (followsFocus ? 10 : 0)
+            let fallback = try addManagedWindow(
+                pid: pid_t(488_100 + idOffset),
+                windowId: 1,
+                to: fixture.sourceWorkspaceId,
+                controller: fixture.controller
+            )
+            let moved = try addManagedWindow(
+                pid: pid_t(488_100 + idOffset),
+                windowId: 2,
+                to: fixture.sourceWorkspaceId,
+                controller: fixture.controller
+            )
+            _ = try addManagedWindow(
+                pid: pid_t(488_100 + idOffset),
+                windowId: 3,
+                to: fixture.activeTargetWorkspaceId,
+                controller: fixture.controller
+            )
+            try select(
+                moved,
+                in: fixture.sourceWorkspaceId,
+                on: fixture.sourceMonitor,
+                controller: fixture.controller,
+                focusRecorder: fixture.focusRecorder
+            )
+
+            try withBlockedLayoutRefreshes(
+                controller: fixture.controller,
+                affectedWorkspaceId: fixture.sourceWorkspaceId
+            ) {
+                XCTAssertFalse(fixture.controller.settings.focus.moveCrossesMonitorAtEdge)
+                XCTAssertEqual(
+                    fixture.controller.commandHandler.performCommand(.workspace(.moveToMonitor(.right))),
+                    .executed
                 )
 
-                try withBlockedLayoutRefreshes(
-                    controller: fixture.controller,
-                    affectedWorkspaceId: fixture.sourceWorkspaceId
-                ) {
-                    XCTAssertFalse(fixture.controller.settings.focus.moveCrossesMonitorAtEdge)
-                    XCTAssertEqual(
-                        fixture.controller.commandHandler.performCommand(.workspace(.moveToMonitor(.right))),
-                        .executed
-                    )
+                let manager = fixture.controller.workspaceManager
+                XCTAssertEqual(manager.workspace(for: fallback.id), fixture.sourceWorkspaceId)
+                XCTAssertEqual(manager.workspace(for: moved.id), fixture.activeTargetWorkspaceId)
+                XCTAssertNotEqual(manager.workspace(for: moved.id), fixture.inactiveTargetWorkspaceId)
+                XCTAssertEqual(
+                    manager.activeWorkspace(on: fixture.targetMonitor.id)?.id,
+                    fixture.activeTargetWorkspaceId
+                )
+                XCTAssertEqual(
+                    manager.interactionMonitorId,
+                    followsFocus ? fixture.targetMonitor.id : fixture.sourceMonitor.id
+                )
+                XCTAssertEqual(
+                    fixture.controller.activeWorkspace()?.id,
+                    followsFocus ? fixture.activeTargetWorkspaceId : fixture.sourceWorkspaceId
+                )
+                XCTAssertTrue(fixture.focusRecorder.focusedTokens.isEmpty)
 
-                    let manager = fixture.controller.workspaceManager
-                    XCTAssertEqual(manager.workspace(for: fallback.id), fixture.sourceWorkspaceId)
-                    XCTAssertEqual(manager.workspace(for: moved.id), fixture.activeTargetWorkspaceId)
-                    XCTAssertNotEqual(manager.workspace(for: moved.id), fixture.inactiveTargetWorkspaceId)
-                    XCTAssertEqual(
-                        manager.activeWorkspace(on: fixture.targetMonitor.id)?.id,
-                        fixture.activeTargetWorkspaceId
-                    )
-                    XCTAssertEqual(
-                        manager.interactionMonitorId,
-                        followsFocus ? fixture.targetMonitor.id : fixture.sourceMonitor.id
-                    )
-                    XCTAssertEqual(
-                        fixture.controller.activeWorkspace()?.id,
-                        followsFocus ? fixture.activeTargetWorkspaceId : fixture.sourceWorkspaceId
-                    )
-                    XCTAssertTrue(fixture.focusRecorder.focusedTokens.isEmpty)
+                let pending = try XCTUnwrap(
+                    fixture.controller.layoutRefreshController.layoutState.pendingRefresh
+                )
+                XCTAssertEqual(pending.reason, .workspaceTransition)
+                XCTAssertEqual(
+                    pending.affectedWorkspaceIds,
+                    [fixture.sourceWorkspaceId, fixture.activeTargetWorkspaceId]
+                )
+                XCTAssertEqual(pending.postLayoutActions.count, 1)
+                let action = try XCTUnwrap(pending.postLayoutActions.first)
+                XCTAssertTrue(action.isCurrent(using: manager))
+                action.runIfCurrent(using: manager)
 
-                    let pending = try XCTUnwrap(
-                        fixture.controller.layoutRefreshController.layoutState.pendingRefresh
-                    )
-                    XCTAssertEqual(pending.reason, .workspaceTransition)
-                    XCTAssertEqual(
-                        pending.affectedWorkspaceIds,
-                        [fixture.sourceWorkspaceId, fixture.activeTargetWorkspaceId]
-                    )
-                    XCTAssertEqual(pending.postLayoutActions.count, 1)
-                    let action = try XCTUnwrap(pending.postLayoutActions.first)
-                    XCTAssertTrue(action.isCurrent(using: manager))
-                    action.runIfCurrent(using: manager)
-
-                    let expectedFocusToken = followsFocus ? moved.id : fallback.id
-                    XCTAssertEqual(fixture.focusRecorder.focusedTokens, [expectedFocusToken])
-                    XCTAssertEqual(manager.pendingFocusedToken, expectedFocusToken)
-                    XCTAssertEqual(
-                        fixture.controller.intentLedger.activeManagedRequest?.token,
-                        expectedFocusToken
-                    )
-                }
+                let expectedFocusToken = followsFocus ? moved.id : fallback.id
+                XCTAssertEqual(fixture.focusRecorder.focusedTokens, [expectedFocusToken])
+                XCTAssertEqual(manager.pendingFocusedToken, expectedFocusToken)
+                XCTAssertEqual(
+                    fixture.controller.intentLedger.activeManagedRequest?.token,
+                    expectedFocusToken
+                )
             }
         }
     }
@@ -718,22 +666,18 @@ extension WorkspaceMoveFocusBehaviorTests {
         settings.animationsEnabled = false
         settings.focus.followsWindowToMonitor = followsFocus
         settings.focus.moveCrossesMonitorAtEdge = false
-        settings.workspaces.defaultLayoutType = layout
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: sourceMonitor)),
-                layoutType: layout
+                monitorAssignment: .specificDisplay(OutputId(from: sourceMonitor))
             ),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: targetMonitor)),
-                layoutType: layout
+                monitorAssignment: .specificDisplay(OutputId(from: targetMonitor))
             ),
             WorkspaceConfiguration(
                 name: "3",
-                monitorAssignment: .specificDisplay(OutputId(from: targetMonitor)),
-                layoutType: layout
+                monitorAssignment: .specificDisplay(OutputId(from: targetMonitor))
             )
         ]
 
@@ -861,12 +805,10 @@ extension WorkspaceMoveFocusBehaviorTests {
         )
         settings.animationsEnabled = false
         settings.focus.followsWindowToMonitor = followsFocus
-        settings.workspaces.defaultLayoutType = layouts.first ?? .niri
-        settings.workspaces.configurations = layouts.enumerated().map { index, layout in
+        settings.workspaces.configurations = layouts.enumerated().map { index, _ in
             WorkspaceConfiguration(
                 name: String(index + 1),
-                monitorAssignment: .main,
-                layoutType: layout
+                monitorAssignment: .main
             )
         }
         return settings
@@ -877,10 +819,6 @@ extension WorkspaceMoveFocusBehaviorTests {
         niriEngine.animationClock = controller.animationClock
         controller.niriEngine = niriEngine
         controller.niriLayoutHandler.syncMonitorsToNiriEngine()
-
-        let dwindleEngine = DwindleLayoutEngine()
-        dwindleEngine.animationClock = controller.animationClock
-        controller.dwindleEngine = dwindleEngine
     }
 
     private func addManagedWindow(
@@ -910,16 +848,7 @@ extension WorkspaceMoveFocusBehaviorTests {
             to: workspaceId
         )
         controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-            switch controller.workspaceManager.activeLayoutKind(for: workspaceId) {
-            case .niri:
-                _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
-            case .dwindle:
-                _ = controller.dwindleEngine?.addWindow(
-                    token: token,
-                    to: workspaceId,
-                    activeWindowFrame: nil
-                )
-            }
+            _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
         }
         return try XCTUnwrap(controller.workspaceManager.handle(for: token))
     }
@@ -945,31 +874,17 @@ extension WorkspaceMoveFocusBehaviorTests {
         controller: WMController,
         focusRecorder: FocusRecorder
     ) throws {
-        switch controller.workspaceManager.activeLayoutKind(for: workspaceId) {
-        case .niri:
-            let engine = try XCTUnwrap(controller.niriEngine)
-            let node = try XCTUnwrap(engine.findNode(for: handle, in: workspaceId))
-            controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-                engine.activateWindow(node.id, in: workspaceId)
-            }
-            _ = controller.workspaceManager.commitWorkspaceSelection(
-                nodeId: node.id,
-                focusedToken: handle.id,
-                in: workspaceId,
-                onMonitor: monitor.id
-            )
-        case .dwindle:
-            let engine = try XCTUnwrap(controller.dwindleEngine)
-            controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-                _ = engine.activateWindow(handle.id, in: workspaceId)
-            }
-            _ = controller.workspaceManager.commitWorkspaceSelection(
-                nodeId: nil,
-                focusedToken: handle.id,
-                in: workspaceId,
-                onMonitor: monitor.id
-            )
+        let engine = try XCTUnwrap(controller.niriEngine)
+        let node = try XCTUnwrap(engine.findNode(for: handle, in: workspaceId))
+        controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
+            engine.activateWindow(node.id, in: workspaceId)
         }
+        _ = controller.workspaceManager.commitWorkspaceSelection(
+            nodeId: node.id,
+            focusedToken: handle.id,
+            in: workspaceId,
+            onMonitor: monitor.id
+        )
         _ = controller.workspaceManager.setManagedFocus(
             handle.id,
             in: workspaceId,

@@ -48,8 +48,6 @@ struct AppRuleDetailView: View {
                 draft: $draft, row: rule.id.uuidString, workspaceNames: workspaceNames, settings: controller.settings
             )
             RuleMinimumSizeSection(draft: $draft, row: rule.id.uuidString)
-            RuleBorderPlacementSection(draft: $draft, row: rule.id.uuidString)
-            RuleInactiveDimmingSection(draft: $draft, row: rule.id.uuidString)
             RulePassThroughSection(draft: $draft, row: rule.id.uuidString, controller: controller)
 
             Section {
@@ -165,8 +163,6 @@ struct AppRuleAddSheet: View {
                 RuleApplicationSection(draft: $draft, row: nil, controller: controller)
                 RuleWindowBehaviorSection(draft: $draft, workspaceNames: workspaceNames, settings: controller.settings)
                 RuleMinimumSizeSection(draft: $draft)
-                RuleBorderPlacementSection(draft: $draft)
-                RuleInactiveDimmingSection(draft: $draft)
                 RulePassThroughSection(draft: $draft, controller: controller)
 
                 Section {
@@ -255,25 +251,6 @@ struct RuleWindowBehaviorSection: View {
                 Toggle("Apply to Every New Matching Window", isOn: $draft.assignToWorkspaceForAllWindows)
             }
 
-            Toggle("Assign to Scratchpad", isOn: scratchpadEnabled)
-
-            if draft.scratchpadEnabled {
-                Picker("Scratchpad Slot", selection: $draft.scratchpad) {
-                    ForEach(Array(ScratchpadIndex.range), id: \.self) { slot in
-                        Text(scratchpadSlotName(slot)).tag(slot)
-                    }
-                    if !ScratchpadIndex.range.contains(draft.scratchpad) {
-                        Text("Slot \(draft.scratchpad)").tag(draft.scratchpad)
-                    }
-                }
-
-                if let error = draft.scratchpadError {
-                    Text(error)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                }
-            }
-
             Toggle("Initial Container Primary Span", isOn: $draft.initialContainerPrimarySpanEnabled)
             if draft.initialContainerPrimarySpanEnabled {
                 LabeledContent("Primary Span") {
@@ -341,53 +318,13 @@ struct RuleWindowBehaviorSection: View {
             get: { draft.assignToWorkspaceEnabled },
             set: { enabled in
                 draft.assignToWorkspaceEnabled = enabled
-                if enabled { draft.scratchpadEnabled = false }
             }
         )
-    }
-
-    private var scratchpadEnabled: Binding<Bool> {
-        Binding(
-            get: { draft.scratchpadEnabled },
-            set: { enabled in
-                draft.scratchpadEnabled = enabled
-                if enabled { draft.assignToWorkspaceEnabled = false }
-            }
-        )
-    }
-
-    private func scratchpadSlotName(_ slot: Int) -> String {
-        settings.scratchpadLabel(for: slot) ?? "Slot \(slot)"
     }
 
     private func seedWorkspaceIfNeeded() {
         if draft.assignToWorkspace.isEmpty, let first = workspaceNames.first {
             draft.assignToWorkspace = first
-        }
-    }
-}
-
-struct RuleBorderPlacementSection: View {
-    @Binding var draft: AppRuleDraft
-    var row: String?
-
-    var body: some View {
-        Section("Focus Border") {
-            Picker("Border Placement", selection: $draft.borderPlacement) {
-                Text("No Override").tag(BorderPlacement?.none)
-                Text("Above Window").tag(BorderPlacement?.some(.above))
-                Text("Below Window").tag(BorderPlacement?.some(.below))
-            }
-            .pickerStyle(.segmented)
-            SettingsCaption("No Override: another matching rule or Draw Border Above Windows decides.")
-            SettingsCaption(
-                "Above: the settled border draws above the window’s shadow. Webex may switch to its "
-                    + "floating mini window while the meeting is focused."
-            )
-            SettingsCaption(
-                "Below: the window’s shadow can dim the border. This keeps the border from triggering "
-                    + "Webex’s floating mini window."
-            )
         }
     }
 }

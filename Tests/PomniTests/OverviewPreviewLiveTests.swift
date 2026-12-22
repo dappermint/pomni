@@ -100,52 +100,6 @@ import XCTest
             XCTAssertFalse(panel.isKeyWindow)
         }
 
-        func testRetainedDiscoveryServesReopensWithoutAnotherLookup() async throws {
-            guard CGPreflightScreenCaptureAccess() else {
-                throw MissingTestPrerequisite("Screen Recording permission is required")
-            }
-            _ = NSApplication.shared
-            let screen = try XCTUnwrap(NSScreen.main)
-            let panel = NSPanel(
-                contentRect: CGRect(x: screen.frame.midX - 100, y: screen.frame.midY - 100, width: 200, height: 200),
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: false
-            )
-            panel.isReleasedWhenClosed = false
-            panel.ignoresMouseEvents = true
-            panel.backgroundColor = .systemRed
-            panel.orderBack(nil)
-            panel.displayIfNeeded()
-            CATransaction.flush()
-            defer { panel.close() }
-
-            let trace = OverviewFrameTrace.shared
-            trace.beginCapture()
-            defer {
-                trace.endCapture()
-                trace.releaseStorage()
-            }
-            let capture = OverviewThumbnailCapture(
-                coordinator: PreviewCaptureCoordinator(
-                    ownedWindowRegistry: OwnedWindowRegistry(surfaceCoordinator: SurfaceCoordinator())
-                )
-            )
-            let handle = WindowHandle(id: WindowToken(pid: getpid(), windowId: panel.windowNumber))
-            let request = OverviewPreviewRequest(handle: handle, pixelWidth: 200, pixelHeight: 200)
-
-            for round in 1 ... 2 {
-                let frame = expectation(description: "frame after open \(round)")
-                frame.assertForOverFulfill = false
-                capture.onPreview = { _, preview in if preview != nil { frame.fulfill() } }
-                capture.reconcile(represented: [handle], visible: [request])
-                await fulfillment(of: [frame], timeout: failureBound)
-                capture.clear()
-                let discoveries = trace.dump().split(separator: "\n").filter { $0.hasPrefix("event=previewDiscovery ") }
-                XCTAssertEqual(discoveries.count, 1, "Reopening must reuse the retained window table")
-            }
-        }
-
         func testReopenedPreviewAfterWindowDoublesInWidth() async throws {
             _ = NSApplication.shared
             let panel = NSPanel(
@@ -205,36 +159,6 @@ import XCTest
             CATransaction.flush()
             let narrowed = try await captureFirstFrame(originalWindow)
             XCTAssertEqual(narrowed.contentsRect, CGRect(x: 0, y: 0, width: 1, height: 1))
-
-            let item = WindowSwitcherItem(
-                handle: handle, title: "Resize", appName: "Test", icon: nil,
-                workspaceName: "1", isMinimized: false
-            )
-            let tile = WindowSwitcherTile(
-                item: item, size: CGSize(width: 220, height: 207), selected: false,
-                content: .init(items: [item], selected: nil, scope: .activeWorkspace, hasCaptureAccess: true)
-            )
-            let tilePanel = NSPanel(
-                contentRect: CGRect(origin: CGPoint(x: 800, y: 100), size: tile.bounds.size),
-                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
-            )
-            tilePanel.isReleasedWhenClosed = false
-            tilePanel.ignoresMouseEvents = true
-            tilePanel.contentView = tile
-            tilePanel.orderBack(nil)
-            defer { tilePanel.close() }
-            for frame in [original, reused, fresh, narrowed] {
-                tile.updatePreview(frame)
-                tilePanel.displayIfNeeded()
-                CATransaction.flush()
-                let tileContent = try await SCShareableContent.currentProcess
-                let tileWindow = try XCTUnwrap(tileContent.windows.first { Int($0.windowID) == tilePanel.windowNumber })
-                let rendered = try await captureFirstFrame(tileWindow)
-                XCTAssertEqual(try dominantColor(rendered, x: 0.25, y: 0.25), .red)
-                XCTAssertEqual(try dominantColor(rendered, x: 0.75, y: 0.25), .green)
-                XCTAssertEqual(try dominantColor(rendered, x: 0.25, y: 0.75), .blue)
-                XCTAssertEqual(try dominantColor(rendered, x: 0.75, y: 0.75), .yellow)
-            }
         }
 
         private enum SampleColor {

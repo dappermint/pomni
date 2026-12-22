@@ -50,15 +50,14 @@ final class OverviewGesturePersistenceTests: XCTestCase {
     }
 
     @MainActor
-    func testInitialLoadAndReloadRejectVerticalColumnAndWorkspaceConflictsWithoutChangingFile() throws {
-        let vertical = makeMonitor(vertical: true)
+    func testInitialLoadAndReloadRejectWorkspaceConflictsWithoutChangingFile() throws {
         var workspaceConflict = overviewExport()
         workspaceConflict.gestures.scrollEnabled = false
         workspaceConflict.gestures.workspaceSwipeEnabled = true
         workspaceConflict.gestures.workspaceSwipeFingerCount = .four
         workspaceConflict.gestures.workspaceSwipeAxis = .vertical
 
-        for (export, monitors) in [(overviewExport(), [vertical]), (workspaceConflict, [])] {
+        for (export, monitors) in [(workspaceConflict, [Monitor]())] {
             let fixture = try makeFixture()
             defer { fixture.remove() }
             let data = try SettingsYAMLFixture.initialSource(export)
@@ -88,30 +87,6 @@ final class OverviewGesturePersistenceTests: XCTestCase {
     }
 
     @MainActor
-    func testInitialLoadUsesCandidateMonitorOrientationOverride() throws {
-        let fixture = try makeFixture()
-        defer { fixture.remove() }
-        let monitor = makeMonitor(vertical: false)
-        var export = overviewExport()
-        export.monitorOrientationSettings = [
-            MonitorOrientationSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                orientation: .vertical
-            )
-        ]
-        let data = try SettingsYAMLFixture.initialSource(export)
-        try data.write(to: fixture.fileURL)
-        let persistence = makePersistence(in: fixture, monitors: [monitor])
-
-        let outcome = persistence.loadOutcome()
-
-        XCTAssertNil(outcome.export)
-        assertRejected(outcome.notice)
-        XCTAssertEqual(try Data(contentsOf: fixture.fileURL), data)
-    }
-
-    @MainActor
     func testInitialLoadAcceptsHorizontalColumnAndUpwardOverviewWithSameFingers() throws {
         let fixture = try makeFixture()
         defer { fixture.remove() }
@@ -136,7 +111,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         initial.gestures.workspaceSwipeEnabled = false
         initial.gaps.size = 17
         try SettingsYAMLFixture.initialSource(initial).write(to: fixture.fileURL)
-        let persistence = makePersistence(in: fixture, monitors: [makeMonitor(vertical: true)])
+        let persistence = makePersistence(in: fixture, monitors: [makeMonitor(vertical: false)])
         let settings = SettingsStore(
             persistence: persistence,
             runtimeState: RuntimeStateStore(
@@ -155,6 +130,10 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         settings.onExternalSettingsReloaded = { externalReloads += 1 }
         settings.onConfigNoticeChanged = { noticeChanges += 1 }
         var candidate = overviewExport()
+        candidate.gestures.scrollEnabled = false
+        candidate.gestures.workspaceSwipeEnabled = true
+        candidate.gestures.workspaceSwipeFingerCount = .four
+        candidate.gestures.workspaceSwipeAxis = .vertical
         candidate.gaps.size = 29
         candidate.ipcEnabled = !initial.ipcEnabled
         let rejectedData = try SettingsYAMLFixture.initialSource(candidate)
@@ -171,7 +150,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         XCTAssertEqual(externalReloads, 0)
         XCTAssertEqual(noticeChanges, 1)
 
-        candidate.gestures.fingerCount = .three
+        candidate.gestures.workspaceSwipeFingerCount = .three
         let repairedData = try SettingsYAMLFixture.initialSource(candidate)
         try repairedData.write(to: fixture.fileURL, options: .atomic)
         persistence.handlePossibleSettingsFileChange()
@@ -179,7 +158,7 @@ final class OverviewGesturePersistenceTests: XCTestCase {
         XCTAssertEqual(settings.gaps.size, candidate.gaps.size)
         XCTAssertEqual(settings.ipcEnabled, candidate.ipcEnabled)
         XCTAssertTrue(settings.gestures.overviewGestureEnabled)
-        XCTAssertEqual(settings.gestures.fingerCount, .three)
+        XCTAssertEqual(settings.gestures.workspaceSwipeFingerCount, .three)
         XCTAssertNil(settings.configNotice)
         XCTAssertEqual(availabilityChanges, [true])
         XCTAssertEqual(ipcChanges, [candidate.ipcEnabled])

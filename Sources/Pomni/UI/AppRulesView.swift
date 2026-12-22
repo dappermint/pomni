@@ -367,19 +367,6 @@ struct AppRuleSidebarRow: View {
                 accessibilityLabel: "Assigned to workspace \(workspace)"
             )
         }
-        if let slot = rule.validScratchpad {
-            RuleBadge(
-                text: "SP \(slot.rawValue)",
-                color: .mint,
-                accessibilityLabel: "Joins scratchpad \(slot.rawValue)"
-            )
-        } else if rule.scratchpad != nil {
-            RuleBadge(
-                text: "Scratchpad invalid",
-                color: .red,
-                accessibilityLabel: "Invalid scratchpad"
-            )
-        }
         if let width = rule.validInitialContainerPrimarySpan {
             let percent = AppRulePrimarySpanPercent.displayText(for: width)
             RuleBadge(

@@ -20,7 +20,6 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
         let controller: WMController
         let router: IPCCommandRouter
         let niriWorkspaceId: WorkspaceDescriptor.ID
-        let dwindleWorkspaceId: WorkspaceDescriptor.ID
         let otherNiriWorkspaceId: WorkspaceDescriptor.ID
         let monitor: Monitor
         let focusRecorder: FocusRecorder
@@ -190,7 +189,7 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
         let manager = fixture.controller.workspaceManager
         let parked = CGRect(x: -499, y: 0, width: 500, height: 800)
         let cases: [(reason: HiddenReason, applyFrame: Bool)] = [
-            (.layoutTransient(.left), false), (.workspaceInactive, true), (.scratchpad, true)
+            (.layoutTransient(.left), false), (.workspaceInactive, true)
         ]
         for (index, test) in cases.enumerated() {
             let token = fixture.windows[index].id
@@ -205,65 +204,6 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
             ))
             XCTAssertEqual(manager.hiddenState(for: token), hidden)
         }
-    }
-
-    func testFloatingAndScratchpadReleaseOfBackgroundWindowsKeepFocusAndTheFocusedFrame() async throws {
-        let fixture = try await makeFlushLeftFixture()
-        let manager = fixture.controller.workspaceManager
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        let floated = fixture.windows[1]
-        let released = manager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(512_400), windowId: 512_401),
-            pid: 512_400,
-            windowId: 512_401,
-            to: fixture.niriWorkspaceId,
-            mode: .floating
-        )
-        _ = manager.setScratchpadMembership(released, to: try XCTUnwrap(ScratchpadIndex(1)))
-
-        let steps: [IPCWindowRequest] = [
-            IPCWindowRequest(name: .toggleFloating, windowId: opaqueId(floated)),
-            IPCWindowRequest(name: .toggleFloating, windowId: opaqueId(floated)),
-            IPCWindowRequest(
-                name: .assignToScratchpad,
-                windowId: IPCWindowOpaqueID.encode(
-                    pid: released.pid,
-                    windowId: released.windowId,
-                    sessionToken: "test"
-                ),
-                scratchpadIndex: 1
-            )
-        ]
-        for step in steps {
-            XCTAssertEqual(fixture.router.handle(step), .executed, "\(step.name)")
-            await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-            assertFocusUnchanged(fixture, "\(step.name)")
-            XCTAssertEqual(fixture.frame(of: fixture.focused), before, "\(step.name)")
-        }
-        XCTAssertNil(manager.scratchpadIndex(for: released))
-    }
-
-    func testScratchpadHideOfABackgroundColumnKeepsFocusAndTheFocusedFrame() async throws {
-        let fixture = try await makeFlushLeftFixture()
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        let assigned = fixture.windows[3]
-        fixture.controller.axManager.confirmFrameWrite(
-            for: assigned.id.windowId,
-            frame: CGRect(x: 100, y: 100, width: 600, height: 400)
-        )
-
-        XCTAssertEqual(
-            fixture.router.handle(
-                IPCWindowRequest(name: .assignToScratchpad, windowId: opaqueId(assigned), scratchpadIndex: 2)
-            ),
-            .executed
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertEqual(fixture.controller.workspaceManager.scratchpadIndex(for: assigned.id), 2)
-        XCTAssertNil(fixture.engine.findNode(for: assigned, in: fixture.niriWorkspaceId))
-        assertFocusUnchanged(fixture)
-        XCTAssertEqual(fixture.frame(of: fixture.focused), before)
     }
 
     func testQuietArrivalTilesWithoutTakingSelectionWhileANormalArrivalDoes() async throws {
@@ -317,111 +257,6 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
         XCTAssertEqual(fixture.frame(of: fixture.focused), before)
     }
 
-    func testBarUnassignOfABackgroundScratchpadWindowTilesItAfterFocusWithoutTakingFocus() async throws {
-        let fixture = try await makeFlushLeftFixture()
-        let manager = fixture.controller.workspaceManager
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        let viewOffset = fixture.viewport.viewOffset
-        let member = fixture.windows[3]
-        fixture.controller.axManager.confirmFrameWrite(
-            for: member.id.windowId,
-            frame: CGRect(x: 100, y: 100, width: 600, height: 400)
-        )
-        makeTileable([member.id], fixture)
-
-        fixture.controller.performWorkspaceBarMenuAction(
-            .assignToScratchpad(member.id, try XCTUnwrap(ScratchpadIndex(2))),
-            barMonitorId: fixture.monitor.id
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        XCTAssertEqual(manager.hiddenState(for: member.id)?.isScratchpad, true)
-        assertFocusUnchanged(fixture)
-
-        fixture.controller.performWorkspaceBarMenuAction(
-            .unassignScratchpadWindows([member.id]),
-            barMonitorId: fixture.monitor.id
-        )
-        try completeReveal(member.id, fixture)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertNil(manager.scratchpadIndex(for: member.id))
-        XCTAssertEqual(manager.entry(for: member.id)?.mode, .tiling)
-        try assertOwnColumnRightAfterFocus(member.id, fixture)
-        assertFocusUnchanged(fixture)
-        XCTAssertEqual(fixture.viewport.viewOffset, viewOffset)
-        XCTAssertEqual(fixture.frame(of: fixture.focused), before)
-    }
-
-    func testBarUnassignAllWithTheFocusedMemberKeepsTheOtherMembersQuiet() async throws {
-        let fixture = try await makeFlushLeftFixture()
-        let manager = fixture.controller.workspaceManager
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        let viewOffset = fixture.viewport.viewOffset
-        let index = try XCTUnwrap(ScratchpadIndex(2))
-        let hidden = fixture.windows[3]
-        fixture.controller.axManager.confirmFrameWrite(
-            for: hidden.id.windowId,
-            frame: CGRect(x: 100, y: 100, width: 600, height: 400)
-        )
-        makeTileable([fixture.focused.id, hidden.id], fixture)
-
-        fixture.controller.performWorkspaceBarMenuAction(
-            .assignToScratchpad(hidden.id, index),
-            barMonitorId: fixture.monitor.id
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        XCTAssertEqual(manager.hiddenState(for: hidden.id)?.isScratchpad, true)
-        XCTAssertTrue(manager.setScratchpadMembership(fixture.focused.id, to: index))
-        XCTAssertTrue(manager.setRevealedScratchpad(index))
-        assertFocusUnchanged(fixture)
-
-        fixture.controller.performWorkspaceBarMenuAction(
-            .unassignScratchpadWindows([fixture.focused.id, hidden.id]),
-            barMonitorId: fixture.monitor.id
-        )
-        try completeReveal(hidden.id, fixture)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertNil(manager.scratchpadIndex(for: fixture.focused.id))
-        XCTAssertNil(manager.scratchpadIndex(for: hidden.id))
-        XCTAssertEqual(manager.entry(for: hidden.id)?.mode, .tiling)
-        try assertOwnColumnRightAfterFocus(hidden.id, fixture)
-        assertFocusUnchanged(fixture)
-        XCTAssertEqual(fixture.viewport.viewOffset, viewOffset)
-        XCTAssertEqual(fixture.frame(of: fixture.focused), before)
-    }
-
-    func testBarAssignOfAVisibleBackgroundMemberToItsOwnSlotTilesItAfterFocusWithoutTakingFocus() async throws {
-        let fixture = try await makeFlushLeftFixture()
-        let manager = fixture.controller.workspaceManager
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        let viewOffset = fixture.viewport.viewOffset
-        let index = try XCTUnwrap(ScratchpadIndex(2))
-        let member = manager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(512_510), windowId: 512_511),
-            pid: 512_510,
-            windowId: 512_511,
-            to: fixture.niriWorkspaceId,
-            mode: .floating
-        )
-        XCTAssertTrue(manager.setScratchpadMembership(member, to: index))
-        XCTAssertTrue(manager.setRevealedScratchpad(index))
-        makeTileable([member], fixture)
-
-        fixture.controller.performWorkspaceBarMenuAction(
-            .assignToScratchpad(member, index),
-            barMonitorId: fixture.monitor.id
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertNil(manager.scratchpadIndex(for: member))
-        XCTAssertEqual(manager.entry(for: member)?.mode, .tiling)
-        try assertOwnColumnRightAfterFocus(member, fixture)
-        assertFocusUnchanged(fixture)
-        XCTAssertEqual(fixture.viewport.viewOffset, viewOffset)
-        XCTAssertEqual(fixture.frame(of: fixture.focused), before)
-    }
-
     func testQuietRetileOfAHiddenAppWindowJoinsTheLayoutWhenTheAppUnhides() async throws {
         let fixture = try await makeFlushLeftFixture()
         let manager = fixture.controller.workspaceManager
@@ -458,190 +293,6 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
         XCTAssertNotNil(unhiddenSummary.columnIndexByToken[token])
         assertFocusUnchanged(fixture)
         XCTAssertEqual(fixture.frame(of: fixture.focused), before)
-    }
-
-    func testAssigningAHiddenScratchpadMemberToItsSlotReleasesItQuietly() async throws {
-        let fixture = try await makeFlushLeftFixture()
-        let manager = fixture.controller.workspaceManager
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        let member = manager.addWindow(
-            AXWindowRef(element: AXUIElementCreateApplication(512_600), windowId: 512_601),
-            pid: 512_600,
-            windowId: 512_601,
-            to: fixture.niriWorkspaceId,
-            mode: .floating
-        )
-        fixture.controller.axManager.confirmFrameWrite(
-            for: member.windowId,
-            frame: CGRect(x: 100, y: 100, width: 600, height: 400)
-        )
-        let request = IPCWindowRequest(
-            name: .assignToScratchpad,
-            windowId: IPCWindowOpaqueID.encode(pid: member.pid, windowId: member.windowId, sessionToken: "test"),
-            scratchpadIndex: 3
-        )
-
-        XCTAssertEqual(fixture.router.handle(request), .executed)
-        XCTAssertEqual(manager.hiddenState(for: member)?.isScratchpad, true)
-
-        XCTAssertEqual(fixture.router.handle(request), .executed)
-        try completeReveal(member, fixture)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertNil(manager.scratchpadIndex(for: member))
-        XCTAssertNil(manager.hiddenState(for: member))
-        XCTAssertEqual(manager.manualLayoutOverride(for: member), .forceTile)
-        assertFocusUnchanged(fixture)
-        XCTAssertNil(fixture.controller.intentLedger.activeManagedRequest)
-        XCTAssertEqual(fixture.frame(of: fixture.focused), before)
-    }
-
-    func testReleasingAScratchpadWindowHiddenFromAnotherWorkspaceAddsItsOwnColumnAfterFocus() async throws {
-        let fixture = try await makeFlushLeftFixture()
-        let manager = fixture.controller.workspaceManager
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        for windowId in [512_702, 512_703] {
-            _ = try addWindow(
-                pid: 512_700, windowId: windowId, to: fixture.otherNiriWorkspaceId, controller: fixture.controller
-            )
-        }
-        let released = try addWindow(
-            pid: 512_700, windowId: 512_701, to: fixture.otherNiriWorkspaceId, controller: fixture.controller
-        )
-        fixture.controller.layoutRefreshController.requestLayoutCommandRelayout(
-            affectedWorkspaceIds: [fixture.otherNiriWorkspaceId]
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        let focusedColumnIndex = try XCTUnwrap(
-            fixture.engine.persistedPlacement(for: fixture.focused.id, in: fixture.niriWorkspaceId)?.columnIndex
-        )
-        XCTAssertEqual(manager.restoreIntent(for: released.id)?.niriPlacement?.columnIndex, focusedColumnIndex)
-        fixture.controller.axManager.confirmFrameWrite(
-            for: released.id.windowId,
-            frame: CGRect(x: 100, y: 100, width: 600, height: 400)
-        )
-        let request = IPCWindowRequest(name: .assignToScratchpad, windowId: opaqueId(released), scratchpadIndex: 2)
-
-        XCTAssertEqual(fixture.router.handle(request), .executed)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        XCTAssertEqual(manager.hiddenState(for: released.id)?.isScratchpad, true)
-        XCTAssertEqual(manager.restoreIntent(for: released.id)?.niriPlacement?.hasColumnPosition, false)
-
-        XCTAssertEqual(fixture.router.handle(request), .executed)
-        try completeReveal(released.id, fixture)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        XCTAssertEqual(manager.workspace(for: released.id), fixture.niriWorkspaceId)
-        retile(released.id, quietly: true, fixture)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        try assertOwnColumnRightAfterFocus(released.id, fixture)
-        assertFocusUnchanged(fixture)
-        XCTAssertEqual(fixture.frame(of: fixture.focused), before)
-    }
-
-    func testUnassigningAScratchpadWindowFromAnotherWorkspaceAddsItsOwnColumn() async throws {
-        let fixture = try await makeFlushLeftFixture()
-        let manager = fixture.controller.workspaceManager
-        for windowId in [513_202, 513_203] {
-            _ = try addWindow(
-                pid: 513_200, windowId: windowId, to: fixture.otherNiriWorkspaceId, controller: fixture.controller
-            )
-        }
-        let released = try addWindow(
-            pid: 513_200, windowId: 513_201, to: fixture.otherNiriWorkspaceId, controller: fixture.controller
-        )
-        fixture.controller.layoutRefreshController.requestLayoutCommandRelayout(
-            affectedWorkspaceIds: [fixture.otherNiriWorkspaceId]
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        let savedWindowWidth = WeightedSize.fixed(485)
-        let savedWindowHeight = WeightedSize.auto(weight: 2)
-        manager.withEngineMutationScope {
-            guard let node = fixture.engine.findNode(for: released.id, in: fixture.otherNiriWorkspaceId) else {
-                XCTFail("Expected Niri node")
-                return
-            }
-            node.windowWidth = savedWindowWidth
-            node.savedHeight = savedWindowHeight
-        }
-        let focusedColumnIndex = try XCTUnwrap(
-            fixture.engine.persistedPlacement(for: fixture.focused.id, in: fixture.niriWorkspaceId)?.columnIndex
-        )
-        XCTAssertEqual(manager.restoreIntent(for: released.id)?.niriPlacement?.columnIndex, focusedColumnIndex)
-        fixture.controller.axManager.confirmFrameWrite(
-            for: released.id.windowId,
-            frame: CGRect(x: 100, y: 100, width: 600, height: 400)
-        )
-        XCTAssertEqual(
-            fixture.router.handle(
-                IPCWindowRequest(name: .assignToScratchpad, windowId: opaqueId(released), scratchpadIndex: 2)
-            ),
-            .executed
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        XCTAssertEqual(manager.hiddenState(for: released.id)?.isScratchpad, true)
-
-        XCTAssertEqual(fixture.controller.unassignScratchpadWindows([released.id], on: fixture.monitor.id), .executed)
-        try completeReveal(released.id, fixture)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        XCTAssertEqual(manager.workspace(for: released.id), fixture.niriWorkspaceId)
-        retile(released.id, quietly: false, fixture)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        let columns = fixture.engine.columns(in: fixture.niriWorkspaceId)
-        XCTAssertEqual(columns.count, fixture.windows.count + 1)
-        let focusedColumn = try XCTUnwrap(
-            columns.first { column in column.windowNodes.contains { $0.token == fixture.focused.id } }
-        )
-        XCTAssertEqual(focusedColumn.windowNodes.map(\.token), [fixture.focused.id])
-        let releasedColumn = try XCTUnwrap(
-            columns.first { column in column.windowNodes.contains { $0.token == released.id } }
-        )
-        XCTAssertEqual(releasedColumn.windowNodes.map(\.token), [released.id])
-        let releasedNode = try XCTUnwrap(fixture.engine.findNode(for: released.id, in: fixture.niriWorkspaceId))
-        XCTAssertEqual(releasedNode.windowWidth, savedWindowWidth)
-        XCTAssertEqual(releasedNode.savedHeight, savedWindowHeight)
-    }
-
-    func testUnassigningAScratchpadWindowOnItsOwnWorkspaceRestoresItsColumn() async throws {
-        let fixture = try await makeFlushLeftFixture()
-        let manager = fixture.controller.workspaceManager
-        let anchor = fixture.windows[4]
-        let released = try addWindow(
-            pid: 513_300, windowId: 513_301, to: fixture.niriWorkspaceId, controller: fixture.controller
-        )
-        try stack(released, under: anchor, fixture)
-        fixture.controller.layoutRefreshController.requestLayoutCommandRelayout(
-            affectedWorkspaceIds: [fixture.niriWorkspaceId]
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        let anchorColumnIndex = try XCTUnwrap(
-            fixture.engine.persistedPlacement(for: anchor.id, in: fixture.niriWorkspaceId)?.columnIndex
-        )
-        XCTAssertEqual(manager.restoreIntent(for: released.id)?.niriPlacement?.columnIndex, anchorColumnIndex)
-        fixture.controller.axManager.confirmFrameWrite(
-            for: released.id.windowId,
-            frame: CGRect(x: 100, y: 100, width: 600, height: 400)
-        )
-        XCTAssertEqual(
-            fixture.router.handle(
-                IPCWindowRequest(name: .assignToScratchpad, windowId: opaqueId(released), scratchpadIndex: 2)
-            ),
-            .executed
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        XCTAssertEqual(manager.hiddenState(for: released.id)?.isScratchpad, true)
-
-        XCTAssertEqual(fixture.controller.unassignScratchpadWindows([released.id], on: fixture.monitor.id), .executed)
-        try completeReveal(released.id, fixture)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-        XCTAssertEqual(manager.workspace(for: released.id), fixture.niriWorkspaceId)
-        retile(released.id, quietly: false, fixture)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        let columns = fixture.engine.columns(in: fixture.niriWorkspaceId)
-        XCTAssertEqual(columns.count, fixture.windows.count)
-        XCTAssertEqual(columns[anchorColumnIndex].windowNodes.map(\.token), [anchor.id, released.id])
     }
 
     func testQuietRetileIgnoresAStaleRestoredPlacementInTheFocusedColumn() async throws {
@@ -760,29 +411,6 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
         XCTAssertEqual(fixture.frame(of: fixture.focused), before)
     }
 
-    func testHidingAColumnBeforeTheCenteredFocusInAScratchpadKeepsTheFocusedFrame() async throws {
-        let fixture = try await makeCenteredFixture()
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        let target = fixture.windows[1]
-        fixture.controller.axManager.confirmFrameWrite(
-            for: target.id.windowId,
-            frame: CGRect(x: 100, y: 100, width: 600, height: 400)
-        )
-
-        XCTAssertEqual(
-            fixture.router.handle(
-                IPCWindowRequest(name: .assignToScratchpad, windowId: opaqueId(target), scratchpadIndex: 4)
-            ),
-            .executed
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertEqual(fixture.controller.workspaceManager.hiddenState(for: target.id)?.isScratchpad, true)
-        XCTAssertNil(fixture.engine.findNode(for: target, in: fixture.niriWorkspaceId))
-        assertFocusUnchanged(fixture)
-        XCTAssertEqual(fixture.frame(of: fixture.focused), before)
-    }
-
     func testFloatingAColumnBeforeTheFocusWithoutTheIPCAnchorKeepsTheFocusedFrame() async throws {
         let fixture = try await makeCenteredFixture()
         let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
@@ -791,27 +419,6 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
         await float(target, fixture)
 
         XCTAssertEqual(fixture.controller.workspaceManager.entry(for: target.id)?.mode, .floating)
-        XCTAssertNil(fixture.engine.findNode(for: target, in: fixture.niriWorkspaceId))
-        try assertActiveColumnHoldsTheFocus(fixture)
-        XCTAssertEqual(fixture.frame(of: fixture.focused), before)
-    }
-
-    func testScratchpadAssignOfAColumnBeforeTheFocusKeepsTheFocusedFrame() async throws {
-        let fixture = try await makeCenteredFixture()
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        let target = fixture.windows[0]
-        fixture.controller.axManager.confirmFrameWrite(
-            for: target.id.windowId,
-            frame: CGRect(x: 100, y: 100, width: 600, height: 400)
-        )
-
-        XCTAssertEqual(
-            fixture.controller.assignWindowToScratchpad(target.id, to: 4, preferredMonitor: fixture.monitor),
-            .executed
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertEqual(fixture.controller.workspaceManager.hiddenState(for: target.id)?.isScratchpad, true)
         XCTAssertNil(fixture.engine.findNode(for: target, in: fixture.niriWorkspaceId))
         try assertActiveColumnHoldsTheFocus(fixture)
         XCTAssertEqual(fixture.frame(of: fixture.focused), before)
@@ -831,23 +438,6 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
         XCTAssertTrue(outcome.didMutate)
         XCTAssertNil(fixture.engine.findNode(for: target, in: fixture.niriWorkspaceId))
         XCTAssertNotNil(fixture.engine.findNode(for: target, in: fixture.otherNiriWorkspaceId))
-        try assertActiveColumnHoldsTheFocus(fixture)
-        XCTAssertEqual(fixture.frame(of: fixture.focused), before)
-    }
-
-    func testMovingAColumnBeforeTheFocusToADwindleWorkspaceKeepsTheFocusedFrame() async throws {
-        let fixture = try await makeCenteredFixture()
-        let before = try XCTUnwrap(fixture.frame(of: fixture.focused))
-        let target = fixture.windows[0]
-
-        let outcome = fixture.controller.workspaceNavigationHandler.commitWindowMove(
-            handle: target,
-            toWorkspaceId: fixture.dwindleWorkspaceId
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        XCTAssertTrue(outcome.didMutate)
-        XCTAssertNil(fixture.engine.findNode(for: target, in: fixture.niriWorkspaceId))
         try assertActiveColumnHoldsTheFocus(fixture)
         XCTAssertEqual(fixture.frame(of: fixture.focused), before)
     }
@@ -1048,9 +638,6 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
             to: fixture.niriWorkspaceId,
             mode: .floating
         )
-        let dwindleWindow = try addWindow(
-            pid: 512_300, windowId: 512_301, to: fixture.dwindleWorkspaceId, controller: fixture.controller
-        )
         let target = opaqueId(fixture.windows[1])
 
         XCTAssertEqual(
@@ -1093,17 +680,7 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
             .noChange
         )
         XCTAssertEqual(
-            fixture.router.handle(IPCWindowRequest(name: .toggleColumnTabbed, windowId: opaqueId(dwindleWindow))),
-            .ignoredLayoutMismatch
-        )
-        XCTAssertEqual(
             fixture.router.handle(IPCWindowRequest(name: .moveColumnToIndex, windowId: target)),
-            .invalidArguments
-        )
-        XCTAssertEqual(
-            fixture.router.handle(
-                IPCWindowRequest(name: .assignToScratchpad, windowId: target, scratchpadIndex: 0)
-            ),
             .invalidArguments
         )
         XCTAssertEqual(
@@ -1159,13 +736,7 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
             frame: CGRect(x: 100, y: 100, width: 600, height: 400)
         )
 
-        XCTAssertEqual(
-            fixture.router.handle(
-                IPCWindowRequest(name: .assignToScratchpad, windowId: opaqueId(removed), scratchpadIndex: 3)
-            ),
-            .executed
-        )
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
+        await float(removed, fixture)
 
         assertFocusUnchanged(fixture)
         XCTAssertEqual(fixture.frame(of: fixture.focused), single.frame(of: single.focused))
@@ -1324,7 +895,7 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
 
     func testEveryWindowActionRoundTripsAndReachesTheRouter() async throws {
         let arguments = [
-            "workspace": "3", "number": String(IPCScratchpadSlots.range.lowerBound),
+            "workspace": "3", "number": "1",
             "direction": IPCDirection.left.rawValue, "cycle-direction": IPCCycleDirection.forward.rawValue,
             "size-change": "+12%"
         ]
@@ -1408,11 +979,13 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
             autosaveEnabled: false
         )
         settings.animationsEnabled = false
-        settings.workspaces.defaultLayoutType = .niri
+        settings.gaps.outerGapLeft = 5
+        settings.gaps.outerGapRight = 5
+        settings.gaps.outerGapTop = 5
+        settings.gaps.outerGapBottom = 5
         settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "1", monitorAssignment: .main, layoutType: .niri),
-            WorkspaceConfiguration(name: "2", monitorAssignment: .main, layoutType: .dwindle),
-            WorkspaceConfiguration(name: "3", monitorAssignment: .main, layoutType: .niri)
+            WorkspaceConfiguration(name: "1", monitorAssignment: .main),
+            WorkspaceConfiguration(name: "3", monitorAssignment: .main)
         ]
 
         let focusRecorder = FocusRecorder()
@@ -1442,14 +1015,8 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
         niriEngine.updateConfiguration(centerFocusedColumn: .never)
         controller.niriEngine = niriEngine
         controller.niriLayoutHandler.syncMonitorsToNiriEngine()
-        let dwindleEngine = DwindleLayoutEngine()
-        dwindleEngine.animationClock = controller.animationClock
-        controller.dwindleEngine = dwindleEngine
 
         let niriWorkspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: false))
-        let dwindleWorkspaceId = try XCTUnwrap(
-            controller.workspaceManager.workspaceId(for: "2", createIfMissing: false)
-        )
         let otherNiriWorkspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "3", createIfMissing: false)
         )
@@ -1469,7 +1036,6 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
             controller: controller,
             router: IPCCommandRouter(controller: controller, sessionToken: "test"),
             niriWorkspaceId: niriWorkspaceId,
-            dwindleWorkspaceId: dwindleWorkspaceId,
             otherNiriWorkspaceId: otherNiriWorkspaceId,
             monitor: monitor,
             focusRecorder: focusRecorder,
@@ -1497,12 +1063,7 @@ final class TargetedWindowActionIPCIntegrationTests: XCTestCase {
             to: workspaceId
         )
         manager.withEngineMutationScope(in: workspaceId) {
-            switch manager.activeLayoutKind(for: workspaceId) {
-            case .niri:
-                _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
-            case .dwindle:
-                _ = controller.dwindleEngine?.addWindow(token: token, to: workspaceId, activeWindowFrame: nil)
-            }
+            _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
         }
         return try XCTUnwrap(manager.handle(for: token))
     }

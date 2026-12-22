@@ -41,7 +41,7 @@ final class WindowMinimizationTests: XCTestCase {
             XCTAssertFalse(plan.diff.frameChanges.contains { $0.token == minimized })
             XCTAssertFalse(plan.diff.restoreChanges.contains { $0.token == minimized })
             let visibleFrame = try XCTUnwrap(engine.findNode(for: survivor, in: workspaceId)?.frame)
-            XCTAssertEqual(visibleFrame, controller.borderSafeFillFrame(for: monitor))
+            XCTAssertEqual(visibleFrame, controller.fullscreenLayoutFrame(for: monitor))
             XCTAssertEqual(engine.columns(in: workspaceId).map(\.id), columnIds)
             XCTAssertEqual(controller.resolveAndSetWorkspaceFocusToken(for: workspaceId), survivor)
             controller.workspaceManager.setWindowMinimized(false, token: minimized)
@@ -52,40 +52,6 @@ final class WindowMinimizationTests: XCTestCase {
             XCTAssertEqual(engine.columns(in: workspaceId).map(\.width), sizing)
             XCTAssertEqual(engine.columns(in: workspaceId).flatMap { $0.windowNodes.map(\.token) }, tokens)
         }
-    }
-
-    func testDwindleMinimizationRetainsSplitAndRestoresFrames() throws {
-        let controller = WindowAdmissionTestSupport.controller()
-        let workspaceId = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-            named: "688",
-            layoutType: .dwindle,
-            controller: controller
-        ))
-        controller.dwindleLayoutHandler.enableDwindleLayout()
-        let first = WindowToken(pid: 688_002, windowId: 688_201)
-        let second = WindowToken(pid: 688_002, windowId: 688_202)
-        _ = WindowAdmissionTestSupport.track(first, in: workspaceId, controller: controller)
-        _ = WindowAdmissionTestSupport.track(second, in: workspaceId, controller: controller)
-        let engine = try XCTUnwrap(controller.dwindleEngine)
-        _ = controller.workspaceManager.withEngineMutationScope {
-            engine.syncWindows([first, second], in: workspaceId, focusedToken: first)
-        }
-        let frame = CGRect(x: 0, y: 0, width: 1200, height: 800)
-        let original = controller.workspaceManager.withEngineMutationScope {
-            engine.calculateLayout(for: workspaceId, screen: frame)
-        }
-        let root = try XCTUnwrap(engine.root(for: workspaceId))
-        let ratio = root.splitRatio
-        controller.workspaceManager.setWindowMinimized(true, token: first)
-        XCTAssertEqual(controller.workspaceManager.withEngineMutationScope {
-            engine.calculateLayout(for: workspaceId, screen: frame)
-        }, [second: frame])
-        XCTAssertEqual(engine.root(for: workspaceId)?.id, root.id)
-        XCTAssertEqual(engine.root(for: workspaceId)?.splitRatio, ratio)
-        controller.workspaceManager.setWindowMinimized(false, token: first)
-        XCTAssertEqual(controller.workspaceManager.withEngineMutationScope {
-            engine.calculateLayout(for: workspaceId, screen: frame)
-        }, original)
     }
 
     func testMinimizingTheSelectedWindowSelectsTheWindowTakingItsPlace() throws {
@@ -543,48 +509,6 @@ final class WindowMinimizationTests: XCTestCase {
         XCTAssertTrue(starts)
     }
 
-    func testAWorkspaceSwitchedToDwindleStillCancelsItsAnimationsWhenAWindowIsMinimized() throws {
-        let controller = WindowAdmissionTestSupport.controller()
-        controller.motionPolicy.animationsEnabled = true
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.niriLayoutHandler.enableNiriLayout()
-        controller.enableDwindleLayout()
-        let tokens = (0 ..< 3).map { WindowToken(pid: 688_120, windowId: 689_300 + $0) }
-        for token in tokens {
-            _ = WindowAdmissionTestSupport.track(token, in: workspaceId, controller: controller)
-        }
-        let engine = try XCTUnwrap(controller.niriEngine)
-        relayout(controller, workspaceId)
-        controller.layoutRefreshController.layoutState.hasCompletedInitialRefresh = true
-        let columns = engine.columns(in: workspaceId)
-        let minimized = try XCTUnwrap(columns[1].windowNodes.first).token
-        XCTAssertTrue(
-            controller.axEventHandler.updateWindowNativeWithdrawalState(
-                true,
-                token: minimized,
-                requestRefresh: false
-            )
-        )
-        relayout(controller, workspaceId)
-
-        XCTAssertEqual(controller.commandHandler.setWorkspaceLayout(.dwindle, forWorkspaceNamed: "1"), .executed)
-        XCTAssertEqual(controller.niriLayoutHandler.laidOutExclusions[workspaceId]?.contains(minimized), true)
-        columns[2].animateMoveFrom(
-            displacement: CGPoint(x: columns[2].cachedWidth, y: 0),
-            clock: engine.animationClock,
-            config: engine.windowMovementAnimationConfig,
-            animated: true
-        )
-        XCTAssertNotNil(columns[2].moveAnimation)
-
-        XCTAssertTrue(
-            controller.axEventHandler.updateWindowMinimizedState(true, token: minimized, requestRefresh: false)
-        )
-
-        XCTAssertNil(columns[2].moveAnimation)
-    }
-
     private func checkMinimizeAndRestore(
         count: Int,
         focusedFirst: Int,
@@ -838,27 +762,6 @@ final class WindowMinimizationTests: XCTestCase {
         XCTAssertTrue(controller.transitionWindowMode(for: token, to: .tiling, observedFrame: frame))
 
         XCTAssertEqual(engine.stripGlides[token]?.frame, frame)
-    }
-
-    func testAFloatingWindowTiledInADwindleWorkspaceNotesNoGlide() throws {
-        let controller = WindowAdmissionTestSupport.controller()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.niriLayoutHandler.enableNiriLayout()
-        controller.enableDwindleLayout()
-        XCTAssertEqual(controller.commandHandler.setWorkspaceLayout(.dwindle, forWorkspaceNamed: "1"), .executed)
-        let engine = try XCTUnwrap(controller.niriEngine)
-        let token = WindowToken(pid: 688_012, windowId: 688_912)
-        _ = WindowAdmissionTestSupport.track(token, in: workspaceId, controller: controller)
-        XCTAssertTrue(controller.workspaceManager.setWindowMode(.floating, for: token))
-
-        XCTAssertTrue(controller.transitionWindowMode(
-            for: token,
-            to: .tiling,
-            observedFrame: CGRect(x: 300, y: 200, width: 500, height: 400)
-        ))
-
-        XCTAssertTrue(engine.stripGlides.isEmpty)
     }
 
     func testUnknownWindowNotificationInvalidatesInitialEnumeration() {

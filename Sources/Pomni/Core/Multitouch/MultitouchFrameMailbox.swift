@@ -25,6 +25,7 @@ final class MultitouchFrameMailbox: @unchecked Sendable {
     struct Delivery: Sendable {
         let frame: MultitouchGestureSource.RawFrame
         let generation: UInt
+        var lastBelowThreshold: CGPoint?
         let kind: Kind
         let slot: Int
         let contactSession: UInt64
@@ -44,6 +45,7 @@ final class MultitouchFrameMailbox: @unchecked Sendable {
         var contactsChanged = false
         var ownerSlot: Int?
         var ownerTimestamp: Double = 0
+        var contactOrigin = CGPoint.zero
         var steadyFrameFloor = 0
         var drainScheduled = false
         var pending: [Delivery] = []
@@ -68,7 +70,6 @@ final class MultitouchFrameMailbox: @unchecked Sendable {
             value.ownerSlot = nil
             value.drainScheduled = false
             value.pending.removeAll(keepingCapacity: true)
-            TrackpadScrollTrace.record(.reset(generation: generation))
         }
     }
 
@@ -113,13 +114,6 @@ final class MultitouchFrameMailbox: @unchecked Sendable {
             }
             value.physicalFingerCounts[slot] = fingerCount
             if fingerCount != previousFingerCount {
-                TrackpadScrollTrace.record(.physical(
-                    generation: generation,
-                    slot: slot,
-                    session: value.contacts.sessions[slot],
-                    timestamp: frame.timestamp,
-                    fingers: fingerCount
-                ))
             }
             var scheduled = false
             if let owner = value.ownerSlot, hasTouches,
@@ -152,17 +146,12 @@ final class MultitouchFrameMailbox: @unchecked Sendable {
     ) -> Bool {
         let fingerCount = frame.touches.count
         let hasTouches = fingerCount > 0
-        let slotMask: UInt64 = 1 << UInt64(slot)
-        let wasTouching = value.touchingSlots & slotMask != 0
-        if hasTouches {
-            value.touchingSlots |= slotMask
-        } else {
-            value.touchingSlots &= ~slotMask
-        }
+        let wasTouching = updateTouchMask(slot: slot, hasTouches: hasTouches, in: &value)
         guard let owner = value.ownerSlot else {
             guard hasTouches, !wasTouching else { return false }
             value.ownerSlot = slot
             value.ownerTimestamp = frame.timestamp
+            value.contactOrigin = frame.touches.centroid
             makeRoomForGesture(in: &value)
             return enqueue(.began, frame, generation: generation, slot: slot, in: &value)
         }
@@ -172,19 +161,10 @@ final class MultitouchFrameMailbox: @unchecked Sendable {
             return enqueue(.ended, frame, generation: generation, slot: slot, in: &value)
         }
         value.ownerTimestamp = frame.timestamp
+        if fingerCount != previousFingerCount { value.contactOrigin = frame.touches.centroid }
         let isSteadyBelowFloor = fingerCount == previousFingerCount && fingerCount < value.steadyFrameFloor
         guard !isSteadyBelowFloor else { return false }
-        if value.pending.last?.kind == .changed, value.pending.last?.frame.touches.count == frame.touches.count {
-            value.pending[value.pending.count - 1] = Delivery(
-                frame: frame,
-                generation: generation,
-                kind: .changed,
-                slot: slot,
-                contactSession: value.contacts.sessions[slot]
-            )
-            if let counters = value.performanceCounters {
-                _ = counters.overwrittenChanges.wrappingAdd(1, ordering: .relaxed)
-            }
+        if coalescePendingChange(frame, generation: generation, slot: slot, fingerCount: fingerCount, in: &value) {
             return scheduleDrainIfNeeded(in: &value)
         }
         return enqueue(.changed, frame, generation: generation, slot: slot, in: &value)
@@ -252,19 +232,7 @@ final class MultitouchFrameMailbox: @unchecked Sendable {
     }
 
     func recordTraceSnapshot(slotCount: Int) {
-        guard TrackpadScrollTrace.shared.isActive else { return }
-        state.withLock { value in
-            guard value.generation != 0 else { return }
-            for slot in 0 ..< min(max(slotCount, 0), value.physicalFingerCounts.count) {
-                TrackpadScrollTrace.record(.physical(
-                    generation: value.generation,
-                    slot: slot,
-                    session: value.contacts.sessions[slot],
-                    timestamp: nil,
-                    fingers: value.physicalFingerCounts[slot]
-                ))
-            }
-        }
+        _ = slotCount
     }
 
     func recordCursorSample() {
@@ -357,5 +325,46 @@ extension MultitouchFrameMailbox {
                 maximumPendingFrames: maximumPendingFrames
             )
         }
+    }
+}
+
+extension MultitouchFrameMailbox {
+    private func updateTouchMask(slot: Int, hasTouches: Bool, in value: inout State) -> Bool {
+        let slotMask: UInt64 = 1 << UInt64(slot)
+        let wasTouching = value.touchingSlots & slotMask != 0
+        if hasTouches {
+            value.touchingSlots |= slotMask
+        } else {
+            value.touchingSlots &= ~slotMask
+        }
+        return wasTouching
+    }
+
+    private func coalescePendingChange(
+        _ frame: MultitouchGestureSource.RawFrame,
+        generation: UInt,
+        slot: Int,
+        fingerCount: Int,
+        in value: inout State
+    ) -> Bool {
+        let last = value.pending.count - 1
+        guard last >= 0, value.pending[last].kind == .changed,
+              value.pending[last].frame.touches.count == fingerCount
+        else { return false }
+        let previous = value.pending[last].frame.touches.centroid
+        let units = MouseEventHandler.GestureEventSnapshot.normalizedPositionToGestureUnits
+        let x = (previous.x - value.contactOrigin.x) * units
+        let y = (previous.y - value.contactOrigin.y) * units
+        let lastBelowThreshold = x.isFinite && y.isFinite
+            && !TrackpadGestureIntent.reachedRecognitionThreshold(x: x, y: y)
+            ? previous : value.pending[last].lastBelowThreshold
+        value.pending[last] = Delivery(
+            frame: frame, generation: generation, lastBelowThreshold: lastBelowThreshold,
+            kind: .changed, slot: slot, contactSession: value.contacts.sessions[slot]
+        )
+        if let counters = value.performanceCounters {
+            _ = counters.overwrittenChanges.wrappingAdd(1, ordering: .relaxed)
+        }
+        return true
     }
 }

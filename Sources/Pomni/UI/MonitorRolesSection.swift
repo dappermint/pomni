@@ -45,7 +45,7 @@ struct MonitorRolesSection: View {
                 )
             } else {
                 SettingsCaption(
-                    "Workspaces assigned to Main, Secondary, or Tertiary follow this order using only the displays that are connected. Unranked displays follow after the ranked ones, and the Quake terminal's Main Display option uses the same Main."
+                    "Workspaces assigned to Main, Secondary, or Tertiary follow this order using only the displays that are connected. Unranked displays follow after the ranked ones."
                 )
             }
         } header: {

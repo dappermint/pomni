@@ -79,7 +79,6 @@ struct NiriLayoutSnapshot {
     var shrinkToFitColumnIds: Set<NodeId> = []
     var shrinkToFitGeometry: NiriShrinkToFitGeometry?
     var away: [NiriLayoutAway] = []
-    var foreignTransfer: NiriForeignTransfer?
 
     static var empty: NiriLayoutSnapshot {
         NiriLayoutSnapshot(columns: [], manualWidthColumnCount: nil, manualHeightColumnCount: nil, focused: nil)
@@ -101,11 +100,6 @@ struct NiriLayoutAway {
     let workspaceId: WorkspaceDescriptor.ID
     let tokens: [WindowToken]
     let snapshot: NiriLayoutSnapshot
-}
-
-struct NiriForeignTransfer {
-    let departed: [WindowToken]
-    let away: [DwindleLayoutAway]
 }
 
 struct NiriLayoutTransfers {
@@ -156,15 +150,8 @@ struct NiriLayoutHistory {
         direction == .undo ? undoSnapshots.last : redoSnapshots.last
     }
 
-    func hasForeignEntry(_ direction: NiriLayoutHistoryDirection) -> Bool {
-        switch direction {
-        case .undo:
-            guard !undoSnapshots.isEmpty else { return false }
-            return undoSnapshots[undoSnapshots.count - 1].foreignTransfer != nil
-        case .redo:
-            guard !redoSnapshots.isEmpty else { return false }
-            return redoSnapshots[redoSnapshots.count - 1].foreignTransfer != nil
-        }
+    func hasForeignEntry(_: NiriLayoutHistoryDirection) -> Bool {
+        false
     }
 
     func withForeignEntry<Result>(
@@ -312,7 +299,6 @@ extension NiriLayoutEngine {
         var history = workspace.layoutHistory
         defer { workspace.layoutHistory = history }
         while let entry = history.last(direction) {
-            guard entry.foreignTransfer == nil else { return nil }
             guard layoutHistoryTransfers(entry, in: workspaceId).isEmpty else { return nil }
             _ = history.pop(direction)
             guard let current = layoutSnapshot(in: workspaceId, focused: focused) else { return nil }

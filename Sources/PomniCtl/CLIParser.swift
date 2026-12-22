@@ -17,16 +17,9 @@ enum CLIParseError: Error, Equatable {
     case usage(String)
 }
 
-struct CLIWatchConfiguration: Equatable {
-    let childArguments: [String]
-}
-
 struct ParsedCLICommand: Equatable {
     let invocation: CLIInvocation
     let outputFormat: CLIOutputFormat
-    let expectsEventStream: Bool
-    let watchConfiguration: CLIWatchConfiguration?
-    var reconnect = false
 
     var request: IPCRequest {
         guard case let .remote(request) = invocation else {
@@ -49,10 +42,6 @@ enum CLIParser {
         let invocation: CLIInvocation
 
         switch command {
-        case "subscribe":
-            return try parseSubscribeCommand(id: requestId, arguments: commandArguments, outputFormat: outputFormat)
-        case "watch":
-            return try parseWatchCommand(id: requestId, arguments: commandArguments, outputFormat: outputFormat)
         case "completion":
             invocation = .local(try parseCompletionCommand(arguments: commandArguments))
             outputFormat = .text
@@ -67,9 +56,7 @@ enum CLIParser {
 
         return ParsedCLICommand(
             invocation: invocation,
-            outputFormat: outputFormat,
-            expectsEventStream: false,
-            watchConfiguration: nil
+            outputFormat: outputFormat
         )
     }
 
@@ -87,10 +74,6 @@ enum CLIParser {
             return try parseCommandRequest(id: id, arguments: arguments)
         case "query":
             return try IPCRequest(id: id, query: CLIQueryArguments.parse(arguments: arguments))
-        case "rule":
-            return try CLIRuleParser.parseRuleRequest(id: id, arguments: arguments)
-        case "capture":
-            return try parseCaptureRequest(id: id, arguments: arguments)
         case "workspace":
             return try parseWorkspaceRequest(id: id, arguments: arguments)
         case "window":
@@ -98,24 +81,6 @@ enum CLIParser {
         default:
             throw CLIParseError.usage(usageText)
         }
-    }
-
-    private static func parseSubscribeCommand(
-        id: String,
-        arguments: [String],
-        outputFormat: CLIOutputFormat
-    ) throws -> ParsedCLICommand {
-        guard outputFormat.prefersJSON else {
-            throw CLIParseError.usage(usageText)
-        }
-        let parsed = try CLISubscriptionParser.parse(arguments: arguments, allowExec: false)
-        return ParsedCLICommand(
-            invocation: .remote(IPCRequest(id: id, subscribe: parsed.request)),
-            outputFormat: outputFormat,
-            expectsEventStream: true,
-            watchConfiguration: nil,
-            reconnect: parsed.reconnect
-        )
     }
 
     static func outputFormat(arguments: [String]) -> CLIOutputFormat {
@@ -183,68 +148,11 @@ enum CLIParser {
         throw CLIParseError.usage(usageText)
     }
 
-    private static func parseCaptureRequest(id: String, arguments: [String]) throws -> IPCRequest {
-        guard let actionToken = arguments.first,
-              let action = IPCCaptureActionName(rawValue: actionToken)
-        else {
-            throw CLIParseError.usage(usageText)
-        }
-
-        let capture: IPCCaptureRequest
-        switch action {
-        case .start:
-            guard arguments.count == 2,
-                  let profile = IPCCaptureProfile(rawValue: arguments[1])
-            else {
-                throw CLIParseError.usage(usageText)
-            }
-            capture = .start(profile)
-        case .stop:
-            guard arguments.count == 1 else {
-                throw CLIParseError.usage(usageText)
-            }
-            capture = .stop
-        case .status:
-            guard arguments.count == 1 else {
-                throw CLIParseError.usage(usageText)
-            }
-            capture = .status
-        }
-
-        return IPCRequest(id: id, capture: capture)
-    }
-
     private static func parseWindowRequest(id: String, arguments: [String]) throws -> IPCRequest {
-        if arguments.first == "mark" {
-            return try parseWindowMarkRequest(id: id, arguments: Array(arguments.dropFirst()))
-        }
-        if arguments.first == "gather" {
-            return try parseWindowGatherRequest(id: id, arguments: Array(arguments.dropFirst()))
-        }
-
         guard let request = IPCWindowRequest(actionWords: arguments) else {
             throw CLIParseError.usage(usageText)
         }
         return IPCRequest(id: id, window: request)
-    }
-
-    private static func parseWatchCommand(
-        id: String,
-        arguments: [String],
-        outputFormat: CLIOutputFormat
-    ) throws -> ParsedCLICommand {
-        let parsed = try CLISubscriptionParser.parse(arguments: arguments, allowExec: true)
-        guard let execArguments = parsed.execArguments else {
-            throw CLIParseError.usage(usageText)
-        }
-
-        return ParsedCLICommand(
-            invocation: .remote(IPCRequest(id: id, subscribe: parsed.request)),
-            outputFormat: outputFormat,
-            expectsEventStream: false,
-            watchConfiguration: CLIWatchConfiguration(childArguments: execArguments),
-            reconnect: parsed.reconnect
-        )
     }
 
     private static func parseCompletionCommand(arguments: [String]) throws -> CLILocalAction {
@@ -258,20 +166,9 @@ enum CLIParser {
 
     static let usageText: String = {
         let queryNames = IPCAutomationManifest.queryDescriptors.map(\.name.rawValue).joined(separator: ", ")
-        let subscriptionNames = IPCSubscriptionChannel.allCases.map(\.rawValue).joined(separator: ",")
         let commandLines = IPCAutomationManifest.commandDescriptors.map(\.path)
-        let ruleLines = IPCAutomationManifest.ruleActionDescriptors.map(\.path)
-        let ruleOptionLines = IPCAutomationManifest.ruleDefinitionOptionDescriptors.map { descriptor in
-            if let valuePlaceholder = descriptor.valuePlaceholder {
-                return "  \(descriptor.flag) \(valuePlaceholder)"
-            }
-            return "  \(descriptor.flag)"
-        }
         let workspaceLines = IPCAutomationManifest.workspaceActionDescriptors.map(\.path)
         let windowLines = IPCAutomationManifest.windowActionDescriptors.map(\.path)
-        let windowMarkLines = IPCAutomationManifest.windowMarkActionDescriptors.map(\.path)
-        let windowGatherLines = IPCAutomationManifest.windowGatherActionDescriptors.map(\.path)
-        let captureLines = IPCAutomationManifest.captureActionDescriptors.map(\.path)
 
         var lines = [
             "Usage:",
@@ -281,30 +178,17 @@ enum CLIParser {
             "  pomnictl completion <\(CLIShell.allCases.map(\.rawValue).joined(separator: "|"))>"
         ]
         lines += commandLines.map { "  pomnictl \($0)" }
-        lines += ruleLines.map { "  pomnictl \($0)" }
-        lines += captureLines.map { "  pomnictl \($0)" }
         lines += [
-            "  pomnictl query <\(queryNames)> [selectors...] [--fields <csv>] [--format <json|ndjson|table|tsv|text>]",
+            "  pomnictl query <\(queryNames)> [selectors...] [--fields <csv>] [--format <json|text>]",
             "  pomnictl query windows [selectors...] --sort <\(IPCQuerySort.allCases.map(\.rawValue).joined(separator: "|"))>"
         ]
         lines += workspaceLines.map { "  pomnictl \($0)" }
         lines += windowLines.map { "  pomnictl \($0)" }
-        lines += windowMarkLines.map { "  pomnictl \($0)" }
-        lines += windowGatherLines.map { "  pomnictl \($0)" }
         lines += [
-            "  pomnictl subscribe <\(subscriptionNames)> [--no-send-initial] [--reconnect] [--format json|ndjson]",
-            "  pomnictl subscribe --all [--no-send-initial] [--reconnect] [--format json|ndjson]",
-            "  pomnictl watch <\(subscriptionNames)> [--no-send-initial] [--reconnect] --exec <argv...>",
-            "  pomnictl watch --all [--no-send-initial] [--reconnect] --exec <argv...>",
             "",
             "Formats:",
-            "  --format json|ndjson|table|tsv|text",
+            "  --format json|text",
             "  --json (alias for --format json)",
-            "",
-            "Rule Options:"
-        ]
-        lines += ruleOptionLines
-        lines += [
             "",
             "Query Selectors:"
         ]

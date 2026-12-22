@@ -16,17 +16,15 @@ struct CompiledWindowRule {
     let titleRegex: NSRegularExpression?
     let order: Int
     let specificity: Int
-    let hidesFocusBorder: Bool
 
     init(
-        rule: AppRule, source: Source, titleRegex: NSRegularExpression?, order: Int, hidesFocusBorder: Bool = false
+        rule: AppRule, source: Source, titleRegex: NSRegularExpression?, order: Int
     ) {
         self.rule = rule
         self.source = source
         self.titleRegex = titleRegex
         self.order = order
         specificity = rule.specificity
-        self.hidesFocusBorder = hidesFocusBorder
     }
 
     var requiresTitle: Bool {
@@ -193,8 +191,7 @@ struct CompiledWindowRule {
                 ),
                 source: .builtIn("finderQuickLook"),
                 titleRegex: nil,
-                order: rules.count,
-                hidesFocusBorder: true
+                order: rules.count
             )
         )
 

@@ -125,8 +125,7 @@ final class NiriLayoutHistoryControllerTests: XCTestCase {
         controller.settings.workspaces.configurations = workspaceNames.enumerated().map { index, name in
             WorkspaceConfiguration(
                 name: name,
-                monitorAssignment: .specificDisplay(OutputId(from: secondDisplay && index > 0 ? second : monitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: secondDisplay && index > 0 ? second : monitor))
             )
         }
         controller.workspaceManager.applyMonitorConfigurationChange(secondDisplay ? [monitor, second] : [monitor])
@@ -290,32 +289,6 @@ final class NiriLayoutHistoryControllerTests: XCTestCase {
 
         XCTAssertNotEqual(try XCTUnwrap(fixture.frames(at: now)[token]), resting)
         XCTAssertEqual(try XCTUnwrap(operation.settledFrames(state: state)[token]), resting)
-    }
-
-    func testAWorkspaceSwitchedToDwindleAndBackKeepsItsArrangementAndHistory() throws {
-        let fixture = try makeFixture(pid: 834_233)
-        let original = order(fixture, in: fixture.workspaceId)
-        fixture.change { fixture.stack(2, onto: 0) }
-        let stacked = order(fixture, in: fixture.workspaceId)
-        XCTAssertNotEqual(stacked, original)
-        fixture.controller.enableDwindleLayout()
-
-        XCTAssertEqual(
-            fixture.controller.commandHandler.setWorkspaceLayout(.dwindle, forWorkspaceNamed: "1"),
-            .executed
-        )
-        fixture.controller.workspaceManager.withBatchedLayoutBuild {
-            fixture.controller.dwindleLayoutHandler.layoutWithDwindleEngine(activeWorkspaces: [fixture.workspaceId])
-        }
-
-        XCTAssertEqual(order(fixture, in: fixture.workspaceId), stacked)
-        XCTAssertFalse(fixture.controller.niriLayoutHandler.stepLayoutHistory(.undo, in: fixture.workspaceId))
-
-        XCTAssertEqual(fixture.controller.commandHandler.setWorkspaceLayout(.niri, forWorkspaceNamed: "1"), .executed)
-
-        XCTAssertEqual(order(fixture, in: fixture.workspaceId), stacked)
-        XCTAssertTrue(fixture.controller.niriLayoutHandler.stepLayoutHistory(.undo, in: fixture.workspaceId))
-        XCTAssertEqual(order(fixture, in: fixture.workspaceId), original)
     }
 
     func testUndoAndRedoDoNothingWhileTheMouseResizesAWindow() throws {
@@ -546,8 +519,7 @@ final class NiriLayoutHistoryControllerTests: XCTestCase {
         controller.settings.workspaces.configurations.append(
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: fixture.monitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: fixture.monitor))
             )
         )
         controller.workspaceManager.applySettings()

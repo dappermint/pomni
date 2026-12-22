@@ -96,8 +96,6 @@ extension IPCHiddenReason {
             self = .workspaceInactive
         case .layoutTransient:
             self = isInactiveTabMember ? .tabInactive : .layoutTransient
-        case .scratchpad:
-            self = .scratchpad
         }
     }
 }
@@ -148,8 +146,6 @@ extension IPCWorkspaceLayout {
             self = .defaultLayout
         case .niri:
             self = .niri
-        case .dwindle:
-            self = .dwindle
         }
     }
 }
@@ -166,8 +162,6 @@ extension IPCResult {
             self.init(focusedMonitor: queryRouter.focusedMonitorResult())
         case .apps:
             self.init(apps: queryRouter.appsResult())
-        case .metrics:
-            self.init(metrics: queryRouter.metricsResult())
         case .focusedWindow:
             self.init(focusedWindow: queryRouter.focusedWindowResult())
         case .windows:
@@ -176,47 +170,6 @@ extension IPCResult {
             self.init(workspaces: queryRouter.workspacesResult(query))
         case .displays:
             self.init(displays: queryRouter.displaysResult(query))
-        case .rules:
-            self.init(rules: queryRouter.rulesResult())
-        case .ruleActions:
-            self.init(ruleActions: queryRouter.ruleActionsResult())
-        case .queries:
-            self.init(queries: queryRouter.queriesResult())
-        case .commands:
-            self.init(commands: queryRouter.commandsResult())
-        case .subscriptions:
-            self.init(subscriptions: queryRouter.subscriptionsResult())
-        case .capabilities:
-            self.init(capabilities: queryRouter.capabilitiesResult())
-        case .dwindleTree:
-            self.init(dwindleTree: queryRouter.dwindleTreeResult())
-        case .inactiveDimming:
-            self.init(inactiveDimming: queryRouter.inactiveDimmingResult())
-        }
-    }
-
-    @MainActor
-    init(channel: IPCSubscriptionChannel, queryRouter: IPCQueryRouter, eventId: borrowing UUID) {
-        switch channel {
-        case .focus:
-            let generation = FrameEffectTraceContext.captureSessionGeneration
-            let trace = generation == 0 ? nil : FocusPipelineTrace.Projection(
-                captureGeneration: generation,
-                eventId: copy eventId
-            )
-            self.init(focusedWindow: queryRouter.focusedWindowResult(trace: trace))
-        case .workspaceBar:
-            self.init(workspaceBar: queryRouter.workspaceBarResult())
-        case .activeWorkspace:
-            self.init(activeWorkspace: queryRouter.activeWorkspaceResult())
-        case .focusedMonitor:
-            self.init(focusedMonitor: queryRouter.focusedMonitorResult())
-        case .windowsChanged:
-            self.init(windows: queryRouter.windowsResult(IPCQueryRequest(name: .windows)))
-        case .displayChanged:
-            self.init(displays: queryRouter.displaysResult(IPCQueryRequest(name: .displays)))
-        case .layoutChanged:
-            self.init(workspaces: queryRouter.workspacesResult(IPCQueryRequest(name: .workspaces)))
         }
     }
 }

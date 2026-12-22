@@ -24,24 +24,6 @@ struct WorkspaceItemView: View {
     @State private var isHovered = false
     @Environment(\.workspaceBarOrientation) private var orientation
     @Environment(\.workspaceBarInteraction) private var interaction
-    @Environment(WorkspaceBarDragPresentation.self) private var drag: WorkspaceBarDragPresentation?
-
-    private var isDropTarget: Bool {
-        drag?.highlights.contains(.workspace(item.id)) == true
-    }
-
-    private var dropGapIndex: Int? {
-        drag?.highlights.lazy.compactMap { highlight -> Int? in
-            guard case let .gap(workspaceId, index) = highlight, workspaceId == item.id else { return nil }
-            return index
-        }.first
-    }
-
-    private func reflowOffset(forIconAt index: Int) -> CGFloat {
-        guard let gap = dropGapIndex else { return 0 }
-        let halfGap = min(8, iconSize * 0.4) / 2
-        return index < gap ? -halfGap : halfGap
-    }
 
     var body: some View {
         orientation.stack(spacing: windowSpacing) {
@@ -69,7 +51,7 @@ struct WorkspaceItemView: View {
                 )
             }
 
-            ForEach(Array(item.tiledWindows.enumerated()), id: \.element.id) { index, window in
+            ForEach(item.tiledWindows, id: \.id) { window in
                 WindowIconView(
                     window: window,
                     workspaceId: item.id,
@@ -84,11 +66,6 @@ struct WorkspaceItemView: View {
                     textColor: textColor,
                     onFocusWindow: onFocusWindow
                 )
-                .offset(
-                    x: orientation.isVertical ? 0 : reflowOffset(forIconAt: index),
-                    y: orientation.isVertical ? reflowOffset(forIconAt: index) : 0
-                )
-                .animation(animationsEnabled ? .spring(duration: 0.2) : nil, value: dropGapIndex)
                 .workspaceBarHitRegion(.window(item.id, window.id))
             }
 
@@ -124,9 +101,9 @@ struct WorkspaceItemView: View {
                 if showItemBackgrounds, item.isFocused || isHovered {
                     RoundedRectangle(cornerRadius: cornerRadius).fill(.regularMaterial)
                 }
-                if (showAccentHighlights && item.isFocused) || isDropTarget {
+                if showAccentHighlights && item.isFocused {
                     RoundedRectangle(cornerRadius: cornerRadius)
-                        .strokeBorder(accentColor ?? .accentColor, lineWidth: isDropTarget ? 1.5 : 1)
+                        .strokeBorder(accentColor ?? .accentColor, lineWidth: 1)
                 }
             }
         }

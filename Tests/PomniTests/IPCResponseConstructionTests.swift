@@ -12,12 +12,9 @@ final class IPCResponseConstructionTests: XCTestCase {
             .ping,
             .version,
             .command,
-            .capture,
             .query,
-            .rule,
             .workspace,
-            .window,
-            .subscribe
+            .window
         ]
         for kind in kinds {
             let request = IPCRequest(version: 1, id: "correlation", kind: kind, payload: .none(.init()))

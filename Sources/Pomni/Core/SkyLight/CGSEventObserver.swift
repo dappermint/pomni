@@ -63,7 +63,6 @@ final class CGSEventObserver {
                 if event == .windowOrderedIn { registeredOrderIn = true }
                 if event == .windowOrderedOut { registeredOrderOut = true }
             } else {
-                FallbackFiringRecorder.shared.note(.skylight, "eventRegistrationFailed")
             }
         }
 
@@ -81,7 +80,6 @@ final class CGSEventObserver {
                 successCount += 1
                 isWindowClosedNotifyRegistered = true
             } else {
-                FallbackFiringRecorder.shared.note(.skylight, "windowClosedRegistrationFailed")
             }
         }
 
@@ -156,15 +154,6 @@ private func handleRawCGSEvent(
          .malformed:
         return
     case let .event(event):
-        if case let .frameChanged(windowId) = event,
-           FrameApplyTrace.shared.isActive
-        {
-            FrameEffectObservationTracker.noteCGSFrameChanged(
-                windowId: Int(windowId),
-                eventNs: DispatchTime.now().uptimeNanoseconds
-            )
-        }
-        DiagnosticsEventRecorder.shared.recordCGS(event)
         EventIntake.post(.cgs(event))
     }
 }

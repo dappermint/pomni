@@ -113,7 +113,6 @@ struct Monitor: Identifiable, Hashable {
         let mainDisplayId = Self.mainDisplayId { screens.first { $0.frame.origin == .zero }?.displayId }
         let monitors = screens.compactMap { screen -> Monitor? in
             guard let displayId = screen.displayId else {
-                FallbackFiringRecorder.shared.note(.monitor, "nsScreenDisplayIdNil")
                 return nil
             }
             let safeAreaTop = screen.safeAreaInsets.top
@@ -176,7 +175,6 @@ struct Monitor: Identifiable, Hashable {
             counts[displayUUID, default: 0] += 1
         }
         guard uuidCounts.values.contains(where: { $0 > 1 }) else { return monitors }
-        FallbackFiringRecorder.shared.note(.monitor, "duplicateDisplayUUID")
 
         return monitors.map { monitor in
             guard let displayUUID = monitor.displayUUID,
@@ -210,7 +208,6 @@ struct Monitor: Identifiable, Hashable {
 
     static func refreshRate(for displayId: CGDirectDisplayID) -> Double {
         guard let mode = CGDisplayCopyDisplayMode(displayId), mode.refreshRate > 0 else {
-            FallbackFiringRecorder.shared.note(.monitor, "refreshRateFallback60")
             return 60.0
         }
         return mode.refreshRate
@@ -218,7 +215,6 @@ struct Monitor: Identifiable, Hashable {
 
     static func fallback() -> Monitor {
         if NSScreen.main == nil {
-            FallbackFiringRecorder.shared.note(.monitor, "nsScreenMainNil")
         }
         let frame = NSScreen.main?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let displayId = NSScreen.main?.displayId ?? CGMainDisplayID()

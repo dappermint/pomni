@@ -56,22 +56,6 @@ final class ManagedFocusAdmissionTests: XCTestCase {
         XCTAssertFalse(second.isHiddenInTabbedMode)
     }
 
-    func testFocusOnlySessionChangesRequestBorderSurfaceInvalidation() {
-        let controller = WindowAdmissionTestSupport.controller()
-        let manager = controller.workspaceManager
-        let token = WindowToken(pid: 467_001, windowId: 467_002)
-        var scopes: [SessionSurfaceInvalidationScope] = []
-        manager.onSessionStateChanged = { scopes.append($0) }
-
-        XCTAssertTrue(manager.recordExternalFocus(pid: token.pid, windowId: token.windowId))
-        manager.suppressFocusBorder(for: token)
-        manager.setSystemModalFocus(token)
-        XCTAssertTrue(manager.recordOwnedSurfaceFocus())
-        XCTAssertTrue(manager.clearNativeFocusOwner())
-
-        XCTAssertEqual(scopes, [.border, .border, .border, .border, .border])
-    }
-
     func testUnexpectedActivationPreservesManagedSelectionBeforeFactResolution() throws {
         let controller = WindowAdmissionTestSupport.controller()
         let workspaceId = try XCTUnwrap(
@@ -419,10 +403,7 @@ final class ManagedFocusAdmissionTests: XCTestCase {
             )
         )
         let parentFrame = CGRect(x: 1_280, y: 70, width: 1_200, height: 1_350)
-        let managedWorld = WorldView(controller: controller, liveBoundsProvider: { windowId in
-            windowId == parentToken.windowId ? parentFrame : nil
-        })
-        XCTAssertEqual(SurfaceDerivation.deriveBorder(world: managedWorld)?.token, parentToken)
+        _ = parentFrame
 
         let token = WindowToken(pid: 10_763, windowId: 3_260)
         let popupFrame = CGRect(x: 2_128, y: 126, width: 280, height: 40)
@@ -493,12 +474,7 @@ final class ManagedFocusAdmissionTests: XCTestCase {
             )
         )
         XCTAssertNil(controller.workspaceManager.renderableFocusToken)
-        XCTAssertEqual(controller.workspaceManager.borderFocusToken, parentToken)
         XCTAssertFalse(controller.isSystemModalFocusActive)
-        let externalWorld = WorldView(controller: controller, liveBoundsProvider: { windowId in
-            windowId == parentToken.windowId ? parentFrame : nil
-        })
-        XCTAssertEqual(SurfaceDerivation.deriveBorder(world: externalWorld)?.token, parentToken)
     }
 
     func testExternalFocusRejectsManagedParentThatDoesNotMatchSelection() throws {
@@ -531,7 +507,6 @@ final class ManagedFocusAdmissionTests: XCTestCase {
         XCTAssertEqual(controller.workspaceManager.externalFocusToken, externalToken)
         XCTAssertNil(controller.workspaceManager.externalFocusIdentity?.verifiedManagedParentToken)
         XCTAssertNil(controller.workspaceManager.renderableFocusToken)
-        XCTAssertNil(controller.workspaceManager.borderFocusToken)
     }
 
     func testPIDOnlyExternalFocusDowngradeClearsParentContinuity() throws {
@@ -556,14 +531,12 @@ final class ManagedFocusAdmissionTests: XCTestCase {
                 verifiedManagedParentToken: parentToken
             )
         )
-        XCTAssertEqual(controller.workspaceManager.borderFocusToken, parentToken)
 
         controller.workspaceManager.clearExternalFocusIdentity(matching: externalToken)
 
         XCTAssertNil(controller.workspaceManager.externalFocusToken)
         XCTAssertEqual(controller.workspaceManager.externalFocusIdentity?.pid, externalToken.pid)
         XCTAssertNil(controller.workspaceManager.externalFocusIdentity?.verifiedManagedParentToken)
-        XCTAssertNil(controller.workspaceManager.borderFocusToken)
     }
 
     func testParentRemovalClearsExternalFocusContinuity() throws {
@@ -599,7 +572,6 @@ final class ManagedFocusAdmissionTests: XCTestCase {
         XCTAssertNil(controller.workspaceManager.selectedManagedToken)
         XCTAssertEqual(controller.workspaceManager.externalFocusToken, externalToken)
         XCTAssertNil(controller.workspaceManager.externalFocusIdentity?.verifiedManagedParentToken)
-        XCTAssertNil(controller.workspaceManager.borderFocusToken)
     }
 
     func testParentRekeyClearsExternalFocusContinuityUntilFreshEvidence() throws {
@@ -637,89 +609,6 @@ final class ManagedFocusAdmissionTests: XCTestCase {
         XCTAssertEqual(controller.workspaceManager.selectedManagedToken, replacementToken)
         XCTAssertEqual(controller.workspaceManager.externalFocusToken, externalToken)
         XCTAssertNil(controller.workspaceManager.externalFocusIdentity?.verifiedManagedParentToken)
-        XCTAssertNil(controller.workspaceManager.borderFocusToken)
-    }
-
-    func testUnverifiedAndOwnedExternalFocusRemainBorderless() {
-        let controller = WindowAdmissionTestSupport.controller()
-        let world = WorldView(controller: controller, liveBoundsProvider: { _ in
-            CGRect(x: 40, y: 40, width: 800, height: 600)
-        })
-
-        XCTAssertTrue(controller.workspaceManager.recordExternalFocus(pid: 468_201, windowId: 468_202))
-        XCTAssertNil(controller.workspaceManager.borderFocusToken)
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
-
-        XCTAssertTrue(controller.workspaceManager.recordOwnedSurfaceFocus())
-        XCTAssertNil(controller.workspaceManager.borderFocusToken)
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
-    }
-
-    func testVerifiedParentContinuityRetainsSuppressionModalAndHiddenGates() throws {
-        let suppressed = try makeParentContinuityFixture(pid: 468_210)
-        suppressed.controller.workspaceManager.suppressFocusBorder(for: suppressed.parent)
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: parentContinuityWorld(suppressed)))
-
-        let modal = try makeParentContinuityFixture(pid: 468_220)
-        modal.controller.workspaceManager.setSystemModalFocus(modal.parent)
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: parentContinuityWorld(modal)))
-
-        let hidden = try makeParentContinuityFixture(pid: 468_230)
-        hidden.controller.workspaceManager.setHiddenState(
-            HiddenState(proportionalPosition: .zero, referenceMonitorId: nil, reason: .scratchpad),
-            for: hidden.parent
-        )
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: parentContinuityWorld(hidden)))
-    }
-
-    func testVerifiedParentContinuityRemainsBorderlessOnInactiveWorkspace() throws {
-        let fixture = try makeParentContinuityFixture(pid: 468_240)
-        _ = fixture.controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
-        _ = fixture.controller.workspaceManager.focusWorkspace(named: "2")
-        XCTAssertTrue(
-            fixture.controller.workspaceManager.confirmManagedFocus(
-                fixture.parent,
-                in: fixture.workspaceId,
-                activateWorkspaceOnMonitor: false
-            )
-        )
-        XCTAssertTrue(
-            fixture.controller.workspaceManager.recordExternalFocus(
-                pid: fixture.child.pid,
-                windowId: fixture.child.windowId,
-                verifiedManagedParentToken: fixture.parent
-            )
-        )
-
-        XCTAssertEqual(fixture.controller.workspaceManager.borderFocusToken, fixture.parent)
-        XCTAssertFalse(fixture.controller.workspaceManager.visibleWorkspaceIds().contains(fixture.workspaceId))
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: parentContinuityWorld(fixture)))
-    }
-
-    func testVerifiedParentContinuityRemainsBorderlessInLayoutFullscreen() throws {
-        let fixture = try makeParentContinuityFixture(pid: 468_250)
-        fixture.controller.niriLayoutHandler.enableNiriLayout()
-        let engine = try XCTUnwrap(fixture.controller.niriEngine)
-        let monitor = try XCTUnwrap(fixture.controller.workspaceManager.monitor(for: fixture.workspaceId))
-        let geometry = fixture.controller.niriInteractionGeometry(for: monitor)
-        fixture.controller.workspaceManager.withEngineMutationScope {
-            let node = engine.addWindow(
-                token: fixture.parent,
-                to: fixture.workspaceId,
-                afterSelection: nil
-            )
-            var state = ViewportState()
-            engine.toggleFullscreen(
-                node, context: NiriInteractionContext(
-                    workspaceId: fixture.workspaceId, motion: .disabled, workingFrame: geometry.workingFrame,
-                    gaps: geometry.innerGap, orientation: monitor.autoOrientation
-                ), state: &state
-            )
-        }
-
-        XCTAssertTrue(engine.isWindowFullscreen(fixture.parent, in: fixture.workspaceId))
-        XCTAssertEqual(fixture.controller.workspaceManager.borderFocusToken, fixture.parent)
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: parentContinuityWorld(fixture)))
     }
 
     func testBackgroundFocusedWindowChangeRequiresMouseAuthorityBeforeMutation() throws {
@@ -974,13 +863,6 @@ final class ManagedFocusAdmissionTests: XCTestCase {
             child: child,
             frame: CGRect(x: 80, y: 90, width: 900, height: 640)
         )
-        XCTAssertNotNil(SurfaceDerivation.deriveBorder(world: parentContinuityWorld(fixture)))
         return fixture
-    }
-
-    private func parentContinuityWorld(_ fixture: ParentContinuityFixture) -> WorldView {
-        WorldView(controller: fixture.controller, liveBoundsProvider: { windowId in
-            windowId == fixture.parent.windowId ? fixture.frame : nil
-        })
     }
 }

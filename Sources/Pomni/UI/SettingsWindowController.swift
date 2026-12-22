@@ -11,7 +11,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private let presenter: HostedWindowPresenter
     private let navigation = SettingsNavigationModel()
     private weak var editingController: WMController?
-    private let windowCornerPreferences = GlobalWindowCornerPreferences()
 
     init(presenter: HostedWindowPresenter = HostedWindowPresenter()) {
         self.presenter = presenter
@@ -24,23 +23,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show(
         settings: SettingsStore,
         controller: WMController,
-        updateCoordinator: (any AppUpdateCoordinating)? = nil,
         section: SettingsSection? = nil,
         anchor: String? = nil,
-        presentMonitorSetup: Bool = false,
-        appRuleDraft: AppRuleDraft? = nil,
-        launcherRequest: LauncherEditorRequest? = nil
+        appRuleDraft: AppRuleDraft? = nil
     ) {
-        let updateCoordinator = updateCoordinator ?? controller.statusBarController?.settingsMenuModel?
-            .updateCoordinator
         editingController = controller
-        windowCornerPreferences.refresh()
-        if presentMonitorSetup {
-            navigation.requestMonitorSetupPresentation()
-        } else if let section {
+        if let section {
             navigation.request(SettingsRoute(section: section, anchor: anchor))
         }
-        if let launcherRequest { navigation.presentLauncherEntry(launcherRequest) }
         if let appRuleDraft { navigation.presentRuleDraft(appRuleDraft) }
 
         if let window = presenter.window,
@@ -69,8 +59,6 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
                 SettingsView(
                     settings: settings,
                     controller: controller,
-                    windowCornerPreferences: windowCornerPreferences,
-                    updateCoordinator: updateCoordinator,
                     navigation: navigation
                 )
             }

@@ -1,46 +1,55 @@
 # What belongs in Pomni?
 
-Pomni manages windows, workspaces and displays. PomniShell shows and controls that state. Settings, YAML and Nix configure both. The first pass removed features that made Pomni responsible for other apps and cut work that ran even when nobody could see the result.
+Pomni manages windows, workspaces and displays using the Niri scrolling layout. PomniShell shows and controls that state. Settings, YAML and Nix configure both.
 
 ## What changed
 
 | Area | Decision | Effect |
 | --- | --- | --- |
-| Themes | Keep Pomni's own palettes. Remove the template engine, file writers and reload commands for Ghostty, kitty and Neovim. | Pomni leaves existing files alone. Old `appTheming` values survive unrelated settings edits. See [configuration](configuration.md). |
-| Credits | Keep [upstream credits](upstream-credits.md) in the repository and on the website. | The app drops the scrolling gallery and 37 images. The launch overlay and its artwork are gone. SwiftPM bundles the status item PDF and kitty helper. |
-| Release packaging | Strip local symbols and debugging information from the app and CLI copies before signing. | Developers keep the original build products and debug symbols. Keep matching symbols when distributing a build for crash reports. |
-| Startup | Create the drop-down terminal on first use. Compute the executable hash when a client requests the version. | First use pays the initialisation cost. The default build still links GhosttyKit. |
-| PomniShell | Combine the readings requested by bar layouts and open popovers across displays. Tick clocks by the minute unless their format needs seconds. | Closing a drawer stops sampling metrics only it requested. A visible graph keeps its history when other readings change. |
+| Layout engines | Niri-only. Removed Dwindle BSP layout, tile groups and per-display Dwindle overrides. | Single scrolling layout model across code, settings and tests. |
+| Window chrome | Removed custom window borders (`borders`, `monitorBorderOverrides`) and inactive-window dimming (`inactiveWindowDimming`). | Relies on native macOS focus cues and Overview active-workspace shape indicators (border + accent pill). |
+| Drop-down terminal | Removed Quake Terminal and `GhosttyKit.xcframework` completely. | No embedded terminal runtime, binary xcframework, or `libz`/`libc++` link dependency. |
+| Extra utilities | Removed app self-updater, focus-follows-mouse, launcher, clipboard history, window switcher and scratchpads. | Keeps Pomni focused on tiling, workspaces, Overview, PomniShell and local IPC. |
+| Themes | Keep Pomni's own palettes. Remove the template engine, file writers and reload commands for Ghostty, kitty and Neovim. | Pomni leaves existing files alone. Old `appTheming` values survive unrelated settings edits as retired keys. See [configuration](configuration.md). |
+| Credits | Keep [upstream credits](upstream-credits.md) in the repository and on the website. | Drops the scrolling gallery, 37 images and launch overlay artwork. |
+| Release packaging | Strip local symbols and debugging information from the app and CLI copies before signing. | Developers keep original build products and debug symbols. |
+| CI and tooling | Replaced upstream Blacksmith/release/canary/draft-pr/greetings workflows with standard `ubuntu-latest` CI for tooling, pins, IPC wire and native config checks. | Local Apple Silicon verification handles Swift builds, tests and live checks. |
+| Install flow | Added `nix run .#install` and `make install` via `Scripts/install-app.sh`. | Builds `release dev`, checks config and codesign, backs up `/Applications/Pomni.app`, replaces and relaunches it. |
+| PomniShell | Combine the readings requested by bar layouts and open popovers across displays. Tick clocks by the minute unless their format needs seconds. | Closing a drawer stops sampling metrics only it requested. |
 | Menu and workspace bars | Skip notification target collection when badges are off. Stop Hidden Bar observers with an empty selection. | Enabling badges or choosing an item starts the relevant work again. |
-| Overview and workspace swipes | Capture live wallpaper on a separate queue and connection. Combine pending size requests per display within each cache. | Window input and metadata queries can continue during slow captures. Overview can briefly show a plain background. A swipe preview can wait for its backdrop. |
+| Overview and workspace swipes | Capture live wallpaper on a separate queue and connection. Combine pending size requests per display within each cache. | Window input and metadata queries stay responsive during slow captures. |
+| Command palette & Menu Anywhere | Removed `CommandPalette` and `MenuAnywhere` completely. | Drops palette UI, menu scanning and global menu popup runtime. |
+| Status bar & WorkspaceBar chrome | Replaced custom `StatusBar` panel and badges with a native `NSMenu` status item (`313` lines). Trimmed non-core `WorkspaceBar` chrome. | Lighter menu-bar footprint using native AppKit menu behavior. |
+| Onboarding & diagnostics | Removed `Welcome`/`MonitorSetup` wizards, `IPCJSONWriter`, and on-demand `Diagnostics` traces (`9,732` → `513` lines). | Smaller settings and runtime surface without trace recorders. |
+| Vertical Niri & edge peeks | Removed portrait/vertical Niri orientation (`monitorOrientationOverrides`) and `edgePeekPercent` (`SettingsDocument` keeps both as retired keys). | Single horizontal scrolling layout axis across code, config and tests. |
 
-## What remains
+## Current footprint
 
-A large directory identifies a maintenance cost. To decide whether a feature costs time at idle, check when its timers, observers and services start and stop.
+A large directory identifies a maintenance cost. Line counts include comments and blank lines.
 
 | Area | Swift lines in selected directories | Decision |
 | --- | ---: | --- |
-| Controller, layouts and Accessibility | 104,375 | Keep both Niri and Dwindle, window tracking and app compatibility handling. Profile event processing before removing workarounds. |
-| CLI, IPC and automation | 16,398 | Keep the local automation interface. IPC is opt-in. Removing a command also affects clients. |
-| Overview | 10,774 | Keep previews and live backgrounds. Investigate thumbnail memory on multiple high-resolution displays next. |
-| Command palette and launcher | 10,446 | Keep one entry point for actions, applications and windows. Measure file indexing independently of palette display. |
-| Configuration | 9,849 | Keep one settings model for the UI and YAML, including Nix-generated defaults. |
-| Diagnostics | 9,769 | Keep on-demand tracing for layout and focus bugs. Check overhead with tracing off before pruning it. |
-| Workspace bar and PomniShell | 9,005 | Keep native widgets. Test idle cost with no metrics, an open drawer and a visible monitor separately. |
-| Drop-down terminal | 6,055 | First candidate for a smaller build variant. Compare signed builds with and without GhosttyKit before committing to a second build and test matrix. |
-| Hidden Bar | 4,929 | Keep optional. Its item discovery and permissions are specific to hiding menu extras. |
-| Clipboard history, window switcher and system stats | 3,208 | Keep history opt-in, switcher previews on demand and the system stats popup sampler tied to presentation. |
+| Controller, Niri layout and Accessibility (`Controller`, `Layout`, `Ax`) | 77,601 | Keep horizontal Niri scrolling layout, window tracking and app compatibility handling. |
+| Overview (`Core/Overview`) | 10,152 | Keep previews, live backgrounds and active-workspace border/pill shape cue. |
+| Configuration (`Core/Config`) | 7,046 | Keep one settings model for UI, YAML and Nix-generated defaults. |
+| CLI, IPC and automation (`IPC`, `PomniIPC`, `PomniCtl`, `PomniAutomation`) | 6,908 | Keep the local automation interface. IPC is opt-in. |
+| Workspace bar, PomniShell and System Stats (`UI/WorkspaceBar`, `UI/PomniShell`, `UI/SystemStats`) | 5,843 | Keep core native widgets and on-demand stats sampling. |
+| Hidden Bar (`UI/HiddenBar`) | 4,997 | Keep optional menu-bar item concealment. |
+| Diagnostics (`Core/Diagnostics`) | 513 | Minimal diagnostics surface only (tracing recorders removed). |
+| Status bar (`UI/StatusBar`) | 313 | Native `NSMenu` status item replacing the custom panel. |
 
 ## Measurements
 
-| Revision | Files under `Sources` | Bytes under `Sources` | Swift files | Swift bytes |
-| --- | ---: | ---: | ---: | ---: |
-| OmniWM base `bd1c0fa01` | 2,503 | 20,360,641 | 2,151 | 14,209,957 |
-| Pomni before this pass `018b40e4a` | 1,618 | 13,091,583 | 1,574 | 9,991,738 |
-| Pomni after the first pass `d8ae6557d` | 1,549 | 10,489,720 | 1,542 | 9,816,197 |
+| Tree | Total files | Total bytes | Swift files | Swift bytes | Swift lines |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| OmniWM base `bd1c0fa01` (`Sources`) | 2,503 | 20,360,641 | 2,151 | 14,209,957 | — |
+| Pomni before first pass `018b40e4a` (`Sources`) | 1,618 | 13,091,583 | 1,574 | 9,991,738 | — |
+| Pomni after first pass `d8ae6557d` (`Sources`) | 1,549 | 10,489,720 | 1,542 | 9,816,197 | 257,210 |
+| Pomni before diet waves (`Sources`) | 1,311 | 8,167,850 | 1,308 | 8,157,303 | 214,288 |
+| Pomni current working tree (`Sources`) | 510 | 6,178,998 | 507 | 6,168,451 | 161,897 |
+| Pomni before diet waves (`Tests`) | 838 | 11,558,600 | 631 | 9,591,128 | 214,760 |
+| Pomni current working tree (`Tests`) | 679 | 8,866,280 | 477 | 7,267,622 | 163,053 |
 
-This pass removed a net 4,732 Swift lines from `Sources`, leaving 257,210. Most of the reduction in source-tree bytes came from images. The earlier fork accounts for the rest of the difference from OmniWM.
+Compared to the first pass (`d8ae6557d`), `Sources` dropped by 95,313 Swift lines and 1,035 Swift files (about 3.65 MB of Swift source). Compared to the base OmniWM tree (`bd1c0fa01`), `Sources` dropped by 1,644 Swift files and 8.04 MB of Swift source. `Tests` holds 163,053 Swift lines across 477 Swift files.
 
-To reproduce the counts, use `git ls-tree -rl REV -- Sources` and sum the fourth column for all files and again for paths ending in `.swift`. Line counts include comments and blank lines. The directory totals above cover selected implementations and exclude related code elsewhere. Tests, the website, external dependencies and build products are outside `Sources`.
-
-For release size, sum regular file lengths in each signed `.app` built with the same toolchain and architecture. Compare the main executable, CLI and resources separately. For runtime measurements, hold the displays, open windows and profile constant. Measure idle and first use separately. Neither source size nor bundle size predicts resident memory or CPU use.
+For release size, sum regular file lengths in each signed `.app` built with the same toolchain and architecture. Neither source size nor bundle size predicts resident memory or CPU use.

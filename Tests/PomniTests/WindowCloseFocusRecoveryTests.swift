@@ -81,55 +81,6 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         let closingMetadata: ManagedReplacementMetadata
     }
 
-    func testAuthoritativeCloseHidesBorderWhileRetainingReplacementIdentity() throws {
-        for startsWithTransientDestroy in [false, true] {
-            let fixture = try Self.makeFixture()
-            let controller = fixture.controller
-            let handler = controller.axEventHandler
-            defer {
-                controller.surfaceReconciler.cleanup()
-                Self.stop(fixture)
-            }
-            controller.settings.borders.enabled = true
-            let frame = fixture.closingAppKitFrame
-            controller.axManager.confirmFrameWrite(for: fixture.closingToken.windowId, frame: frame)
-            controller.surfaceReconciler.cleanup()
-            let world = WorldView(controller: controller, liveBoundsProvider: { _ in nil })
-            let previous = try XCTUnwrap(SurfaceDerivation.deriveBorder(world: world))
-            let handle = try XCTUnwrap(controller.workspaceManager.handle(for: fixture.closingToken))
-
-            if startsWithTransientDestroy {
-                handler.handleWindowDestroyed(
-                    windowId: UInt32(fixture.closingToken.windowId), pidHint: fixture.pid,
-                    evidence: .transientLifecycle, windowInfo: nil
-                )
-                XCTAssertEqual(SurfaceDerivation.deriveBorder(world: world), previous)
-                XCTAssertEqual(SurfaceDerivation.deriveAnimationBorder(world: world, previous: previous), previous)
-                XCTAssertNil(controller.surfaceReconciler.pendingReconcileScope)
-            }
-
-            handler.handleWindowDestroyed(
-                windowId: UInt32(fixture.closingToken.windowId), pidHint: fixture.pid,
-                evidence: .windowClosed, windowInfo: nil
-            )
-
-            XCTAssertEqual(controller.surfaceReconciler.pendingReconcileScope, .borderOnly)
-            XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
-            XCTAssertNil(SurfaceDerivation.deriveAnimationBorder(world: world, previous: previous))
-            XCTAssertNil(SurfaceDerivation.deriveBorder(world: WorldView(
-                controller: controller, liveBoundsProvider: { _ in frame }
-            )))
-            XCTAssertTrue(handler.hasPendingManagedReplacementDestroy(fixture.closingToken))
-            XCTAssertTrue(controller.workspaceManager.handle(for: fixture.closingToken) === handle)
-            XCTAssertEqual(controller.workspaceManager.selectedManagedToken, fixture.closingToken)
-            XCTAssertTrue(
-                fixture.engine.findNode(for: fixture.closingToken, in: fixture.localWorkspaceId)
-                    === fixture.closingNode
-            )
-            XCTAssertEqual(controller.axManager.lastAppliedFrame(for: fixture.closingToken.windowId), frame)
-        }
-    }
-
     func testClosingANiriTileReturnsFocusToThePreviousFloatingWindow() async throws {
         let fullscreen = WindowToken(pid: 952_011, windowId: 952_111)
         let floating = WindowToken(pid: 952_012, windowId: 952_112)
@@ -179,13 +130,12 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         }
     }
 
-    func testLastFloatingWindowCloseClearsNativeFocusOwnerAndHidesBorder() throws {
+    func testLastFloatingWindowCloseClearsNativeFocusOwner() throws {
         let controller = WindowAdmissionTestSupport.controller(prefix: "PomniLastFloatingWindowCloseTests")
         let workspaceId = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "1", createIfMissing: true)
         )
         _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.settings.borders.enabled = true
         defer {
             controller.surfaceReconciler.cleanup()
         }
@@ -206,8 +156,6 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         let monitorId = controller.workspaceManager.monitorId(for: workspaceId)
         XCTAssertTrue(controller.workspaceManager.setManagedFocus(token, in: workspaceId, onMonitor: monitorId))
 
-        let world = WorldView(controller: controller, liveBoundsProvider: { _ in frame })
-        XCTAssertNotNil(SurfaceDerivation.deriveBorder(world: world))
         XCTAssertEqual(controller.workspaceManager.nativeManagedFocusToken, token)
         controller.surfaceReconciler.reconcileNow()
         XCTAssertNil(controller.surfaceReconciler.pendingReconcileScope)
@@ -218,88 +166,7 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
         )
 
         XCTAssertNil(controller.workspaceManager.nativeManagedFocusToken)
-        XCTAssertNil(controller.workspaceManager.borderFocusToken)
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
         XCTAssertNotNil(controller.surfaceReconciler.pendingReconcileScope)
-    }
-
-    func testClosedBorderStaysHiddenThroughReplacementAcknowledgementAndReturnsForNewIdentity() async throws {
-        let fixture = try Self.makeFixture()
-        let controller = fixture.controller
-        let handler = controller.axEventHandler
-        // The synthetic windows have no native geometry. Background layout must not discard the seeded frame.
-        let refresh = controller.layoutRefreshController
-        refresh.resetState()
-        refresh.layoutState.isRefreshSuspendedForLockScreen = true
-        var acknowledgement: CheckedContinuation<Bool, Never>?
-        defer {
-            acknowledgement?.resume(returning: false)
-            handler.resetCreatedWindowRetryState()
-            refresh.resetState()
-            controller.surfaceReconciler.cleanup()
-            Self.stop(fixture)
-        }
-        controller.settings.borders.enabled = true
-        let frame = fixture.closingAppKitFrame
-        controller.axManager.confirmFrameWrite(for: fixture.closingToken.windowId, frame: frame)
-        let world = WorldView(controller: controller, liveBoundsProvider: { _ in frame })
-        let previous = try XCTUnwrap(SurfaceDerivation.deriveBorder(world: world))
-        let handle = try XCTUnwrap(controller.workspaceManager.handle(for: fixture.closingToken))
-        let entered = expectation(description: "replacement acknowledgement suspended")
-        handler.managedWindowIdentityRebindTargetIsAliveProvider = { _ in true }
-        handler.managedWindowIdentityRebindAcknowledgementProvider = { _, _ in
-            await withCheckedContinuation {
-                acknowledgement = $0
-                entered.fulfill()
-            }
-        }
-        handler.managedWindowIdentityRebindFinalizationProvider = { _, _ in true }
-        handler.handleWindowDestroyed(
-            windowId: UInt32(fixture.closingToken.windowId), pidHint: fixture.pid,
-            evidence: .windowClosed, windowInfo: nil
-        )
-        let replacementToken = WindowToken(pid: fixture.pid, windowId: 951_110)
-        let windowId = UInt32(replacementToken.windowId)
-        handler.retainPreparedWindowSubscription(windowId)
-        handler.enqueueManagedReplacementCreate(.init(
-            windowId: windowId,
-            token: replacementToken,
-            axRef: WindowAdmissionTestSupport.axRef(for: replacementToken),
-            ruleEffects: .none,
-            admissionHints: .none,
-            appFullscreen: false,
-            replacementMetadata: fixture.closingMetadata,
-            structuralReplacementMatch: nil
-        ))
-        XCTAssertFalse(handler.hasPendingManagedReplacementDestroy(fixture.closingToken))
-        XCTAssertTrue(handler.dispatchAdmissionRetry(windowId: windowId))
-        let completion = try XCTUnwrap(handler.admissionRetryStateByWindowId[windowId]?.task)
-        await fulfillment(of: [entered], timeout: failureBound)
-
-        XCTAssertEqual(controller.axManager.lastAppliedFrame(for: fixture.closingToken.windowId), frame)
-        XCTAssertNotNil(controller.workspaceManager.entry(for: fixture.closingToken))
-        XCTAssertNil(controller.workspaceManager.entry(for: replacementToken))
-        XCTAssertNil(SurfaceDerivation.deriveBorder(world: world))
-        XCTAssertNil(SurfaceDerivation.deriveAnimationBorder(world: world, previous: previous))
-
-        acknowledgement?.resume(returning: true)
-        acknowledgement = nil
-        await completion.value
-
-        XCTAssertNil(controller.workspaceManager.entry(for: fixture.closingToken))
-        XCTAssertNil(handler.admissionRetryStateByWindowId[windowId])
-        XCTAssertTrue(controller.workspaceManager.handle(for: replacementToken) === handle)
-        XCTAssertTrue(
-            fixture.engine.findNode(for: replacementToken, in: fixture.localWorkspaceId)
-                === fixture.closingNode
-        )
-        XCTAssertNil(controller.axManager.lastAppliedFrame(for: fixture.closingToken.windowId))
-        XCTAssertEqual(controller.axManager.lastAppliedFrame(for: replacementToken.windowId), frame)
-        XCTAssertEqual(SurfaceDerivation.deriveBorder(world: world)?.token, replacementToken)
-        XCTAssertEqual(
-            SurfaceDerivation.deriveAnimationBorder(world: world, previous: previous)?.token,
-            replacementToken
-        )
     }
 
     func testPendingManagedDestroyPreservesLocalFocusAndViewportForBothEventOrders() async throws {
@@ -466,53 +333,6 @@ final class WindowCloseFocusRecoveryTests: XCTestCase {
             XCTAssertNil(fixture.controller.intentLedger.openSameAppCloseProbe())
             await fixture.controller.axEventHandler.awaitPendingManagedReplacementBursts(for: [fixture.pid])
         }
-    }
-
-    func testMatchedReplacementReplaysCurrentHeldSameAppFocus() async throws {
-        let fixture = try Self.makeFixture()
-        defer { Self.stop(fixture) }
-
-        fixture.controller.axEventHandler.managedWindowIdentityRebindTargetIsAliveProvider = { _ in true }
-        fixture.controller.axEventHandler.managedWindowIdentityRebindAcknowledgementProvider = { _, _ in true }
-        fixture.controller.axEventHandler.managedWindowIdentityRebindFinalizationProvider = { _, _ in true }
-        await Self.closeFocusedWindow(in: fixture)
-        _ = try Self.observeRemoteFocus(in: fixture)
-
-        let replacementToken = WindowToken(pid: fixture.pid, windowId: 951_105)
-        fixture.controller.axEventHandler.retainPreparedWindowSubscription(
-            UInt32(replacementToken.windowId)
-        )
-        fixture.controller.axEventHandler.enqueueManagedReplacementCreate(
-            .init(
-                windowId: UInt32(replacementToken.windowId),
-                token: replacementToken,
-                axRef: WindowAdmissionTestSupport.axRef(for: replacementToken),
-                ruleEffects: .none,
-                admissionHints: .none,
-                appFullscreen: false,
-                replacementMetadata: fixture.closingMetadata,
-                structuralReplacementMatch: nil
-            )
-        )
-        fixture.controller.eventIntake.drainNow()
-
-        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.localWorkspaceId)
-        XCTAssertNotEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.remoteToken)
-        XCTAssertNotNil(fixture.controller.intentLedger.openSameAppCloseProbe())
-        XCTAssertTrue(
-            fixture.controller.axEventHandler.managedReplacementTraceDump()
-                .contains("matched(policy:")
-        )
-        try await Self.waitForManagedReplacement(
-            from: fixture.closingToken,
-            to: replacementToken,
-            controller: fixture.controller
-        )
-        fixture.controller.eventIntake.drainNow()
-
-        XCTAssertEqual(fixture.controller.activeWorkspace()?.id, fixture.remoteWorkspaceId)
-        XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.remoteToken)
-        XCTAssertNil(fixture.controller.intentLedger.openSameAppCloseProbe())
     }
 
     func testManagedRequestSupersedesHeldProbeOnMatchedReplacement() async throws {

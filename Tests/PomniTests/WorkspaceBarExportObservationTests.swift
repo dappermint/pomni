@@ -40,7 +40,6 @@ final class WorkspaceBarExportObservationTests: XCTestCase {
         var export = SettingsExport.defaults()
         export.workspaceBar.accentColor = nil
         export.workspaceBar.textColor = nil
-        export.scratchpads.labels = ["3": "COMMS"]
 
         XCTAssertEqual(try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export)), export)
     }

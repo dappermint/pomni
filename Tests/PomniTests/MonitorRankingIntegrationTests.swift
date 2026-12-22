@@ -33,13 +33,12 @@ final class MonitorRankingIntegrationTests: XCTestCase {
         let monitors = makeMonitors()
         settings.monitors.ranking = monitors.reversed().map(OutputId.init(from:))
         settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "1", monitorAssignment: .main, layoutType: .niri),
-            WorkspaceConfiguration(name: "2", monitorAssignment: .secondary, layoutType: .niri),
-            WorkspaceConfiguration(name: "3", monitorAssignment: .tertiary, layoutType: .niri),
+            WorkspaceConfiguration(name: "1", monitorAssignment: .main),
+            WorkspaceConfiguration(name: "2", monitorAssignment: .secondary),
+            WorkspaceConfiguration(name: "3", monitorAssignment: .tertiary),
             WorkspaceConfiguration(
                 name: "4",
-                monitorAssignment: .specificDisplay(OutputId(from: monitors[0])),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitors[0]))
             )
         ]
         let manager = WorkspaceManager(settings: settings)
@@ -80,7 +79,7 @@ final class MonitorRankingIntegrationTests: XCTestCase {
         let monitors = makeMonitors()
         settings.monitors.ranking = monitors.reversed().map(OutputId.init(from:))
         settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "1", monitorAssignment: .main, layoutType: .niri)
+            WorkspaceConfiguration(name: "1", monitorAssignment: .main)
         ]
         let manager = WorkspaceManager(settings: settings)
         manager.applyMonitorConfigurationChange(monitors)
@@ -96,8 +95,8 @@ final class MonitorRankingIntegrationTests: XCTestCase {
     func testRoleHomesFollowMainDisplayChanges() throws {
         let settings = makeSettings()
         settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "1", monitorAssignment: .main, layoutType: .niri),
-            WorkspaceConfiguration(name: "2", monitorAssignment: .secondary, layoutType: .niri)
+            WorkspaceConfiguration(name: "1", monitorAssignment: .main),
+            WorkspaceConfiguration(name: "2", monitorAssignment: .secondary)
         ]
         let manager = WorkspaceManager(settings: settings)
         let left = makeMonitor(index: 0, x: 0, isMain: true)
@@ -130,28 +129,6 @@ final class MonitorRankingIntegrationTests: XCTestCase {
             main: left.id,
             secondary: right.id
         )
-    }
-
-    func testMonitorSetupCoverageUsesRankedRoles() {
-        let monitors = makeMonitors()
-        var draft = MonitorSetupDraft(
-            monitors: monitors,
-            routingMode: .macOS,
-            arrangements: [],
-            mouseWarpEnabled: false,
-            workspaceConfigurations: [
-                WorkspaceConfiguration(name: "1", monitorAssignment: .main, layoutType: .niri),
-                WorkspaceConfiguration(name: "2", monitorAssignment: .tertiary, layoutType: .niri)
-            ],
-            monitorRanking: [OutputId(from: monitors[1]), OutputId(from: monitors[2]), OutputId(from: monitors[0])]
-        )
-
-        XCTAssertEqual(draft.uncoveredMonitors(in: monitors).map(\.id), [monitors[2].id])
-        XCTAssertFalse(draft.hasWorkspaceCoverage(in: monitors))
-
-        draft.addWorkspace(for: monitors[2])
-
-        XCTAssertTrue(draft.hasWorkspaceCoverage(in: monitors))
     }
 
     private func makeMonitors() -> [Monitor] {

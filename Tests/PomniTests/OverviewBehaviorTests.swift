@@ -1534,34 +1534,6 @@ final class OverviewBehaviorTests: XCTestCase {
         XCTAssertEqual(animator.completionCount, 1)
     }
 
-    func testAnimatorRecordsCaptureGatedNativeSubmissionAndCompletion() throws {
-        let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
-        let overview = OverviewController(
-            wmController: fixture.controller,
-            motionPolicy: fixture.controller.motionPolicy,
-            environment: fixture.environment
-        )
-        let animator = OverviewAnimator(
-            controller: overview,
-            animationInstaller: { _, _, _ in true },
-            mediaTimeProvider: { 0 }
-        )
-        let displayId: CGDirectDisplayID = 91_001
-        OverviewFrameTrace.shared.beginCapture()
-        animator.startOpenAnimation(displayIds: [displayId])
-        let generation = animator.generation
-        animator.animationCompleted(
-            displayId: displayId,
-            generation: generation
-        )
-        OverviewFrameTrace.shared.endCapture()
-
-        let trace = OverviewFrameTrace.shared.dump()
-        XCTAssertTrue(trace.contains("event=animationSubmit"))
-        XCTAssertTrue(trace.contains("event=animationComplete"))
-        XCTAssertTrue(trace.contains("disp=91001 gen=\(generation) seq=0"))
-    }
-
     func testAnimatorPreservesProgressWhenOpeningRetargetsToClose() throws {
         let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
         let overview = OverviewController(
@@ -1711,65 +1683,6 @@ final class OverviewBehaviorTests: XCTestCase {
         func completeLastTransition() throws {
             try XCTUnwrap(completions.last).complete()
         }
-    }
-
-    func testOpeningGestureTailCannotMoveOverviewBeforeFreshScroll() throws {
-        let recorder = TrackpadScrollTrace.shared
-        recorder.beginCapture()
-        defer {
-            recorder.endCapture()
-            recorder.releaseStorage()
-        }
-        let fixture = try makeRuntimeOverviewFixture(windowCount: 1)
-        let manager = fixture.controller.workspaceManager
-        let monitorId = try XCTUnwrap(manager.monitors.first?.id)
-        let empty = try XCTUnwrap(manager.workspaceId(for: "2", createIfMissing: true))
-        manager.assignWorkspaceToMonitor(empty, monitorId: monitorId)
-        let harness = InteractiveOverviewHarness(fixture: fixture)
-        let overview = harness.overview
-        defer { overview.completeCloseTransition(targetWindow: nil) }
-
-        XCTAssertTrue(overview.beginInteractiveTransition())
-        overview.updateInteractiveTransition(cumulativeUnits: 20, timestamp: 100)
-        overview.updateInteractiveTransition(cumulativeUnits: 170, timestamp: 100.1)
-        harness.clock.time = 100.1
-        overview.endInteractiveTransition(timestamp: 100.1)
-        guard case .opening = overview.state else { return XCTFail("Expected release animation") }
-        XCTAssertFalse(overview.isInteractiveTransitionActive)
-
-        let view = try XCTUnwrap(
-            overview.windowSession.primaryOverviewWindow()?.contentView?.subviews
-                .compactMap { $0 as? OverviewView }.first
-        )
-        let offset = view.layout.scrollOffset
-        let selected = overview.selectedWindowHandle
-        let active = manager.activeWorkspace(on: monitorId)?.id
-        var event = OverviewScrollInput.Event(
-            deltaX: 15, deltaY: -60, modifiers: [], isPrecise: true, location: .zero, phase: .began
-        )
-        for phase: NSEvent.Phase in [.began, .ended] {
-            event.phase = phase
-            overview.input.handleScroll(event, on: monitorId)
-            XCTAssertEqual(view.layout.scrollOffset, offset)
-            XCTAssertEqual(overview.selectedWindowHandle, selected)
-            XCTAssertEqual(manager.activeWorkspace(on: monitorId)?.id, active)
-        }
-        try harness.completeLastTransition()
-        event.phase = []
-        for phase: NSEvent.Phase in [.began, .changed, .ended] {
-            event.momentumPhase = phase
-            overview.input.handleScroll(event, on: monitorId)
-            XCTAssertEqual(view.layout.scrollOffset, offset)
-        }
-        event.momentumPhase = []
-        event.phase = .began
-        overview.input.handleScroll(event, on: monitorId)
-        XCTAssertNotEqual(view.layout.scrollOffset, offset)
-        XCTAssertEqual(overview.selectedWindowHandle, selected)
-        XCTAssertEqual(manager.activeWorkspace(on: monitorId)?.id, active)
-        let trace = recorder.dump()
-        XCTAssertTrue(trace.contains("overview-scroll phase=1 momentum=0 precise=true state=opening suppressed=true"))
-        XCTAssertTrue(trace.contains("overview-scroll phase=1 momentum=0 precise=true state=open suppressed=false"))
     }
 
     func testKeyboardOverviewOpeningAndReopeningAllowPreciseScrolling() throws {
@@ -2467,12 +2380,11 @@ final class OverviewBehaviorTests: XCTestCase {
             name: "Other Overview"
         )
         fixture.controller.settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "1", monitorAssignment: .main, layoutType: .niri),
-            WorkspaceConfiguration(name: "2", monitorAssignment: .main, layoutType: .niri),
+            WorkspaceConfiguration(name: "1", monitorAssignment: .main),
+            WorkspaceConfiguration(name: "2", monitorAssignment: .main),
             WorkspaceConfiguration(
                 name: "3",
-                monitorAssignment: .specificDisplay(OutputId(from: otherMonitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: otherMonitor))
             )
         ]
         manager.applyMonitorConfigurationChange([firstMonitor, otherMonitor])
@@ -2522,12 +2434,11 @@ final class OverviewBehaviorTests: XCTestCase {
             name: "Other Overview"
         )
         fixture.controller.settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "1", monitorAssignment: .main, layoutType: .niri),
-            WorkspaceConfiguration(name: "2", monitorAssignment: .main, layoutType: .niri),
+            WorkspaceConfiguration(name: "1", monitorAssignment: .main),
+            WorkspaceConfiguration(name: "2", monitorAssignment: .main),
             WorkspaceConfiguration(
                 name: "3",
-                monitorAssignment: .specificDisplay(OutputId(from: otherMonitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: otherMonitor))
             )
         ]
         manager.applyMonitorConfigurationChange([firstMonitor, otherMonitor])

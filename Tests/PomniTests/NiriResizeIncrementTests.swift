@@ -56,36 +56,6 @@ final class NiriResizeIncrementTests: XCTestCase {
         }
     }
 
-    func testConfiguredAndLiteralSizingCommandsRejectDwindle() throws {
-        let fixture = try makeFixture()
-        defer { fixture.controller.layoutRefreshController.resetState() }
-        fixture.controller.settings.workspaces.configurations = [
-            WorkspaceConfiguration(name: "1", layoutType: .dwindle)
-        ]
-        let actions: [SizingAction] = [
-            .resizeContainerPrimarySpan(grow: true), .resizeContainerPrimarySpan(grow: false),
-            .resizeWindowPrimarySpan(grow: true), .resizeWindowPrimarySpan(grow: false),
-            .resizeWindowSecondarySpan(grow: true), .resizeWindowSecondarySpan(grow: false)
-        ]
-        for action in actions {
-            XCTAssertEqual(HotkeyCommand.sizing(action).layoutCompatibility, .niri)
-            XCTAssertEqual(fixture.controller.commandHandler.performCommand(.sizing(action)), .ignoredLayoutMismatch)
-        }
-        let router = IPCCommandRouter(controller: fixture.controller, sessionToken: "resize-test")
-        for amount in [-10.0, 5.0, 10.0] {
-            let requests: [IPCSizingCommand] = [
-                .setContainerPrimarySpan(change: .adjustProportion(amount)),
-                .setWindowPrimarySpan(change: .adjustProportion(amount)),
-                .setWindowSecondarySpan(change: .adjustProportion(amount))
-            ]
-            for request in requests {
-                let command = HotkeyCommand(ipc: request)
-                XCTAssertEqual(command.layoutCompatibility, .niri)
-                XCTAssertEqual(router.handle(.init(.sizing(request))), .ignoredLayoutMismatch)
-            }
-        }
-    }
-
     private func assertResize(grow: SizingAction, shrink: SizingAction, primary: Bool) throws {
         let fixture = try makeFixture()
         defer { fixture.controller.layoutRefreshController.resetState() }

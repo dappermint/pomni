@@ -47,7 +47,7 @@ final class NiriKeyboardFocusTests: XCTestCase {
     }
 
     func testPrimaryNavigationFocusesImmediatelyAndDefersRetryRaise() throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
+        for orientation in [Monitor.Orientation.horizontal] {
             try withFixture(orientation: orientation) { fixture in
                 let direction: Direction = orientation == .horizontal ? .left : .down
 
@@ -101,67 +101,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
         }
     }
 
-    func testKeyboardTraceLinksIntakeSequenceToSelectedAndPendingWindow() throws {
-        try withFixture { fixture in
-            let controller = fixture.controller
-            let source = controller.workspaceManager.selectedManagedToken
-            let target = fixture.windows[2].token
-            InputTrace.shared.beginCapture()
-            defer { InputTrace.shared.endCapture() }
-
-            controller.eventInterpreter.handleIntakeEvent(StampedIntakeEvent(
-                seq: 77,
-                event: .hotkeyInvocation(HotkeyInvocation(
-                    command: .focus(.left),
-                    trigger: PhysicalHotkeyTrigger(keyCode: 123, modifiers: 0, isRepeat: true)
-                ))
-            ))
-
-            let dump = InputTrace.shared.dump()
-            XCTAssertTrue(dump.contains("t_ns="), dump)
-            XCTAssertTrue(dump.contains("hotkey.dispatch.begin seq=77 source=\(TraceFormat.token(source))"), dump)
-            XCTAssertTrue(dump.contains("repeat=true"), dump)
-            XCTAssertTrue(dump.contains("hotkey.dispatch.end seq=77 selected=\(TraceFormat.token(source))"), dump)
-            XCTAssertTrue(dump.contains("pending=\(TraceFormat.token(target))"), dump)
-            XCTAssertEqual(controller.workspaceManager.selectedManagedToken, source)
-            XCTAssertEqual(controller.intentLedger.activeManagedRequest?.token, target)
-        }
-    }
-
-    func testPrimaryNavigationCommitsOneEngineMutationBeforeSemanticSelectionAndFocus() throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
-            try withFixture(orientation: orientation) { fixture in
-                let manager = fixture.controller.workspaceManager
-                let initialTraceCount = manager.reconcileTraceDump().split(separator: "\n").count
-                let target = fixture.windows[2]
-                var observedFocus = false
-                fixture.recorder.onFocus = {
-                    observedFocus = true
-                    let records = manager.reconcileTraceDump().split(separator: "\n").dropFirst(initialTraceCount)
-                    XCTAssertEqual(records.count, 5)
-                    let events = records.compactMap { line in
-                        line.split(separator: " ").first(where: { $0.hasPrefix("event=") }).map(String.init)
-                    }
-                    XCTAssertEqual(events, [
-                        "event=user_command",
-                        "event=selection_changed",
-                        "event=focus_remembered",
-                        "event=viewport_committed",
-                        "event=managed_focus_requested"
-                    ])
-                    XCTAssertEqual(manager.niriViewportState(for: fixture.workspaceId).selectedNodeId, target.id)
-                    XCTAssertEqual(manager.lastFocusedToken(in: fixture.workspaceId), target.token)
-                    XCTAssertNotNil(target.lastFocusedTime)
-                }
-                defer { fixture.recorder.onFocus = nil }
-
-                let direction: Direction = orientation == .horizontal ? .left : .down
-                XCTAssertTrue(fixture.controller.niriLayoutHandler.focusNeighbor(direction: direction))
-                XCTAssertTrue(observedFocus)
-            }
-        }
-    }
-
     func testNavigationWithoutTargetDoesNotCommitSelectionOrFocus() throws {
         try withFixture(selection: 0) { fixture in
             let manager = fixture.controller.workspaceManager
@@ -182,7 +121,7 @@ final class NiriKeyboardFocusTests: XCTestCase {
     }
 
     func testSameAppPrimaryNavigationQueuesWorkerRaiseImmediately() throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
+        for orientation in [Monitor.Orientation.horizontal] {
             try withFixture(orientation: orientation, sharedPid: true) { fixture in
                 let controller = fixture.controller
                 let source = fixture.windows[3].token
@@ -244,7 +183,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
         for sharedPid in [false, true] {
             try withFixture(sharedPid: sharedPid) { fixture in
                 let controller = fixture.controller
-                controller.setFocusFollowsMouse(false)
                 let source = fixture.windows[3].token
                 let target = fixture.windows[2].token
                 let floating = WindowToken(pid: 980_950, windowId: 981_050)
@@ -320,7 +258,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
     ) throws {
         try withFixture(selection: 1, sharedPid: sharedPid, halfWidthColumns: true) { fixture in
             let controller = fixture.controller
-            controller.setFocusFollowsMouse(false)
             let manager = controller.workspaceManager
             let monitor = try XCTUnwrap(manager.monitor(for: fixture.workspaceId))
             let source = fixture.windows[1].token
@@ -377,10 +314,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
                 WindowAdmissionTestSupport.axRef(for: floating), pid: floating.pid, windowId: floating.windowId,
                 to: fixture.workspaceId, mode: .floating
             )
-            if navigation != .keyboard {
-                XCTAssertTrue(manager.setScratchpadMembership(floating, to: 1))
-                XCTAssertTrue(manager.setRevealedScratchpad(1))
-            }
             let floatingId = UInt32(floating.windowId)
             let disjoint = floatFrame(inside: firstTile)
             XCTAssertFalse(disjoint.intersects(live))
@@ -417,6 +350,7 @@ final class NiriKeyboardFocusTests: XCTestCase {
             switch navigation {
             case .keyboard:
                 XCTAssertTrue(controller.niriLayoutHandler.focusNeighbor(direction: .right))
+                XCTAssertEqual(manager.animationDriver.navigationSpring(in: fixture.workspaceId), .forward)
             case .wheel:
                 controller.settings.gestures.scrollEnabled = true
                 controller.mouseEventHandler.handleScrollWheelFromTap(MouseScrollIntake(
@@ -425,9 +359,7 @@ final class NiriKeyboardFocusTests: XCTestCase {
                     modifiersRawValue: controller.settings.gestures.scrollModifierKey.cgEventFlag.rawValue
                 ))
             case .edge:
-                XCTAssertTrue(controller.niriLayoutHandler.focusAdjacentColumn(
-                    step: 1, in: fixture.workspaceId, on: monitor
-                ))
+                XCTAssertTrue(controller.niriLayoutHandler.focusNeighbor(direction: .right))
             }
 
             let request = try XCTUnwrap(controller.intentLedger.activeManagedRequest)
@@ -492,7 +424,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
     func testPrimaryNavigationWithoutTheDirectionalCommandKeepsCoveredCrossAppFocusOnTheMainThread() throws {
         try withFixture { fixture in
             let controller = fixture.controller
-            controller.setFocusFollowsMouse(false)
             let source = fixture.windows[3].token
             let target = fixture.windows[2].token
             addCoveringFloat(to: fixture)
@@ -518,7 +449,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
     func testDirectionalNavigationWithoutAKnownSourceKeepsCoveredFocusOnTheMainThread() throws {
         try withFixture { fixture in
             let controller = fixture.controller
-            controller.setFocusFollowsMouse(false)
             let target = fixture.windows[2].token
             addCoveringFloat(to: fixture)
             XCTAssertNil(controller.workspaceManager.renderableFocusToken)
@@ -570,40 +500,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
             XCTAssertEqual(coverageQueries, 2)
             XCTAssertEqual(fixture.recorder.operations, [.submittedFocus(target), .submittedFocus(target)])
             XCTAssertEqual(fixture.recorder.queuedRaises.count, 1)
-        }
-    }
-
-    func testOnlyVerticalParkedFocusAllowsLayoutHiddenWorkerRaise() throws {
-        let hiddenReasons: [HiddenReason?] = [
-            nil, .layoutTransient(AxisHideEdge.maximum.encodedHideSide),
-            .layoutTransient(AxisHideEdge.minimum.encodedHideSide), .workspaceInactive, .scratchpad
-        ]
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
-            for reason in hiddenReasons {
-                try withFixture(selection: 1, orientation: orientation, sharedPid: true) { fixture in
-                    let controller = fixture.controller
-                    let source = fixture.windows[1].token
-                    let target = fixture.windows[2].token
-                    XCTAssertTrue(controller.workspaceManager.confirmManagedFocus(
-                        source, in: fixture.workspaceId, activateWorkspaceOnMonitor: false
-                    ))
-                    controller.workspaceManager.setHiddenState(reason.map {
-                        HiddenState(proportionalPosition: .zero, referenceMonitorId: nil, reason: $0)
-                    }, for: target)
-                    fixture.recorder.operations.removeAll()
-                    let direction: Direction = orientation == .horizontal ? .right : .up
-
-                    XCTAssertTrue(controller.niriLayoutHandler.focusNeighbor(direction: direction))
-
-                    XCTAssertEqual(fixture.recorder.operations, [.submittedFocus(target)])
-                    let isLayoutHidden = reason == .layoutTransient(AxisHideEdge.maximum.encodedHideSide)
-                        || reason == .layoutTransient(AxisHideEdge.minimum.encodedHideSide)
-                    XCTAssertEqual(fixture.recorder.allowsLayoutHiddenRaises, [
-                        orientation == .vertical && isLayoutHidden
-                    ])
-                    XCTAssertFalse(try XCTUnwrap(fixture.recorder.queuedRaises.first).job.isCancelled)
-                }
-            }
         }
     }
 
@@ -712,7 +608,7 @@ final class NiriKeyboardFocusTests: XCTestCase {
     }
 
     func testPrimaryNavigationIgnoresHiddenFullscreenOverlap() throws {
-        for reason in [HiddenReason.workspaceInactive, .layoutTransient(.left), .scratchpad] {
+        for reason in [HiddenReason.workspaceInactive, .layoutTransient(.left)] {
             try withFixture { fixture in
                 try prepareFullscreenOverlap(fixture, fullscreenIndex: 0)
                 fixture.controller.workspaceManager.setHiddenState(
@@ -946,14 +842,6 @@ final class NiriKeyboardFocusTests: XCTestCase {
             visibleFrame: CGRect(x: 0, y: 0, width: 2_560, height: 1_440),
             hasNotch: false,
             name: "Keyboard Focus"
-        )
-        controller.settings.monitors.updateOrientationSettings(
-            MonitorOrientationSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                orientation: orientation
-            ),
-            for: monitor
         )
         let monitors: [Monitor] = if halfWidthColumns {
             [

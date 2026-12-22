@@ -17,7 +17,6 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
         let monitor: Monitor
         let workspaceId: WorkspaceDescriptor.ID
         let appInfoCache: AppInfoCache
-        let iconResolver: WorkspaceBarIconResolver
     }
 
     private struct WindowSpec {
@@ -163,66 +162,6 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
         XCTAssertFalse(projection.items.contains { $0.id == idleId })
     }
 
-    func testExcludedScratchpadSuppressesOnlyItsBarPill() throws {
-        let fixture = try makeFixture()
-        let token = addWindow(
-            pid: 45_001,
-            windowId: 45_101,
-            bundleId: "com.example.scratchpad",
-            mode: .floating,
-            to: fixture
-        )
-        XCTAssertTrue(fixture.workspaceManager.setScratchpadMembership(token, to: 1))
-
-        let unfiltered = project(
-            fixture,
-            showFloatingWindows: true,
-            excludedBundleIDs: []
-        )
-        XCTAssertEqual(unfiltered.scratchpads.flatMap(\.windows).map(\.id), [token])
-
-        let filtered = project(
-            fixture,
-            showFloatingWindows: true,
-            excludedBundleIDs: ["COM.EXAMPLE.SCRATCHPAD"]
-        )
-        XCTAssertTrue(filtered.scratchpads.isEmpty)
-        XCTAssertEqual(fixture.workspaceManager.scratchpadIndex(for: token), 1)
-        XCTAssertEqual(fixture.workspaceManager.entry(for: token)?.mode, .floating)
-    }
-
-    func testScratchpadPillsAlwaysDeduplicateWindowsByApp() throws {
-        let fixture = try makeFixture()
-        let first = addWindow(
-            pid: 45_201,
-            windowId: 45_301,
-            bundleId: "com.example.shared-scratchpad",
-            mode: .floating,
-            to: fixture
-        )
-        let second = addWindow(
-            pid: 45_202,
-            windowId: 45_302,
-            bundleId: "COM.EXAMPLE.SHARED-SCRATCHPAD",
-            mode: .floating,
-            to: fixture
-        )
-        XCTAssertTrue(fixture.workspaceManager.setScratchpadMembership(first, to: 1))
-        XCTAssertTrue(fixture.workspaceManager.setScratchpadMembership(second, to: 1))
-
-        let projection = project(
-            fixture,
-            deduplicate: false,
-            showFloatingWindows: true,
-            excludedBundleIDs: []
-        )
-        let scratchpad = try XCTUnwrap(projection.scratchpads.first)
-
-        XCTAssertEqual(scratchpad.windows.count, 1)
-        XCTAssertEqual(scratchpad.windows[0].windowCount, 2)
-        XCTAssertEqual(Set(scratchpad.windows[0].allWindows.map(\.id)), Set([first, second]))
-    }
-
     func testWindowItemsCarryBundleIdentityFromReplacementMetadata() throws {
         let fixture = try makeFixture()
         _ = addWindow(pid: 44_001, windowId: 44_101, bundleId: "com.example.first", mode: .tiling, to: fixture)
@@ -340,7 +279,6 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
         let projection = WorkspaceBarDataSource(
             workspaceManager: controller.workspaceManager,
             appInfoCache: controller.appInfoCache,
-            iconResolver: controller.workspaceBarIconResolver,
             settings: settings
         ).workspaceBarProjection(
             for: monitor,
@@ -373,8 +311,7 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
     }
 
     func testDeduplicationUsesCaseNormalizedBundleIdentity() throws {
-        let overrideImage = NSImage(size: NSSize(width: 24, height: 24))
-        let fixture = try makeFixture { _ in overrideImage }
+        let fixture = try makeFixture()
         let first = addWindow(
             pid: 48_001,
             windowId: 48_101,
@@ -389,9 +326,6 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
             mode: .tiling,
             to: fixture
         )
-        fixture.iconResolver.synchronize(
-            overrides: ["COM.EXAMPLE.SHARED": "icons/shared.icns"]
-        )
 
         let projection = project(
             fixture,
@@ -404,7 +338,6 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
         XCTAssertEqual(item.tiledWindows.count, 1)
         XCTAssertEqual(window.windowCount, 2)
         XCTAssertEqual(Set(window.allWindows.map(\.id)), Set([first, second]))
-        XCTAssertTrue(window.icon === overrideImage)
     }
 
     func testSameDisplayNameWithDifferentBundleIdsStaysSeparate() throws {
@@ -516,50 +449,6 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
         XCTAssertTrue(item.allWindows[1].handle === fixture.workspaceManager.handle(for: hidden))
     }
 
-    func testOverrideAppliesToTiledFloatingAndScratchpadItems() throws {
-        let overrideImage = NSImage(size: NSSize(width: 32, height: 32))
-        let fixture = try makeFixture { _ in overrideImage }
-        let tiled = addWindow(
-            pid: 50_001,
-            windowId: 50_101,
-            bundleId: "com.example.override",
-            mode: .tiling,
-            to: fixture
-        )
-        let floating = addWindow(
-            pid: 50_002,
-            windowId: 50_102,
-            bundleId: "com.example.override",
-            mode: .floating,
-            to: fixture
-        )
-        let scratchpad = addWindow(
-            pid: 50_003,
-            windowId: 50_103,
-            bundleId: "com.example.override",
-            mode: .floating,
-            to: fixture
-        )
-        XCTAssertTrue(fixture.workspaceManager.setScratchpadMembership(scratchpad, to: 1))
-        fixture.iconResolver.synchronize(
-            overrides: ["com.example.override": "icons/custom.png"]
-        )
-
-        let projection = project(
-            fixture,
-            showFloatingWindows: true,
-            excludedBundleIDs: []
-        )
-        let item = try XCTUnwrap(projection.items.first { $0.id == fixture.workspaceId })
-        let tiledItem = try XCTUnwrap(item.tiledWindows.first { $0.id == tiled })
-        let floatingItem = try XCTUnwrap(item.floatingWindows.first { $0.id == floating })
-        let scratchpadItem = try XCTUnwrap(projection.scratchpads.first)
-
-        XCTAssertTrue(tiledItem.icon === overrideImage)
-        XCTAssertTrue(floatingItem.icon === overrideImage)
-        XCTAssertTrue(scratchpadItem.windows.first?.icon === overrideImage)
-    }
-
     private func project(
         _ fixture: Fixture,
         deduplicate: Bool = false,
@@ -570,7 +459,6 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
         WorkspaceBarDataSource(
             workspaceManager: fixture.workspaceManager,
             appInfoCache: fixture.appInfoCache,
-            iconResolver: fixture.iconResolver,
             settings: fixture.settings
         ).workspaceBarProjection(
             for: fixture.monitor,
@@ -642,9 +530,7 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
         )
     }
 
-    private func makeFixture(
-        imageLoader: @escaping WorkspaceBarIconResolver.ImageLoader = { _ in nil }
-    ) throws -> Fixture {
+    private func makeFixture() throws -> Fixture {
         let settings = makeSettingsStore()
         let workspaceManager = WorkspaceManager(settings: settings)
         let monitor = makeMonitor(displayId: 40_001)
@@ -658,12 +544,7 @@ final class WorkspaceBarDataSourceTests: XCTestCase {
             workspaceManager: workspaceManager,
             monitor: monitor,
             workspaceId: workspaceId,
-            appInfoCache: AppInfoCache(),
-            iconResolver: WorkspaceBarIconResolver(
-                settingsFileURL: settings.settingsFileURL,
-                imageLoader: imageLoader,
-                unavailableLogger: { _ in }
-            )
+            appInfoCache: AppInfoCache()
         )
     }
 

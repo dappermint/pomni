@@ -20,19 +20,16 @@
                     command: .workspace(.switchTo(2)),
                     trigger: .unassigned,
                     modeKey: modeKey
-                )],
-                systemHyperTrigger: .none
+                )]
             )
             try await withKeyboardTap { _ in self.center.updateEventTapEnablement() }
         }
 
-        func testSystemDisableReleasesArmedCaptureWhenTapOtherwiseRequired() async throws {
-            center.windowSwitcherEnabled = true
-            center.keyboardModeInput.state = .window
+        func testSystemDisableReleasesSuppressedKeysWhenTapOtherwiseRequired() async throws {
+            center.onWindowGestureEscape = {}
             let modeKey = try XCTUnwrap(KeySymbolMapper.fromHumanReadable("W"))
             center.suppressedHotkeyKeyCodes.insert(modeKey.keyCode)
             try await withKeyboardTap { CGEvent.tapEnable(tap: $0, enable: false) }
-            XCTAssertEqual(center.keyboardModeKind, .normal)
             XCTAssertTrue(center.suppressedHotkeyKeyCodes.isEmpty)
         }
 

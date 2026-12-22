@@ -4,7 +4,6 @@
 public enum IPCAutomationLayoutCompatibility: String, Codable, CaseIterable, Equatable, Sendable {
     case shared
     case niri
-    case dwindle
 }
 
 package struct IPCCommandForm: Sendable {
@@ -112,53 +111,20 @@ package struct IPCCommandForm: Sendable {
         .init(.sizing(.setCenterFocusedColumnNever), words: ["set-center-focused-column", "never"]),
         .init(.sizing(.setCenterFocusedColumnAlways), words: ["set-center-focused-column", "always"]),
         .init(.sizing(.setCenterFocusedColumnOnOverflow), words: ["set-center-focused-column", "on-overflow"]),
+        .init(.sizing(.balanceSizes)),
         .init(.swapWorkspaceWithMonitor, arguments: [.direction]),
-        .init(.dwindle(.balanceSizes)),
-        .init(.dwindle(.moveToRoot), layoutCompatibility: .dwindle),
-        .init(.dwindle(.toggleSplit), layoutCompatibility: .dwindle),
-        .init(.dwindle(.swapSplit), layoutCompatibility: .dwindle),
-        .init(.dwindle(.resize), arguments: [.resizeAxis, .resizeOperation], layoutCompatibility: .dwindle),
-        .init(.dwindle(.resizeFocused), arguments: [.resizeOperation], layoutCompatibility: .dwindle),
-        .init(.dwindle(.resizeDirection), arguments: [.direction], layoutCompatibility: .dwindle),
-        .init(.dwindle(.preselect), arguments: [.direction], layoutCompatibility: .dwindle),
-        .init(.dwindle(.preselectClear), words: ["preselect", "clear"], layoutCompatibility: .dwindle),
-        .init(.openCommandPalette),
-        .init(.openCommandPaletteMode, words: ["open-command-palette"], arguments: [.paletteMode]),
-        .init(.windowSwitcher, arguments: [.switcherDirection]),
-        .init(.windowSwitcher, arguments: [.switcherDirection, .switcherScope]),
         .init(.raiseAllFloatingWindows),
         .init(.toggleFloatingFocus),
         .init(.rescueOffscreenWindows),
         .init(.windowState(.toggleFloating)),
         .init(.windowState(.close)),
-        .init(.scratchpad(.assign), words: ["scratchpad", "assign"], arguments: [.scratchpadIndex]),
-        .init(.scratchpad(.toggle), words: ["scratchpad", "toggle"], arguments: [.scratchpadIndex]),
-        .init(.openMenuAnywhere),
         .init(.openSettings),
         .init(.presentation(.workspaceBar)),
         .init(.presentation(.hiddenBar), words: ["hidden-bar", "panel"]),
-        .init(.presentation(.quakeTerminal)),
-        .init(.workspaceLayout(.toggle)),
         .init(.workspaceLayout(.set), arguments: [.layout]),
-        .init(.inactiveDimming(.toggle)),
-        .init(.inactiveDimming(.set), arguments: [.switchState]),
-        .init(
-            .inactiveDimming(.setDirection),
-            words: ["set-inactive-dimming", "direction"],
-            arguments: [.dimmingDirection]
-        ),
-        .init(
-            .inactiveDimming(.setStrength),
-            words: ["set-inactive-dimming", "strength"],
-            arguments: [.dimmingStrength]
-        ),
         .init(.fullscreen(.managed)),
         .init(.fullscreen(.native)),
         .init(.presentation(.overview)),
-        .init(.presentation(.systemStats)),
-        .init(.keyboardMode(.togglePause)),
-        .init(.keyboardMode(.beginPrefix)),
-        .init(.keyboardMode(.toggleWindowMode)),
-        .init(.keyboardMode(.exit))
+        .init(.presentation(.systemStats))
     ]
 }

@@ -72,8 +72,6 @@ private struct RecordingFixture: View {
                         binding: binding,
                         recordingTarget: $state.target,
                         failureReason: nil,
-                        modeKeyFailure: nil,
-                        showsModeKey: false,
                         pausedDuringSecureInput: false,
                         isHyperActive: { false },
                         onStartChordRecording: { state.target = .chord($0) },
@@ -81,9 +79,7 @@ private struct RecordingFixture: View {
                         onCancelRecording: onCancel,
                         onClearBinding: { _ in },
                         onResetBindings: { _ in },
-                        onSetSide: { _, _ in },
-                        onModeKeyCaptured: { _, _ in },
-                        onClearModeKey: { _ in }
+                        onSetSide: { _, _ in }
                     )
                 }
             }

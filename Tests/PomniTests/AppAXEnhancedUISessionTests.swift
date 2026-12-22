@@ -17,30 +17,6 @@ private let baseFrame = CGRect(x: 10, y: 20, width: 300, height: 200)
 
 @MainActor
 final class AppAXEnhancedUISessionTests: XCTestCase {
-    func testHoldDisablesEnhancedUIOnceAndSettlingRestoresIt() {
-        let app = SimulatedApp(pid: 410_311, isEnabled: true)
-        let session = app.makeSession()
-        let metrics = AppAXContextRuntimeMetrics.shared
-        metrics.beginCapture()
-        defer { metrics.endCapture() }
-
-        for _ in 0 ..< animationTicks {
-            write(to: app, through: session, holding: true)
-            XCTAssertFalse(app.isEnabled)
-        }
-        XCTAssertEqual(app.calls, [.read, .write(false)])
-
-        write(to: app, through: session, holding: false)
-        XCTAssertTrue(app.isEnabled)
-        XCTAssertEqual(app.calls, [.read, .write(false), .write(true)])
-        XCTAssertFalse(session.restoreNow())
-
-        write(to: app, through: session, holding: true)
-        XCTAssertFalse(app.isEnabled)
-        XCTAssertEqual(app.calls, [.read, .write(false), .write(true), .write(false)])
-        XCTAssertEqual(metrics.snapshot().enhancedUICalls, UInt64(app.calls.count))
-    }
-
     func testSkippedBatchesMakeNoCallsWhenNothingIsOwed() {
         for holding in [false, true] {
             for skip in Skip.allCases {
@@ -575,6 +551,55 @@ extension AppAXEnhancedUISessionTests {
         XCTAssertNil(context.frameDelivery.animationDisplay)
     }
 
+    func testForwardRelayoutSkipsReadbackOnlyDuringLiveUnsettledMotion() async throws {
+        let controller = WindowAdmissionTestSupport.controller(prefix: "ForwardNavigation")
+        let workspace = WorkspaceDescriptor.ID()
+        let refresh = controller.layoutRefreshController
+        let driver = controller.workspaceManager.animationDriver
+        startLink(on: display, in: controller)
+        _ = refresh.niriHandler.registerScrollAnimation(workspace, on: display)
+        defer { refresh.stopScrollAnimation(for: display) }
+        driver.reconcileViewportCommit(
+            workspaceId: workspace, previous: ViewportState(), next: ViewportState(viewOffset: baseFrame.width),
+            transition: OffsetTransition(kind: .navigationSpring(.niriHorizontalViewMovement)), at: 0
+        )
+
+        func verifiesWrite(
+            pid: pid_t, forwardOnly: Bool, settling: Bool = false, livePosition: CGPoint? = nil
+        ) async throws -> Bool {
+            let context = try await makeRegisteredContext(pid: pid)
+            defer { context.destroy() }
+            let token = WindowToken(pid: pid, windowId: managedWindowId)
+            controller.axManager.workspaceFrameSettlements = settling ? [AXFrameSettlement(tokens: [token])] : []
+            controller.axManager.confirmFrameWrite(
+                for: managedWindowId, frame: baseFrame.offsetBy(dx: -baseFrame.width, dy: 0)
+            )
+            if let livePosition {
+                controller.axManager.recordSkyLightMove(windowId: managedWindowId, origin: livePosition)
+            }
+            let target = AXFrameApplicationTarget(
+                pid: pid, window: window(managedWindowId, pid: pid), frame: baseFrame, components: .position
+            )
+            LayoutDiffExecutor.applyFrameUpdates(
+                [target], isAnimationTick: false, onlyForwardNavigationSamples: forwardOnly,
+                displayId: display, workspaceId: workspace, refreshController: refresh, controller: controller
+            )
+            return try XCTUnwrap(context.frameDelivery.inFlightFrameWrite(for: managedWindowId)).verify
+        }
+
+        let forward = try await verifiesWrite(pid: 410_344, forwardOnly: true)
+        XCTAssertFalse(forward)
+        let mixed = try await verifiesWrite(pid: 410_345, forwardOnly: false)
+        XCTAssertTrue(mixed)
+        let live = try await verifiesWrite(pid: 410_348, forwardOnly: true, livePosition: baseFrame.origin)
+        XCTAssertTrue(live)
+        let settling = try await verifiesWrite(pid: 410_346, forwardOnly: true, settling: true)
+        XCTAssertTrue(settling)
+        driver.removeMotions(for: [workspace])
+        let stopped = try await verifiesWrite(pid: 410_347, forwardOnly: true)
+        XCTAssertTrue(stopped)
+    }
+
     func testSettlingWritesAndTicksWithoutALiveLinkReleaseTheHold() async throws {
         let controller = WindowAdmissionTestSupport.controller(prefix: "EnhancedUIHoldGate")
         let context = try await makeRegisteredContext(pid: 410_342)
@@ -631,15 +656,10 @@ extension AppAXEnhancedUISessionTests {
              nil: break
         }
         return AppAXFrameBatchWriter(
+            pid: app.pid,
             generations: generations,
             suppression: suppression,
-            hardSuppression: nil,
-            trace: .init(
-                context: .init(pid: app.pid, callbackGeneration: 0),
-                bundleId: nil,
-                lane: .ordinary,
-                drainId: 0
-            )
+            hardSuppression: nil
         ).execute(
             [AppAXFrameMailbox.Item(submissionId: 0, index: 0, request: request, enqueuedAt: nil)].span,
             axApp: session,
@@ -663,7 +683,6 @@ extension AppAXEnhancedUISessionTests {
             )
             defer {
                 context.prepareForStopRestoration()
-                AXWriteMetrics.shared.retire(context.writeMetricsToken)
                 session.destroy()
                 windows.destroy()
                 observer.destroy()

@@ -84,14 +84,14 @@ final class SettingsExportApplicationTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let settings = makeSettings(directory: directory)
         settings.ipcEnabled = false
-        settings.focus.followsMouse = false
+        settings.focus.moveMouseToFocusedWindow = false
         settings.gestures.scrollEnabled = false
         settings.gestures.workspaceSwipeEnabled = false
         var events: [String] = []
         settings.onIPCEnabledChanged = { enabled in
             events.append("ipc")
             XCTAssertTrue(enabled)
-            XCTAssertTrue(settings.focus.followsMouse)
+            XCTAssertTrue(settings.focus.moveMouseToFocusedWindow)
             XCTAssertFalse(settings.gestures.scrollEnabled)
         }
         settings.onTrackpadGestureAvailabilityChanged = { available in
@@ -104,7 +104,7 @@ final class SettingsExportApplicationTests: XCTestCase {
             settings.onTrackpadGestureAvailabilityChanged = nil
         }
         var export = settings.toExport()
-        export.focus.followsMouse = true
+        export.focus.moveMouseToFocusedWindow = true
         export.ipcEnabled = true
         export.gestures.scrollEnabled = true
 
@@ -132,38 +132,6 @@ final class SettingsExportApplicationTests: XCTestCase {
         XCTAssertEqual(states, [false])
         settings.gestures.scrollEnabled = true
         XCTAssertEqual(states, [false, true])
-    }
-
-    func testScratchpadObservationRemainsBetweenIconsAndLayout() {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let settings = makeSettings(directory: directory)
-        let events = Mutex<[String]>([])
-        withObservationTracking {
-            _ = settings.workspaceBar.iconOverrides
-        } onChange: {
-            events.withLock { $0.append("icons") }
-        }
-        withObservationTracking {
-            _ = settings.scratchpadLabels
-        } onChange: {
-            events.withLock { $0.append("scratchpads") }
-        }
-        withObservationTracking {
-            _ = settings.workspaceBar.reserveLayoutSpace
-        } onChange: {
-            events.withLock { $0.append("layout") }
-        }
-        var export = settings.toExport()
-        export.workspaceBar.iconOverrides = ["example.test": "X"]
-        export.scratchpads.labels = ["3": "DEV"]
-        export.workspaceBar.reserveLayoutSpace.toggle()
-
-        settings.applyExport(export)
-
-        XCTAssertEqual(events.withLock { $0 }, ["icons", "scratchpads", "layout"])
-        XCTAssertEqual(settings.workspaceBar.iconOverrides, export.workspaceBar.iconOverrides)
-        XCTAssertEqual(settings.scratchpadLabel(for: 3), "DEV")
     }
 
     private func makeSettings(directory: URL) -> SettingsStore {

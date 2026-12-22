@@ -91,10 +91,10 @@ final class OverviewWorkspaceCreationTests: XCTestCase {
             )
         }
         settings.workspaces.configurations = workspaceNames.map {
-            WorkspaceConfiguration(name: $0, monitorAssignment: .main, layoutType: .niri)
+            WorkspaceConfiguration(name: $0, monitorAssignment: .main)
         } + secondaryWorkspaceNames.map {
             WorkspaceConfiguration(
-                name: $0, monitorAssignment: .specificDisplay(OutputId(from: monitors[1])), layoutType: .niri
+                name: $0, monitorAssignment: .specificDisplay(OutputId(from: monitors[1]))
             )
         }
         let controller = WMController(

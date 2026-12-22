@@ -40,7 +40,6 @@ final class WorkspaceManager {
     var onSessionStateChanged: ((SessionSurfaceInvalidationScope) -> Void)?
     var onRuntimeInvalidation:
         ((WorkspaceDescriptor.ID?, InvalidationDomain, SessionSurfaceInvalidationScope) -> Void)?
-    var borderBoundsObservation = BorderBoundsObservation()
 
     var onWindowPresenceObserved: ((WindowHandle) -> Void)?
     var onWindowRemoved: ((WindowState) -> Void)?
@@ -52,9 +51,6 @@ final class WorkspaceManager {
         self.settings = settings
         if monitors.isEmpty { monitors = [Monitor.fallback()] }
         rebuildMonitorIndexes()
-        world.installActiveLayoutResolver { [unowned self] workspaceId in
-            self.activeLayoutKind(for: workspaceId)
-        }
         applySettings()
         reconcileInteractionMonitorState(notify: false)
         configureWorkspaceNumberHotkeys()
@@ -77,14 +73,6 @@ final class WorkspaceManager {
         world.windows
     }
 
-    func scratchpadIndex(for token: WindowToken) -> ScratchpadIndex? {
-        world.scratchpadIndex(for: token)
-    }
-
-    var scratchpadState: ScratchpadState {
-        world.scratchpads
-    }
-
     var focusSessionSnapshot: FocusSessionSnapshot {
         world.focus
     }
@@ -99,10 +87,6 @@ final class WorkspaceManager {
 
     var monitorSessionSnapshots: [Monitor.ID: MonitorSession] {
         world.monitorSessions
-    }
-
-    func reconcileTraceDump(limit: Int? = nil) -> String {
-        ReconcileDebugDump.trace(world.traceRecords(), limit: limit)
     }
 
     func invariantViolationCountsDump() -> String {
@@ -342,10 +326,6 @@ extension WorkspaceManager {
         world.niriEngine?.moveWorkspace(move.workspaceId, to: move.targetMonitor.id, monitor: move.targetMonitor)
     }
 
-    func applyNiriGather(_ plan: NiriGatherPlan, assignments: StateReducer.GatherAssignmentPlan) {
-        world.applyNiriGather(plan, assignments: assignments, monitors: monitors)
-    }
-
     func applyNiriBatch(_ plan: borrowing NiriBatchPlan) {
         world.applyNiriBatch(plan, monitors: monitors)
     }
@@ -381,13 +361,6 @@ extension WorkspaceManager {
             schedulePersistedWindowRestoreCatalogSave()
         }
         return captured
-    }
-
-    var dwindleEngine: DwindleLayoutEngine? {
-        get { world.dwindleEngine }
-        set {
-            world.installDwindleEngine(newValue)
-        }
     }
 
     func layoutTopology(for workspaceId: WorkspaceDescriptor.ID) -> LayoutTopology {

@@ -34,8 +34,7 @@ final class WorkspaceBarMenuModelTests: XCTestCase {
         all = Array(all.prefix(displays))
         return WorkspaceBarMenuFacts(
             displays: all,
-            focusedWindowWorkspaceId: focusedWorkspace,
-            scratchpadSlots: [.init(index: 1, name: "Scratchpad 1"), .init(index: 2, name: "Scratchpad 2")]
+            focusedWindowWorkspaceId: focusedWorkspace
         )
     }
 
@@ -43,10 +42,7 @@ final class WorkspaceBarMenuModelTests: XCTestCase {
         _ token: WindowToken,
         title: String = "Doc",
         workspace: WorkspaceDescriptor.ID? = nil,
-        canMove: Bool = true,
-        canSummon: Bool = true,
-        canMark: Bool = true,
-        hasMarks: Bool = false
+        canMove: Bool = true
     ) -> WorkspaceBarWindowMenuTarget {
         WorkspaceBarWindowMenuTarget(
             token: token,
@@ -54,10 +50,7 @@ final class WorkspaceBarMenuModelTests: XCTestCase {
             workspaceId: workspace ?? ws1,
             monitorId: mainMonitor,
             isFloating: false,
-            canMove: canMove,
-            canSummon: canSummon,
-            canMark: canMark,
-            hasMarks: hasMarks
+            canMove: canMove
         )
     }
 
@@ -72,7 +65,7 @@ final class WorkspaceBarMenuModelTests: XCTestCase {
     }
 
     func testWorkspaceMenuOffersFocusMoveRenameLayoutAndMonitorMove() {
-        let target = WorkspaceBarWorkspaceMenuTarget(id: ws2, monitorId: mainMonitor, isConfigured: true, layout: .niri)
+        let target = WorkspaceBarWorkspaceMenuTarget(id: ws2, monitorId: mainMonitor, isConfigured: true)
         let items = WorkspaceBarMenuBuilder.workspaceMenu(for: target, facts: facts(focusedWorkspace: ws1))
 
         XCTAssertEqual(items.first, .action("Focus Workspace", .focusWorkspace(ws2)))
@@ -80,10 +73,8 @@ final class WorkspaceBarMenuModelTests: XCTestCase {
             "Move Focused Window Here",
             .moveFocusedWindow(toWorkspace: ws2)
         ))
-        XCTAssertEqual(action(items, titled: "Rename…"), .action("Rename…", .renameWorkspace(ws2)))
         XCTAssertEqual(action(items, titled: "Layout"), .submenu("Layout", [
-            .action(LayoutType.niri.localizedDisplayName, .setLayout(ws2, .niri), isChecked: true),
-            .action(LayoutType.dwindle.localizedDisplayName, .setLayout(ws2, .dwindle))
+            .action(LayoutType.niri.localizedDisplayName, .setLayout(ws2, .niri), isChecked: true)
         ]))
         XCTAssertEqual(action(items, titled: "Move Workspace to Display"), .submenu(
             "Move Workspace to Display",
@@ -95,8 +86,7 @@ final class WorkspaceBarMenuModelTests: XCTestCase {
         let target = WorkspaceBarWorkspaceMenuTarget(
             id: ws1,
             monitorId: mainMonitor,
-            isConfigured: false,
-            layout: .niri
+            isConfigured: false
         )
         let items = WorkspaceBarMenuBuilder.workspaceMenu(for: target, facts: facts(displays: 1, focusedWorkspace: ws1))
 
@@ -117,10 +107,6 @@ final class WorkspaceBarMenuModelTests: XCTestCase {
             [.action("Side", .moveWindowsToMonitor([windowA], sideMonitor))]
         ))
         XCTAssertEqual(action(items, titled: "Float Window"), .action("Float Window", .toggleFloating(windowA)))
-        XCTAssertEqual(action(items, titled: "Assign to Scratchpad"), .submenu("Assign to Scratchpad", [
-            .action("Scratchpad 1", .assignToScratchpad(windowA, 1)),
-            .action("Scratchpad 2", .assignToScratchpad(windowA, 2))
-        ]))
         XCTAssertEqual(items.last, .action("Close Window", .closeWindow(windowA)))
     }
 
@@ -136,55 +122,20 @@ final class WorkspaceBarMenuModelTests: XCTestCase {
 
     func testWindowMenuOmitsMovesForUnmovableWindows() {
         let items = WorkspaceBarMenuBuilder.windowMenu(
-            for: [windowTarget(windowA, canMove: false, canSummon: false)],
+            for: [windowTarget(windowA, canMove: false)],
             facts: facts()
         )
 
         XCTAssertEqual(items, [
             .action("Create App Rule…", .createAppRule(windowA)),
             .separator,
-            .action("Mark Window…", .windowMark(windowA, .set)),
-            .separator,
             .action("Close Window", .closeWindow(windowA))
         ])
     }
 
-    func testScratchpadMenuForASingleMember() {
-        let target = WorkspaceBarScratchpadMenuTarget(
-            index: 2,
-            isVisible: false,
-            members: [.init(token: windowA, title: "Notes", canUnassign: true)]
-        )
-
-        XCTAssertEqual(WorkspaceBarMenuBuilder.scratchpadMenu(for: target), [
-            .action("Show Scratchpad", .toggleScratchpad(2)),
-            .action("Focus Window", .focusScratchpadWindow(windowA, 2)),
-            .separator,
-            .action("Unassign from Scratchpad", .unassignScratchpadWindows([windowA]))
-        ])
-    }
-
-    func testScratchpadMenuForSeveralMembersOffersPerWindowAndUnassignAll() {
-        let target = WorkspaceBarScratchpadMenuTarget(
-            index: 1,
-            isVisible: true,
-            members: [
-                .init(token: windowA, title: "Notes", canUnassign: true),
-                .init(token: windowB, title: "Music", canUnassign: false)
-            ]
-        )
-        let items = WorkspaceBarMenuBuilder.scratchpadMenu(for: target)
-
-        XCTAssertEqual(items.first, .action("Hide Scratchpad", .toggleScratchpad(1)))
-        XCTAssertEqual(action(items, titled: "Music"), .submenu("Music", [
-            .action("Focus Window", .focusScratchpadWindow(windowB, 1))
-        ]))
-        XCTAssertEqual(items.last, .action("Unassign All", .unassignScratchpadWindows([windowA])))
-    }
-
     func testGroupedWindowMenuMovesAllAndOffersPerWindowSubmenus() {
         let items = WorkspaceBarMenuBuilder.windowMenu(
-            for: [windowTarget(windowA, title: "First"), windowTarget(windowB, title: "Second", hasMarks: true)],
+            for: [windowTarget(windowA, title: "First"), windowTarget(windowB, title: "Second")],
             facts: facts(displays: 1)
         )
 
@@ -198,12 +149,6 @@ final class WorkspaceBarMenuModelTests: XCTestCase {
             return XCTFail("missing per-window submenus")
         }
         XCTAssertEqual(firstItems.last, .action("Close Window", .closeWindow(windowA)))
-        XCTAssertEqual(action(firstItems, titled: "Mark Window…"), .action("Mark Window…", .windowMark(windowA, .set)))
-        XCTAssertEqual(action(secondItems, titled: "Mark Window…"), .action("Mark Window…", .windowMark(windowB, .set)))
-        XCTAssertNil(action(firstItems, titled: "Remove Mark…"))
-        XCTAssertEqual(
-            action(secondItems, titled: "Remove Mark…"),
-            .action("Remove Mark…", .windowMark(windowB, .remove))
-        )
+        XCTAssertEqual(secondItems.last, .action("Close Window", .closeWindow(windowB)))
     }
 }

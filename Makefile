@@ -1,22 +1,14 @@
-.PHONY: setup setup-tools doctor format format-check lint lint-fix build run dev-install use-dev use-release test-dev-tools test-shards test-bars test-ui energy-profile test-skylight-live release-check verify check check-tool-versions check-swiftformat-version check-swiftlint-version check-pins hooks
+.PHONY: setup setup-tools doctor format format-check lint lint-fix build run install dev-install use-dev use-release test-dev-tools test-shards test-bars test-ui energy-profile test-skylight-live release-check verify check check-tool-versions check-swiftformat-version check-swiftlint-version check-pins hooks
 
 include Scripts/dev-tools.env
 
 NIX_BUILD := nix --extra-experimental-features "nix-command flakes" build
-GHOSTTYKIT := Frameworks/GhosttyKit.xcframework
 DEV_TOOLS := $(if $(POMNI_DEV_TOOLS),$(POMNI_DEV_TOOLS),$(CURDIR)/.cache/flake-tools)
 SWIFTFORMAT := $(DEV_TOOLS)/bin/swiftformat
 SWIFTLINT := $(DEV_TOOLS)/bin/swiftlint
-SWIFT_WITH_GHOSTTY = LIBRARY_PATH="$$(./Scripts/ghostty-preflight.sh print-library-dir)$${LIBRARY_PATH:+:$$LIBRARY_PATH}"
 SWIFT := $(or $(SWIFTLY_HOME_DIR),$(HOME)/.swiftly)/bin/swift
 
 setup: setup-tools
-	@if [ -e "$(GHOSTTYKIT)" ] && ! readlink "$(GHOSTTYKIT)" | grep -q '^/nix/store/'; then \
-		./Scripts/ghostty-preflight.sh verify || { echo "error: $(GHOSTTYKIT) does not match this checkout. It was preserved; move it aside before make setup." >&2; exit 1; }; \
-	else \
-		mkdir -p Frameworks && $(NIX_BUILD) .#ghosttykit -o "$(GHOSTTYKIT)"; \
-	fi
-	./Scripts/ghostty-preflight.sh verify
 
 setup-tools:
 	$(NIX_BUILD) .#default -o .cache/flake-tools
@@ -54,10 +46,12 @@ lint-fix: check-tool-versions
 	"$(SWIFTLINT)" lint
 
 build:
-	./Scripts/ghostty-preflight.sh verify
-	$(SWIFT_WITH_GHOSTTY) "$(SWIFT)" build --arch arm64
+	"$(SWIFT)" build --arch arm64
 
 run: dev-install
+
+install:
+	./Scripts/install-app.sh
 
 dev-install:
 	./Scripts/pomni-dev.sh install
@@ -70,18 +64,17 @@ use-release:
 
 test-dev-tools:
 	python3 -m unittest discover -s Tests/DevToolingTests
-	python3 -m unittest discover -s Tests/KittyControlTests
 
 test-bars:
-	PATH="$(DEV_TOOLS)/bin:$$PATH" $(SWIFT_WITH_GHOSTTY) "$(SWIFT)" test --arch arm64 \
+	PATH="$(DEV_TOOLS)/bin:$$PATH" "$(SWIFT)" test --arch arm64 \
 		--filter 'PomniTests\.[^/]*(PomniShell|WorkspaceBar|StatusMenu|HiddenBar|PomniWidget|PomniReadings|SystemStats)[^/]*/'
 
 test-ui:
-	PATH="$(DEV_TOOLS)/bin:$$PATH" $(SWIFT_WITH_GHOSTTY) POMNI_LIVE_CHECKS=1 "$(SWIFT)" test --arch arm64 \
+	PATH="$(DEV_TOOLS)/bin:$$PATH" POMNI_LIVE_CHECKS=1 "$(SWIFT)" test --arch arm64 \
 		--filter 'SettingsUIRenderTests|testFocusWorkspaceBarNavigatesActivatesAndReleasesThePanel|testNativeDisplayPickersReadAndClearDisconnectedYAMLOverrides|testKeyStatusMenuPanelsHaveTransparentGlassCorners|AppRulesInteractionTests|LauncherEntryEditorInteractionTests'
 
 test-shards:
-	PATH="$(DEV_TOOLS)/bin:$$PATH" $(SWIFT_WITH_GHOSTTY) python3 Scripts/test_shards.py --swift "$(SWIFT)"$(if $(SHARDS), --shards $(SHARDS))
+	PATH="$(DEV_TOOLS)/bin:$$PATH" python3 Scripts/test_shards.py --swift "$(SWIFT)"$(if $(SHARDS), --shards $(SHARDS))
 
 energy-profile:
 	./Scripts/energy-profile.sh

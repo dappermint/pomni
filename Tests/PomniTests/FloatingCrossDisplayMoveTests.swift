@@ -92,13 +92,11 @@ final class FloatingCrossDisplayMoveTests: XCTestCase {
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: left)),
-                layoutType: .dwindle
+                monitorAssignment: .specificDisplay(OutputId(from: left))
             ),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: right)),
-                layoutType: .dwindle
+                monitorAssignment: .specificDisplay(OutputId(from: right))
             )
         ]
         let controller = WMController(

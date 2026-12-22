@@ -7,7 +7,7 @@ import XCTest
 @MainActor
 final class WorkspaceConfigurationDeletePolicyTests: XCTestCase {
     func testDeletingAWorkspaceMatchesRulesByTheirTrimmedWorkspaceName() {
-        let config = WorkspaceConfiguration(name: "3", layoutType: .niri)
+        let config = WorkspaceConfiguration(name: "3")
         let rules = [
             AppRule(bundleId: "org.example.padded", assignToWorkspace: " 3 "),
             AppRule(bundleId: "org.example.exact", assignToWorkspace: "3"),

@@ -7,19 +7,16 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var settings: SettingsStore
     @Bindable var controller: WMController
-    @Bindable var windowCornerPreferences: GlobalWindowCornerPreferences
-    let updateCoordinator: (any AppUpdateCoordinating)?
     @Bindable var navigation: SettingsNavigationModel
 
     var body: some View {
         NavigationSplitView {
-            SettingsSidebar(navigation: navigation, diagnosticsIssueCount: controller.diagnosticsIssues.count)
+            SettingsSidebar(navigation: navigation)
                 .navigationSplitViewColumnWidth(220)
         } detail: {
             SettingsDetailView(
                 settings: settings, controller: controller,
-                windowCornerPreferences: windowCornerPreferences,
-                updateCoordinator: updateCoordinator, navigation: navigation
+                navigation: navigation
             )
         }
         .safeAreaInset(edge: .top) {
@@ -42,9 +39,5 @@ struct SettingsView: View {
             state: navigation.ruleEditorState, controller: controller,
             onCancel: navigation.cancelNavigation, proceed: navigation.finishPendingNavigation
         )
-        .task { controller.refreshDiagnosticsIssues() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            controller.refreshDiagnosticsIssues()
-        }
     }
 }

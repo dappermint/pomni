@@ -207,75 +207,6 @@ final class GapSettingsTests: XCTestCase {
     }
 
     @MainActor
-    func testDwindleGeneralGapUsesDisplayOverrideWithoutChangingSpecificGapPrecedence() {
-        let settings = makeSettingsStore()
-        let monitor = makeMonitor(displayId: 1, name: "Built-in")
-        settings.borders.enabled = true
-        settings.borders.width = 8
-        settings.gaps.size = 16
-        settings.dwindle.useGlobalGaps = true
-        settings.gaps.update(
-            MonitorGapSettings(monitorName: monitor.name, monitorDisplayId: monitor.displayId, innerGap: 24),
-            for: monitor
-        )
-
-        let generalResolved = settings.dwindle.resolved(for: monitor)
-        XCTAssertEqual(generalResolved.innerGap, 24)
-
-        let controller = WMController(settings: settings)
-        controller.workspaceManager.applyMonitorConfigurationChange([monitor])
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.dwindleLayoutHandler.enableDwindleLayout()
-        controller.dwindleLayoutHandler.withDwindleContext { engine, _ in
-            XCTAssertEqual(engine.settings.innerGap, 24)
-        }
-
-        settings.dwindle.update(
-            MonitorDwindleSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                useGlobalGaps: false,
-                innerGap: 6
-            ),
-            for: monitor
-        )
-        XCTAssertEqual(settings.dwindle.resolved(for: monitor).innerGap, 6)
-        XCTAssertEqual(controller.resolvedDwindleSettings(for: monitor).innerGap, 8)
-        controller.dwindleLayoutHandler.withDwindleContext { engine, _ in
-            XCTAssertEqual(engine.settings.innerGap, 8)
-        }
-    }
-
-    @MainActor
-    func testDwindleOwnInnerGapClampsToRuntimeBounds() {
-        let settings = makeSettingsStore()
-        let monitor = makeMonitor(displayId: 1, name: "Built-in")
-        settings.dwindle.useGlobalGaps = false
-        settings.gaps.size = 100
-        XCTAssertEqual(settings.dwindle.resolved(for: monitor).innerGap, 64)
-
-        for (override, expected) in [(100.0, 64.0), (-5.0, 0.0), (12.0, 12.0)] {
-            settings.dwindle.update(
-                MonitorDwindleSettings(
-                    monitorName: monitor.name,
-                    monitorDisplayId: monitor.displayId,
-                    useGlobalGaps: false,
-                    innerGap: override
-                ),
-                for: monitor
-            )
-            XCTAssertEqual(settings.dwindle.resolved(for: monitor).innerGap, CGFloat(expected))
-        }
-
-        settings.gaps.size = 16
-        settings.dwindle.update(
-            MonitorDwindleSettings(monitorName: monitor.name, monitorDisplayId: monitor.displayId, useGlobalGaps: true),
-            for: monitor
-        )
-        XCTAssertEqual(settings.dwindle.resolved(for: monitor).innerGap, 16)
-    }
-
-    @MainActor
     func testDisplaysQueryProjectsOnlyRequestedResolvedGapSettings() throws {
         let settings = makeSettingsStore()
         let monitor = makeMonitor(displayId: 1, name: "Built-in")
@@ -321,26 +252,18 @@ final class GapSettingsTests: XCTestCase {
     }
 
     @MainActor
-    func testDwindleLayoutRoutesInnerGapByWorkspaceDisplay() throws {
-        try assertLayoutRoutesInnerGapByWorkspaceDisplay(.dwindle)
-    }
-
-    @MainActor
     private func assertLayoutRoutesInnerGapByWorkspaceDisplay(_ layout: LayoutType) throws {
         let settings = makeSettingsStore()
-        settings.borders.enabled = false
         let left = makeMonitor(displayId: 1, name: "Left", originX: 0)
         let right = makeMonitor(displayId: 2, name: "Right", originX: 1440)
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: left)),
-                layoutType: layout
+                monitorAssignment: .specificDisplay(OutputId(from: left))
             ),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: right)),
-                layoutType: layout
+                monitorAssignment: .specificDisplay(OutputId(from: right))
             )
         ]
         settings.gaps.update(
@@ -354,12 +277,8 @@ final class GapSettingsTests: XCTestCase {
         let controller = WMController(settings: settings)
         controller.workspaceManager.applyMonitorConfigurationChange([left, right])
         controller.workspaceManager.applySettings()
-        if layout == .niri {
-            controller.niriLayoutHandler.enableNiriLayout()
-            controller.syncMonitorsToNiriEngine()
-        } else {
-            controller.dwindleLayoutHandler.enableDwindleLayout()
-        }
+        controller.niriLayoutHandler.enableNiriLayout()
+        controller.syncMonitorsToNiriEngine()
         let leftWorkspace = try XCTUnwrap(controller.workspaceManager.workspaceId(named: "1"))
         let rightWorkspace = try XCTUnwrap(controller.workspaceManager.workspaceId(named: "2"))
         XCTAssertTrue(controller.workspaceManager.setActiveWorkspace(leftWorkspace, on: left.id))
@@ -374,15 +293,9 @@ final class GapSettingsTests: XCTestCase {
             addWindow(pid: 104, windowId: 204, to: rightWorkspace, controller: controller)
         ]
         let plans = controller.workspaceManager.withBatchedLayoutBuild {
-            if layout == .niri {
-                controller.niriLayoutHandler.layoutWithNiriEngine(
-                    activeWorkspaces: [leftWorkspace, rightWorkspace]
-                )
-            } else {
-                controller.dwindleLayoutHandler.layoutWithDwindleEngine(
-                    activeWorkspaces: [leftWorkspace, rightWorkspace]
-                )
-            }
+            controller.niriLayoutHandler.layoutWithNiriEngine(
+                activeWorkspaces: [leftWorkspace, rightWorkspace]
+            )
         }
         let leftPlan = try XCTUnwrap(plans.first { $0.workspaceId == leftWorkspace })
         let rightPlan = try XCTUnwrap(plans.first { $0.workspaceId == rightWorkspace })
@@ -400,7 +313,6 @@ final class GapSettingsTests: XCTestCase {
     @MainActor
     func testTopGapIsMeasuredFromPhysicalTopAcrossDisplays() {
         let settings = makeSettingsStore()
-        settings.borders.enabled = false
         settings.workspaceBar.enabled = false
         settings.gaps.outerGapLeft = 0
         settings.gaps.outerGapRight = 0
@@ -434,7 +346,6 @@ final class GapSettingsTests: XCTestCase {
     @MainActor
     func testLiveReloadOfDisplayTopGapOverrideMovesNextLayout() throws {
         let settings = makeSettingsStore()
-        settings.borders.enabled = false
         settings.workspaceBar.enabled = false
         settings.gaps.size = 0
         settings.gaps.outerGapTop = 50
@@ -443,13 +354,11 @@ final class GapSettingsTests: XCTestCase {
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: left)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: left))
             ),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: right)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: right))
             )
         ]
         let controller = WMController(settings: settings)
@@ -457,7 +366,6 @@ final class GapSettingsTests: XCTestCase {
         controller.workspaceManager.applySettings()
         controller.niriLayoutHandler.enableNiriLayout()
         controller.syncMonitorsToNiriEngine()
-        settings.quakeTerminal.enabled = false
         controller.applyPersistedSettings(settings, startServices: false)
         controller.layoutRefreshController.resetState()
         let leftWorkspace = try XCTUnwrap(controller.workspaceManager.workspaceId(named: "1"))
@@ -509,150 +417,6 @@ final class GapSettingsTests: XCTestCase {
     }
 
     @MainActor
-    func testBorderClearanceFloorsRuntimeGapsWithoutMutatingStoredValues() throws {
-        let settings = makeSettingsStore()
-        let connectedDisplayIds = Set(NSScreen.screens.map(\.displayId))
-        let displayId = try XCTUnwrap((1 ... CGDirectDisplayID.max).first { !connectedDisplayIds.contains($0) })
-        let monitor = makeMonitor(displayId: displayId, name: "Built-in")
-        settings.borders.enabled = true
-        settings.borders.width = 5.2
-        settings.gaps.size = 0
-        settings.gaps.outerGapLeft = 0
-        settings.gaps.outerGapRight = 0
-        settings.gaps.outerGapTop = 0
-        settings.gaps.outerGapBottom = 0
-        settings.workspaceBar.enabled = false
-        settings.gaps.update(
-            MonitorGapSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                innerGap: 0
-            ),
-            for: monitor
-        )
-        settings.dwindle.update(
-            MonitorDwindleSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                useGlobalGaps: false,
-                innerGap: 0
-            ),
-            for: monitor
-        )
-        let controller = WMController(settings: settings)
-        let frames = controller.layoutFrames(for: monitor, scale: 2)
-
-        XCTAssertEqual(settings.gaps.resolved(for: monitor).innerGap, 0)
-        XCTAssertEqual(settings.dwindle.resolved(for: monitor).innerGap, 0)
-        XCTAssertEqual(controller.innerGap(for: monitor, scale: 2), 5.5)
-        XCTAssertEqual(controller.resolvedDwindleSettings(for: monitor).innerGap, 5.5)
-        XCTAssertEqual(frames.workingFrame, CGRect(x: 5.5, y: 5.5, width: 1429, height: 889))
-        XCTAssertEqual(frames.borderSafeFillFrame, frames.workingFrame)
-        XCTAssertEqual(frames.fullscreenLayoutFrame, monitor.visibleFrame)
-    }
-
-    @MainActor
-    func testNiriInteractionGeometryUsesOneResolvedScaleForFrameAndGap() {
-        let settings = makeSettingsStore()
-        let monitor = makeMonitor(displayId: 1, name: "Built-in")
-        settings.borders.enabled = true
-        settings.borders.width = 5.2
-        settings.gaps.size = 0
-        settings.gaps.outerGapLeft = 0
-        settings.gaps.outerGapRight = 0
-        settings.gaps.outerGapTop = 0
-        settings.gaps.outerGapBottom = 0
-        settings.workspaceBar.enabled = false
-        settings.gaps.update(
-            MonitorGapSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                innerGap: 0
-            ),
-            for: monitor
-        )
-        let controller = WMController(settings: settings)
-
-        let oneX = controller.niriInteractionGeometry(for: monitor, scale: 1)
-        let twoX = controller.niriInteractionGeometry(for: monitor, scale: 2)
-
-        XCTAssertEqual(oneX.scale, 1)
-        XCTAssertEqual(oneX.innerGap, 6)
-        XCTAssertEqual(oneX.workingFrame, CGRect(x: 6, y: 6, width: 1428, height: 888))
-        XCTAssertEqual(twoX.scale, 2)
-        XCTAssertEqual(twoX.innerGap, 5.5)
-        XCTAssertEqual(twoX.workingFrame, CGRect(x: 5.5, y: 5.5, width: 1429, height: 889))
-    }
-
-    @MainActor
-    func testDisabledBordersPreserveZeroGapGeometry() {
-        let settings = makeSettingsStore()
-        let monitor = makeMonitor(displayId: 1, name: "Built-in")
-        settings.borders.enabled = false
-        settings.gaps.size = 0
-        settings.gaps.outerGapLeft = 0
-        settings.gaps.outerGapRight = 0
-        settings.gaps.outerGapTop = 0
-        settings.gaps.outerGapBottom = 0
-        settings.workspaceBar.enabled = false
-        settings.gaps.update(
-            MonitorGapSettings(
-                monitorName: monitor.name,
-                monitorDisplayId: monitor.displayId,
-                innerGap: 0
-            ),
-            for: monitor
-        )
-        let controller = WMController(settings: settings)
-        let frames = controller.layoutFrames(for: monitor, scale: 2)
-
-        XCTAssertEqual(controller.innerGap(for: monitor, scale: 2), 0)
-        XCTAssertEqual(frames.workingFrame, monitor.visibleFrame)
-        XCTAssertEqual(frames.borderSafeFillFrame, monitor.visibleFrame)
-        XCTAssertEqual(frames.fullscreenLayoutFrame, monitor.visibleFrame)
-    }
-
-    @MainActor
-    func testBorderClearanceFloorsTopAfterMenuBarNormalization() {
-        let settings = makeSettingsStore()
-        settings.borders.enabled = true
-        settings.borders.width = 8
-        settings.gaps.outerGapLeft = 0
-        settings.gaps.outerGapRight = 0
-        settings.gaps.outerGapTop = 46
-        settings.gaps.outerGapBottom = 0
-        settings.workspaceBar.enabled = false
-        let monitor = Monitor(
-            id: .init(displayId: 1),
-            displayId: 1,
-            frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
-            visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 860),
-            hasNotch: false,
-            name: "Built-in"
-        )
-        let controller = WMController(settings: settings)
-        let frames = controller.layoutFrames(for: monitor, scale: 2)
-
-        XCTAssertEqual(frames.workingFrame, CGRect(x: 8, y: 8, width: 1424, height: 844))
-        XCTAssertEqual(frames.fullscreenLayoutFrame, monitor.visibleFrame)
-    }
-
-    func testDwindleApplyGapsEdgesAreFlush() {
-        var settings = DwindleSettings()
-        settings.innerGap = 8
-        let tilingArea = CGRect(x: 0, y: 0, width: 1000, height: 1000)
-
-        let fullEdge = DwindleGapCalculator.applyGaps(nodeRect: tilingArea, tilingArea: tilingArea, settings: settings)
-        XCTAssertEqual(fullEdge, tilingArea)
-
-        let leftHalf = CGRect(x: 0, y: 0, width: 500, height: 1000)
-        let result = DwindleGapCalculator.applyGaps(nodeRect: leftHalf, tilingArea: tilingArea, settings: settings)
-        XCTAssertEqual(result.minX, 0)
-        XCTAssertEqual(result.width, 500 - settings.innerGap / 2)
-        XCTAssertEqual(result.height, 1000)
-    }
-
-    @MainActor
     func testFullscreenLayoutFrameIgnoresOuterGapsButKeepsWorkspaceBarReserve() {
         let settings = makeSettingsStore()
         settings.gaps.outerGapLeft = 12
@@ -671,7 +435,6 @@ final class GapSettingsTests: XCTestCase {
             name: "Built-in"
         )
 
-        settings.borders.enabled = false
         let cases: [(WorkspaceBarPosition, CGRect, CGRect)] = [
             (
                 .overlappingMenuBar,
@@ -692,14 +455,13 @@ final class GapSettingsTests: XCTestCase {
             let frames = controller.layoutFrames(for: monitor, scale: 1)
             XCTAssertEqual(frames.workingFrame, working)
             XCTAssertEqual(frames.fullscreenLayoutFrame, fullscreen)
-            XCTAssertEqual(frames.borderSafeFillFrame, fullscreen)
+            XCTAssertEqual(frames.fullscreenLayoutFrame, fullscreen)
         }
     }
 
     @MainActor
     func testOverlappingBarReservesOnlyDisplayedIntrusionInLayoutFrames() {
         let settings = makeSettingsStore()
-        settings.borders.enabled = false
         settings.gaps.outerGapLeft = 0
         settings.gaps.outerGapRight = 0
         settings.gaps.outerGapTop = 0
@@ -725,7 +487,7 @@ final class GapSettingsTests: XCTestCase {
             let expected = CGRect(x: 0, y: 0, width: 1440, height: 870 - testCase.reservedTop)
             XCTAssertEqual(frames.workingFrame, expected)
             XCTAssertEqual(frames.fullscreenLayoutFrame, expected)
-            XCTAssertEqual(frames.borderSafeFillFrame, expected)
+            XCTAssertEqual(frames.fullscreenLayoutFrame, expected)
         }
     }
 

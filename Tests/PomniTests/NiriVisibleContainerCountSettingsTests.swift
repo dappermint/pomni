@@ -457,17 +457,14 @@ final class NiriVisibleContainerCountSettingsTests: XCTestCase {
             autosaveEnabled: false
         )
         settings.animationsEnabled = false
-        settings.workspaces.defaultLayoutType = .niri
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: left)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: left))
             ),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: right)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: right))
             )
         ]
         return settings

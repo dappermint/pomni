@@ -7,20 +7,17 @@ import SwiftUI
 enum WorkspaceBarHitTarget: Hashable {
     case workspace(WorkspaceDescriptor.ID)
     case window(WorkspaceDescriptor.ID, WindowToken)
-    case scratchpad(Int)
 
     var workspaceId: WorkspaceDescriptor.ID? {
         switch self {
         case let .workspace(id),
              let .window(id, _): id
-        case .scratchpad: nil
         }
     }
 
     fileprivate var hitPriority: Int {
         switch self {
-        case .window,
-             .scratchpad: 1
+        case .window: 1
         case .workspace: 0
         }
     }
@@ -33,7 +30,6 @@ final class WorkspaceBarIslandInteraction {
     private(set) var generation: UInt64 = 0
     var onShowMenu: (WorkspaceBarHitTarget) -> Void = { _ in }
     var onActivateWindow: (WorkspaceDescriptor.ID, WindowToken) -> Void = { _, _ in }
-    var onHoverWindow: (WorkspaceDescriptor.ID, WindowToken, Bool) -> Void = { _, _, _ in }
 
     func update(_ target: WorkspaceBarHitTarget, frame: CGRect) {
         guard frames[target] != frame else { return }

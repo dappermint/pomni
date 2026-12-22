@@ -133,7 +133,6 @@ final class AppRulesSidebarRowsTests: XCTestCase {
                 settings.appRules = [AppRule(bundleId: "com.example.Editor", layout: .tile)]
                 let controller = WMController(
                     settings: settings,
-                    clipboardHistoryDirectory: directory.appendingPathComponent("clipboard"),
                     diagnosticsDirectory: directory.appendingPathComponent("diagnostics"),
                     ownedWindowRegistry: OwnedWindowRegistry()
                 )

@@ -227,46 +227,6 @@ final class InputTapThreadTests: XCTestCase {
     }
 
     @MainActor
-    func testCapturedDragOffMainDoesNotWaitForMainThread() async throws {
-        let controller = makeController()
-        let handler = controller.mouseEventHandler
-        handler.setup()
-        handler.beginPerformanceCapture()
-        let location = CGPoint(x: 100, y: 100)
-        let delivered = expectation(description: "Captured left drag handled by the intake owner")
-        let sink = CapturedDragSink(interpreter: controller.eventInterpreter, location: location, delivered: delivered)
-        controller.eventIntake.open(sink: sink)
-        defer {
-            controller.eventIntake.close()
-            _ = handler.endPerformanceCapture()
-            handler.cleanup()
-        }
-        handler.tapInputs.capturedInteractionButton = .left
-        let windowServerLocation = ScreenCoordinateSpace.toWindowServer(point: location)
-        let suppressed = Mutex(false)
-        let done = DispatchSemaphore(value: 0)
-        Thread.detachNewThread {
-            defer { done.signal() }
-            guard let event = CGEvent(
-                mouseEventSource: nil,
-                mouseType: .leftMouseDragged,
-                mouseCursorPosition: windowServerLocation,
-                mouseButton: .left
-            ) else { return }
-            let result = MouseEventHandler.processTapCallback(type: .leftMouseDragged, event: event)
-            suppressed.withLock { $0 = result }
-        }
-        XCTAssertEqual(done.wait(timeout: .now() + failureBound), .success)
-        XCTAssertTrue(suppressed.withLock { $0 })
-        XCTAssertEqual(handler.performanceSnapshot()?.cgEvents, 0)
-
-        let delivery = await XCTWaiter.fulfillment(of: [delivered], timeout: failureBound)
-        XCTAssertEqual(delivery, .completed)
-        withExtendedLifetime(sink) {}
-        XCTAssertEqual(handler.performanceSnapshot()?.cgEvents, 1)
-    }
-
-    @MainActor
     func testAuthoritativePathSuppressesTrackpadWhenGestureActiveOrLatched() throws {
         let controller = makeController()
         let handler = controller.mouseEventHandler
@@ -365,58 +325,6 @@ final class InputTapThreadTests: XCTestCase {
     }
 
     @MainActor
-    func testOtherMouseButtonClaimedVsUnclaimed() throws {
-        let controller = makeController()
-        let handler = controller.mouseEventHandler
-        handler.setup()
-        handler.beginPerformanceCapture()
-        defer {
-            _ = handler.endPerformanceCapture()
-            handler.cleanup()
-        }
-
-        let source = try XCTUnwrap(CGEventSource(stateID: .combinedSessionState))
-        let event = try XCTUnwrap(CGEvent(
-            mouseEventSource: source,
-            mouseType: .otherMouseDown,
-            mouseCursorPosition: CGPoint(x: 100, y: 100),
-            mouseButton: .center
-        ))
-        event.setIntegerValueField(.mouseEventButtonNumber, value: 5)
-
-        XCTAssertFalse(MouseEventHandler.processTapCallback(type: .otherMouseDown, event: event))
-        XCTAssertEqual(handler.performanceSnapshot()?.cgEvents, 0)
-
-        handler.inputTapThread.updateFilterSnapshot { $0.claimedOtherButtonMask = UInt32(1) << 5 }
-        XCTAssertFalse(MouseEventHandler.processTapCallback(type: .otherMouseDown, event: event))
-        XCTAssertEqual(handler.performanceSnapshot()?.cgEvents, 1)
-    }
-
-    @MainActor
-    func testOtherMouseButtonNumbersOutsideSupportedRangePassThrough() throws {
-        let controller = makeController()
-        let handler = controller.mouseEventHandler
-        handler.setup()
-        handler.beginPerformanceCapture()
-        defer {
-            _ = handler.endPerformanceCapture()
-            handler.cleanup()
-        }
-
-        let source = try XCTUnwrap(CGEventSource(stateID: .combinedSessionState))
-        let event = try XCTUnwrap(CGEvent(
-            mouseEventSource: source,
-            mouseType: .otherMouseDown,
-            mouseCursorPosition: CGPoint(x: 100, y: 100),
-            mouseButton: .center
-        ))
-        handler.inputTapThread.updateFilterSnapshot { $0.claimedOtherButtonMask = .max }
-        for button in [Int64.min, -1, 0, 1, 32, 33, Int64.max] {
-            event.setIntegerValueField(.mouseEventButtonNumber, value: button)
-            XCTAssertFalse(MouseEventHandler.processTapCallback(type: .otherMouseDown, event: event))
-        }
-        XCTAssertEqual(handler.performanceSnapshot()?.cgEvents, 0)
-    }
 
     func testSessionTapPublicationIsClearedByStop() throws {
         let thread = InputTapThread()

@@ -8,10 +8,6 @@ import XCTest
 final class AnimationSpeedTests: XCTestCase {
     func testDefaultSpeedPreservesOriginalCurves() {
         XCTAssertEqual(MotionSnapshot.enabled.scaled(SpringConfig.default), .default)
-        let cubic = MotionSnapshot.enabled.scaled(CubicConfig.hyprlandDwindle)
-        XCTAssertEqual(cubic.duration, CubicConfig.hyprlandDwindle.duration)
-        XCTAssertEqual(cubic.controlPoint1, CubicConfig.hyprlandDwindle.controlPoint1)
-        XCTAssertEqual(cubic.controlPoint2, CubicConfig.hyprlandDwindle.controlPoint2)
     }
 
     func testSpeedScalesSpringTrajectoryAndCompletionWithoutChangingDamping() {
@@ -86,28 +82,6 @@ final class AnimationSpeedTests: XCTestCase {
         )
         XCTAssertEqual(column.widthAnimation?.config, motion.scaled(engine.windowMovementAnimationConfig))
         XCTAssertEqual(column.targetWidth, 700)
-    }
-
-    func testDwindleMovementAndResizeRunAtScaledDuration() throws {
-        let oldFrame = CGRect(x: 100, y: 100, width: 500, height: 600)
-        let newFrame = CGRect(x: 200, y: 200, width: 700, height: 400)
-        let baseline = CubicAnimation(from: 0, to: 1, startTime: 0, config: .hyprlandDwindle)
-        for speed in [0.25, 1, 2, 4] {
-            let engine = DwindleLayoutEngine()
-            let workspace = WorkspaceDescriptor.ID()
-            let token = WindowToken(pid: 1, windowId: 1)
-            _ = engine.addWindow(token: token, to: workspace, activeWindowFrame: nil)
-            engine.animateWindowMovements(
-                .init(oldFrames: [token: oldFrame], previousTargetFrames: [:], newFrames: [token: newFrame]),
-                in: workspace, startTime: 0, motion: .init(animationsEnabled: true, animationSpeed: speed)
-            )
-            let node = try XCTUnwrap(engine.findNode(for: token, in: workspace))
-            let frame = try XCTUnwrap(node.presentedFrame(at: 0.1 / speed))
-            let progress = baseline.value(at: 0.1)
-            XCTAssertEqual(frame.minX, oldFrame.minX + 100 * progress)
-            XCTAssertEqual(frame.width, oldFrame.width + 200 * progress)
-            XCTAssertFalse(node.hasActiveAnimations(at: 0.2 / speed))
-        }
     }
 
     func testWorkspaceSwipeSpeedChangesSettlingWithoutChangingTrackingOrDestination() {

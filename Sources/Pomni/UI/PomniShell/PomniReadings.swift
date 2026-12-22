@@ -219,15 +219,13 @@ final class PomniShellRuntime {
         switch widget.action {
         case .overview: controller?.toggleOverview()
         case .settings: controller?.openSettings()
-        case .palette: controller?.openCommandPalette()
-        case .launcher: controller?.openCommandPalette(mode: .applications)
+        case .palette,
+             .launcher:
+            break
         case nil:
-            guard let app = widget.app, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app),
-                  NSWorkspace.shared.open(url)
-            else {
-                controller?.openCommandPalette(mode: .applications)
-                return
-            }
+            guard let app = widget.app, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app)
+            else { return }
+            NSWorkspace.shared.open(url)
         }
     }
 }

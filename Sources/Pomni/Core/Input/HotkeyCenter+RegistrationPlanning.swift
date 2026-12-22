@@ -7,48 +7,6 @@ import Foundation
 import IOKit.hidsystem
 
 extension HotkeyCenter {
-    func hotkeyHealthFacts() -> HotkeyHealthFacts {
-        HotkeyHealthFacts(
-            isRunning: isRunning,
-            isHyperTriggerActive: hyperTrigger.isActive,
-            hyperTriggerTapInstalled: hyperTriggerTap != nil,
-            capsLockHyperRemapActive: capsLockHyperRemapActive,
-            systemHyperTriggerEnabled: configuration.systemHyperTrigger.isEnabled,
-            systemHyperTriggerName: configuration.systemHyperTrigger.humanReadableString,
-            systemHyperTriggerFailure: systemHyperTriggerFailure.map { "\($0)" },
-            suppressedHotkeyCount: heldTapKeys.suppressedCount,
-            registrationFailureCount: registrationFailures.count,
-            sideSpecificCount: sideSpecificDispatch.count,
-            bindingCount: configuration.bindings.count,
-            bindings: Self.bindingFacts(for: configuration.bindings),
-            keyboardMode: keyboardModeInput.kind.rawValue
-        )
-    }
-
-    nonisolated static func bindingFacts(for bindings: [HotkeyBinding]) -> [HotkeyBindingFact] {
-        let failures = registrationPlan(for: bindings).failures
-        return bindings.compactMap { binding in
-            let trigger = binding.binding
-            guard !binding.command.isPresentationLocal, !trigger.isUnassigned else { return nil }
-            let route = failures[binding.command].map { "unregistered(\($0))" } ?? registeredRoute(for: trigger)
-            return HotkeyBindingFact(command: binding.command.displayName, display: trigger.displayString, route: route)
-        }
-    }
-
-    private nonisolated static func registeredRoute(for trigger: HotkeyTrigger) -> String {
-        if trigger.mouseButtonBinding != nil { return "mouse" }
-        return trigger.chordBinding?.sidedModifiers.isEmpty == false ? "sided" : "carbon"
-    }
-
-    static func decisionLabel(_ decision: HyperTriggerStateMachine.Decision) -> String {
-        switch decision {
-        case .suppress: "suppress"
-        case .passThrough: "passThrough"
-        case .inject: "inject"
-        case .toggleCapsLock: "toggleCapsLock"
-        }
-    }
-
     nonisolated static func inputMonitoringAccessGranted() -> Bool {
         IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
     }

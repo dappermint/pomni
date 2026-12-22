@@ -9,7 +9,7 @@ final class IPCQuerySelectorTests: XCTestCase {
     func testSettingChangesOnlyRequestedWireFieldAndPreservesOriginal() throws {
         let original = IPCQuerySelectors(
             window: "window", workspace: "workspace", display: "display", focused: false,
-            visible: false, floating: false, scratchpad: false, app: "app", bundleId: "bundle",
+            visible: false, floating: false, app: "app", bundleId: "bundle",
             current: false, main: false
         )
         let originalFields = try fields(original)

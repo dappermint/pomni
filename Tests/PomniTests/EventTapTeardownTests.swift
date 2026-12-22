@@ -82,103 +82,6 @@ final class EventTapTeardownTests: XCTestCase {
         XCTAssertNil(hotkeys.hyperTriggerRunLoopSource)
     }
 
-    func testExternalSwitcherUsesATailTapAndKeepsItUntilItsLastKeyUp() async throws {
-        let hotkeys = HotkeyCenter()
-        let shortcut = try makeFixture()
-        hotkeys.hyperTriggerTap = shortcut.tap
-        hotkeys.hyperTriggerRunLoopSource = shortcut.source
-        let externalTap = try XCTUnwrap(CFMachPortCreate(kCFAllocatorDefault, nil, nil, nil))
-        var callback: CGEventTapCallBack?
-        var context: UnsafeMutableRawPointer?
-        let generation = try XCTUnwrap(hotkeys.beginExternalWindowSwitcherSession(holding: .maskAlternate) {
-            location, placement, options, mask, handler, userInfo in
-            XCTAssertEqual(location, .cgSessionEventTap)
-            XCTAssertEqual(placement, .tailAppendEventTap)
-            XCTAssertEqual(options, .defaultTap)
-            XCTAssertNotEqual(mask & (1 << CGEventType.flagsChanged.rawValue), 0)
-            callback = handler
-            context = userInfo
-            return externalTap
-        })
-        let handle = try XCTUnwrap(callback)
-        let proxy = OpaquePointer(Unmanaged.passUnretained(externalTap).toOpaque())
-        var actions: [WindowSwitcherAction] = []
-        hotkeys.onWindowSwitcherAction = { action, _ in actions.append(action) }
-        let press = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_W), keyDown: true))
-        press.flags = .maskAlternate
-
-        XCTAssertNotNil(hotkeys.handleHyperTriggerEvent(type: .keyDown, event: press))
-        XCTAssertTrue(actions.isEmpty)
-        XCTAssertNil(handle(proxy, .keyDown, press, context))
-        XCTAssertEqual(actions, [.close])
-        hotkeys.cancelWindowSwitcherSession(generation: generation)
-        XCTAssertTrue(CFMachPortIsValid(externalTap))
-        XCTAssertNotNil(hotkeys.handleHyperTriggerEvent(type: .keyUp, event: press))
-        XCTAssertNil(handle(proxy, .keyUp, press, context))
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
-        XCTAssertFalse(CFMachPortIsValid(externalTap))
-        XCTAssertNil(hotkeys.externalWindowSwitcherTap)
-        XCTAssertTrue(CFMachPortIsValid(shortcut.tap))
-    }
-
-    func testHyperReleaseRestoresSessionFlagsBeforeTheNextSwitcherCommand() throws {
-        let hotkeys = HotkeyCenter()
-        hotkeys.start()
-        defer { hotkeys.stop() }
-        let chord = try XCTUnwrap(HyperKeyModifiers.fromHumanReadable("Control+Option+Command"))
-        KeySymbolMapper.setHyperKeyModifiers(chord)
-        defer { KeySymbolMapper.setHyperKeyModifiers(.default) }
-        hotkeys.hyperTrigger = HyperTriggerStateMachine(trigger: .key(UInt32(kVK_F18)), capsLockRemapped: false)
-
-        func send(_ code: Int, down: Bool, flags: CGEventFlags = []) throws -> CGEvent? {
-            let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: down))
-            event.flags = flags
-            return hotkeys.handleHyperTriggerEvent(type: event.type, event: event)?.takeUnretainedValue()
-        }
-
-        XCTAssertNil(try send(kVK_F18, down: true))
-        XCTAssertNil(try send(kVK_F18, down: false))
-        for held: CGEventFlags in [[], .maskShift, .maskControl] {
-            XCTAssertNil(try send(kVK_F18, down: true))
-            let pressed = try XCTUnwrap(send(kVK_ANSI_7, down: true, flags: held))
-            let lifted = try XCTUnwrap(send(kVK_ANSI_7, down: false, flags: held))
-            XCTAssertEqual(pressed.flags, held.union([.maskControl, .maskAlternate, .maskCommand]))
-            XCTAssertEqual(lifted.flags, pressed.flags)
-
-            let release = try XCTUnwrap(send(kVK_F18, down: false, flags: held))
-            XCTAssertEqual(release.type, .flagsChanged)
-            XCTAssertEqual(release.flags, held)
-            let code = held.contains(.maskControl) ? kVK_Option : kVK_Control
-            XCTAssertEqual(release.getIntegerValueField(.keyboardEventKeycode), Int64(code))
-            XCTAssertNil(try send(kVK_F18, down: false))
-        }
-
-        XCTAssertNil(try send(kVK_F18, down: true))
-        XCTAssertNotNil(try send(kVK_ANSI_7, down: true))
-        XCTAssertEqual(try send(kVK_F18, down: false)?.type, .flagsChanged)
-        XCTAssertEqual(try send(kVK_ANSI_7, down: false)?.flags, [])
-    }
-
-    func testExternalSwitcherCommitsWhenHyperConsumesTheModifierRelease() throws {
-        let hotkeys = HotkeyCenter()
-        hotkeys.start()
-        defer { hotkeys.stop() }
-        hotkeys.hyperTrigger = HyperTriggerStateMachine(trigger: .key(UInt32(kVK_Control)), capsLockRemapped: false)
-        hotkeys.windowSwitcherInput.beginExternalSession(holding: .maskControl)
-        var actions: [WindowSwitcherAction] = []
-        hotkeys.onWindowSwitcherAction = { action, _ in actions.append(action) }
-        let release = try XCTUnwrap(CGEvent(source: nil))
-        release.type = .flagsChanged
-        release.setIntegerValueField(.keyboardEventKeycode, value: Int64(kVK_Control))
-        release.flags = []
-
-        XCTAssertNil(hotkeys.handleHyperTriggerEvent(type: .flagsChanged, event: release))
-        XCTAssertEqual(actions, [.commit])
-        XCTAssertFalse(hotkeys.windowSwitcherInput.isActive)
-    }
-
     func testUnstartedHotkeyDestructionOnMainActorCleansUpImmediately() throws {
         let fixture = try makeFixture()
         let destruction = HotkeyDestructionRecord()
@@ -243,7 +146,7 @@ final class EventTapTeardownTests: XCTestCase {
         start: Bool = false
     ) -> Mutex<HotkeyCenter?> {
         let center = HotkeyCenter()
-        center.updateBindings([], systemHyperTrigger: .none)
+        center.updateBindings([])
         if start {
             center.start()
         }

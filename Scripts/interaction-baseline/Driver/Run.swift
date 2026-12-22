@@ -14,7 +14,6 @@ struct RunOptions {
     var attempts = 40
     var seed: UInt64 = 1
     var cadenceMs: Int?
-    var bordersEnabled = true
     var cases = Case.all
     var quitRunningPomni = false
 }
@@ -102,7 +101,7 @@ final class Runner {
         let bench = try BenchPomni(
             products: options.products,
             paths: paths,
-            settings: BenchSeed.settings(bordersEnabled: options.bordersEnabled)
+            settings: BenchSeed.settings()
         )
         var apps: [FixtureApp] = []
         defer {

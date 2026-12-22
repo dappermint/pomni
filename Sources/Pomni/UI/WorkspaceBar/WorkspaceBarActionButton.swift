@@ -80,7 +80,44 @@ struct WorkspaceBarActionButton: View {
             return
         }
         guard let app = workspace.frontmostApplication else { return }
-        MenuAnywhereController.shared.showNativeMenu(for: app, content: item == .appleMenu ? .apple : .application)
+        BarNativeMenuPresenter.shared.show(for: app, content: item == .appleMenu ? .apple : .application)
+    }
+}
+
+@MainActor
+private final class BarNativeMenuPresenter: NSObject, NSMenuDelegate {
+    static let shared = BarNativeMenuPresenter()
+    private let extractor = MenuExtractor()
+    private var activeMenu: NSMenu?
+
+    func show(for app: NSRunningApplication, content: MenuContent) {
+        guard activeMenu == nil, let menuBar = extractor.getMenuBar(for: app.processIdentifier),
+              let items = try? extractor.buildMenu(
+                  from: menuBar, content: content, target: self, action: #selector(menuAction(_:))
+              )
+        else { return }
+        let menu = NSMenu()
+        menu.delegate = self
+        menu.autoenablesItems = false
+        items.forEach(menu.addItem)
+        activeMenu = menu
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        activeMenu = nil
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu !== activeMenu, menu.items.isEmpty, let root = menu.axRootElement else { return }
+        menu.autoenablesItems = false
+        let isApple = menu.identifier == NSMenu.appleSubmenuIdentifier
+        guard let items = try? extractor.buildSubmenu(
+            from: root, target: self, action: #selector(menuAction(_:)), isAppleMenu: isApple
+        ) else { return }
+        items.forEach(menu.addItem)
+    }
+
+    @objc private func menuAction(_ sender: NSMenuItem) {
+        guard let element = sender.representedObject.flatMap({ AXUIElement.from($0 as CFTypeRef) }) else { return }
+        performAXAction(element, "AXPress" as CFString, noteKey: "performPressFailed")
     }
 }
 

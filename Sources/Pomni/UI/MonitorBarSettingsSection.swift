@@ -33,9 +33,6 @@ struct MonitorBarSettingsSection: View {
             .id("Enable Workspace Bar")
             .disabled(!settings.workspaceBar.enabled)
 
-            SettingsCaption("Choose All Displays to change notification badges.")
-                .id("Notification Badges")
-
             if !settings.workspaceBar.enabled {
                 Text("Enable Workspace Bar for All Displays before customizing an individual display.")
                     .foregroundStyle(.secondary)
@@ -64,7 +61,7 @@ struct MonitorBarSettingsSection: View {
                 onChange: { newValue in updateSetting { $0.deduplicateAppIcons = newValue } },
                 onReset: { updateSetting { $0.deduplicateAppIcons = nil } }
             )
-            .help("Group workspace windows by app with badge counts; scratchpad pills always group by app")
+            .help("Group workspace windows by app with badge counts")
 
             OverridableToggle(
                 label: String(localized: "Hide Empty Workspaces"),
@@ -230,7 +227,7 @@ struct MonitorBarSettingsSection: View {
                 onChange: { newValue in updateSetting { $0.showItemBackgrounds = newValue } },
                 onReset: { updateSetting { $0.showItemBackgrounds = nil } }
             )
-            .help("Show material backgrounds behind workspace groups, floating windows, scratchpad, and stats.")
+            .help("Show material backgrounds behind workspace groups, floating windows, and stats.")
 
             OverridableToggle(
                 label: String(localized: "Show Accent Highlights"),

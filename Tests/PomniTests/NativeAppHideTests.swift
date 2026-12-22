@@ -7,42 +7,38 @@ import XCTest
 
 @MainActor
 final class NativeAppHideTests: XCTestCase {
-    func testActivationBeforeHideInvalidatesFallbackFactsInBothLayouts() throws {
-        for layout: LayoutType in [.niri, .dwindle] {
-            let fixture = try Fixture(layout: layout)
-            defer { fixture.stop() }
+    func testActivationBeforeHideInvalidatesFallbackFacts() throws {
+        let fixture = try Fixture()
+        defer { fixture.stop() }
 
-            fixture.frontmostPID = fixture.other.pid
-            fixture.enqueue(.activated(pid: fixture.other.pid))
-            fixture.enqueue(.hidden(pid: fixture.hidden.pid))
-            fixture.drain()
-            fixture.drain()
+        fixture.frontmostPID = fixture.other.pid
+        fixture.enqueue(.activated(pid: fixture.other.pid))
+        fixture.enqueue(.hidden(pid: fixture.hidden.pid))
+        fixture.drain()
+        fixture.drain()
 
-            fixture.assertStayed()
-            XCTAssertEqual(fixture.requestedPIDs, [fixture.other.pid])
-            XCTAssertEqual(fixture.activatedPIDs, [getpid()])
-        }
+        fixture.assertStayed()
+        XCTAssertEqual(fixture.requestedPIDs, [fixture.other.pid])
+        XCTAssertEqual(fixture.activatedPIDs, [getpid()])
     }
 
-    func testHideBeforeActivationWaitsForNativeHandoffAcknowledgmentInBothLayouts() throws {
-        for layout: LayoutType in [.niri, .dwindle] {
-            let fixture = try Fixture(layout: layout)
-            defer { fixture.stop() }
+    func testHideBeforeActivationWaitsForNativeHandoffAcknowledgment() throws {
+        let fixture = try Fixture()
+        defer { fixture.stop() }
 
-            fixture.frontmostPID = fixture.other.pid
-            fixture.send(.hidden(pid: fixture.hidden.pid))
-            fixture.send(.activated(pid: fixture.other.pid))
-            fixture.drain()
+        fixture.frontmostPID = fixture.other.pid
+        fixture.send(.hidden(pid: fixture.hidden.pid))
+        fixture.send(.activated(pid: fixture.other.pid))
+        fixture.drain()
 
-            fixture.assertStayed()
-            XCTAssertTrue(fixture.requestedPIDs.isEmpty)
-            XCTAssertEqual(fixture.frontmostPID, fixture.other.pid)
-            fixture.acknowledgeHandoff()
-            fixture.send(.activated(pid: fixture.other.pid))
-            fixture.drain()
-            fixture.assertStayed()
-            XCTAssertEqual(fixture.requestedPIDs, [getpid()])
-        }
+        fixture.assertStayed()
+        XCTAssertTrue(fixture.requestedPIDs.isEmpty)
+        XCTAssertEqual(fixture.frontmostPID, fixture.other.pid)
+        fixture.acknowledgeHandoff()
+        fixture.send(.activated(pid: fixture.other.pid))
+        fixture.drain()
+        fixture.assertStayed()
+        XCTAssertEqual(fixture.requestedPIDs, [getpid()])
     }
 
     func testNativeHiddenStateBeforeNotificationPreventsFallbackLookup() throws {
@@ -134,31 +130,29 @@ final class NativeAppHideTests: XCTestCase {
         fixture.assertOtherFocused()
     }
 
-    func testRemainingWindowAcceptsSuccessorActivationInBothLayoutsAndEventOrders() throws {
-        for layout: LayoutType in [.niri, .dwindle] {
-            for mode: TrackedWindowMode in [.tiling, .floating] {
-                for nativeHideFirst in [false, true] {
-                    let fixture = try Fixture(layout: layout)
-                    defer { fixture.stop() }
-                    let sibling = fixture.addSibling(mode: mode)
-                    fixture.frontmostPID = sibling.pid
-                    if nativeHideFirst {
-                        fixture.nativeHiddenPIDs.insert(fixture.hidden.pid)
-                    }
-                    fixture.enqueue(.activated(pid: sibling.pid))
-                    if !nativeHideFirst {
-                        fixture.enqueue(.hidden(pid: fixture.hidden.pid))
-                    }
-                    fixture.drain()
-                    fixture.drain()
-
-                    XCTAssertTrue(fixture.activatedPIDs.isEmpty)
-                    XCTAssertEqual(fixture.controller.workspaceManager.nativeManagedFocusToken, sibling)
-                    XCTAssertEqual(
-                        fixture.controller.workspaceManager.activeWorkspace(on: fixture.monitor.id)?.id,
-                        fixture.activeWorkspace
-                    )
+    func testRemainingWindowAcceptsSuccessorActivationInBothEventOrders() throws {
+        for mode: TrackedWindowMode in [.tiling, .floating] {
+            for nativeHideFirst in [false, true] {
+                let fixture = try Fixture()
+                defer { fixture.stop() }
+                let sibling = fixture.addSibling(mode: mode)
+                fixture.frontmostPID = sibling.pid
+                if nativeHideFirst {
+                    fixture.nativeHiddenPIDs.insert(fixture.hidden.pid)
                 }
+                fixture.enqueue(.activated(pid: sibling.pid))
+                if !nativeHideFirst {
+                    fixture.enqueue(.hidden(pid: fixture.hidden.pid))
+                }
+                fixture.drain()
+                fixture.drain()
+
+                XCTAssertTrue(fixture.activatedPIDs.isEmpty)
+                XCTAssertEqual(fixture.controller.workspaceManager.nativeManagedFocusToken, sibling)
+                XCTAssertEqual(
+                    fixture.controller.workspaceManager.activeWorkspace(on: fixture.monitor.id)?.id,
+                    fixture.activeWorkspace
+                )
             }
         }
     }
@@ -251,23 +245,17 @@ final class NativeAppHideTests: XCTestCase {
             )
             controller.workspaceManager.applyMonitorConfigurationChange([monitor])
             activeWorkspace = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-                named: "91", layoutType: layout, controller: controller
+                named: "91", controller: controller
             ))
             otherWorkspace = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
-                named: "92", layoutType: layout, controller: controller
+                named: "92", controller: controller
             ))
             _ = controller.workspaceManager.focusWorkspace(id: activeWorkspace)
             controller.niriLayoutHandler.enableNiriLayout()
-            controller.dwindleLayoutHandler.enableDwindleLayout()
             for (token, workspace) in [(hidden, activeWorkspace), (other, otherWorkspace)] {
                 _ = WindowAdmissionTestSupport.track(token, in: workspace, controller: controller)
                 controller.workspaceManager.withEngineMutationScope(in: workspace) {
-                    switch controller.workspaceManager.activeLayoutKind(for: workspace) {
-                    case .niri:
-                        _ = controller.niriEngine?.addWindow(token: token, to: workspace, afterSelection: nil)
-                    case .dwindle:
-                        _ = controller.dwindleEngine?.addWindow(token: token, to: workspace, activeWindowFrame: nil)
-                    }
+                    _ = controller.niriEngine?.addWindow(token: token, to: workspace, afterSelection: nil)
                 }
             }
             _ = controller.workspaceManager.setManagedFocus(hidden, in: activeWorkspace, onMonitor: monitor.id)
@@ -301,16 +289,7 @@ final class NativeAppHideTests: XCTestCase {
             controller.workspaceManager.setWindowMode(mode, for: token)
             if mode == .tiling {
                 controller.workspaceManager.withEngineMutationScope(in: activeWorkspace) {
-                    switch controller.workspaceManager.activeLayoutKind(for: activeWorkspace) {
-                    case .niri:
-                        _ = controller.niriEngine?.addWindow(token: token, to: activeWorkspace, afterSelection: nil)
-                    case .dwindle:
-                        _ = controller.dwindleEngine?.addWindow(
-                            token: token,
-                            to: activeWorkspace,
-                            activeWindowFrame: nil
-                        )
-                    }
+                    _ = controller.niriEngine?.addWindow(token: token, to: activeWorkspace, afterSelection: nil)
                 }
             }
             return token

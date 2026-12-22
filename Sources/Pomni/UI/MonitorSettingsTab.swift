@@ -11,7 +11,6 @@ struct MonitorSettingsTab: View {
 
     @State private var selectedMonitor: Monitor.ID?
     @State private var connectedMonitors: [Monitor] = []
-    @State private var isMonitorSetupPresented = false
 
     private var sortedMonitors: [Monitor] {
         MonitorSettingsTabModel.sortedMonitors(connectedMonitors)
@@ -35,29 +34,6 @@ struct MonitorSettingsTab: View {
             arrangements: settings.monitors.arrangements,
             monitors: sortedMonitors
         )
-    }
-
-    private func routingTiles(
-        layout: [MonitorRoutingSettings],
-        labels: [Monitor.ID: MonitorDisplayLabel]
-    ) -> [RoutingArrangementCanvas.Tile] {
-        zip(sortedMonitors, layout).map { monitor, entry in
-            RoutingArrangementCanvas.Tile(
-                monitor: monitor,
-                column: entry.gridColumn,
-                row: entry.gridRow,
-                displayLabel: labels[monitor.id]
-            )
-        }
-    }
-
-    private func routingRows(labels: [Monitor.ID: MonitorDisplayLabel]) -> [RoutingAccessibleEditor.Row] {
-        sortedMonitors.map { monitor in
-            RoutingAccessibleEditor.Row(
-                id: monitor.id,
-                name: labels[monitor.id]?.accessibilityName ?? monitor.name
-            )
-        }
     }
 
     private var routingModeSelection: Binding<MonitorRoutingMode> {
@@ -98,53 +74,36 @@ struct MonitorSettingsTab: View {
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 16)
-        .onAppear {
-            refreshConnectedMonitors()
-            presentRequestedMonitorSetupIfNeeded()
-        }
-        .onChange(of: navigation.hasPendingMonitorSetupPresentation) { _, pending in
-            guard pending else { return }
-            presentRequestedMonitorSetupIfNeeded()
-        }
+        .onAppear(perform: refreshConnectedMonitors)
         .onReceive(
             NotificationCenter.default
                 .publisher(for: NSApplication.didChangeScreenParametersNotification)
         ) { _ in
             refreshConnectedMonitors()
         }
-        .sheet(isPresented: $isMonitorSetupPresented) {
-            MonitorSetupGuide(
-                settings: settings,
-                controller: controller,
-                monitors: sortedMonitors,
-                onFinish: { isMonitorSetupPresented = false },
-                onSkip: { isMonitorSetupPresented = false }
-            )
-        }
     }
 
     @ViewBuilder
     private var arrangementSections: some View {
         let labels = displayLabels
-        MonitorSetupLaunchSection(isComplete: settings.monitorSetupStatus == .completed) {
-            isMonitorSetupPresented = true
-        }
-        .id("Display Setup")
 
         Section("macOS Arrangement") {
             if sortedMonitors.isEmpty {
                 Text("No displays detected.")
                     .foregroundStyle(.secondary)
             } else {
-                MonitorArrangementCanvas(
-                    monitors: sortedMonitors,
-                    displayLabels: labels,
-                    selected: effectiveSelectedMonitorID,
-                    onSelect: { selectedMonitor = $0 }
-                )
-                SettingsCaption(
-                    "This is the technical macOS map used for actual window placement. For multiple displays, the setup guide shows how to arrange them as a corner-to-corner staircase."
-                )
+                ForEach(sortedMonitors, id: \.id) { monitor in
+                    LabeledContent(labels[monitor.id]?.numberedName ?? monitor.name) {
+                        HStack(spacing: 8) {
+                            Text("\(Int(monitor.frame.width))×\(Int(monitor.frame.height))")
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                            if monitor.isMain {
+                                MonitorBadge(text: "Main")
+                            }
+                        }
+                    }
+                }
             }
         }
         .id("macOS Arrangement")
@@ -159,22 +118,29 @@ struct MonitorSettingsTab: View {
 
             if settings.monitors.routingMode == .custom {
                 let layout = routingEditorLayout
-                let tiles = routingTiles(layout: layout.settings, labels: labels)
-                if tiles.isEmpty {
-                    Text(
-                        connectedMonitors.isEmpty ?
-                            "No displays detected." :
-                            "Custom routing does not match the connected displays."
-                    )
-                    .foregroundStyle(.secondary)
+                if sortedMonitors.isEmpty {
+                    Text("No displays detected.")
+                        .foregroundStyle(.secondary)
                 } else {
-                    RoutingArrangementCanvas(
-                        tiles: tiles,
-                        selected: effectiveSelectedMonitorID,
-                        onSelect: { selectedMonitor = $0 },
-                        onPlace: { placeRouting($0, column: $1, row: $2) },
-                        alignment: settings.pointer.crossingAlignment
-                    )
+                    ForEach(Array(zip(sortedMonitors, layout.settings)), id: \.0.id) { monitor, entry in
+                        let name = labels[monitor.id]?.accessibilityName ?? monitor.name
+                        LabeledContent(
+                            "\(labels[monitor.id]?.numberedName ?? monitor.name) (\(entry.gridColumn), \(entry.gridRow))"
+                        ) {
+                            HStack(spacing: 6) {
+                                routingMoveButton(monitor.id, .left, symbol: "arrow.left", label: "Move \(name) left")
+                                routingMoveButton(monitor.id, .up, symbol: "arrow.up", label: "Move \(name) up")
+                                routingMoveButton(monitor.id, .down, symbol: "arrow.down", label: "Move \(name) down")
+                                routingMoveButton(
+                                    monitor.id,
+                                    .right,
+                                    symbol: "arrow.right",
+                                    label: "Move \(name) right"
+                                )
+                            }
+                            .environment(\.layoutDirection, .leftToRight)
+                        }
+                    }
 
                     let neighbors = layout.neighborPreview(
                         from: effectiveSelectedMonitorID, monitors: sortedMonitors, labels: labels
@@ -184,36 +150,17 @@ struct MonitorSettingsTab: View {
                             Text(entry.name).foregroundStyle(.secondary)
                         }
                     }
-
-                    RoutingAccessibleEditor(rows: routingRows(labels: labels), onMove: { moveRouting($0, $1) })
-                }
-
-                if !sortedMonitors.isEmpty {
-                    switch layout.source {
-                    case .exact:
-                        SettingsCaption(
-                            "This arrangement is saved for the connected displays. Changes update only this arrangement."
-                        )
-                    case .inherited:
-                        SettingsCaption(
-                            "Using an arrangement saved with additional displays. Editing or resetting saves a separate arrangement for the displays connected now."
-                        )
-                    case .macOS:
-                        SettingsCaption(
-                            "No valid saved arrangement covers the connected displays. The macOS arrangement is shown without changing your saved arrangements. Dragging a display or using the arrow controls saves an arrangement for these displays."
-                        )
-                    }
                 }
 
                 Button("Reset Custom Arrangement to macOS Layout") { seedFromMacOS() }
                     .id("Reset Custom Arrangement to macOS Layout")
 
                 SettingsCaption(
-                    "Make this look like your real desk. Displays in the same row or column can exchange focus, windows, and the pointer. Pomni remembers an arrangement for each set of connected displays. This does not change where macOS places windows."
+                    "Displays in the same row or column can exchange focus, windows, and the pointer."
                 )
             } else {
                 SettingsCaption(
-                    "Routing currently follows the technical macOS map. Run the setup guide to create a separate map that matches your desk."
+                    "Routing currently follows the macOS display arrangement."
                 )
             }
         }
@@ -262,7 +209,7 @@ struct MonitorSettingsTab: View {
             .disabled(!settings.pointer.enabled)
 
             SettingsCaption(
-                "Mouse Warp moves the pointer across matching display edges using the Pomni routing arrangement. It is recommended when the macOS displays touch only at their corners."
+                "Mouse Warp moves the pointer across matching display edges using the Pomni routing arrangement."
             )
         }
         .id("Cross-Display Behavior")
@@ -286,9 +233,22 @@ struct MonitorSettingsTab: View {
         .id("Display Orientation")
     }
 
-    private func presentRequestedMonitorSetupIfNeeded() {
-        guard navigation.consumeMonitorSetupPresentationRequest() else { return }
-        isMonitorSetupPresented = true
+    private func routingMoveButton(
+        _ monitorID: Monitor.ID,
+        _ direction: Direction,
+        symbol: String,
+        label: String
+    ) -> some View {
+        Button {
+            selectedMonitor = monitorID
+            moveRouting(monitorID, direction)
+        } label: {
+            Label(label, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .frame(width: 28, height: 28)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityLabel(label)
     }
 
     private func refreshConnectedMonitors() {
@@ -312,41 +272,39 @@ extension MonitorSettingsTab {
         settings.monitors.storeRoutingLayout(MonitorRouting.seedLayout(from: connectedMonitors), for: connectedMonitors)
     }
 
-    private func placeRouting(_ monitorID: Monitor.ID, column: Int, row: Int) {
-        let monitors = sortedMonitors
-        let layout = routingEditorLayout.settings
-        var cells: [Monitor.ID: MonitorSetupDraft.Cell] = [:]
-        for (monitor, entry) in zip(monitors, layout) {
-            cells[monitor.id] = .init(column: entry.gridColumn, row: entry.gridRow)
-        }
-        MonitorRoutingGridEditor.place(
-            monitorID,
-            at: .init(column: column, row: row),
-            cells: &cells
-        )
-        let updated = MonitorSettingsTabModel.routingSettingsAfterEdit(
-            monitors: monitors,
-            cells: cells.mapValues { (column: $0.column, row: $0.row) }
-        )
-        settings.monitors.storeRoutingLayout(updated, for: monitors)
-    }
-
     private func moveRouting(_ monitorID: Monitor.ID, _ direction: Direction) {
         let monitors = sortedMonitors
         let layout = routingEditorLayout.settings
         guard let index = monitors.firstIndex(where: { $0.id == monitorID }),
               layout.indices.contains(index)
         else { return }
-        let entry = layout[index]
-        var column = entry.gridColumn
-        var row = entry.gridRow
-        switch direction {
-        case .left: column -= 1
-        case .right: column += 1
-        case .up: row -= 1
-        case .down: row += 1
+
+        var cells: [Monitor.ID: (column: Int, row: Int)] = [:]
+        for (monitor, entry) in zip(monitors, layout) {
+            cells[monitor.id] = (column: entry.gridColumn, row: entry.gridRow)
         }
-        placeRouting(monitorID, column: column, row: row)
+        let source = cells[monitorID]!
+        let destination: (column: Int, row: Int) = switch direction {
+        case .left: (source.column - 1, source.row)
+        case .right: (source.column + 1, source.row)
+        case .up: (source.column, source.row - 1)
+        case .down: (source.column, source.row + 1)
+        }
+        if let occupant = cells.first(where: { $0.key != monitorID && $0.value == destination })?.key {
+            cells[occupant] = source
+        }
+        cells[monitorID] = destination
+
+        let columns = Array(Set(cells.values.map(\.column))).sorted()
+        let rows = Array(Set(cells.values.map(\.row))).sorted()
+        let colMap = Dictionary(uniqueKeysWithValues: columns.enumerated().map { ($1, $0) })
+        let rowMap = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($1, $0) })
+        cells = cells.mapValues { (colMap[$0.column] ?? 0, rowMap[$0.row] ?? 0) }
+
+        settings.monitors.storeRoutingLayout(
+            MonitorSettingsTabModel.routingSettingsAfterEdit(monitors: monitors, cells: cells),
+            for: monitors
+        )
     }
 }
 
@@ -359,7 +317,6 @@ private struct MonitorBadgeRow: View {
             if let duplicateBadge = displayLabel.badgeText {
                 MonitorBadge(text: duplicateBadge)
             }
-
             if isMain {
                 MonitorBadge(text: "Main")
             }
@@ -385,22 +342,15 @@ private struct SelectedMonitorDetails: View {
     @Bindable var controller: WMController
     let monitor: Monitor
     let displayLabel: MonitorDisplayLabel
-    @State private var rejectedGestureConflict: TrackpadGestureConflict?
-
-    private var orientationOverride: Monitor.Orientation? {
-        settings.monitors.orientationSettings(for: monitor)?.orientation
-    }
 
     private var gestureConflict: TrackpadGestureConflict? {
-        rejectedGestureConflict ?? GestureSettingsValidation.conflict(
+        GestureSettingsValidation.conflict(
             gestures: settings.gestures.export(),
-            orientationOverrides: settings.monitors.orientationOverrides,
             monitors: controller.workspaceManager.monitors
         )
     }
 
     var body: some View {
-        let stored = settings.monitors.orientationSettings(for: monitor)
         LabeledContent("Display") {
             HStack(spacing: 8) {
                 Text(displayLabel.name)
@@ -412,51 +362,9 @@ private struct SelectedMonitorDetails: View {
             }
         }
 
-        LabeledContent("Auto-detected") {
-            Text(monitor.autoOrientation.displayName)
-                .foregroundStyle(.secondary)
-        }
-
-        LabeledContent("Current") {
-            Text((stored?.orientation ?? monitor.autoOrientation).displayName)
-                .fontWeight(.medium)
-        }
-
-        Picker("Orientation Override", selection: Binding(
-            get: { orientationOverride },
-            set: { newValue in
-                updateOrientation(newValue)
-            }
-        )) {
-            Text("Auto").tag(nil as Monitor.Orientation?)
-            Text("Horizontal").tag(Monitor.Orientation.horizontal as Monitor.Orientation?)
-            Text("Vertical").tag(Monitor.Orientation.vertical as Monitor.Orientation?)
-        }
-        .id("Orientation Override")
-        .pickerStyle(.segmented)
-
-        if stored?.orientation != nil {
-            Button("Reset to Auto") {
-                updateOrientation(nil)
-            }
-            .id("Reset to Auto")
-        }
-
-        SettingsCaption("Vertical displays scroll windows top-to-bottom instead of left-to-right.")
-
         if let conflict = gestureConflict {
             Label(conflict.localizedDescription, systemImage: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
         }
-    }
-
-    private func updateOrientation(_ orientation: Monitor.Orientation?) {
-        rejectedGestureConflict = settings.updateMonitorOrientation(
-            orientation,
-            for: monitor,
-            monitors: controller.workspaceManager.monitors
-        )
-        guard rejectedGestureConflict == nil else { return }
-        controller.updateMonitorOrientations()
     }
 }

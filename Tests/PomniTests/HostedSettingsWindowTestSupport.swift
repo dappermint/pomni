@@ -41,7 +41,7 @@ final class HostedSettingsWindowFixture {
         controller.hostedWindowManager
     }
 
-    init(layout: LayoutType = .dwindle) throws {
+    init(layout _: LayoutType = .niri) throws {
         controller = WindowAdmissionTestSupport.controller(
             temporaryRoot: TestTemporaryDirectory.makeProcessScoped(prefix: "HostedSettingsWindow"),
             ownedWindowRegistry: registry
@@ -57,7 +57,7 @@ final class HostedSettingsWindowFixture {
         self.monitor = monitor
         controller.settings.workspaces.configurations = ["1", "2"].map { name in
             WorkspaceConfiguration(
-                name: name, monitorAssignment: .specificDisplay(OutputId(from: monitor)), layoutType: layout
+                name: name, monitorAssignment: .specificDisplay(OutputId(from: monitor))
             )
         }
         controller.workspaceManager.applyMonitorConfigurationChange([monitor])
@@ -68,9 +68,6 @@ final class HostedSettingsWindowFixture {
         niri.animationClock = controller.animationClock
         controller.niriEngine = niri
         controller.niriLayoutHandler.syncMonitorsToNiriEngine()
-        let dwindle = DwindleLayoutEngine()
-        dwindle.animationClock = controller.animationClock
-        controller.dwindleEngine = dwindle
         _ = controller.workspaceManager.focusWorkspace(named: "1")
         controller.hostedWindowManager.focusWithoutRaising = { [weak self] in self?.nativelyFocused.append($0) }
     }

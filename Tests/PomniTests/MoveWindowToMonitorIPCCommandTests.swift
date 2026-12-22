@@ -96,10 +96,7 @@ final class MoveWindowToMonitorIPCCommandTests: XCTestCase {
                 "pomnictl command move-to-monitor <left|right|up|down>"
             )
         )
-        XCTAssertEqual(
-            Set(CLICompletionSelector.suggestions(words: ["pomnictl", "command", "move-to-monitor", ""])),
-            Set(["left", "right", "up", "down"])
-        )
+        XCTAssertTrue(CLICompletionGenerator.script(for: .fish).contains("move-to-monitor"))
     }
 
     @MainActor

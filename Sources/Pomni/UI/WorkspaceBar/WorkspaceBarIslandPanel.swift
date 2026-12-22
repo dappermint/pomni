@@ -14,7 +14,6 @@ final class WorkspaceBarIslandPanel {
     var lastAppliedFrame: NSRect?
     private var lastObservedFrame: NSRect?
     private var configuredLevel = NSWindow.Level.normal
-    private var banners: [NativeNotificationBanner] = []
 
     init(
         panel: WorkspaceBarPanel,
@@ -56,19 +55,8 @@ final class WorkspaceBarIslandPanel {
         updateLevel()
     }
 
-    func applyNotificationBanners(_ banners: [NativeNotificationBanner]) {
-        self.banners = banners
-        updateLevel()
-    }
-
     private func updateLevel() {
-        var level = configuredLevel.rawValue
-        if !banners.isEmpty {
-            let frame = ScreenCoordinateSpace.toWindowServer(rect: panel.frame)
-            for banner in banners where frame.intersects(banner.affectedBand) {
-                level = min(level, banner.level - 1)
-            }
-        }
+        let level = configuredLevel.rawValue
         if panel.level.rawValue != level { panel.level = NSWindow.Level(rawValue: level) }
     }
 

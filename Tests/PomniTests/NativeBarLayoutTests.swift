@@ -12,7 +12,6 @@ final class NativeBarLayoutTests: XCTestCase {
         workspaceBar:
           layout:
             leading: [apple-menu, app-menu, workspaces, stats]
-            center: [scratchpads]
             trailing: [launcher]
             launcherBundleID: com.example.Launcher
             palette: {accent: "#B3A6BC"}
@@ -21,7 +20,6 @@ final class NativeBarLayoutTests: XCTestCase {
         settings.applyIdentity(document.export.workspaceBar)
         let layout = try XCTUnwrap(settings.export().layout)
         XCTAssertEqual(layout.leading, [.appleMenu, .appMenu, .workspaces, .stats])
-        XCTAssertEqual(layout.center, [.scratchpads])
         XCTAssertEqual(layout.trailing, [.launcher])
         XCTAssertEqual(layout.palette?["accent"], "#B3A6BC")
         XCTAssertEqual(layout.launcherBundleID, "com.example.Launcher")

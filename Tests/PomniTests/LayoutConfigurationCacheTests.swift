@@ -13,14 +13,10 @@ final class LayoutConfigurationCacheTests: XCTestCase {
         XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame, monitor.visibleFrame)
         controller.settings.gaps.outerGapLeft = 17
         XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 17)
-        controller.settings.borders.enabled = true
-        controller.settings.borders.width = 2.25
-        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 1).workingFrame.minY, 3)
-        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minY, 2.5)
         let changed = makeMonitor(frame: CGRect(x: 1000, y: 100, width: 800, height: 700))
         XCTAssertEqual(controller.layoutFrames(for: changed, scale: 2).workingFrame.minX, 1017)
         let dock = makeMonitor(visibleFrame: CGRect(x: 0, y: 40, width: 1000, height: 760))
-        XCTAssertEqual(controller.layoutFrames(for: dock, scale: 2).workingFrame.minY, 42.5)
+        XCTAssertEqual(controller.layoutFrames(for: dock, scale: 2).workingFrame.minY, 40)
         controller.settings.gaps.fullscreenUsesOuterGaps = true
         XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).fullscreenLayoutFrame.minX, 17)
         controller.settings.gaps.fullscreenUsesOuterGaps = false
@@ -75,19 +71,14 @@ final class LayoutConfigurationCacheTests: XCTestCase {
         let controller = makeController()
         let monitor = makeMonitor()
         XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 0)
-        XCTAssertFalse(WorldView(controller: controller).borderConfig.enabled)
         var imported = controller.settings.toExport()
         imported.gaps.outer.left = 27
-        imported.borders.enabled = true
-        imported.borders.width = 6
         controller.settings.applyExport(imported)
         XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minX, 27)
-        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minY, 6)
-        XCTAssertEqual(WorldView(controller: controller).borderConfig.width, 6)
-        XCTAssertTrue(WorldView(controller: controller).borderConfig.enabled)
+        XCTAssertEqual(controller.layoutFrames(for: monitor, scale: 2).workingFrame.minY, 0)
     }
 
-    func testInnerGapTracksRuntimeGapOverridesBordersAndScale() {
+    func testInnerGapTracksRuntimeGapOverridesAndScale() {
         let controller = makeController()
         let monitor = makeMonitor()
         controller.workspaceManager.setGaps(to: 13)
@@ -98,44 +89,7 @@ final class LayoutConfigurationCacheTests: XCTestCase {
         XCTAssertEqual(controller.innerGap(for: monitor, scale: 2), 7)
         controller.settings.gaps.remove(for: monitor)
         controller.workspaceManager.setGaps(to: 0)
-        controller.settings.borders.enabled = true
-        controller.settings.borders.width = 2.25
-        XCTAssertEqual(controller.innerGap(for: monitor, scale: 1), 3)
-        XCTAssertEqual(controller.innerGap(for: monitor, scale: 2), 2.5)
-        controller.settings.borders.enabled = false
         XCTAssertEqual(controller.innerGap(for: monitor, scale: 2), 0)
-    }
-
-    func testBorderConfigTracksDirectColorGradientGlowAndAppearanceChanges() {
-        let controller = makeController()
-        let world = WorldView(controller: controller)
-        let red = SettingsColor(red: 1, green: 0, blue: 0, alpha: 1)
-        let blue = SettingsColor(red: 0, green: 0, blue: 1, alpha: 1)
-        controller.settings.borders.enabled = true
-        controller.settings.borders.color = red
-        controller.settings.borders.darkColor = blue
-        controller.borderUsesDarkAppearance = false
-        XCTAssertEqual(world.borderConfig.color, red)
-        controller.borderUsesDarkAppearance = true
-        XCTAssertEqual(world.borderConfig.color, blue)
-        controller.settings.borders.darkColor = red
-        XCTAssertEqual(world.borderConfig.color, red)
-        controller.settings.borders.gradient = BorderGradient(
-            enabled: true, start: red, end: red, direction: .topLeftToBottomRight,
-            dark: BorderGradientColors(start: blue, end: blue)
-        )
-        XCTAssertEqual(world.borderConfig.gradient?.start, blue)
-        controller.settings.borders.glow = BorderGlow(
-            enabled: true, radius: 8, opacity: 0.6, color: red, darkColor: blue
-        )
-        XCTAssertEqual(world.borderConfig.glow?.color, blue)
-        controller.borderUsesDarkAppearance = false
-        XCTAssertEqual(world.borderConfig.gradient?.start, red)
-        XCTAssertEqual(world.borderConfig.glow?.color, red)
-        controller.settings.borders.width = 6
-        XCTAssertEqual(world.borderConfig.width, 6)
-        controller.settings.borders.enabled = false
-        XCTAssertFalse(world.borderConfig.enabled)
     }
 
     func testBackingScaleSnapshotRefreshesOnScreenNotificationAndClearsOnReset() async {
@@ -181,7 +135,6 @@ final class LayoutConfigurationCacheTests: XCTestCase {
             runtimeState: RuntimeStateStore(directory: root.appendingPathComponent("state"), deferSaves: false),
             autosaveEnabled: false
         )
-        settings.borders.enabled = false
         settings.workspaceBar.enabled = false
         settings.gaps.outerGapLeft = 0
         settings.gaps.outerGapRight = 0

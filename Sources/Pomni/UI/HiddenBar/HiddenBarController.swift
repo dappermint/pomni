@@ -320,7 +320,6 @@ extension HiddenBarController {
         ) else { return activationNotice.show(.missingItem) }
         activationNotice.dismiss()
         reconcealment.cancel(reason: .cancelled)
-        MouseTrace.record("hidden.reveal pid=\(owner.pid) right=\(button == .right)")
         guard temporarilyReveal(key.bundleID, ownerPID: owner.pid, withMenuAccess: button == .right) else {
             recoverFromFailedReveal(owner: owner)
             return
@@ -328,7 +327,6 @@ extension HiddenBarController {
         activationTask?.cancel()
         activationGeneration += 1
         let generation = activationGeneration
-        MouseTrace.record("hidden.revealed pid=\(owner.pid) generation=\(generation)")
         let activation = ActiveActivation(
             bundleID: key.bundleID,
             pid: owner.pid,
@@ -349,7 +347,6 @@ extension HiddenBarController {
     }
 
     private func recoverFromFailedReveal(owner: HiddenBarActivationOwner) {
-        MouseTrace.record("hidden.revealFailed pid=\(owner.pid)")
         cancelActivationIfInvalid(
             configured: Set(settings.hiddenBar.hiddenBundleIDs),
             snapshot: HiddenBarRunningAppsSnapshot.current()
@@ -371,14 +368,12 @@ extension HiddenBarController {
         cachedIcons: [MenuBarItemKey: CapturedIcon]
     ) async {
         defer {
-            MouseTrace.record("hidden.finish generation=\(activation.generation) cancelled=\(Task.isCancelled)")
         }
         guard let freshItems = await resolveRevealedItems(
             for: key.bundleID,
             owner: owner,
             clicking: key
         ) else {
-            MouseTrace.record("hidden.unresolved generation=\(activation.generation)")
             finishActivation(activation, activated: false)
             return
         }
@@ -402,7 +397,6 @@ extension HiddenBarController {
             replacingCapturedIcons: true
         )
         guard validateOrCancel(activation) else { return }
-        MouseTrace.record("hidden.target generation=\(activation.generation) found=\(target != nil)")
         let activated = if let target {
             await forwarder.forward(to: target, button: activation.button)
         } else {

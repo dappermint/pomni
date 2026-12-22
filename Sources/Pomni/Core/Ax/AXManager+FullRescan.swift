@@ -308,3 +308,502 @@ extension FullRescanEnumeration {
         )
     }
 }
+
+extension AXManager {
+    func finalizeFullRescanSnapshot(
+        _ enumeration: FullRescanEnumeration,
+        preservingPIDsByWindowId: [Int: pid_t]
+    ) async throws -> FullRescanEnumerationSnapshot {
+        let activationPolicyByPID = Dictionary(
+            uniqueKeysWithValues: enumeration.appTargets.map { ($0.pid, $0.app.activationPolicy) }
+        )
+        let appsByPID = Dictionary(
+            uniqueKeysWithValues: enumeration.appTargets.map { ($0.pid, $0.app) }
+        )
+        try Task.checkCancellation()
+        let initialCollection = collectFullRescanCandidates(
+            enumeration.results,
+            discoveryEvidence: enumeration.discoveryEvidence
+        )
+        try Task.checkCancellation()
+        var collection = initialCollection
+        collection.failedPIDs.formUnion(enumeration.coverage.unavailableTargetPIDs)
+        collection.failedPIDs.formUnion(enumeration.coverage.unavailableDependencyPIDs)
+        var selected = FullRescanCandidateSelection.selectFullRescanCandidates(
+            collection.candidatesByWindowId,
+            activationPolicyByPID: activationPolicyByPID,
+            preservingPIDsByWindowId: preservingPIDsByWindowId
+        )
+        let failedPromotions = try await promoteOneShotCandidates(selected, appsByPID: appsByPID)
+        try Task.checkCancellation()
+        removeFailedFullRescanPromotions(
+            failedPromotions,
+            selected: &selected,
+            failedPIDs: &collection.failedPIDs,
+            preservingPIDsByWindowId: preservingPIDsByWindowId
+        )
+        var successfullyEnumeratedPIDs = Set(
+            enumeration.results.lazy.filter { !$0.failed }.map(\.pid)
+        )
+        successfullyEnumeratedPIDs.subtract(collection.failedPIDs)
+        let authoritativeTargetPIDs = FullRescanTargetResolution.authoritativeFullRescanTargetPIDs(
+            targetPIDs: enumeration.coverage.targetPIDs,
+            successfullyEnumeratedPIDs: successfullyEnumeratedPIDs,
+            failedPIDs: collection.failedPIDs,
+            dependencyPIDs: enumeration.coverage.dependencyPIDs,
+            targetPIDsByDependencyPID: enumeration.coverage.targetPIDsByDependencyPID
+        )
+
+        try await updateFullRescanOrdering(&selected)
+        try Task.checkCancellation()
+        recordSelectedFullRescanCandidates(selected)
+        return enumeration.snapshot(
+            selected: selected,
+            collection: &collection,
+            successfullyEnumeratedPIDs: successfullyEnumeratedPIDs,
+            authoritativeTargetPIDs: authoritativeTargetPIDs
+        )
+    }
+
+    private func updateFullRescanOrdering(_ selected: inout [FullRescanWindowCandidate]) async throws {
+        let orderedWindowIds = Set(selected.compactMap { UInt32(exactly: $0.windowId) })
+        if !orderedWindowIds.isEmpty,
+           let ordering = try await fullRescanWindowOrderingProvider(orderedWindowIds)
+        {
+            for index in selected.indices {
+                let candidate = selected[index]
+                guard let windowId = UInt32(exactly: candidate.windowId),
+                      let info = ordering[windowId],
+                      info.id == windowId,
+                      info.pid == (candidate.windowServerOwnerPID ?? candidate.pid)
+                else { continue }
+                selected[index].windowServerInfo = info
+            }
+        }
+    }
+
+    func collectFullRescanCandidates(
+        _ results: [FullRescanAppEnumerationResult],
+        discoveryEvidence: FullRescanDiscoveryEvidence
+    ) -> FullRescanCandidateCollection {
+        var collection = FullRescanCandidateCollection(
+            candidatesByWindowId: [:],
+            identityAliasesByWindowId: [:],
+            failedPIDs: []
+        )
+        for result in results {
+            if result.failed {
+                collection.failedPIDs.insert(result.pid)
+            }
+            for window in result.windows {
+                let windowId = window.axRef.windowId
+                let ownerPID = discoveryEvidence.ownerPIDByWindowId[windowId]
+                appendFullRescanAliases(
+                    for: window,
+                    logicalPID: result.pid,
+                    ownerPID: ownerPID,
+                    to: &collection.identityAliasesByWindowId
+                )
+                let candidate = FullRescanWindowCandidate(
+                    enumeratedWindow: window,
+                    logicalPID: result.pid,
+                    windowServerInfo: discoveryEvidence.windowServerInfoByWindowId[windowId],
+                    windowServerOwnerPID: ownerPID,
+                    enumerationRoute: result.route,
+                    callbackGeneration: result.callbackGeneration
+                )
+                collection.candidatesByWindowId[windowId, default: []].append(candidate)
+                recordFullRescanCandidate(candidate)
+            }
+        }
+        return collection
+    }
+
+    func appendFullRescanAliases(
+        for window: AXEnumeratedWindow,
+        logicalPID: pid_t,
+        ownerPID: pid_t?,
+        to aliasesByWindowId: inout [Int: FullRescanWindowIdentityAliases]
+    ) {
+        let windowId = window.axRef.windowId
+        var aliases = aliasesByWindowId[windowId] ?? .init()
+        aliases.pids.insert(logicalPID)
+        if let axPid = window.axPid {
+            aliases.pids.insert(axPid)
+        }
+        if let ownerPID {
+            aliases.pids.insert(ownerPID)
+        }
+        if !aliases.axRefs.contains(where: { CFEqual($0.element, window.axRef.element) }) {
+            aliases.axRefs.append(window.axRef)
+        }
+        aliasesByWindowId[windowId] = aliases
+    }
+
+    func recordFullRescanCandidate(_ candidate: FullRescanWindowCandidate) {
+    }
+
+    func promoteOneShotCandidates(
+        _ candidates: [FullRescanWindowCandidate],
+        appsByPID: [pid_t: NSRunningApplication]
+    ) async throws -> Set<pid_t> {
+        try Task.checkCancellation()
+        var failedPIDs: Set<pid_t> = []
+        try await FullRescanCandidateSelection.forEachOneShotPromotionBatch(candidates) { pid, _ in
+            try Task.checkCancellation()
+            guard let app = appsByPID[pid] else {
+                failedPIDs.insert(pid)
+                return
+            }
+            let hadContext = AppAXContextRegistry.contexts[pid] != nil
+            var callbackGeneration: UInt64?
+            do {
+                guard let context = try await AppAXContextRegistry.getOrCreate(app, pid: pid) else {
+                    failedPIDs.insert(pid)
+                    if !hadContext {
+                        destroyContextIfPresent(for: pid, reason: "promotion-failed")
+                    }
+                    return
+                }
+                callbackGeneration = context.callbackGeneration
+            } catch is CancellationError {
+                if !hadContext {
+                    destroyContextIfPresent(for: pid, reason: "promotion-cancelled")
+                }
+                throw CancellationError()
+            } catch {
+                failedPIDs.insert(pid)
+                if !hadContext {
+                    destroyContextIfPresent(for: pid, reason: "promotion-failed")
+                }
+                Self.recordFullRescanEnumerationFailure(
+                    app,
+                    pid: pid,
+                    reason: "promotion_\(error)",
+                    callbackGeneration: callbackGeneration
+                )
+            }
+        }
+        return failedPIDs
+    }
+
+    private func recordSelectedFullRescanCandidates(_ selected: [FullRescanWindowCandidate]) {}
+
+    private func removeFailedFullRescanPromotions(
+        _ failedPromotions: Set<pid_t>,
+        selected: inout [FullRescanWindowCandidate],
+        failedPIDs: inout Set<pid_t>,
+        preservingPIDsByWindowId: [Int: pid_t]
+    ) {
+        if !failedPromotions.isEmpty {
+            failedPIDs.formUnion(failedPromotions)
+            for candidate in selected
+                where candidate.enumerationRoute == .oneShot && failedPromotions.contains(candidate.pid)
+            {
+                if let preservedPID = preservingPIDsByWindowId[candidate.windowId] {
+                    failedPIDs.insert(preservedPID)
+                }
+            }
+            selected.removeAll {
+                $0.enumerationRoute == .oneShot && failedPromotions.contains($0.pid)
+            }
+        }
+    }
+}
+
+extension AXManager {
+    func targetedFullRescanDiscoveryEvidence(
+        _ windowServerInfoByWindowId: [Int: WindowServerInfo]
+    ) -> FullRescanDiscoveryEvidence {
+        var evidence = FullRescanDiscoveryEvidence(
+            pidsWithWindows: [],
+            windowServerInfoByWindowId: [:],
+            ownerPIDByWindowId: [:]
+        )
+        for (windowId, info) in windowServerInfoByWindowId where Int(info.id) == windowId {
+            evidence.pidsWithWindows.insert(info.pid)
+            evidence.windowServerInfoByWindowId[windowId] = info
+            evidence.ownerPIDByWindowId[windowId] = info.pid
+        }
+        return evidence
+    }
+
+    @discardableResult
+    func mergeFullRescanWindowServerEvidence(
+        for results: [FullRescanAppEnumerationResult],
+        into evidence: inout FullRescanDiscoveryEvidence
+    ) async throws -> Bool {
+        let windowIds = Set(results.lazy.flatMap(\.windows).map(\.axRef.windowId))
+        return try await mergeFullRescanWindowServerEvidence(windowIds: windowIds, into: &evidence)
+    }
+
+    @discardableResult
+    func mergeFullRescanWindowServerEvidence(
+        windowIds: Set<Int>,
+        expectedPIDsByWindowId: [Int: pid_t]? = nil,
+        into evidence: inout FullRescanDiscoveryEvidence
+    ) async throws -> Bool {
+        guard let windowInfoById = try await queryFullRescanWindowServerEvidence(
+            windowIds: windowIds,
+            excludingWindowIds: Set(evidence.windowServerInfoByWindowId.keys),
+            expectedPIDsByWindowId: expectedPIDsByWindowId
+        ) else {
+            return false
+        }
+        for (key, info) in windowInfoById {
+            evidence.pidsWithWindows.insert(info.pid)
+            evidence.windowServerInfoByWindowId[key] = info
+            evidence.ownerPIDByWindowId[key] = info.pid
+        }
+        return true
+    }
+
+    func queryFullRescanWindowServerEvidence(
+        windowIds: Set<Int>,
+        excludingWindowIds: Set<Int>,
+        expectedPIDsByWindowId: [Int: pid_t]? = nil
+    ) async throws -> [Int: WindowServerInfo]? {
+        let missingWindowIds = Set(
+            windowIds.subtracting(excludingWindowIds).compactMap(UInt32.init(exactly:))
+        )
+        guard !missingWindowIds.isEmpty else { return [:] }
+        let queriedInfoById = try await fullRescanWindowInfoProvider(missingWindowIds)
+        try Task.checkCancellation()
+        guard let queriedInfoById else {
+            return nil
+        }
+        return Dictionary(
+            uniqueKeysWithValues: queriedInfoById.compactMap { windowId, info in
+                let key = Int(windowId)
+                if let expectedPIDsByWindowId,
+                   expectedPIDsByWindowId[key] != info.pid
+                {
+                    return nil
+                }
+                return (key, info)
+            }
+        )
+    }
+
+    func fullRescanRunningApplications(
+        for pids: Set<pid_t>
+    ) -> [(pid: pid_t, app: NSRunningApplication)] {
+        pids.sorted().compactMap { pid in
+            guard pid > 0, let app = NSRunningApplication(processIdentifier: pid) else { return nil }
+            return (pid, app)
+        }
+    }
+
+    func fullRescanAppTargets(
+        _ runningApplications: [(pid: pid_t, app: NSRunningApplication)],
+        selection: FullRescanAppTargetSelection,
+        requiresTitleForApp: (String?, String?) -> Bool
+    ) -> [FullRescanAppTarget] {
+        let existingContextPIDs = Set(AppAXContextRegistry.contexts.keys)
+        let preservingPIDs = Set(selection.preservingPIDsByWindowId.values)
+        return runningApplications.compactMap { pid, app in
+            guard selection.includedPIDs?.contains(pid) ?? true,
+                  Self.shouldTrack(app, pid: pid)
+            else {
+                return nil
+            }
+            let route = AXWindowInspectionContext.fullRescanEnumerationRoute(
+                activationPolicy: app.activationPolicy,
+                hasDiscoveryEvidence: selection.discoveryEvidence.pidsWithWindows.contains(pid),
+                hasContext: existingContextPIDs.contains(pid),
+                hasPreservedState: preservingPIDs.contains(pid)
+                    || selection.persistentEvidencePIDs.contains(pid)
+            ) ?? (selection.allowsEvidenceFreeOneShot ? .oneShot : nil)
+            guard let route else { return nil }
+            return FullRescanAppTarget(
+                pid: pid,
+                app: app,
+                route: route,
+                inspectionContext: AXWindowInspectionContext.fullRescanInspectionContext(
+                    activationPolicy: app.activationPolicy,
+                    bundleId: app.bundleIdentifier,
+                    appName: app.localizedName,
+                    requiresTitleForApp: requiresTitleForApp
+                ),
+                includedWindowIds: selection.includedWindowIdsByPID[pid]
+            )
+        }
+    }
+
+    func fullRescanDiscoveryEvidence() -> FullRescanDiscoveryEvidence {
+        let visibleWindows = SkyLight.shared.queryAllVisibleWindows()
+        var evidence = FullRescanDiscoveryEvidence(
+            pidsWithWindows: Set(visibleWindows.map { $0.pid }),
+            windowServerInfoByWindowId: [:],
+            ownerPIDByWindowId: [:]
+        )
+        for window in visibleWindows {
+            evidence.windowServerInfoByWindowId[Int(window.id)] = window
+            evidence.ownerPIDByWindowId[Int(window.id)] = pid_t(window.pid)
+        }
+        guard let windows = CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] else {
+            return evidence
+        }
+        for window in windows {
+            guard let pidNumber = window[kCGWindowOwnerPID as String] as? Int,
+                  let windowNumber = window[kCGWindowNumber as String] as? Int,
+                  let layer = window[kCGWindowLayer as String] as? Int,
+                  layer == 0,
+                  let alpha = window[kCGWindowAlpha as String] as? Double,
+                  alpha > 0
+            else { continue }
+            let pid = pid_t(pidNumber)
+            evidence.pidsWithWindows.insert(pid)
+            evidence.ownerPIDByWindowId[windowNumber] = evidence.ownerPIDByWindowId[windowNumber] ?? pid
+        }
+        return evidence
+    }
+}
+
+extension AXManager {
+    struct FullRescanEnumerationSnapshot {
+        let windows: [FullRescanWindowCandidate]
+        let successfullyEnumeratedPIDs: Set<pid_t>
+        let failedPIDs: Set<pid_t>
+        let authoritativeTargetPIDs: Set<pid_t>
+        let exactWindowIds: Set<Int>?
+        let identityAliasesByWindowId: [Int: FullRescanWindowIdentityAliases]
+        let windowServerInfoByWindowId: [Int: WindowServerInfo]
+    }
+}
+
+private let maxConcurrentFullRescanEnumerations = 4
+
+extension AXManager {
+    func enumerateFullRescanApps(
+        _ targets: [FullRescanAppTarget]
+    ) async throws -> [FullRescanAppEnumerationResult] {
+        try await boundedFullRescanMap(
+            targets,
+            maxConcurrent: maxConcurrentFullRescanEnumerations,
+            priority: { $0.route == .oneShot ? .utility : nil },
+            operation: { target in
+                try await Self.enumerateFullRescanApp(
+                    target.app,
+                    pid: target.pid,
+                    route: target.route,
+                    inspectionContext: target.inspectionContext,
+                    includedWindowIds: target.includedWindowIds
+                )
+            }
+        )
+    }
+
+    nonisolated static func enumerateFullRescanApp(
+        _ app: NSRunningApplication,
+        pid: pid_t,
+        route: FullRescanEnumerationRoute,
+        inspectionContext: AXWindowInspectionContext,
+        includedWindowIds: Set<Int>?,
+        isAppUnresponsive: @Sendable (pid_t) -> Bool? = SkyLight.isAppUnresponsive
+    ) async throws -> FullRescanAppEnumerationResult {
+        try Task.checkCancellation()
+        let unresponsive = isAppUnresponsive(pid)
+        try Task.checkCancellation()
+        if unresponsive == true {
+            recordFullRescanEnumerationFailure(app, pid: pid, reason: "app_unresponsive")
+            return .failed(pid: pid, route: route, callbackGeneration: nil)
+        }
+        var callbackGeneration: UInt64?
+        do {
+            let windows: [AXEnumeratedWindow]
+            switch route {
+            case .persistent:
+                guard let context = try await AppAXContextRegistry.getOrCreate(app, pid: pid) else {
+                    recordFullRescanEnumerationFailure(app, pid: pid, reason: "context_unavailable")
+                    return .failed(pid: pid, route: route, callbackGeneration: nil)
+                }
+                callbackGeneration = context.callbackGeneration
+                windows = try await context.getWindowsAsync(
+                    timeoutSeconds: Self.perAppTimeout,
+                    includeTitle: inspectionContext.includeTitle,
+                    includedWindowIds: includedWindowIds
+                )
+            case .oneShot:
+                windows = try enumerateOneShotRescanApp(
+                    app,
+                    pid: pid,
+                    inspectionContext: inspectionContext,
+                    includedWindowIds: includedWindowIds
+                )
+            }
+            return .init(
+                pid: pid,
+                route: route,
+                windows: windows,
+                failed: false,
+                callbackGeneration: callbackGeneration
+            )
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            recordFullRescanEnumerationFailure(
+                app,
+                pid: pid,
+                reason: String(describing: error),
+                callbackGeneration: callbackGeneration
+            )
+            return .failed(pid: pid, route: route, callbackGeneration: callbackGeneration)
+        }
+    }
+
+    nonisolated static func recordFullRescanEnumerationFailure(
+        _ app: NSRunningApplication,
+        pid: pid_t,
+        reason: String,
+        callbackGeneration: UInt64? = nil
+    ) {
+    }
+
+    private nonisolated static func enumerateOneShotRescanApp(
+        _ app: NSRunningApplication,
+        pid: pid_t,
+        inspectionContext: AXWindowInspectionContext,
+        includedWindowIds: Set<Int>?
+    ) throws -> [AXEnumeratedWindow] {
+        let windows = try AXWindowEnumerationInspector.enumerateApplication(
+            pid: pid,
+            timeout: Self.perAppTimeout,
+            context: inspectionContext,
+            includedWindowIds: includedWindowIds
+        )
+        try Task.checkCancellation()
+        return windows
+    }
+}
+
+extension AXWindowInspectionContext {
+    static func fullRescanInspectionContext(
+        activationPolicy: NSApplication.ActivationPolicy,
+        bundleId: String?,
+        appName: String?,
+        requiresTitleForApp: (String?, String?) -> Bool
+    ) -> AXWindowInspectionContext {
+        AXWindowInspectionContext(
+            appPolicy: activationPolicy,
+            bundleId: bundleId,
+            includeTitle: requiresTitleForApp(bundleId, appName)
+        )
+    }
+
+    static func fullRescanEnumerationRoute(
+        activationPolicy: NSApplication.ActivationPolicy,
+        hasDiscoveryEvidence: Bool,
+        hasContext: Bool,
+        hasPreservedState: Bool
+    ) -> FullRescanEnumerationRoute? {
+        guard activationPolicy != .prohibited else { return nil }
+        if hasDiscoveryEvidence || hasContext || hasPreservedState {
+            return .persistent
+        }
+        return activationPolicy == .regular ? .oneShot : nil
+    }
+}

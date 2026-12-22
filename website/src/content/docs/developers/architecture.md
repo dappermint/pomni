@@ -23,10 +23,8 @@ PomniApp                          (@main entry point)
     ├── PomniAutomation           (typed commands, command and window-action forms)
     ├── PomniIPC                  (IPC models and wire format)
     │   └── PomniAutomation
-    ├── PomniLayerCorners         (Objective-C native border-layer bridge)
-    ├── PomniLauncherSPI          (Objective-C launcher integration bridge)
-    ├── Yams                       (YAML parser and serializer)
-    └── GhosttyKit                 (binary xcframework)
+    ├── PomniLayerCorners         (Objective-C native corner-layer bridge)
+    └── Yams                      (YAML parser and serializer)
 
 
 PomniCtl                          (pomnictl CLI)
@@ -34,25 +32,21 @@ PomniCtl                          (pomnictl CLI)
 └── PomniIPC
 
 PomniTests                        (test target)
-├── LauncherCaptureFixture
 ├── Pomni
 ├── PomniAutomation
 ├── PomniCtl
-├── PomniLayerCorners
+└── PomniLayerCorners
 ```
 
 | Target | Purpose | Dependencies |
 |--------|---------|--------------|
-| `GhosttyKit` | Binary framework for the Quake Terminal | None |
 | `PomniAutomation` | Typed commands, argument values, command and window-action forms, and workspace addressing | None |
 | `PomniIPC` | Shared IPC data models and wire format | PomniAutomation |
 | `PomniLayerCorners` | Objective-C bridge for native CALayer corner radii and rim properties | None |
-| `PomniLauncherSPI` | Objective-C bridge for launcher integration | None |
 | `PomniCtl` | CLI tool (`pomnictl`) | PomniAutomation, PomniIPC |
-| `LauncherCaptureFixture` | Executable fixture for launcher tests | None |
-| `Pomni` | Core window manager library | PomniAutomation, PomniIPC, PomniLayerCorners, PomniLauncherSPI, GhosttyKit, Yams |
+| `Pomni` | Core window manager library | PomniAutomation, PomniIPC, PomniLayerCorners, Yams |
 | `PomniApp` | Executable wrapper with SwiftUI scene | Pomni |
-| `PomniTests` | Test target (fixtures copied as a resource bundle) | Pomni, PomniAutomation, LauncherCaptureFixture, PomniCtl, PomniLayerCorners |
+| `PomniTests` | Test target (fixtures copied as a resource bundle) | Pomni, PomniAutomation, PomniCtl, PomniLayerCorners |
 
 ### Source Directory Map
 
@@ -113,45 +107,36 @@ Sources/
 
 ### External Dependencies
 
-Pomni links the local GhosttyKit framework, Yams, vendored Material Color Utilities sources and system frameworks.
+Pomni links Yams and Apple system frameworks.
 
 - **Yams** parses and emits the settings document. SwiftPM pins its version in `Package.resolved`.
-
 - **System frameworks** include AppKit, SwiftUI, Accessibility, Carbon, CoreHID, Core Graphics, Core Text, QuartzCore, ScreenCaptureKit, IOKit and ServiceManagement.
 - **SkyLight**: a private Apple framework for low-latency window-server access, linked via `-framework SkyLight` and additionally `dlopen`/`dlsym`-loaded for SLS* symbols.
 - **CFPreferences**: Hidden Bar reads and updates the native per-app visibility data in the Control Center group preferences. The API is public; the stored data format is private to macOS.
-- **GhosttyKit**: a local binary xcframework at `Frameworks/GhosttyKit.xcframework` (prepared outside git) providing the Quake Terminal.
-- **System libraries**: libz, libc++ (required by GhosttyKit).
 
 ### Building & Running
 
 ```bash
-make setup                   # Obtain pinned prebuilt GhosttyKit and development tools via flake.nix
-make build                   # Ghostty preflight + arm64 Debug build
+make setup                   # Obtain pinned development tools via flake.nix
+make build                   # arm64 Debug build
+make install                 # Build release dev, verify, back up, install & relaunch
 make run                     # Build, sign, install, and switch to Pomni Dev
 make format                  # Rewrite formatting with SwiftFormat
 make lint                    # Run SwiftLint
 make verify                  # format-check + lint + arm64 Debug build
 make check                   # Alias for `make verify`
-./Scripts/package-app.sh release true   # Checks, build, sign, notarize
+./Scripts/package-app.sh release dev   # Checks, build, local dev signing
 ```
 
-`make build` first runs `Scripts/ghostty-preflight.sh`, which fails the build unless the GhosttyKit archive named in
-`Scripts/build-metadata.env` exists, is arm64-only, and matches the pinned SHA-256. `make format`/`make lint` pin exact
-tool versions (SwiftFormat 0.64.8, SwiftLint 0.65.1) and fail fast on any other version. SwiftFormat's `fileHeader`
-rule also inserts and enforces the two-line SPDX/GPL-2.0-only header that every Swift source and test file under
-`Sources/` and `Tests/` must carry; `Package.swift` is the exception, because its `swift-tools-version` directive
-must stay on line one.
+`make format`/`make lint` pin exact tool versions (SwiftFormat 0.64.8, SwiftLint 0.65.1) and fail fast on any other version. SwiftFormat's `fileHeader` rule also inserts and enforces the two-line SPDX/GPL-2.0-only header that every Swift source and test file under `Sources/` and `Tests/` must carry; `Package.swift` is the exception, because its `swift-tools-version` directive must stay on line one.
 
-Live, private API and measurement tests compile only when `POMNI_LIVE_CHECKS` is set, so the default suite never skips them. CI compiles them without running them. Run the ones you need with a filter:
+Live, private API and measurement tests compile only when `POMNI_LIVE_CHECKS` is set, so the default suite never skips them. Run the ones you need with a filter:
 
 ```sh
-ghostty_library_dir="$(./Scripts/ghostty-preflight.sh print-library-dir)" &&
-  LIBRARY_PATH="$ghostty_library_dir${LIBRARY_PATH:+:$LIBRARY_PATH}" \
-  POMNI_LIVE_CHECKS=1 "${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin/swift" test --arch arm64 --filter TabRailWindowServerLiveTests
+POMNI_LIVE_CHECKS=1 "${SWIFTLY_HOME_DIR:-$HOME/.swiftly}/bin/swift" test --arch arm64 --filter TabRailWindowServerLiveTests
 ```
 
-They cover private SkyLight integration, the native border compositor, Finder Quick Look placement (with a Quick Look window open), surface presentation measurements, live Overview previews, read-only WindowServer metadata, AX write metric latency, installed applications and shells, native Terminal and iTerm2 Launcher sessions, and rendered Settings captures. A few need an input and fail without it: `POMNI_TEST_NIX_APP` for the Nix app case and `POMNI_STEP_RENDERS` or `POMNI_STEP_DASHBOARD_RENDERS` for the render exports.
+They cover private SkyLight integration, surface presentation measurements, live Overview previews, read-only WindowServer metadata, AX write metric latency, and rendered Settings captures. A few need an input and fail without it: `POMNI_TEST_NIX_APP` for the Nix app case and `POMNI_STEP_RENDERS` or `POMNI_STEP_DASHBOARD_RENDERS` for the render exports.
 
 `make test-skylight-live` runs the focused SkyLight transaction test.
 

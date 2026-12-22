@@ -122,9 +122,9 @@ final class HiddenBarObservation {
             runningApplicationsRefreshQueued = false
             guard generation == observerGeneration, let controller else { return }
             onRunningApplicationsRefreshForTests?()
-            MainThreadAXSpanTrace.measure(.hiddenBarRunningApps) {
+            ({
                 controller.handleRunningApplicationChanged(bundleID: nil, terminated: false)
-            }
+            })()
         }
     }
 

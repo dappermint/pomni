@@ -10,9 +10,9 @@ import XCTest
 final class IPCQueryProjectionTests: XCTestCase {
     private let session = "projection-tests"
 
-    private func fixture() throws -> NiriGatherFixture {
-        let monitor = NiriGatherFixture.monitor(displayId: 42)
-        let fixture = try NiriGatherFixture(prefix: "ipc-projection", monitors: [monitor], workspaces: [
+    private func fixture() throws -> NiriTestFixture {
+        let monitor = NiriTestFixture.monitor(displayId: 42)
+        let fixture = try NiriTestFixture(prefix: "ipc-projection", monitors: [monitor], workspaces: [
             .init(name: "1", monitor: monitor), .init(name: "2", monitor: monitor)
         ])
         let first = fixture.workspace("1")
@@ -70,10 +70,7 @@ final class IPCQueryProjectionTests: XCTestCase {
         let base = try fixture()
         let router = IPCQueryRouter(controller: base.controller, sessionToken: session)
         let manager = base.manager
-        let slot = try XCTUnwrap(ScratchpadIndex(ScratchpadIndex.range.lowerBound))
         XCTAssertTrue(manager.setWindowMode(.floating, for: base.token(1)))
-        XCTAssertTrue(manager.setScratchpadMembership(base.token(1), to: slot))
-        XCTAssertTrue(manager.setScratchpadMembership(base.token(4), to: slot))
         let selected = router.workspacesResult(IPCQueryRequest(
             name: .workspaces, selectors: IPCQuerySelectors(focused: true, visible: true, current: true),
             fields: ["raw-name"]
@@ -92,17 +89,17 @@ final class IPCQueryProjectionTests: XCTestCase {
             )).workspaces.first)
         }
         let first = try workspace("1")
-        XCTAssertEqual(first.counts, IPCWorkspaceWindowCounts(total: 3, tiled: 2, floating: 1, scratchpad: 1))
+        XCTAssertEqual(first.counts, IPCWorkspaceWindowCounts(total: 3, tiled: 2, floating: 1))
         XCTAssertEqual(first.focusedWindowId, IPCWindowOpaqueID.encode(token: base.token(2), sessionToken: session))
         XCTAssertNil(try workspace("2").focusedWindowId)
         manager.setWorkspace(for: base.token(1), to: base.workspace("2"))
         XCTAssertEqual(
             try workspace("1").counts,
-            IPCWorkspaceWindowCounts(total: 2, tiled: 2, floating: 0, scratchpad: 0)
+            IPCWorkspaceWindowCounts(total: 2, tiled: 2, floating: 0)
         )
         XCTAssertEqual(
             try workspace("2").counts,
-            IPCWorkspaceWindowCounts(total: 2, tiled: 1, floating: 1, scratchpad: 2)
+            IPCWorkspaceWindowCounts(total: 2, tiled: 1, floating: 1)
         )
     }
 }

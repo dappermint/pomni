@@ -9,17 +9,10 @@ import PomniIPC
 final class WorkspaceSettings {
     private nonisolated static let defaults = SettingsExport.defaults()
     @ObservationIgnored var onChange: ((_ configuredNamesChanged: Bool) -> Void)?
-    @ObservationIgnored var onFocusBorderFadeDisabled: (() -> Void)?
 
     var configurations = WorkspaceSettings.defaults.workspaceConfigurations {
         didSet {
             onChange?(Self.configuredNamesChanged(from: oldValue, to: _configurations))
-        }
-    }
-
-    var defaultLayoutType = WorkspaceSettings.defaults.defaultLayoutType {
-        didSet {
-            onChange?(false)
         }
     }
 
@@ -43,32 +36,16 @@ final class WorkspaceSettings {
         _restoreReopenedAppWindows
     }
 
-    var focusBorderFadeIn = WorkspaceSettings.defaults.focusBorderFadeIn {
-        didSet {
-            guard oldValue != focusBorderFadeIn else { return }
-            onChange?(false)
-            if !focusBorderFadeIn { onFocusBorderFadeDisabled?() }
-        }
-    }
-
-    var focusBorderFadeInDuration = WorkspaceSettings.defaults.focusBorderFadeInDuration {
-        didSet { onChange?(false) }
-    }
-
     func exportBehavior(into export: inout SettingsExport) {
         export.workspaceAutoBackAndForth = autoBackAndForth
         export.workspaceSwitchWrapAround = switchWrapAround
         export.restoreReopenedAppWindows = restoreReopenedAppWindows
-        export.focusBorderFadeIn = focusBorderFadeIn
-        export.focusBorderFadeInDuration = focusBorderFadeInDuration
     }
 
     func applyBehavior(from export: SettingsExport) {
         autoBackAndForth = export.workspaceAutoBackAndForth
         switchWrapAround = export.workspaceSwitchWrapAround
         restoreReopenedAppWindows = export.restoreReopenedAppWindows
-        focusBorderFadeIn = export.focusBorderFadeIn
-        focusBorderFadeInDuration = export.focusBorderFadeInDuration
     }
 
     func configuredNames() -> [String] {
@@ -90,27 +67,8 @@ final class WorkspaceSettings {
         rows.insert(row, at: index)
     }
 
-    func layoutType(for workspaceName: String) -> LayoutType {
-        let layout = Self.layout(for: workspaceName, in: configurations)
-        return layout == .defaultLayout ? defaultLayoutType : layout
-    }
-
-    @inline(__always)
-    func layoutKind(for workspaceName: String) -> ActiveLayoutKind {
-        let fallback = _defaultLayoutType
-        let layout = Self.layout(for: workspaceName, in: _configurations)
-        return (layout == .defaultLayout ? fallback : layout) == .dwindle ? .dwindle : .niri
-    }
-
-    private static func layout(
-        for workspaceName: String,
-        in configurations: borrowing [WorkspaceConfiguration]
-    ) -> LayoutType {
-        let span = configurations.span
-        for index in span.indices where span[index].name == workspaceName {
-            return span[index].layoutType
-        }
-        return .defaultLayout
+    func layoutType(for _: String) -> LayoutType {
+        .niri
     }
 
     func displayName(for workspaceName: String) -> String {
@@ -165,5 +123,111 @@ final class WorkspaceSettings {
         }
 
         return normalized
+    }
+}
+
+enum LayoutType: String, Codable, CaseIterable, Identifiable {
+    case defaultLayout = "default"
+    case niri
+
+    var id: String {
+        rawValue
+    }
+
+    var displayName: String {
+        switch self {
+        case .defaultLayout: "Default"
+        case .niri: "Niri (Scrolling)"
+        }
+    }
+}
+
+enum MonitorAssignment: Equatable, Hashable {
+    case main
+    case secondary
+    case tertiary
+    case specificDisplay(OutputId)
+
+    var displayName: String {
+        switch self {
+        case .main: "Main"
+        case .secondary: "Secondary"
+        case .tertiary: "Tertiary"
+        case let .specificDisplay(output): output.name
+        }
+    }
+
+    func toMonitorDescription() -> MonitorDescription {
+        switch self {
+        case .main: return .main
+        case .secondary: return .secondary
+        case .tertiary: return .tertiary
+        case let .specificDisplay(output): return .output(output)
+        }
+    }
+}
+
+extension MonitorAssignment: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case type, output
+    }
+
+    private enum AssignmentType: String, Codable, CaseIterable {
+        case main, secondary, tertiary, specificDisplay
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let type = try container.decode(AssignmentType.self, forKey: .type)
+        switch type {
+        case .main: self = .main
+        case .secondary: self = .secondary
+        case .tertiary: self = .tertiary
+        case .specificDisplay:
+            let output = try container.decode(OutputId.self, forKey: .output)
+            self = .specificDisplay(output)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .main:
+            try container.encode(AssignmentType.main, forKey: .type)
+        case .secondary:
+            try container.encode(AssignmentType.secondary, forKey: .type)
+        case .tertiary:
+            try container.encode(AssignmentType.tertiary, forKey: .type)
+        case let .specificDisplay(output):
+            try container.encode(AssignmentType.specificDisplay, forKey: .type)
+            try container.encode(output, forKey: .output)
+        }
+    }
+}
+
+struct WorkspaceConfiguration: Codable, Identifiable, Equatable {
+    let id: UUID
+    var name: String
+    var displayName: String?
+    var monitorAssignment: MonitorAssignment
+
+    var effectiveDisplayName: String {
+        displayName.flatMap { $0.isEmpty ? nil : $0 } ?? name
+    }
+
+    init(
+        id: UUID = UUID(),
+        name: String,
+        displayName: String? = nil,
+        monitorAssignment: MonitorAssignment = .main
+    ) {
+        self.id = id
+        self.name = name
+        self.displayName = displayName
+        self.monitorAssignment = monitorAssignment
+    }
+
+    var sortOrder: Int {
+        WorkspaceIDPolicy.workspaceNumber(from: name) ?? .max
     }
 }

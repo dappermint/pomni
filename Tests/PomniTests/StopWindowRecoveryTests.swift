@@ -10,7 +10,7 @@ final class StopWindowRecoveryTests: XCTestCase {
     func testAllParkingReasonsAndInterruptedRevealAreCapturedBeforeReset() throws {
         let fixture = try Fixture()
         defer { fixture.controller.serviceLifecycleManager.stop() }
-        for (index, reason) in [HiddenReason.workspaceInactive, .scratchpad, .layoutTransient(.left)].enumerated() {
+        for (index, reason) in [HiddenReason.workspaceInactive, .layoutTransient(.left)].enumerated() {
             let token = fixture.track(index)
             fixture.hide(token, reason: reason)
         }
@@ -22,9 +22,9 @@ final class StopWindowRecoveryTests: XCTestCase {
         )
         XCTAssertNil(fixture.manager.entry(for: revealed)?.hiddenState)
         let targets = fixture.controller.serviceLifecycleManager.stopWindowTargets()
-        XCTAssertEqual(Set(targets.map(\.token)), Set([0, 1, 2, 4].map(fixture.token)))
+        XCTAssertEqual(Set(targets.map(\.token)), Set([0, 1, 4].map(fixture.token)))
         fixture.controller.layoutRefreshController.resetState()
-        XCTAssertEqual(targets.count, 4)
+        XCTAssertEqual(targets.count, 3)
     }
 
     func testOffscreenFallbackExcludesOnscreenFullscreenAndInactiveNativeSpaces() throws {
@@ -81,7 +81,7 @@ final class StopWindowRecoveryTests: XCTestCase {
         let fixture = try Fixture()
         defer { fixture.controller.serviceLifecycleManager.stop() }
         let token = fixture.track(0)
-        fixture.hide(token, reason: .scratchpad)
+        fixture.hide(token, reason: .workspaceInactive)
         _ = fixture.manager.setWindowMode(.floating, for: token)
         fixture.manager.setFloatingState(.init(
             lastFrame: CGRect(x: 150, y: 180, width: 900, height: 300), normalizedOrigin: nil,
@@ -135,7 +135,7 @@ final class StopWindowRecoveryTests: XCTestCase {
             let fixture = try Fixture()
             defer { fixture.controller.serviceLifecycleManager.stop() }
             let token = fixture.track(0)
-            fixture.hide(token, reason: .scratchpad)
+            fixture.hide(token, reason: .workspaceInactive)
             var revealCount = 0
             let operations = StopRecoveryOperations(
                 hasContext: { _ in hasContext },
@@ -170,7 +170,6 @@ final class StopWindowRecoveryTests: XCTestCase {
             controller.workspaceManager.applyMonitorConfigurationChange([monitor])
             workspace = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
                 named: "91",
-                layoutType: .niri,
                 controller: controller
             ))
             controller.layoutRefreshController.fastFrameProvider = { _, _ in CGRect(

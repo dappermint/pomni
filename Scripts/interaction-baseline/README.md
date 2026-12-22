@@ -24,7 +24,6 @@ Timing needs an idle machine. Pause other work first.
 - Fixture windows open on empty workspaces of the main display. Focus and raise cases are skipped while a floating window that is not a fixture sits on any visible workspace, since it would change the scene. Before each raise block the tool also asks Pomni for its own visible windows, through a short trace capture, and skips the block if one of them is a utility window the command would raise.
 - The default latency pass runs three blocks of 40 attempts per case. `--pass attribution` repeats the blocks with Pomni's trace capture on, and keeps one trace per block. `--cases`, `--blocks`, `--attempts` and `--seed` narrow a run.
 - `--cadence-ms N` starts each block's attempts in fixed slots N ms apart, the way a person repeats a key, instead of back to back. Each attempt still runs its checks and re-arm when its slot starts and only then sends, so the actual spacing between commands varies a little; the trials record each slot and send. If an attempt is still running when the next slot starts, the block ends there and records the missed slot.
-- `--borders off` starts the benchmark Pomni with window borders turned off, as a control run. The manifest keeps the settings and their hash.
 
 ## Read the results
 

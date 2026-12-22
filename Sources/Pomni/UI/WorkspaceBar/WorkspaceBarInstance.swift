@@ -17,9 +17,6 @@ final class WorkspaceBarInstance {
     private var measuredLengths: [WorkspaceBarMeasurementKey: CGFloat] = [:]
     weak var statsAnchorView: NSView?
     var screenDisplayId: CGDirectDisplayID?
-    private var uncompactedSnapshot: WorkspaceBarSnapshot?
-    private var scratchpadCompactionContext: ScratchpadCompactionContext?
-    private var compactedScratchpads: [WorkspaceBarScratchpadItem]?
 
     init(
         monitor: Monitor,
@@ -47,11 +44,6 @@ final class WorkspaceBarInstance {
         let secondaryShowsSystemStatsButton: Bool
     }
 
-    private struct ScratchpadCompactionContext: Equatable {
-        let availableWidth: CGFloat
-        let slice: WorkspaceBarIslandSlice
-    }
-
     func splitLayout(
         geometry: WorkspaceBarGeometry,
         snapshot: WorkspaceBarSnapshot,
@@ -64,7 +56,6 @@ final class WorkspaceBarInstance {
             return nil
         }
         let hasSecondaryContent = !WorkspaceBarIslandSlice.secondary.items(in: snapshot).isEmpty
-            || !WorkspaceBarIslandSlice.secondary.scratchpads(in: snapshot).isEmpty
         let activeShowsSystemStatsButton = snapshot.showSystemStatsButton && !hasSecondaryContent
         let secondaryShowsSystemStatsButton = snapshot.showSystemStatsButton && hasSecondaryContent
         guard let layout = geometry.splitFrame(
@@ -111,63 +102,6 @@ final class WorkspaceBarInstance {
         )
         measuredLengths[key] = length
         return length
-    }
-
-    func scratchpadCompactedSnapshot(
-        _ snapshot: WorkspaceBarSnapshot,
-        monitor: Monitor,
-        resolved: ResolvedBarSettings
-    ) -> WorkspaceBarSnapshot {
-        guard !snapshot.scratchpads.isEmpty, !snapshot.orientation.isVertical else {
-            uncompactedSnapshot = snapshot
-            scratchpadCompactionContext = nil
-            compactedScratchpads = nil
-            return snapshot
-        }
-
-        let geometry = WorkspaceBarGeometry.resolve(monitor: monitor, resolved: resolved, isVisible: true)
-        let splitAvailableWidths = geometry.splitAvailableWidths(monitor: monitor, resolved: resolved)
-        let usesSplitLayout = resolved.notchMode.isSplit
-            && snapshot.items.contains(where: \.isFocused)
-            && splitAvailableWidths != nil
-        let slice: WorkspaceBarIslandSlice = usesSplitLayout ? .secondary : .all
-        let availableWidth = if usesSplitLayout {
-            splitAvailableWidths?.secondary ?? monitor.frame.width
-        } else if resolved.notchMode == .fillLeftOfNotch {
-            geometry.frame(fittingLength: 0, monitor: monitor, resolved: resolved).width
-        } else {
-            geometry.availableWidth(monitor: monitor, resolved: resolved)
-        }
-        let context = ScratchpadCompactionContext(
-            availableWidth: availableWidth,
-            slice: slice
-        )
-        if uncompactedSnapshot == snapshot,
-           scratchpadCompactionContext == context,
-           let compactedScratchpads = compactedScratchpads
-        {
-            return snapshot.replacingScratchpads(compactedScratchpads)
-        }
-        uncompactedSnapshot = snapshot
-        scratchpadCompactionContext = context
-        let showsSystemStatsButton = snapshot.showSystemStatsButton
-        let baseSnapshot = snapshot.replacingScratchpads([])
-        let baseWidth = uncachedMeasuredLength(
-            for: baseSnapshot,
-            slice: slice,
-            showsSystemStatsButton: showsSystemStatsButton
-        )
-        let hasAdjacentContent = slice.showsPomniButton || !slice.items(in: baseSnapshot)
-            .isEmpty || showsSystemStatsButton
-        let scratchpads = WorkspaceBarScratchpadLayout.compactedItems(
-            snapshot.scratchpads,
-            availableWidth: availableWidth,
-            baseWidth: baseWidth,
-            barHeight: snapshot.barHeight,
-            hasAdjacentContent: hasAdjacentContent
-        )
-        compactedScratchpads = scratchpads
-        return snapshot.replacingScratchpads(scratchpads)
     }
 
     private func uncachedMeasuredLength(

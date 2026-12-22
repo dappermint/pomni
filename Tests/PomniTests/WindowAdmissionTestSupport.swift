@@ -67,11 +67,10 @@ enum WindowAdmissionTestSupport {
 
     static func workspace(
         named name: String,
-        layoutType: LayoutType,
         controller: WMController
     ) -> WorkspaceDescriptor.ID? {
         controller.settings.workspaces.configurations.append(
-            WorkspaceConfiguration(name: name, layoutType: layoutType)
+            WorkspaceConfiguration(name: name)
         )
         controller.workspaceManager.applySettings()
         return controller.workspaceManager.workspaceId(for: name, createIfMissing: true)

@@ -31,7 +31,7 @@ final class NiriInitialPlacementFixture {
     static let secondaryName = "2"
     static let unconfiguredWorkspaceName = "80"
 
-    let base: NiriGatherFixture
+    let base: NiriTestFixture
     let primary: Monitor
     let secondary: Monitor
     private var staged: [UInt32: Window] = [:]
@@ -74,11 +74,11 @@ final class NiriInitialPlacementFixture {
         secondary = Self.monitor(
             531_011, frame: CGRect(origin: CGPoint(x: size.width, y: 0), size: size), isMain: false
         )
-        base = try NiriGatherFixture(
+        base = try NiriTestFixture(
             prefix: "InitialPlacement",
             monitors: [primary, secondary],
             workspaces: [
-                .init(name: Self.primaryName, layoutType: layout, monitor: primary),
+                .init(name: Self.primaryName, monitor: primary),
                 .init(name: Self.secondaryName, monitor: secondary)
             ],
             bootRestoreCatalog: bootRestoreCatalog
@@ -89,18 +89,11 @@ final class NiriInitialPlacementFixture {
     }
 
     private func configureLayout(_ orientation: Monitor.Orientation) {
-        controller.settings.borders.enabled = false
         controller.settings.niri.centerFocusedColumn = .never
         controller.settings.niri.defaultContainerPrimarySpan = 1.0 / 3
         controller.settings.niri.fitToVisibleContainerCount = false
         controller.settings.niri.shrinkToFit = false
         controller.settings.niri.singleWindowFit = SingleWindowFit(mode: .containerPrimarySpan)
-        controller.settings.monitors.updateOrientationSettings(
-            MonitorOrientationSettings(
-                monitorName: primary.name, monitorDisplayId: primary.displayId, orientation: orientation
-            ),
-            for: primary
-        )
         base.handler.syncMonitorsToNiriEngine()
         controller.motionPolicy.animationsEnabled = false
         _ = manager.setActiveWorkspace(source, on: primary.id)
@@ -281,12 +274,7 @@ final class NiriInitialPlacementFixture {
     func plan(_ workspace: WorkspaceDescriptor.ID? = nil) throws -> WorkspaceLayoutPlan {
         let workspace = workspace ?? source
         let plans = manager.withEngineMutationScope {
-            switch manager.activeLayoutKind(for: workspace) {
-            case .niri:
-                controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [workspace])
-            case .dwindle:
-                controller.dwindleLayoutHandler.layoutWithDwindleEngine(activeWorkspaces: [workspace])
-            }
+            controller.niriLayoutHandler.layoutWithNiriEngine(activeWorkspaces: [workspace])
         }
         let plan = try XCTUnwrap(plans.first)
         XCTAssertTrue(manager.isSeqCurrent(plan.sessionPatch.plannedSeq, for: workspace, domains: .layoutCommit))

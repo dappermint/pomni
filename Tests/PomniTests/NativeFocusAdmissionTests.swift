@@ -30,7 +30,6 @@ final class NativeFocusAdmissionTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(manager.entry(for: token)).observedState.isMinimized)
         XCTAssertNil(manager.nativeManagedFocusToken)
         XCTAssertNil(manager.pendingFocusedToken)
-        XCTAssertNil(manager.borderFocusToken)
         XCTAssertEqual(focusReads, 0)
         XCTAssertTrue(operations.values.isEmpty)
     }
@@ -61,7 +60,6 @@ final class NativeFocusAdmissionTests: XCTestCase {
             await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
 
             XCTAssertEqual(manager.nativeManagedFocusToken, focusedToken)
-            XCTAssertEqual(manager.borderFocusToken, focusedToken)
             XCTAssertNil(manager.pendingFocusedToken)
             XCTAssertNil(controller.intentLedger.activeManagedRequest)
             XCTAssertTrue(operations.values.isEmpty, "focusedIndex=\(focusedIndex): \(operations.values)")
@@ -86,12 +84,9 @@ final class NativeFocusAdmissionTests: XCTestCase {
         controller.axEventHandler.trackPreparedCreate(Self.preparedCreate(token: token, workspaceId: workspaceId))
         await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
         controller.focusPolicyEngine.endLease(owner: .nativeAppSwitch)
-        controller.setFocusFollowsMouse(true)
         let monitor = try XCTUnwrap(manager.monitor(for: workspaceId))
         let pointer = CGPoint(x: monitor.frame.midX, y: monitor.frame.midY)
         controller.mouseEventHandler.dispatchMouseMoved(at: pointer, windowIdUnderPointer: token.windowId)
-        XCTAssertNil(controller.mouseEventHandler.latestFocusFollowsMouseToken())
-        XCTAssertNil(manager.borderFocusToken)
         XCTAssertTrue(operations.values.isEmpty)
 
         gate.release()
@@ -100,8 +95,6 @@ final class NativeFocusAdmissionTests: XCTestCase {
         await WindowAdmissionTestSupport.drainLayoutRefreshes(controller)
 
         XCTAssertEqual(manager.nativeManagedFocusToken, token)
-        XCTAssertEqual(manager.borderFocusToken, token)
-        XCTAssertEqual(controller.mouseEventHandler.latestFocusFollowsMouseToken(), token)
         XCTAssertNil(manager.pendingFocusedToken)
         XCTAssertTrue(operations.values.isEmpty)
     }
@@ -135,7 +128,6 @@ final class NativeFocusAdmissionTests: XCTestCase {
             XCTAssertEqual(queriedPIDs, [ownerPID])
             XCTAssertEqual(windowQueries, 0)
             XCTAssertEqual(manager.nativeManagedFocusToken, token)
-            XCTAssertEqual(manager.borderFocusToken, token)
             XCTAssertTrue(operations.values.isEmpty)
         }
     }
@@ -159,7 +151,6 @@ final class NativeFocusAdmissionTests: XCTestCase {
 
         XCTAssertEqual(controller.activeWorkspace()?.id, assignedWorkspaceId)
         XCTAssertEqual(manager.nativeManagedFocusToken, token)
-        XCTAssertEqual(manager.borderFocusToken, token)
         XCTAssertNil(manager.pendingFocusedToken)
         XCTAssertTrue(operations.values.isEmpty)
     }
@@ -184,7 +175,6 @@ final class NativeFocusAdmissionTests: XCTestCase {
 
         XCTAssertEqual(reads, 1)
         XCTAssertEqual(manager.nativeFocusOwner, .external(pid: token.pid, windowId: nil))
-        XCTAssertNil(manager.borderFocusToken)
         XCTAssertTrue(operations.values.isEmpty)
     }
 
@@ -206,7 +196,6 @@ final class NativeFocusAdmissionTests: XCTestCase {
 
         XCTAssertEqual(manager.nativeFocusOwner, .external(pid: newerPID, windowId: nil))
         XCTAssertNil(manager.selectedManagedToken)
-        XCTAssertNil(manager.borderFocusToken)
         XCTAssertTrue(operations.values.isEmpty)
     }
 
@@ -276,7 +265,6 @@ final class NativeFocusAdmissionTests: XCTestCase {
 
         let token = WindowToken(pid: 510_001, windowId: 510_002)
         XCTAssertTrue(manager.recordExternalFocus(pid: token.pid, windowId: token.windowId))
-        manager.suppressFocusBorder(for: token)
         var sessionChangeCount = 0
         manager.onSessionStateChanged = { _ in sessionChangeCount += 1 }
 

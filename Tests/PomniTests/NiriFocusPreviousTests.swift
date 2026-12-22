@@ -188,14 +188,6 @@ final class NiriFocusPreviousTests: XCTestCase {
         let workspaceB = try XCTUnwrap(
             controller.workspaceManager.workspaceId(for: "2", createIfMissing: true)
         )
-        controller.settings.workspaces.configurations = controller.settings.workspaces.configurations
-            .map { configuration in
-                guard configuration.name == "1" else { return configuration }
-                var configuration = configuration
-                configuration.layoutType = .dwindle
-                return configuration
-            }
-        controller.workspaceManager.applySettings()
         _ = controller.workspaceManager.focusWorkspace(named: "2")
         controller.niriLayoutHandler.enableNiriLayout()
         controller.layoutRefreshController.resetState()

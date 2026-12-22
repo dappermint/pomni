@@ -241,15 +241,7 @@ final class FactResolver {
     }
 
     private nonisolated func readActivationFocus(_ request: ActivationFactRequest) -> FocusedWindowFact? {
-        let pid = request.pid
-        guard let activation = FocusPipelineTrace.activation(
-            source: request.source, origin: request.origin, observationGeneration: request.observationGeneration
-        ) else { return readFocus(pid) }
-        return FocusPipelineTrace.measureFactRead(
-            activation: activation, pid: pid, requestedAtSequence: request.requestedAtSeq
-        ) {
-            readFocus(pid)
-        }
+        readFocus(request.pid)
     }
 
     private nonisolated static func readFocusedWindowFact(pid: pid_t) -> FocusedWindowFact? {
@@ -265,11 +257,6 @@ final class FactResolver {
         let axElement = unsafeDowncast(focusedWindow, to: AXUIElement.self)
         guard let axRef = try? AXWindowRef(element: axElement) else { return nil }
         if let elementPid = AXWindowService.processIdentifier(axRef), elementPid != pid {
-            DiagnosticsEventRecorder.shared.recordLifecycle(
-                name: "focusedAX.pidMismatch.expected=\(pid)",
-                pid: elementPid,
-                windowId: UInt32(exactly: axRef.windowId)
-            )
         }
         let attributes = AXWindowService.roleAndSubrole(axRef)
         return FocusedWindowFact(

@@ -18,22 +18,19 @@ case "$APP_NAME" in
     ;;
 esac
 APP_DIR="$ROOT_DIR/dist/$APP_NAME.app"
-GHOSTTY_LIBRARY_DIR="$("$ROOT_DIR/Scripts/ghostty-preflight.sh" print-library-dir)"
 SWIFT_BUILD_ARGS=(-c "$CONFIG" --arch arm64)
 
 # Signing identity and notarization profile
-SIGNING_IDENTITY="${POMNI_SIGNING_IDENTITY:-Developer ID Application: Oliver Nikolic (VF8LDJRGFM)}"
+SIGNING_IDENTITY="${POMNI_SIGNING_IDENTITY:-Apollo Local Signing}"
 NOTARIZE_PROFILE="${POMNI_NOTARIZE_PROFILE:-Pomni-Notarize}"
 ENTITLEMENTS="$ROOT_DIR/Pomni.entitlements"
 
 echo "Running release checks..."
 make -C "$ROOT_DIR" release-check
 
-"$ROOT_DIR/Scripts/ghostty-preflight.sh" verify
-
 echo "Building Pomni arm64 binary ($CONFIG)..."
-LIBRARY_PATH="$GHOSTTY_LIBRARY_DIR${LIBRARY_PATH:+:$LIBRARY_PATH}" swift build "${SWIFT_BUILD_ARGS[@]}"
-BUILD_DIR="$(LIBRARY_PATH="$GHOSTTY_LIBRARY_DIR${LIBRARY_PATH:+:$LIBRARY_PATH}" swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
+swift build "${SWIFT_BUILD_ARGS[@]}"
+BUILD_DIR="$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
 EXECUTABLE="$BUILD_DIR/Pomni"
 CLI_EXECUTABLE="$BUILD_DIR/pomnictl"
 
@@ -72,7 +69,7 @@ BUNDLE="Pomni_Pomni.bundle/Contents"
 DEST="$APP_DIR/Contents/Resources/$BUNDLE"
 mkdir -p "$DEST/Resources"
 cp "$BUILD_DIR/$BUNDLE/Info.plist" "$DEST/"
-cp "$BUILD_DIR/$BUNDLE/Resources/"{PomniStatusTemplate.pdf,kitty-quake-control.py} "$DEST/Resources/"
+cp "$BUILD_DIR/$BUNDLE/Resources/PomniStatusTemplate.pdf" "$DEST/Resources/"
 
 if command -v plutil >/dev/null 2>&1; then
   plutil -lint "$APP_DIR/Contents/Info.plist" >/dev/null

@@ -24,11 +24,6 @@ enum WorkspaceBarIconOpacity {
         if let configured { return configured }
         return isInFocusedWorkspace ? 0.4 : 0.5
     }
-
-    static func scratchpad(isFocused: Bool, configured: Double?) -> Double {
-        if isFocused { return 1 }
-        return configured ?? 0.82
-    }
 }
 
 struct WorkspaceBarWindowPresentation {
@@ -174,15 +169,6 @@ struct WindowIconView: View {
     @State private var isHovered = false
     @Environment(\.workspaceBarInteraction) private var interaction
     @Environment(WorkspaceBarModel.self) private var model: WorkspaceBarModel?
-    @Environment(WorkspaceBarDragPresentation.self) private var drag: WorkspaceBarDragPresentation?
-
-    private var isDragSource: Bool {
-        drag?.sourceTokens.contains(window.id) == true
-    }
-
-    private var isDropTarget: Bool {
-        drag?.highlights.contains(.icon(workspaceId, window.id)) == true
-    }
 
     private var windowListBinding: Binding<Bool> {
         Binding(
@@ -218,12 +204,9 @@ struct WindowIconView: View {
                             .blendMode(.sourceAtop)
                     }
                 }
-                .opacity(isDragSource ? 0.35 : presentation.iconOpacity)
+                .opacity(presentation.iconOpacity)
                 .shadow(color: resolvedAccentColor.opacity(glowOpacity), radius: glowRadius)
                 .accessibilityHidden(true)
-                .overlay(alignment: .topLeading) {
-                    WorkspaceBarNotificationBadge(bundleId: window.bundleId, iconSize: iconSize)
-                }
                 .overlay(alignment: .topTrailing) {
                     if window.windowCount > 1 {
                         WindowCountBadge(count: window.windowCount, iconSize: iconSize, textColor: textColor)
@@ -238,12 +221,6 @@ struct WindowIconView: View {
                 }
                 .scaleEffect(scale)
                 .frame(width: icons.windowTarget, height: icons.windowTarget)
-                .overlay {
-                    if isDropTarget {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .strokeBorder(resolvedAccentColor, lineWidth: 1.5)
-                    }
-                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(WorkspaceBarButtonStyle())
@@ -251,7 +228,6 @@ struct WindowIconView: View {
         .animation(animationsEnabled ? .easeInOut(duration: 0.1) : nil, value: isHovered)
         .onHover { hovering in
             isHovered = hovering
-            interaction?.onHoverWindow(workspaceId, window.id, hovering)
         }
         .sheet(isPresented: windowListBinding) {
             WindowListSheet(
@@ -266,11 +242,8 @@ struct WindowIconView: View {
             )
         }
         .accessibilityLabel(presentation.accessibilityLabel)
-        .modifier(WorkspaceBarBadgeAccessibility(
-            windows: [window][...],
-            value: presentation.accessibilityValue,
-            help: presentation.accessibilityLabel
-        ))
+        .accessibilityValue(presentation.accessibilityValue)
+        .help(presentation.accessibilityLabel)
         .accessibilityHint(presentation.accessibilityHint)
         .accessibilityAction(.showMenu) {
             interaction?.onShowMenu(.window(workspaceId, window.id))

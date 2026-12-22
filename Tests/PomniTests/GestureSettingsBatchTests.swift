@@ -18,7 +18,7 @@ final class GestureSettingsBatchTests: XCTestCase {
                 candidate.windowMoveEnabled = startsWithColumns
                 candidate.windowMoveSensitivity = 1.75
                 candidate.windowGestureSensitivity = 2.5
-                candidate.dwindleGroupDragAcrossDisplays = .window
+                candidate.mouseMoveModifier = .option
                 var published: [SettingsExport.Gestures] = []
                 var availability: [Bool] = []
                 let originalOnChange = settings.gestures.onChange

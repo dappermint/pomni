@@ -22,7 +22,6 @@ struct PomniApp: App {
                 exit(EXIT_FAILURE)
             }
         }
-        AppRelaunch.awaitPredecessor()
         let bootstrap = AppBootstrapState()
         _bootstrap = State(wrappedValue: bootstrap)
         AppDelegate.sharedBootstrap = bootstrap

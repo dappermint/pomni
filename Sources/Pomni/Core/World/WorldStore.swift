@@ -8,18 +8,19 @@ import Foundation
 final class WorldStore {
     private let model: WindowModel
     let windows: WindowModel.ReadView
-    let trace: ReconcileTraceRecorder
+    let nowProvider: () -> Date
+    let validatesScopes: Bool
+    var scopeValidationRequested = false
+    private(set) var transactionCount: UInt64 = 0
+    var invariantViolationCounts: [String: Int] = [:]
     private(set) var seq: UInt64 = 0
     private(set) var focus = FocusSessionSnapshot()
     private(set) var viewports: [WorkspaceDescriptor.ID: ViewportState] = [:]
-    private(set) var scratchpads = ScratchpadState()
     private(set) var hiddenAppPIDs: Set<pid_t> = []
     private var appVisibilityGenerationByPID: [pid_t: UInt64] = [:]
     private(set) var monitorSessions: [Monitor.ID: MonitorSession] = [:]
     private(set) var spaceTopology = SpaceTopology()
     private(set) var niriEngine: NiriLayoutEngine?
-    private(set) var dwindleEngine: DwindleLayoutEngine?
-    private(set) var activeLayoutResolver: ((WorkspaceDescriptor.ID) -> ActiveLayoutKind)?
     private(set) var epochMarks = InvalidationMarks()
     private var broadcastMarks = InvalidationMarks()
     private var workspaceMarks: [WorkspaceDescriptor.ID: InvalidationMarks] = [:]
@@ -30,7 +31,8 @@ final class WorldStore {
         let model = WindowModel()
         self.model = model
         windows = WindowModel.ReadView(model: model)
-        trace = ReconcileTraceRecorder(validatesScopes: validatesScopes, nowProvider: nowProvider)
+        self.validatesScopes = validatesScopes
+        self.nowProvider = nowProvider
     }
 
     @discardableResult
@@ -58,6 +60,7 @@ final class WorldStore {
                 monitors: monitors
             )
             let reducerSnapshot = snapshot()
+            let entryRevision = model.entryRevision
             let plan = StateReducer.reduce(
                 event: normalizedEvent,
                 existingEntry: existingEntry,
@@ -69,19 +72,25 @@ final class WorldStore {
             applyHostedFamilyEvents(familyEvents, monitors: monitors, snapshot: snapshot, plan: &resolvedPlan)
             applyWindowRemovalAfterPlan(event, monitors: monitors)
 
-            var committedSnapshot = resolvedPlan.mutatesRuntimeState || event.mutatesSnapshotAfterPlan || !familyEvents
-                .isEmpty
-                ? snapshot()
-                : reducerSnapshot
+            var committedSnapshot = snapshotAfterPlan(
+                resolvedPlan, for: event, from: reducerSnapshot,
+                windowsUnchanged: familyEvents.isEmpty && model.entryRevision == entryRevision,
+                rebuild: snapshot
+            )
             completeSnapshot(&committedSnapshot)
-            let transaction = trace.recordTransaction(
+            transactionCount &+= 1
+            var tracedPlan = resolvedPlan
+            let invariantViolations = isOutermost
+                ? recordInvariantViolations(in: committedSnapshot, after: event, plan: &tracedPlan)
+                : []
+            return ReconcileTxn(
+                timestamp: nowProvider(),
                 event: event,
                 normalizedEvent: normalizedEvent,
-                resolvedPlan: resolvedPlan,
-                committedSnapshot: committedSnapshot,
-                validateInvariants: isOutermost
+                plan: tracedPlan,
+                snapshot: committedSnapshot,
+                invariantViolations: invariantViolations
             )
-            return transaction
         }
     }
 
@@ -161,7 +170,6 @@ final class WorldStore {
              .floatingStateChanged,
              .manualLayoutOverrideChanged,
              .niriPlacementsResolved,
-             .dwindlePlacementsResolved,
              .hiddenStateChanged,
              .managedReplacementMetadataChanged:
             model.applyFieldMutation(event, monitors: monitors)
@@ -209,12 +217,6 @@ final class WorldStore {
 
     private func applySessionEventBeforePlan(_ event: WMEvent) {
         switch event {
-        case let .scratchpadMembershipChanged(token, index, _):
-            scratchpads.assign(token, to: index)
-
-        case let .scratchpadRevealChanged(index, _):
-            scratchpads.reveal(index)
-
         case let .visibleWorkspacesChanged(sessions, _):
             monitorSessions = sessions
 
@@ -277,8 +279,6 @@ final class WorldStore {
             managedReplacementMetadata: metadata
         )
         _ = niriEngine?.rekeyWindow(from: from, to: to, in: workspaceId)
-        _ = dwindleEngine?.rekeyWindow(from: from, to: to, in: workspaceId)
-        scratchpads.rekey(from: from, to: to)
         refreshProjectionExclusions(in: [workspaceId])
     }
 
@@ -362,12 +362,6 @@ extension WorldStore {
 
     func applyFocusSession(_ focusSession: FocusSessionSnapshot) {
         assertInCommit("applyFocusSession")
-        InteractionMonitorWriteRecorder.shared.recordFocusTransition(
-            previousInteraction: focus.interactionMonitorId,
-            previousPrevious: focus.previousInteractionMonitorId,
-            to: focusSession,
-            event: currentCommitEvent
-        )
         discardFullSpanViewportRestore(whenChangingFocusTo: focusSession)
         if let previous = focus.selectedManagedToken,
            previous != focusSession.selectedManagedToken,
@@ -382,20 +376,7 @@ extension WorldStore {
     @discardableResult
     func updateFocus<T>(_ mutate: (inout FocusSessionSnapshot) -> T) -> T {
         assertInCommit("updateFocus")
-        let previousInteraction = focus.interactionMonitorId
-        let previousPrevious = focus.previousInteractionMonitorId
-        let result = mutate(&focus)
-        InteractionMonitorWriteRecorder.shared.recordFocusTransition(
-            previousInteraction: previousInteraction,
-            previousPrevious: previousPrevious,
-            to: focus,
-            event: currentCommitEvent
-        )
-        return result
-    }
-
-    func installActiveLayoutResolver(_ resolver: ((WorkspaceDescriptor.ID) -> ActiveLayoutKind)?) {
-        activeLayoutResolver = resolver
+        return mutate(&focus)
     }
 
     @discardableResult
@@ -418,11 +399,6 @@ extension WorldStore {
         monitors: [Monitor]
     ) -> Bool {
         model.storeNiriPlacement(placement, detached: detached, for: token, monitors: monitors)
-    }
-
-    func installDwindleEngine(_ engine: DwindleLayoutEngine?) {
-        engine?.isMutationSanctioned = isEngineMutationSanctioned
-        dwindleEngine = engine
     }
 
     func applyViewportPlan(_ viewportPlan: ViewportPlan) {

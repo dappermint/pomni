@@ -91,18 +91,18 @@ final class PomniStoragePathsTests: XCTestCase {
         XCTAssertEqual(devSettings.load().gaps.size, 24)
 
         let releaseState = RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false)
-        releaseState.updaterSkippedReleaseTag = "release"
+        releaseState.statusItemDisplay = 101
         let devState = RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false)
-        XCTAssertNil(devState.updaterSkippedReleaseTag)
-        devState.updaterSkippedReleaseTag = "dev"
+        XCTAssertNil(devState.statusItemDisplay)
+        devState.statusItemDisplay = 202
 
         XCTAssertEqual(
-            RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false).updaterSkippedReleaseTag,
-            "release"
+            RuntimeStateStore(directory: releasePaths.stateDirectory, deferSaves: false).statusItemDisplay,
+            101
         )
         XCTAssertEqual(
-            RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false).updaterSkippedReleaseTag,
-            "dev"
+            RuntimeStateStore(directory: devPaths.stateDirectory, deferSaves: false).statusItemDisplay,
+            202
         )
     }
 }

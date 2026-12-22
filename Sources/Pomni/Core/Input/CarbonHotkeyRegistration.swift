@@ -103,7 +103,6 @@ final class CarbonHotkeyRegistration {
             )
             guard status == noErr, reference != nil else {
                 failures[registration.command] = .systemReserved
-                FallbackFiringRecorder.shared.note(.input, "hotkeyRegistrationFailed")
                 return
             }
         }
@@ -190,7 +189,6 @@ final class CarbonHotkeyRegistration {
     }
 
     private func invocation(_ registration: HotkeyPlannedRegistration, isRepeat: Bool) -> HotkeyInvocation {
-        InputTrace.record("hotkey.carbon cmd=\(registration.command.displayName)")
         return HotkeyInvocation(
             command: registration.command,
             trigger: PhysicalHotkeyTrigger(

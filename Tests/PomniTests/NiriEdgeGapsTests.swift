@@ -195,8 +195,7 @@ final class NiriEdgeGapsTests: XCTestCase {
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: monitor))
             )
         ]
         let controller = WMController(settings: settings)
@@ -211,7 +210,6 @@ final class NiriEdgeGapsTests: XCTestCase {
     }
 
     private func configureGaps(_ settings: SettingsStore) {
-        settings.borders.enabled = false
         settings.workspaceBar.enabled = false
         settings.gaps.size = 10
         settings.gaps.outerGapLeft = 0

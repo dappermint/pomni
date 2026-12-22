@@ -171,21 +171,12 @@ final class OverviewRibbonBehaviorTests: XCTestCase {
         try assertBackgroundCoversVisibleContent(layout, renderer: renderer)
     }
 
-    func testEmptyFloatingAndDwindleWorkspacesKeepDesktopSizedWallpaper() throws {
+    func testEmptyAndFloatingWorkspacesKeepDesktopSizedWallpaper() throws {
         let empty = makeFixture(frames: [])
         let floating = makeFixture(
             frames: [], floatingFrame: CGRect(x: -1000, y: 100, width: 3000, height: 500)
         )
-        let grouped = makeFixture(frames: Array(repeating: CGRect(x: 50, y: 100, width: 900, height: 500), count: 2))
-        let dwindle = OverviewLayoutCalculator(screenFrame: screen, scale: 1).calculateLayout(
-            workspaces: [OverviewWorkspaceLayoutItem(id: grouped.workspaceId, name: "Dwindle", isActive: true)],
-            windows: grouped.windows,
-            dwindleGroupsByWorkspace: [grouped.workspaceId: [OverviewDwindleGroup(
-                id: DwindleTileId(), windowHandles: grouped.handles, activeHandle: grouped.handles[0]
-            )]],
-            searchQuery: ""
-        )
-        for layout in [makeLayout(empty), makeLayout(floating), dwindle] {
+        for layout in [makeLayout(empty), makeLayout(floating)] {
             let section = try XCTUnwrap(layout.workspaceSections.first)
             let renderer = makeRenderer(layout)
             XCTAssertEqual(renderer.ribbonLayers[section.workspaceId]?.wallpaper.frame, section.visibleFrame)

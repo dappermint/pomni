@@ -8,8 +8,6 @@ import XCTest
 final class ContiguousSectionsSettingsExportTests: XCTestCase {
     func testAllMovedFieldsRemainRequired() throws {
         let sections = [
-            "borders": ["enabled", "width"],
-            "borders.color": ["red", "green", "blue", "alpha"],
             "gestures": [
                 "scrollEnabled", "scrollSensitivity", "scrollModifierKey",
                 "fingerCount", "invertDirection", "trackpadScrollStyle",
@@ -62,31 +60,6 @@ final class ContiguousSectionsSettingsExportTests: XCTestCase {
                 enabled
             )
         }
-    }
-
-    @MainActor
-    func testStatusBarPillsDefaultOffAndRoundTrip() throws {
-        let defaults = try SettingsYAMLFixture.initialSource(.defaults())
-        var source = String(decoding: defaults, as: UTF8.self)
-        for key in ["pillStyle", "showAllMonitors", "showStateBadges"] {
-            source = try removing(key: key, from: "statusBar", in: source)
-        }
-        let decoded = try SettingsYAMLFixture.decode(Data(source.utf8))
-        let settings = StatusBarSettings()
-        settings.apply(decoded.statusBar)
-        XCTAssertFalse(settings.pillStyle)
-        XCTAssertFalse(settings.showAllMonitors)
-        XCTAssertTrue(settings.showStateBadges)
-
-        settings.pillStyle = true
-        settings.showAllMonitors = true
-        settings.showStateBadges = false
-        var export = SettingsExport.defaults()
-        export.statusBar = settings.export()
-        XCTAssertEqual(
-            try SettingsYAMLFixture.decode(SettingsYAMLFixture.initialSource(export)).statusBar,
-            export.statusBar
-        )
     }
 
     private func removing(key: String, from section: String, in source: String) throws -> String {

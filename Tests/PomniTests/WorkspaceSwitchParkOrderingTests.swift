@@ -70,8 +70,6 @@ final class WorkspaceSwitchParkOrderingTests: XCTestCase {
             )
             application.execute()
         }
-        FrameApplyTrace.shared.beginCapture()
-        defer { FrameApplyTrace.shared.endCapture() }
         apply(plan)
 
         XCTAssertNil(manager.hiddenState(for: incoming))
@@ -84,34 +82,7 @@ final class WorkspaceSwitchParkOrderingTests: XCTestCase {
         plan.diff.frameChanges = [.init(token: incoming, frame: adjusted, forceApply: false)]
         apply(plan)
         XCTAssertEqual(controller.axManager.pendingFrameWrite(for: incomingWindowId), adjusted)
-        XCTAssertFalse(FrameApplyTrace.shared.dump().contains("outcome=sls-park-submission"))
         controller.axManager.releaseDeferredParkFrames(force: true)
-        XCTAssertTrue(FrameApplyTrace.shared.dump().contains("outcome=sls-park-submission"))
-    }
-
-    func testOutgoingParkWaitsForIncomingFrameWrite() throws {
-        let staged = try stageWorkspaceSwitch()
-        FrameApplyTrace.shared.beginCapture()
-        defer { FrameApplyTrace.shared.endCapture() }
-
-        staged.controller.axManager.handleFrameApplyResults([
-            WindowAdmissionTestSupport.successfulFrameResult(request: staged.incomingWrite)
-        ])
-
-        XCTAssertNil(staged.controller.axManager.pendingParkFrameRequest(for: staged.outgoing.windowId))
-        XCTAssertTrue(FrameApplyTrace.shared.dump().contains("outcome=sls-park-submission"))
-    }
-
-    func testRevealingAWindowCancelsItsDeferredSkyLightMove() throws {
-        let staged = try stageWorkspaceSwitch()
-        let manager = staged.controller.axManager
-        manager.unsuppressFrameWrites([(staged.outgoing.pid, staged.outgoing.windowId)])
-        FrameApplyTrace.shared.beginCapture()
-        defer { FrameApplyTrace.shared.endCapture() }
-        manager
-            .handleFrameApplyResults([WindowAdmissionTestSupport.successfulFrameResult(request: staged.incomingWrite)])
-        XCTAssertNil(manager.pendingParkFrameRequest(for: staged.outgoing.windowId))
-        XCTAssertFalse(FrameApplyTrace.shared.dump().contains("outcome=sls-park-submission"))
     }
 
     func testOutgoingParkKeepsWaitingWhileIncomingWriteRetries() throws {

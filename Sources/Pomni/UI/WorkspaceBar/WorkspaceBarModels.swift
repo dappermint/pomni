@@ -19,7 +19,6 @@ struct WorkspaceBarItem: Identifiable, Equatable {
 
 struct WorkspaceBarProjection: Equatable {
     let items: [WorkspaceBarItem]
-    let scratchpads: [WorkspaceBarScratchpadItem]
     var layoutWindowTargets = false
 }
 
@@ -73,63 +72,6 @@ struct WorkspaceBarWindowInfo: Identifiable, Equatable, @unchecked Sendable {
     let isAppHidden: Bool
 }
 
-enum WorkspaceBarScratchpadPresentation: Equatable {
-    case expanded
-    case compact
-}
-
-struct WorkspaceBarScratchpadItem: Identifiable, Equatable {
-    let index: Int
-    let label: String?
-    let windows: [WorkspaceBarWindowItem]
-    let isVisible: Bool
-    let isRevealed: Bool
-    let presentation: WorkspaceBarScratchpadPresentation
-
-    init(
-        index: Int,
-        label: String?,
-        windows: [WorkspaceBarWindowItem],
-        isVisible: Bool,
-        isRevealed: Bool? = nil,
-        presentation: WorkspaceBarScratchpadPresentation = .expanded
-    ) {
-        self.index = index
-        self.label = label
-        self.windows = windows
-        self.isVisible = isVisible
-        self.isRevealed = isRevealed ?? isVisible
-        self.presentation = presentation
-    }
-
-    var id: Int {
-        index
-    }
-
-    var name: String {
-        label ?? String(index)
-    }
-
-    var isFocused: Bool {
-        windows.contains(where: \.isFocused)
-    }
-
-    var windowCount: Int {
-        windows.reduce(0) { $0 + $1.windowCount }
-    }
-
-    func presented(as presentation: WorkspaceBarScratchpadPresentation) -> Self {
-        Self(
-            index: index,
-            label: label,
-            windows: windows,
-            isVisible: isVisible,
-            isRevealed: isRevealed,
-            presentation: presentation
-        )
-    }
-}
-
 struct WorkspaceBarSnapshot: Equatable {
     let projection: WorkspaceBarProjection
     let showLabels: Bool
@@ -170,7 +112,6 @@ struct WorkspaceBarSnapshot: Equatable {
         if let items = layout?.items {
             self.projection = WorkspaceBarProjection(
                 items: items.contains(.workspaces) ? projection.items : [],
-                scratchpads: items.contains(.scratchpads) ? projection.scratchpads : [],
                 layoutWindowTargets: projection.layoutWindowTargets
             )
             self.showSystemStatsButton = items.contains(.stats)
@@ -197,10 +138,6 @@ struct WorkspaceBarSnapshot: Equatable {
         projection.items
     }
 
-    var scratchpads: [WorkspaceBarScratchpadItem] {
-        projection.scratchpads
-    }
-
     enum BackgroundStyle: Equatable {
         case transparent
         case solidBlack
@@ -215,29 +152,6 @@ struct WorkspaceBarSnapshot: Equatable {
 
     var showsBackground: Bool {
         backgroundStyle != .transparent
-    }
-
-    func replacingScratchpads(_ scratchpads: [WorkspaceBarScratchpadItem]) -> Self {
-        Self(
-            projection: WorkspaceBarProjection(
-                items: items, scratchpads: scratchpads, layoutWindowTargets: projection.layoutWindowTargets
-            ),
-            showLabels: showLabels,
-            layout: layout,
-            focus: focus,
-            showSystemStatsButton: showSystemStatsButton,
-            backgroundOpacity: backgroundOpacity,
-            inactiveIconOpacity: inactiveIconOpacity,
-            transparentBackground: transparentBackground,
-            solidBlackBackground: solidBlackBackground,
-            showItemBackgrounds: showItemBackgrounds,
-            showAccentHighlights: showAccentHighlights,
-            barHeight: barHeight,
-            accentColor: accentColor,
-            textColor: textColor,
-            orientation: orientation,
-            secureInputActive: secureInputActive
-        )
     }
 }
 
@@ -256,10 +170,6 @@ enum WorkspaceBarIslandSlice: Hashable {
         case .active: snapshot.items.filter(\.isFocused)
         case .secondary: snapshot.items.filter { !$0.isFocused }
         }
-    }
-
-    func scratchpads(in snapshot: WorkspaceBarSnapshot) -> [WorkspaceBarScratchpadItem] {
-        self == .active ? [] : snapshot.scratchpads
     }
 }
 

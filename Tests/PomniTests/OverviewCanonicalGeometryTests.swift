@@ -146,7 +146,7 @@ final class OverviewCanonicalGeometryTests: XCTestCase {
         let tiles = Dictionary(uniqueKeysWithValues: snapshot.columns.flatMap(\.tiles).map { ($0.token, $0) })
         let maximized = try XCTUnwrap(tiles[fixture.windows[0].token])
         let fullscreen = try XCTUnwrap(tiles[fixture.windows[1].token])
-        XCTAssertEqual(maximized.stripFrame, fixture.localized(fixture.area.borderSafeFillFrame))
+        XCTAssertEqual(maximized.stripFrame, fixture.localized(fixture.area.fullscreenLayoutFrame))
         XCTAssertEqual(fullscreen.stripFrame, fixture.localized(fixture.area.fullscreenLayoutFrame))
         XCTAssertTrue(maximized.isViewportAnchored)
         XCTAssertTrue(fullscreen.isViewportAnchored)
@@ -227,7 +227,6 @@ final class OverviewCanonicalGeometryTests: XCTestCase {
             engine: engine, workspaceId: workspaceId, windows: windows,
             area: WorkingAreaContext(
                 workingFrame: monitorFrame.insetBy(dx: 28, dy: 36),
-                borderSafeFillFrame: monitorFrame.insetBy(dx: 4, dy: 6),
                 fullscreenLayoutFrame: monitorFrame, viewFrame: monitorFrame, scale: 2
             ),
             orientation: orientation, state: ViewportState(selectedNodeId: windows.first?.id)

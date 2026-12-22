@@ -12,7 +12,6 @@ public struct IPCWindowRequest: Codable, Equatable, Sendable {
     public let direction: IPCDirection?
     public let change: IPCSizeChange?
     public let cycle: IPCCycleDirection?
-    public let scratchpadIndex: Int?
 
     public init(
         name: IPCWindowActionName,
@@ -21,8 +20,7 @@ public struct IPCWindowRequest: Codable, Equatable, Sendable {
         columnIndex: Int? = nil,
         direction: IPCDirection? = nil,
         change: IPCSizeChange? = nil,
-        cycle: IPCCycleDirection? = nil,
-        scratchpadIndex: Int? = nil
+        cycle: IPCCycleDirection? = nil
     ) {
         self.name = name
         self.windowId = windowId
@@ -31,7 +29,6 @@ public struct IPCWindowRequest: Codable, Equatable, Sendable {
         self.direction = direction
         self.change = change
         self.cycle = cycle
-        self.scratchpadIndex = scratchpadIndex
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -42,7 +39,6 @@ public struct IPCWindowRequest: Codable, Equatable, Sendable {
         case direction
         case change
         case cycle
-        case scratchpadIndex
     }
 
     private static func requiredArgumentKey(for name: IPCWindowActionName) -> CodingKeys? {
@@ -55,10 +51,8 @@ public struct IPCWindowRequest: Codable, Equatable, Sendable {
              .setWindowSecondarySpan: .change
         case .cycleWindowPrimarySpan,
              .cycleWindowSecondarySpan: .cycle
-        case .assignToScratchpad: .scratchpadIndex
         case .focus,
              .navigate,
-             .summonRight,
              .close,
              .moveColumnToFirst,
              .moveColumnToLast,
@@ -79,7 +73,6 @@ public struct IPCWindowRequest: Codable, Equatable, Sendable {
         direction = try container.decodeIfPresent(IPCDirection.self, forKey: .direction)
         change = try container.decodeIfPresent(IPCSizeChange.self, forKey: .change)
         cycle = try container.decodeIfPresent(IPCCycleDirection.self, forKey: .cycle)
-        scratchpadIndex = try container.decodeIfPresent(Int.self, forKey: .scratchpadIndex)
 
         let required = Self.requiredArgumentKey(for: name)
         let present: [CodingKeys: Bool] = [
@@ -87,8 +80,7 @@ public struct IPCWindowRequest: Codable, Equatable, Sendable {
             .columnIndex: columnIndex != nil,
             .direction: direction != nil,
             .change: change != nil,
-            .cycle: cycle != nil,
-            .scratchpadIndex: scratchpadIndex != nil
+            .cycle: cycle != nil
         ]
         for (key, isPresent) in present where isPresent != (key == required) {
             throw DecodingError.dataCorruptedError(
@@ -105,14 +97,6 @@ public struct IPCWindowRequest: Codable, Equatable, Sendable {
                 debugDescription: "columnIndex must be >= 1"
             )
         }
-
-        if let scratchpadIndex, !IPCScratchpadSlots.range.contains(scratchpadIndex) {
-            throw DecodingError.dataCorruptedError(
-                forKey: .scratchpadIndex,
-                in: container,
-                debugDescription: "scratchpadIndex must be in \(IPCScratchpadSlots.range)"
-            )
-        }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -124,7 +108,6 @@ public struct IPCWindowRequest: Codable, Equatable, Sendable {
         try container.encodeIfPresent(direction, forKey: .direction)
         try container.encodeIfPresent(change, forKey: .change)
         try container.encodeIfPresent(cycle, forKey: .cycle)
-        try container.encodeIfPresent(scratchpadIndex, forKey: .scratchpadIndex)
     }
 }
 

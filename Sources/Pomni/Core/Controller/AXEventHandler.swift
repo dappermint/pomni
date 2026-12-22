@@ -37,7 +37,6 @@ final class AXEventHandler {
     private var windowCloseFocusRecoveryContext: WindowCloseFocusRecoveryContext?
     private var recentMouseFocusIntent: RecentMouseFocusIntent?
     var recentUnmanagedPointerClickExpiresAt: Date?
-    private var diagnostics = AXEventDiagnostics()
     private var nextManagedReplacementEventSequence: UInt64 = 0
     var visibleWindowInfoProvider: () -> [WindowServerInfo]
     var windowInfoProvider: (UInt32) -> WindowServerInfo?
@@ -45,7 +44,6 @@ final class AXEventHandler {
     var windowInfoBatchProvider: (Set<UInt32>) async throws -> [UInt32: WindowServerInfo]?
     var createdWindowIdentityProvider: (WindowToken) async throws -> CreatedWindowIdentity = lookupCreatedWindowIdentity
     var frameObservations = FrameObservations()
-    var borderBoundsObservation = BorderBoundsObservation()
     var lifecycleQueries = LifecycleQueries()
     var windowSubscriptionProvider: ([UInt32]) -> Bool
     var preparedWindowSubscriptionRetainCounts: [UInt32: Int] = [:]
@@ -159,7 +157,6 @@ extension AXEventHandler {
         controller.focusPolicyEngine.beginLease(
             owner: .windowCloseFocusRecovery,
             reason: "window_close_focus_recovery",
-            suppressesFocusFollowsMouse: true,
             duration: Self.windowCloseFocusRecoveryDuration,
             notify: false
         )
@@ -267,8 +264,6 @@ extension AXEventHandler {
         causalGeneration: UInt64?,
         controller: WMController
     ) -> UInt64 {
-        recordNiriCreateFocusTrace(.init(kind: .activationSourceObserved(pid: pid, source: source)))
-        controller.scratchpadStacking.noteScratchpadStackingAppActivation(pid: pid, source: source)
         if let causalGeneration { return causalGeneration }
         let repeatsActivation = activatingTabAnchor?.activatingPID == pid
             && controller.workspaceManager.nativeFocusOwner == .external(pid: pid, windowId: nil)
@@ -460,22 +455,6 @@ extension AXEventHandler {
     func isCurrentActivationFacts(_ facts: ActivationFacts, controller: WMController) -> Bool {
         guard facts.observationGeneration == latestActivationObservationGeneration else { return false }
         return areActivationFactsApplicable(facts, controller: controller)
-    }
-
-    func recordNiriCreateFocusTrace(_ event: NiriCreateFocusTraceEvent) {
-        diagnostics.recordNiriCreateFocusTrace(event)
-    }
-
-    func createFocusTraceDump() -> String {
-        diagnostics.createFocusTraceDump()
-    }
-
-    func managedReplacementTraceDump() -> String {
-        diagnostics.managedReplacementTraceDump()
-    }
-
-    func recordManagedReplacementTrace(key: ManagedReplacementKey, kind: ManagedReplacementTraceEvent.Kind) {
-        diagnostics.recordManagedReplacementTrace(key: key, kind: kind)
     }
 
     func takeManagedReplacementBurst(for key: ManagedReplacementKey) -> PendingManagedReplacementBurst? {

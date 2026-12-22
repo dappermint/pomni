@@ -46,11 +46,9 @@ final class CloseWindowCommandTests: XCTestCase {
     func testHelpAndCompletionsExposeWindowClose() {
         XCTAssertTrue(CLIParser.usageText.contains("pomnictl window close <opaque-id>"))
         XCTAssertTrue(CLIParser.usageText.contains("close-focused-window"))
-        XCTAssertTrue(CLICompletionSelector.suggestions(words: ["pomnictl", "window", ""]).contains("close"))
-        XCTAssertTrue(
-            CLICompletionSelector.suggestions(words: ["pomnictl", "command", ""])
-                .contains("close-focused-window")
-        )
+        let fish = CLICompletionGenerator.script(for: .fish)
+        XCTAssertTrue(fish.contains("close"))
+        XCTAssertTrue(fish.contains("close-focused-window"))
     }
 
     func testWindowActionFailedMapsToErrorAndRejectedExitCode() {

@@ -4,6 +4,183 @@
 import AppKit
 import Foundation
 
+extension ServiceLifecycleManager {
+    enum UserStopPhase {
+        case idle
+        case restoring
+        case tearingDown
+    }
+
+    func stopRestoringWindows(forQuit: Bool = false, completion: (@MainActor @Sendable () -> Void)? = nil) {
+        quitRequested = quitRequested || forQuit
+        if let completion { stopCompletions.append(completion) }
+        if userStopPhase == .tearingDown, stopDeadlineTask == nil {
+            finishStopCompletions()
+            return
+        }
+        guard userStopPhase == .idle else { return }
+        userStopPhase = .restoring
+        let deadline = ProcessInfo.processInfo.systemUptime + 2
+        let targets = stopWindowTargets()
+        stopServices(retainingAXWorkers: true)
+        Task {
+            await recoverStopWindows(targets, deadline: deadline)
+            finishStopRestoration(deadline: deadline)
+        }
+    }
+
+    func finishStopRestoration(deadline: TimeInterval) {
+        guard userStopPhase == .restoring else { return }
+        userStopPhase = .tearingDown
+        stopDeadlineTask = Task {
+            do { try await Task.sleep(for: .seconds(max(0, deadline - ProcessInfo.processInfo.systemUptime))) }
+            catch { return }
+            stopDeadlineTask = nil
+            Log.ax.error("Stop worker teardown is still pending at the restoration deadline")
+            finishStopCompletions()
+        }
+        if let controller {
+            controller.axManager.cleanup { self.finishStopTeardown() }
+        } else {
+            finishStopTeardown()
+        }
+    }
+
+    func finishStopTeardown() {
+        guard userStopPhase == .tearingDown else { return }
+        stopDeadlineTask?.cancel()
+        stopDeadlineTask = nil
+        userStopPhase = .idle
+        finishStopCompletions()
+        controller?.reconcileEnabledAndHotkeysState()
+        if controller?.desiredEnabled == true, !quitRequested { start() }
+    }
+
+    private func finishStopCompletions() {
+        let completions = stopCompletions
+        stopCompletions.removeAll()
+        for completion in completions { completion() }
+    }
+}
+
+@MainActor
+struct StopRecoveryOperations {
+    var hasContext: @MainActor @Sendable (pid_t) -> Bool = { AppAXContextRegistry.contexts[$0] != nil }
+    var reveal: @MainActor @Sendable (pid_t, TimeInterval) async -> Bool = { pid, deadline in
+        await StopApplicationReveal(pid: pid).reveal(deadline: deadline)
+    }
+
+    var restore: @MainActor @Sendable (StopWindowTarget, TimeInterval) async
+        -> StopWindowOutcome = { target, deadline in
+            guard let context = AppAXContextRegistry.contexts[target.token.pid] else {
+                return StopWindowOutcome(target: target, failure: "AX context unavailable")
+            }
+            return await context.restoreForStop(target, deadline: deadline)
+        }
+}
+
+extension ServiceLifecycleManager {
+    func stopWindowTargets() -> [StopWindowTarget] {
+        guard let controller else { return [] }
+        let manager = controller.workspaceManager
+        return manager.allEntries().compactMap { entry in
+            guard let axRef = entry.axRef,
+                  entry.layoutReason != .nativeFullscreen,
+                  manager.nativeFullscreenRecord(for: entry.token) == nil,
+                  !manager.spaceTopology.isWindowOnFullscreenSpace(entry.windowId),
+                  !manager.spaceTopology.isWindowOnKnownInactiveSpace(entry.windowId)
+            else { return nil }
+            let reveal = controller.layoutRefreshController.pendingRevealTransaction(for: entry.windowId)
+            let hidden = entry.hiddenState ?? reveal?.hiddenState
+            let frame = controller.layoutRefreshController.fastFrame(for: entry.token, axRef: axRef)
+            let offscreen = frame.map { !StopWindowGeometry.isOnscreen($0, monitors: manager.monitors) } ?? false
+            let parkedByPomni = hidden != nil || reveal != nil
+                || controller.axManager.pendingParkWindowIds.contains(entry.windowId)
+                || controller.axManager.verifiedParkFrame(for: entry.windowId) != nil
+            guard parkedByPomni || offscreen && !entry.observedState.isNativeWithdrawn else { return nil }
+            let monitor = manager.monitor(for: entry.workspaceId)
+                ?? (hidden?.referenceMonitorId ?? entry.floatingState?.referenceMonitorId)
+                .flatMap { manager.monitor(byId: $0) }
+                ?? manager.monitors.first(where: \.isMain) ?? manager.monitors.first
+            let placement = StopWindowGeometry.placement(
+                floating: entry.mode == .floating ? entry.floatingState : nil,
+                hidden: hidden, monitor: monitor, fallbackFrame: reveal?.targetFrame
+            )
+            return StopWindowTarget(
+                token: entry.token,
+                window: axRef,
+                visibleFrame: monitor?.visibleFrame,
+                placement: placement
+            )
+        }
+    }
+
+    func recoverStopWindows(
+        _ targets: [StopWindowTarget],
+        deadline: TimeInterval,
+        operations: StopRecoveryOperations = StopRecoveryOperations()
+    ) async {
+        let applications = Dictionary(grouping: targets, by: { $0.token.pid })
+        let failures = await withTaskGroup(of: Int.self, returning: Int.self) { group in
+            for (pid, windows) in applications {
+                group.addTask {
+                    await self.recoverStopApplication(pid, windows: windows, deadline: deadline, operations: operations)
+                }
+            }
+            var failures = 0
+            for await count in group { failures += count }
+            return failures
+        }
+        Log.ax
+            .notice(
+                "Stop restoration: candidates=\(targets.count) restored=\(targets.count - failures) failed=\(failures)"
+            )
+    }
+
+    private func recoverStopApplication(
+        _ pid: pid_t, windows: [StopWindowTarget], deadline: TimeInterval, operations: StopRecoveryOperations
+    ) async -> Int {
+        guard await operations.reveal(pid, deadline) else {
+            return recordStopFailures(windows, reason: "native app unhide refused, unavailable, or deadline exceeded")
+        }
+        controller?.workspaceManager.setAppHidden(false, pid: pid, source: .service)
+        guard operations.hasContext(pid) else {
+            return recordStopFailures(windows, reason: "AX context unavailable")
+        }
+        var failures = 0
+        for target in windows {
+            let outcome = await operations.restore(target, deadline)
+            reconcileStopOutcome(outcome)
+            if let failure = outcome.failure { failures += recordStopFailures([target], reason: failure) }
+        }
+        return failures
+    }
+
+    func reconcileStopOutcome(_ outcome: StopWindowOutcome) {
+        guard let controller, let entry = controller.workspaceManager.entry(for: outcome.target.token),
+              let axRef = entry.axRef,
+              sameAXWindowIdentity(axRef, outcome.target.window)
+        else { return }
+        if let minimized = outcome.confirmedMinimized {
+            controller.workspaceManager.setWindowMinimized(minimized, token: entry.token, source: .service)
+        }
+        if outcome.failure == nil, outcome.frame != nil {
+            controller.workspaceManager.setHiddenState(nil, for: entry.token)
+            controller.axManager.markWindowActive(entry.windowId)
+        }
+    }
+
+    private func recordStopFailures(_ targets: [StopWindowTarget], reason: String) -> Int {
+        for target in targets {
+            Log.ax
+                .error(
+                    "Stop restoration failed: pid=\(target.token.pid) window=\(target.token.windowId) reason=\(reason)"
+                )
+        }
+        return targets.count
+    }
+}
+
 enum ActivationEventSource: String, Sendable {
     case focusedWindowChanged
     case workspaceDidActivateApplication
@@ -122,14 +299,10 @@ final class ServiceLifecycleManager {
             controller.syncMonitorsToNiriEngine()
         }
         controller.hasStartedServices = true
-        controller.updateWorkspaceBarNotificationBadgeSettings()
         controller.reconcileEnabledAndHotkeysState()
         controller.eventIntake.open(sink: controller.eventInterpreter)
         controller.layoutRefreshController.setup()
-        controller.axManager.onAppLaunched = { [weak controller] app, intake in
-            controller?.refreshUnavailableWorkspaceBarIconOverride(
-                bundleId: app.bundleIdentifier
-            )
+        controller.axManager.onAppLaunched = { _, intake in
             EventIntake.post(intake)
         }
         controller.axManager.installWorkspaceObservers()
@@ -138,11 +311,6 @@ final class ServiceLifecycleManager {
             liveApplicationPIDs: Set(runningApplications.lazy.map(\.processIdentifier))
         )
         controller.axEventHandler.setup()
-        for app in runningApplications {
-            controller.refreshUnavailableWorkspaceBarIconOverride(
-                bundleId: app.bundleIdentifier
-            )
-        }
         connectAXFrameCallbacks(controller)
         workspaceObservation.setupWorkspaceObservation()
         controller.mouseEventHandler.setup()
@@ -162,7 +330,6 @@ final class ServiceLifecycleManager {
         startLockScreenObserver()
         controller.hostedWindowManager.reconcileManagementResume()
         controller.hostedWindowManager.admitPendingSettingsWindow()
-        controller.surfaceReconciler.retryInactiveDimmingRestores()
         performStartupRefresh()
         startSecureInputMonitor()
     }
@@ -258,7 +425,6 @@ final class ServiceLifecycleManager {
 
     func handleActiveSpaceDidChange() {
         guard let controller else { return }
-        controller.workspaceManager.borderBoundsObservation.invalidate()
         controller.axEventHandler.frameObservations.parkedWindowGeometryRevision &+= 1
         topologyInventory.schedule(
             reason: .activeSpaceChanged,
@@ -282,7 +448,6 @@ final class ServiceLifecycleManager {
         }
         controller.hasStartedServices = false
         let hostedRestorations = controller.hostedWindowManager.prepareManagementStop()
-        controller.updateWorkspaceBarNotificationBadgeSettings()
         controller.invalidateOverviewDeferredActionsForServiceStop()
         topologyInventory.cancel()
 
@@ -361,10 +526,6 @@ extension ServiceLifecycleManager {
 extension ServiceLifecycleManager {
     func connectAXFrameCallbacks(_ controller: WMController) {
         controller.axManager.onTerminalFrameRefusal = { [weak controller] refusal in
-            controller?.niriEdgePictures.frameApplicationEnded(
-                token: WindowToken(pid: refusal.pid, windowId: refusal.windowId),
-                targetFrame: refusal.targetFrame, applied: false
-            )
             controller?.axEventHandler.handleTerminalFrameRefusal(refusal)
             controller?.niriLayoutHandler.reportSizeTaken(
                 pid: refusal.pid,
@@ -375,10 +536,6 @@ extension ServiceLifecycleManager {
             controller?.axEventHandler.releaseFocusLossRescan(windowId: refusal.windowId)
         }
         controller.axManager.onFrameApplyTerminated = { [weak controller] result in
-            controller?.niriEdgePictures.frameApplicationEnded(
-                token: WindowToken(pid: result.pid, windowId: result.windowId),
-                targetFrame: result.targetFrame, applied: false
-            )
             controller?.mouseEventHandler.handleNativeTitleBarDragFrameApplyTerminated(result)
             controller?.axEventHandler.releaseFocusLossRescan(windowId: result.windowId)
         }
@@ -408,15 +565,10 @@ extension ServiceLifecycleManager {
     func handleFrameApplySucceeded(_ result: AXFrameApplyResult) {
         guard let controller else { return }
         let confirmedFrame = result.writeResult.observedFrame == nil ? nil : result.confirmedFrame
-        controller.niriEdgePictures.frameApplicationEnded(
-            token: WindowToken(pid: result.pid, windowId: result.windowId),
-            targetFrame: result.targetFrame, confirmedFrame: confirmedFrame
-        )
         controller.axEventHandler.releaseFocusLossRescan(windowId: result.windowId)
         controller.axEventHandler.clearTerminalFrameFailure(windowId: result.windowId)
         controller.mouseEventHandler.handleNativeTitleBarDragFrameApplySucceeded(result)
         guard confirmedFrame != nil else { return }
         controller.relaxObservedSizeEvidence(afterVerifiedWrite: result)
-        controller.surfaceReconciler.handleVerifiedFrameApplySuccess(result)
     }
 }

@@ -10,9 +10,7 @@ import os
 @MainActor
 final class MultitouchGestureSource {
     private enum EpisodeReplacementState {
-        case notRequested
-        case pending
-        case completed
+        case notRequested, pending, completed
     }
 
     var onSnapshot: ((MouseEventHandler.GestureEventSnapshot) -> Void)?
@@ -357,11 +355,7 @@ extension MultitouchGestureSource {
         rawFrameMailbox.beginPerformanceCapture()
     }
 
-    func recordTraceSnapshot() {
-        guard TrackpadScrollTrace.shared.isActive, activeGeneration != 0 else { return }
-        devices.recordTraceSnapshot(generation: activeGeneration)
-        rawFrameMailbox.recordTraceSnapshot(slotCount: devices.registeredCount)
-    }
+    func recordTraceSnapshot() {}
 
     nonisolated func performanceSnapshot() -> MultitouchFrameMailbox.PerformanceSnapshot? {
         rawFrameMailbox.performanceSnapshot()
@@ -376,7 +370,8 @@ extension MultitouchGestureSource {
         generation: UInt,
         location: CGPoint,
         terminalPhase: NSEvent.Phase = .ended,
-        contactSession: MultitouchContactSession? = nil
+        contactSession: MultitouchContactSession? = nil,
+        lastBelowThreshold: CGPoint? = nil
     ) {
         lastRawCallbackTimestamp = frame.timestamp
         lastRawCallbackGeneration = generation
@@ -392,6 +387,7 @@ extension MultitouchGestureSource {
         )
         previousActiveCount = result.activeCount
         if var snapshot = result.snapshot {
+            snapshot.lastBelowThreshold = lastBelowThreshold
             snapshot.surfaceAspectRatio = contactSession.map { devices.surfaceAspectRatio(at: $0.slot) } ?? 1
             onSnapshot?(snapshot)
         }
@@ -459,7 +455,8 @@ extension MultitouchGestureSource {
                 generation: delivery.generation,
                 location: cursorLocation,
                 terminalPhase: delivery.kind == .cancelled ? .cancelled : .ended,
-                contactSession: contactSession
+                contactSession: contactSession,
+                lastBelowThreshold: delivery.lastBelowThreshold
             )
         }
     }

@@ -41,13 +41,13 @@ final class NixSettingsTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = SettingsFilePersistence(directory: directory, startWatching: false, deferSaves: false)
-        try Data("niri: {firstPairRatio: 0.6}".utf8).write(to: store.defaultsURL)
+        try Data("overview: {mouseButton: 3}".utf8).write(to: store.defaultsURL)
         var values = try XCTUnwrap(store.loadOutcome().export)
-        XCTAssertEqual(values.niri.firstPairRatio, 0.6)
-        values.niri.firstPairRatio = nil
+        XCTAssertEqual(values.overview.mouseButton, 3)
+        values.overview.mouseButton = nil
         try store.saveImmediately(values)
         let reloaded = try XCTUnwrap(store.loadOutcome().export)
-        XCTAssertNil(reloaded.niri.firstPairRatio)
+        XCTAssertNil(reloaded.overview.mouseButton)
         XCTAssertThrowsError(try SettingsDocument(Data("general: {typo: null}".utf8)))
     }
 

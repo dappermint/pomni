@@ -107,7 +107,6 @@ enum IPCQuerySelection {
         if let focused = selectors.focused, focused != true { return false }
         if let visible = selectors.visible, visible != true { return false }
         if let floating = selectors.floating, floating != true { return false }
-        if let scratchpad = selectors.scratchpad, scratchpad != true { return false }
         if let current = selectors.current, current != true { return false }
         if let main = selectors.main, main != true { return false }
         return true

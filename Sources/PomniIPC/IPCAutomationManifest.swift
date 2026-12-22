@@ -11,7 +11,6 @@ public enum IPCQuerySelectorName: String, Codable, CaseIterable, Equatable, Hash
     case focused
     case visible
     case floating
-    case scratchpad
     case app
     case bundleId = "bundle-id"
     case current
@@ -32,7 +31,6 @@ public enum IPCQuerySelectorName: String, Codable, CaseIterable, Equatable, Hash
         case .focused,
              .visible,
              .floating,
-             .scratchpad,
              .current,
              .main:
             false
@@ -48,29 +46,16 @@ extension IPCCommandArgumentKind {
         case .workspaceNumber,
              .columnIndex,
              .windowIndex,
-             .scratchpadIndex,
              .visibleContainerCount:
             "<number>"
         case .layout:
-            "<default|niri|dwindle>"
-        case .paletteMode:
-            "<windows|menu|clipboard|commands|applications|files>"
-        case .switcherDirection:
-            "<next|previous>"
-        case .switcherScope:
-            "<active-workspace|visible-workspaces|all-workspaces>"
+            "<default|niri>"
         case .resizeAxis:
             "<horizontal|vertical>"
         case .resizeOperation:
             "<grow|shrink>"
         case .sizeChange:
             "<size-change>"
-        case .switchState:
-            "<on|off>"
-        case .dimmingDirection:
-            "<dark|light>"
-        case .dimmingStrength:
-            "<0-1>"
         }
     }
 }
@@ -128,10 +113,6 @@ public struct IPCCommandArgumentDescriptor: Codable, Equatable, Sendable {
         kind: .windowIndex,
         summary: "One-based window index within the focused column."
     )
-    static let scratchpadIndex = Self(
-        kind: .scratchpadIndex,
-        summary: "Scratchpad slot from 1 to 10."
-    )
     static let visibleContainerCount = Self(
         kind: .visibleContainerCount,
         summary: "Number of columns that fit on screen, from 1 to 5, or 0 for Off."
@@ -140,21 +121,9 @@ public struct IPCCommandArgumentDescriptor: Codable, Equatable, Sendable {
         kind: .layout,
         summary: "Workspace layout selection."
     )
-    static let paletteMode = Self(
-        kind: .paletteMode,
-        summary: "Command palette mode."
-    )
-    static let switcherDirection = Self(
-        kind: .switcherDirection,
-        summary: "Window switcher selection direction."
-    )
-    static let switcherScope = Self(
-        kind: .switcherScope,
-        summary: "Window switcher scope; omitted uses the remembered scope."
-    )
     static let resizeAxis = Self(
         kind: .resizeAxis,
-        summary: "Dwindle split axis."
+        summary: "Resize axis."
     )
     static let resizeOperation = Self(
         kind: .resizeOperation,
@@ -164,19 +133,6 @@ public struct IPCCommandArgumentDescriptor: Codable, Equatable, Sendable {
         kind: .sizeChange,
         summary: "Size change such as 100, 50%, +10, or -10%."
     )
-    static let switchState = Self(
-        kind: .switchState,
-        summary: "Whether to turn it on or off."
-    )
-    static let dimmingDirection = Self(
-        kind: .dimmingDirection,
-        summary: "Dim inactive windows toward dark or light."
-    )
-    static let dimmingStrength = Self(
-        kind: .dimmingStrength,
-        summary: "How far inactive windows move, from 0 to 1, such as 0.05 for 5%."
-    )
-
     public init(kind: IPCCommandArgumentKind, summary: String) {
         self.kind = kind
         self.summary = summary
@@ -279,78 +235,6 @@ public struct IPCWindowActionDescriptor: Codable, Equatable, Sendable {
         self.name = name
         self.summary = summary
         self.arguments = arguments
-    }
-}
-
-public struct IPCCaptureActionDescriptor: Codable, Equatable, Sendable {
-    public let path: String
-    public let name: IPCCaptureActionName
-    public let summary: String
-    public let arguments: [String]
-
-    public init(
-        path: String,
-        name: IPCCaptureActionName,
-        summary: String,
-        arguments: [String] = []
-    ) {
-        self.path = path
-        self.name = name
-        self.summary = summary
-        self.arguments = arguments
-    }
-}
-
-public struct IPCRuleActionDescriptor: Codable, Equatable, Sendable {
-    public let path: String
-    public let name: IPCRuleActionName
-    public let summary: String
-    public let arguments: [String]
-    public let options: [IPCRuleActionOptionDescriptor]
-
-    public init(
-        path: String,
-        name: IPCRuleActionName,
-        summary: String,
-        arguments: [String] = [],
-        options: [IPCRuleActionOptionDescriptor] = []
-    ) {
-        self.path = path
-        self.name = name
-        self.summary = summary
-        self.arguments = arguments
-        self.options = options
-    }
-}
-
-public struct IPCRuleActionOptionDescriptor: Codable, Equatable, Sendable {
-    public let flag: String
-    public let summary: String
-    public let valuePlaceholder: String?
-    public let exclusiveGroup: String?
-
-    public init(
-        flag: String,
-        summary: String,
-        valuePlaceholder: String? = nil,
-        exclusiveGroup: String? = nil
-    ) {
-        self.flag = flag
-        self.summary = summary
-        self.valuePlaceholder = valuePlaceholder
-        self.exclusiveGroup = exclusiveGroup
-    }
-}
-
-public struct IPCSubscriptionDescriptor: Codable, Equatable, Sendable {
-    public let channel: IPCSubscriptionChannel
-    public let summary: String
-    public let resultKind: IPCResultKind
-
-    public init(channel: IPCSubscriptionChannel, summary: String, resultKind: IPCResultKind) {
-        self.channel = channel
-        self.summary = summary
-        self.resultKind = resultKind
     }
 }
 

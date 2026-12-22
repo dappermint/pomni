@@ -20,6 +20,7 @@ final class MouseEventHandler {
     var livePointer = LiveDragPointer()
     var liveDragSession: LiveDragSession?
     var liveCrossDisplayMove: LiveCrossDisplayMove?
+    var modifierDropPanel: ModifierDropPanel?
     var state = MouseInputState()
     var tapInputs = TapFilterInputs() {
         didSet {
@@ -30,11 +31,10 @@ final class MouseEventHandler {
     }
 
     var isCapturingPerformance: Bool {
-        performanceCounters != nil
+        false
     }
 
     private var multitouchSource: MultitouchGestureSource?
-    private var performanceCounters: MousePerformanceCounters?
     var multitouchSourceFactory: @MainActor () -> MultitouchGestureSource = { MultitouchGestureSource() }
     var pressedMouseButtonsProvider: @MainActor () -> Int = { Int(NSEvent.pressedMouseButtons) }
     var liveDragClock: @MainActor () -> TimeInterval = { CACurrentMediaTime() }
@@ -81,9 +81,6 @@ final class MouseEventHandler {
         inputTapThread.touchCountProvider = { [weak mailbox = source.rawFrameMailbox] in
             mailbox?.activePhysicalFingerCount ?? 0
         }
-        if performanceCounters != nil, current !== source {
-            source.beginPerformanceCapture()
-        }
         guard source.startLifecycle() else {
             accumulateRetiredMultitouchPerformance(from: source)
             multitouchSource = nil
@@ -94,11 +91,10 @@ final class MouseEventHandler {
 
     func cleanup() {
         tapRecovery.clear()
-        state.latestFocusFollowsMouseSample = nil
         clearNativeTitleBarDrag()
         state.nativeResizeCorrectionsByWindowId.removeAll()
         cancelActiveMouseInteraction()
-        releaseEdgeResizeHold()
+        destroyModifierDropPanel()
         tapInputs.capturedInteractionButton = nil
         tapInputs.capturedOtherMouseButton = nil
         tearDownEventTaps()
@@ -112,8 +108,6 @@ final class MouseEventHandler {
             multitouchSource = nil
         }
         MouseEventHandler._instance = nil
-        DiagnosticsEventRecorder.shared.recordLifecycle(name: "mouse.moveTap.removed")
-        DiagnosticsEventRecorder.shared.recordLifecycle(name: "mouse.tap.removed")
         eventIntake.removePendingMouseEvents(includingButtons: true)
         resetForMultitouchSourceReplacement()
     }
@@ -124,12 +118,10 @@ final class MouseEventHandler {
         if shouldRun {
             if let multitouchSource {
                 if !multitouchSource.startLifecycle() {
-                    FallbackFiringRecorder.shared.note(.input, "multitouchSourceCleanupBlocked")
                 }
                 return
             }
             if !installMultitouchSource(multitouchSourceFactory()) {
-                FallbackFiringRecorder.shared.note(.input, "multitouchSourceCleanupBlocked")
             }
         } else {
             let retiringMultitouchSource = multitouchSource
@@ -141,35 +133,22 @@ final class MouseEventHandler {
                 multitouchSource = nil
                 resetForMultitouchSourceReplacement()
             } else {
-                FallbackFiringRecorder.shared.note(.input, "multitouchSourceCleanupBlocked")
             }
         }
     }
 
-    func beginPerformanceCapture() {
-        performanceCounters = MousePerformanceCounters()
-        multitouchSource?.beginPerformanceCapture()
-    }
+    func beginPerformanceCapture() {}
 
     func performanceSnapshot() -> PerformanceSnapshot? {
-        guard let performanceCounters else { return nil }
-        return performanceCounters.snapshot(multitouch: multitouchSource?.performanceSnapshot())
+        nil
     }
 
     func endPerformanceCapture() -> PerformanceSnapshot? {
-        guard let performanceCounters else { return nil }
-        let multitouch = multitouchSource?.endPerformanceCapture()
-        let snapshot = performanceCounters.snapshot(multitouch: multitouch)
-        self.performanceCounters = nil
-        return snapshot
+        nil
     }
 
     private func accumulateRetiredMultitouchPerformance(from source: MultitouchGestureSource) {
-        guard var performanceCounters,
-              let snapshot = source.endPerformanceCapture()
-        else { return }
-        performanceCounters.accumulateRetiredMultitouch(snapshot)
-        self.performanceCounters = performanceCounters
+        _ = source
     }
 
     func requestMultitouchRevalidation(_ reason: MultitouchGestureSource.RevalidationReason) {
@@ -208,9 +187,7 @@ final class MouseEventHandler {
     func updateContactSessions(_ contacts: MultitouchContactSessions) {
         state.contactSessions = contacts
         state.consumedTrackpadSessions = state.consumedTrackpadSessions.filter {
-            let keep = contacts.contains($0.value)
-            if !keep { traceTrackpadOwnership(.retire, contact: $0.value) }
-            return keep
+            contacts.contains($0.value)
         }
     }
 
@@ -221,25 +198,13 @@ final class MouseEventHandler {
               state.contactSessions.contains(contact)
         else { return }
         state.consumedTrackpadSessions[senderId] = contact
-        traceTrackpadOwnership(.retain, contact: contact)
     }
 
     func clearConsumedTrackpadSessions() {
-        if TrackpadScrollTrace.shared.isActive {
-            for contact in state.consumedTrackpadSessions.values {
-                traceTrackpadOwnership(.clear, contact: contact)
-            }
-        }
         state.consumedTrackpadSessions.removeAll(keepingCapacity: true)
     }
 
-    func recordTrackpadTraceSnapshot() {
-        guard TrackpadScrollTrace.shared.isActive else { return }
-        multitouchSource?.recordTraceSnapshot()
-        for contact in state.consumedTrackpadSessions.values {
-            traceTrackpadOwnership(.seed, contact: contact)
-        }
-    }
+    func recordTrackpadTraceSnapshot() {}
 
     func consumesTrackpadSession(senderId: UInt64) -> Bool {
         if tapInputs.gesturePhase != .idle,
@@ -253,40 +218,19 @@ final class MouseEventHandler {
         return state.contactSessions.contains(contact)
     }
 
-    func recordMouseWarpSample() {
-        performanceCounters?.mouseWarpSamples &+= 1
-    }
+    func recordMouseWarpSample() {}
 
-    func recordDroppedTrackpadScroll() {
-        performanceCounters?.droppedTrackpadScrollEvents &+= 1
-    }
+    func recordDroppedTrackpadScroll() {}
 
     func recordCGEvent(_ type: CGEventType) {
-        guard performanceCounters != nil else { return }
-        performanceCounters?.cgEvents &+= 1
-        switch type {
-        case .mouseMoved:
-            performanceCounters?.mouseMovedEvents &+= 1
-        case .leftMouseDragged,
-             .rightMouseDragged,
-             .otherMouseDragged:
-            performanceCounters?.mouseDraggedEvents &+= 1
-        case .scrollWheel:
-            performanceCounters?.scrollEvents &+= 1
-        case .leftMouseDown,
-             .leftMouseUp,
-             .rightMouseDown,
-             .rightMouseUp,
-             .otherMouseDown,
-             .otherMouseUp:
-            performanceCounters?.buttonEvents &+= 1
-        default:
-            break
-        }
+        _ = type
     }
+}
 
+extension MouseEventHandler {
     func syncTapFilterSnapshot() {
         let capturedButton = tapInputs.capturedInteractionButton
+        let leftMoveModifier = controller?.settings.gestures.mouseMoveModifier.cgEventFlags ?? []
         var resolvedOtherButtonMask = claimedOtherMouseButtonMask()
         if let capturedOther = tapInputs.capturedOtherMouseButton,
            MouseButtonBinding.supportedButtons.contains(capturedOther)
@@ -310,7 +254,8 @@ final class MouseEventHandler {
         let inputSuppressed = isInputSuppressed
 
         inputTapThread.updateFilterSnapshot { snapshot in
-            snapshot.activeCapture = capturedButton
+            snapshot.publishCapture(capturedButton)
+            snapshot.leftMoveModifier = leftMoveModifier
             snapshot.rightResizeModifier = rightResizeModifier
             snapshot.claimedOtherButtonMask = otherButtonMask
             snapshot.capturesNativeResizeBaseline = capturesNativeResizeBaseline
@@ -326,7 +271,6 @@ final class MouseEventHandler {
         var buttonMask: UInt32 = 0
         if controller.settings.overview.enabled,
            let overviewButton = controller.settings.overview.mouseButton,
-           controller.settings.systemHyperTrigger.mouseButtonNumber != overviewButton,
            MouseButtonBinding.supportedButtons.contains(overviewButton)
         {
             buttonMask |= UInt32(1) << overviewButton

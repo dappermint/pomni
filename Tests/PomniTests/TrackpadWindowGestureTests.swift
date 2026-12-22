@@ -143,35 +143,6 @@ final class TrackpadWindowGestureTests: XCTestCase {
         }
     }
 
-    @MainActor
-    private struct DwindleFixture {
-        let controller: WMController
-        let engine: DwindleLayoutEngine
-        let workspaceId: WorkspaceDescriptor.ID
-        let screen: CGRect
-        let first: WindowToken
-        let second: WindowToken
-        let firstFrame: CGRect
-        let secondFrame: CGRect
-
-        var handler: MouseEventHandler {
-            controller.mouseEventHandler
-        }
-
-        func presentedFrame(_ token: WindowToken) -> CGRect? {
-            engine.presentedFrame(for: token, in: workspaceId, at: 0)
-        }
-
-        func relayout() {
-            _ = engine.calculateLayout(for: workspaceId, screen: screen)
-            engine.cancelAnimations(in: workspaceId)
-        }
-
-        func driver(at location: CGPoint) -> GestureDriver {
-            GestureDriver(handler: handler, location: location)
-        }
-    }
-
     func testWindowMoveWaitsForFourthContactWhenColumnScrollCanClaimIt() throws {
         let fingers = multitouchFingerIds.prefix(GestureFingerCount.three.rawValue)
         let recognitionTravel = Self.normalizedRecognitionTravel
@@ -560,108 +531,6 @@ final class TrackpadWindowGestureTests: XCTestCase {
         XCTAssertFalse(handler.isInteractiveGestureActive)
     }
 
-    func testFourFingerDragSwapsDwindleTilesBeforeLiftAndSettlesAfterFingerGrace() throws {
-        let fixture = try makeDwindleFixture(pid: 9_201)
-        let handler = fixture.handler
-        let travel = (fixture.secondFrame.midX - fixture.firstFrame.midX)
-            / (workingFrame.width * CGFloat(SettingsExport.Gestures.defaultMoveSensitivity))
-        let fingers = fixture.controller.settings.gestures.windowMoveFingerCount.rawValue
-        let startX: CGFloat = 1 / 4
-        let endX = startX + travel
-
-        let grace = TrackpadGestureMode.windowMove.fingerCountGrace
-        var activeCount = 0
-        func emit(fingers: Int, x: CGFloat, at time: TimeInterval) throws {
-            let contact = MultitouchGestureSource.RawTouch(x: Float(x), y: 0.5)
-            let delivery = MultitouchGestureSource.makeSnapshot(
-                frame: .init(touches: Array(repeating: contact, count: fingers), timestamp: time),
-                location: fixture.firstFrame.center, previousActiveCount: activeCount
-            )
-            activeCount = delivery.activeCount
-            handler.receiveTapGestureEvent(try XCTUnwrap(delivery.snapshot))
-        }
-        try emit(fingers: fingers, x: startX, at: 0)
-        try emit(fingers: fingers, x: endX, at: grace / 2)
-        XCTAssertTrue(handler.state.isMoving)
-        XCTAssertEqual(handler.state.moveLayout, .dwindle)
-        XCTAssertEqual(fixture.engine.liveMoveToken, fixture.first)
-        XCTAssertTrue(fixture.engine.liveMoveHoldsTarget(at: fixture.secondFrame.center))
-        fixture.relayout()
-        XCTAssertEqual(fixture.presentedFrame(fixture.first), fixture.secondFrame)
-        XCTAssertEqual(fixture.presentedFrame(fixture.second), fixture.firstFrame)
-
-        let mismatch = grace
-        try emit(fingers: fingers - 1, x: endX, at: mismatch)
-        try emit(fingers: fingers - 1, x: endX, at: mismatch + grace / 2)
-        XCTAssertTrue(handler.state.isMoving)
-        try emit(fingers: fingers - 1, x: endX, at: (mismatch + grace).nextUp)
-        XCTAssertFalse(handler.state.isMoving)
-        XCTAssertNil(fixture.engine.interactiveMove)
-        XCTAssertNil(fixture.engine.liveMoveToken)
-        fixture.relayout()
-        XCTAssertEqual(fixture.presentedFrame(fixture.first), fixture.secondFrame)
-        XCTAssertEqual(fixture.presentedFrame(fixture.second), fixture.firstFrame)
-        try emit(fingers: 0, x: endX, at: mismatch + grace * 2)
-    }
-
-    func testThreeFingerDragResizesDwindleSplit() throws {
-        let fixture = try makeDwindleFixture(pid: 9_202)
-        let handler = fixture.handler
-
-        var gesture = fixture.driver(at: CGPoint(x: fixture.firstFrame.maxX - 20, y: fixture.firstFrame.midY))
-        gesture.begin(fingers: 3, x: 0.4)
-        gesture.drag(fingers: 3, fromX: 0.4, toX: 0.5, steps: 8)
-        XCTAssertTrue(handler.state.isResizing)
-        XCTAssertEqual(handler.state.resizeLayout, .dwindle)
-        XCTAssertEqual(fixture.engine.interactiveResize?.token, fixture.first)
-
-        gesture.end()
-
-        XCTAssertFalse(handler.state.isResizing)
-        XCTAssertNil(fixture.engine.interactiveResize)
-        fixture.relayout()
-        let widthAfter = try XCTUnwrap(fixture.presentedFrame(fixture.first)).width
-        XCTAssertGreaterThan(widthAfter, fixture.firstFrame.width + 100)
-    }
-
-    func testDwindleResizeGestureFallsBackToTheEdgeThatCanMove() throws {
-        let fixture = try makeDwindleFixture(pid: 9_203)
-        let handler = fixture.handler
-
-        var gesture = fixture.driver(at: CGPoint(x: fixture.firstFrame.minX + 20, y: fixture.firstFrame.minY + 20))
-        gesture.begin(fingers: 3, x: 0.4)
-        gesture.drag(fingers: 3, fromX: 0.4, toX: 0.5, steps: 8)
-        XCTAssertTrue(handler.state.isResizing)
-        XCTAssertEqual(fixture.engine.interactiveResize?.edges, .right)
-        XCTAssertEqual(handler.state.currentHoveredEdges, .right)
-        XCTAssertFalse(handler.state.suppressGestureStartUntilAllTouchesLift)
-
-        gesture.end()
-
-        XCTAssertFalse(handler.state.isResizing)
-        fixture.relayout()
-        let widthAfter = try XCTUnwrap(fixture.presentedFrame(fixture.first)).width
-        XCTAssertGreaterThan(widthAfter, fixture.firstFrame.width + 100)
-    }
-
-    func testModifiedRightDragDoesNotStartDwindleResizeAtEitherEdge() throws {
-        let fixture = try makeDwindleFixture(pid: 9_204)
-        for x in [
-            fixture.firstFrame.minX + FrameTolerance.frameWrite,
-            fixture.firstFrame.maxX - FrameTolerance.frameWrite
-        ] {
-            let point = CGPoint(x: x, y: fixture.firstFrame.midY)
-            XCTAssertFalse(fixture.handler.dispatchMouseDown(at: point, modifiers: .maskAlternate, button: .right))
-            fixture.handler.dispatchMouseDragged(
-                at: CGPoint(x: x + fixture.firstFrame.width / 8, y: point.y), button: .right
-            )
-            XCTAssertNil(fixture.engine.interactiveResize)
-            XCTAssertFalse(fixture.handler.state.isResizing)
-            XCTAssertNil(fixture.handler.tapInputs.capturedInteractionButton)
-            fixture.handler.dispatchMouseUp(at: point, button: .right)
-        }
-    }
-
     func testRearmingPreservesContactConsumptionUntilFreshContact() throws {
         let fixture = try makeNiriFixture(pid: 9_115)
         let handler = fixture.handler
@@ -772,18 +641,6 @@ final class TrackpadWindowGestureTests: XCTestCase {
         }
     }
 
-    func testCancelledDwindleResizeRestoresTheSplit() throws {
-        let fixture = try makeDwindleFixture(pid: 9_205)
-        var gesture = fixture.driver(at: CGPoint(x: fixture.firstFrame.maxX - 20, y: fixture.firstFrame.midY))
-        gesture.begin(fingers: 3, x: 0.4)
-        gesture.drag(fingers: 3, fromX: 0.4, toX: 0.5, steps: 8)
-        XCTAssertTrue(fixture.engine.interactiveResize?.didChange == true)
-        gesture.end(.cancelled)
-        fixture.relayout()
-        XCTAssertNil(fixture.engine.interactiveResize)
-        XCTAssertEqual(fixture.presentedFrame(fixture.first), fixture.firstFrame)
-    }
-
     func testRestingFingerBelowTheGestureFloorStillEndsAMoveAfterTheFlickerGrace() async throws {
         let fixture = try makeNiriFixture(pid: 9_121)
         let handler = fixture.handler
@@ -852,7 +709,6 @@ final class TrackpadWindowGestureTests: XCTestCase {
         controller.settings.gaps.outerGapRight = 0
         controller.settings.gaps.outerGapTop = 0
         controller.settings.gaps.outerGapBottom = 0
-        controller.settings.borders.enabled = false
         controller.workspaceManager.applySettings()
         let frame = fixture.monitor.frame
         let width = frame.width / 2
@@ -965,60 +821,6 @@ final class TrackpadWindowGestureTests: XCTestCase {
             workspaceId: workspaceId,
             first: windows[0],
             second: windows[1],
-            firstFrame: firstFrame,
-            secondFrame: secondFrame
-        )
-    }
-
-    private func makeDwindleFixture(pid: pid_t) throws -> DwindleFixture {
-        let controller = makeController()
-        let monitor = makeMonitor()
-        controller.settings.workspaces.configurations = [
-            WorkspaceConfiguration(
-                name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: monitor)),
-                layoutType: .dwindle
-            )
-        ]
-        controller.workspaceManager.applyMonitorConfigurationChange([monitor])
-        controller.workspaceManager.applySettings()
-        let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(named: "1"))
-        _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.enableDwindleLayout()
-        let engine = try XCTUnwrap(controller.dwindleEngine)
-        controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-            controller.dwindleLayoutHandler.applyResolvedSettings(
-                controller.resolvedDwindleSettings(for: monitor), to: engine
-            )
-        }
-        var tokens: [WindowToken] = []
-        for windowId in 1 ... 2 {
-            let token = controller.workspaceManager.addWindow(
-                WindowAdmissionTestSupport.axRef(for: WindowToken(pid: pid, windowId: windowId)),
-                pid: pid,
-                windowId: windowId,
-                to: workspaceId
-            )
-            controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-                _ = engine.addWindow(token: token, to: workspaceId, activeWindowFrame: nil)
-            }
-            tokens.append(token)
-        }
-        let screen = controller.insetWorkingFrame(for: monitor)
-        _ = engine.calculateLayout(for: workspaceId, screen: screen)
-        engine.cancelAnimations(in: workspaceId)
-        let firstFrame = try XCTUnwrap(engine.presentedFrame(for: tokens[0], in: workspaceId, at: 0))
-        let secondFrame = try XCTUnwrap(engine.presentedFrame(for: tokens[1], in: workspaceId, at: 0))
-        XCTAssertNotEqual(firstFrame, secondFrame)
-        XCTAssertEqual(controller.settings.workspaces.layoutType(for: "1"), .dwindle)
-
-        return DwindleFixture(
-            controller: controller,
-            engine: engine,
-            workspaceId: workspaceId,
-            screen: screen,
-            first: tokens[0],
-            second: tokens[1],
             firstFrame: firstFrame,
             secondFrame: secondFrame
         )

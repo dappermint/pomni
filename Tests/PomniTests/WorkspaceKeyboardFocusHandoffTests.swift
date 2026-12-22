@@ -19,7 +19,7 @@ final class WorkspaceKeyboardFocusHandoffTests: XCTestCase {
         XCTAssertEqual(fixture.events.values, [.focus(fixture.target), .raise, .placement])
         XCTAssertEqual(fixture.manager.niriViewportState(for: fixture.destination).selectedNodeId, fixture.targetNode)
         XCTAssertTrue(fixture.settlement.sealed)
-        XCTAssertTrue(fixture.swipe.isCurrent(fixture.flight))
+        XCTAssertFalse(fixture.swipe.isCurrent(fixture.flight))
         XCTAssertEqual(fixture.manager.pendingFocusedToken, fixture.target)
     }
 
@@ -140,12 +140,10 @@ final class WorkspaceKeyboardFocusHandoffTests: XCTestCase {
         let manager = controller.workspaceManager
         let source = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
             named: "1",
-            layoutType: .niri,
             controller: controller
         ))
         let destination = try XCTUnwrap(WindowAdmissionTestSupport.workspace(
             named: "2",
-            layoutType: .niri,
             controller: controller
         ))
         let monitor = makeMonitor()
@@ -212,8 +210,8 @@ final class WorkspaceKeyboardFocusHandoffTests: XCTestCase {
         from source: WorkspaceDescriptor.ID, to destination: WorkspaceDescriptor.ID,
         on monitor: Monitor, controller: WMController
     ) -> WorkspaceSwipePresentation.Flight {
-        let sourceWorkspace = WorkspaceSwipePresentation.Workspace(id: source, items: [])
-        let destinationWorkspace = WorkspaceSwipePresentation.Workspace(id: destination, items: [])
+        let sourceWorkspace = WorkspaceSwipePresentation.Workspace(id: source)
+        let destinationWorkspace = WorkspaceSwipePresentation.Workspace(id: destination)
         let flight = WorkspaceSwipePresentation.Flight(
             preparation: .init(
                 monitor: monitor,

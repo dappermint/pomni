@@ -54,12 +54,8 @@ extension IPCWindowRequest {
              .cycleWindowSecondarySpan:
             guard let cycle = IPCCycleDirection(rawValue: argument) else { return nil }
             self.init(name: action, windowId: words[1], cycle: cycle)
-        case .assignToScratchpad:
-            guard let index = Int(argument), IPCScratchpadSlots.range.contains(index) else { return nil }
-            self.init(name: action, windowId: words[1], scratchpadIndex: index)
         case .focus,
              .navigate,
-             .summonRight,
              .close,
              .moveColumnToFirst,
              .moveColumnToLast,

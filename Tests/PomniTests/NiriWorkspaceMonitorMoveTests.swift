@@ -761,18 +761,15 @@ final class NiriWorkspaceMonitorMoveTests: XCTestCase {
         settings.workspaces.configurations = [
             WorkspaceConfiguration(
                 name: "1",
-                monitorAssignment: .specificDisplay(OutputId(from: source)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: source))
             ),
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: source)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: source))
             ),
             WorkspaceConfiguration(
                 name: "3",
-                monitorAssignment: .specificDisplay(OutputId(from: destination)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: destination))
             )
         ]
         return settings

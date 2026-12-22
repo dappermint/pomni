@@ -2,11 +2,11 @@
 
 # Pomni
 
-Pomni is a lightweight tiling window manager for Apple Silicon Macs, forked from [OmniWM](https://github.com/OmniNull/OmniWM). Scroll through columns with Niri or split the screen with Dwindle. Use Settings, edit [one YAML file](docs/configuration.md), or generate it with Nix.
+Pomni is a lightweight Niri-scrolling tiling window manager for Apple Silicon Macs, forked from [OmniWM](https://github.com/OmniNull/OmniWM). Use Settings, edit [one YAML file](docs/configuration.md), or generate it with Nix.
 
 [PomniShell](website/src/content/docs/features/pomnishell.md) builds your bar from native controls and widgets. No embedded scripting runtime or plugin manager is required. For automation, use [`pomnictl` and local IPC](website/src/content/docs/reference/cli/overview.md).
 
-## Build Pomni
+## Build and install
 
 Pomni runs on Apple Silicon with macOS 26 or later. Hidden Bar concealment requires macOS 27 or later and Full Disk Access.
 
@@ -20,7 +20,15 @@ make setup
 make build
 ```
 
-Run `nix run .#package` to build the standalone `dist/Pomni Dev.app` bundle without installing it.
+To build, verify and install the release bundle into `/Applications/Pomni.app` (backing up any existing copy, quitting gracefully and relaunching):
+
+```sh
+make install
+# or
+nix run .#install
+```
+
+Both use `POMNI_SIGNING_IDENTITY` (defaulting to `Apollo Local Signing`, falling back to ad-hoc `-` signing in `dev` mode when absent from the keychain). Run `nix run .#package` to build the standalone `dist/Pomni Dev.app` bundle without installing it.
 
 The build produces `.build/debug/Pomni` and `.build/debug/pomnictl`. Quit any other window manager before launching. For a separate **Pomni Dev** app and configuration directory, see the [contributor guide](CONTRIBUTING.md#quick-start).
 
@@ -40,19 +48,28 @@ See [Quick Start](website/src/content/docs/guides/quick-start.md), [YAML and Nix
 
 ## Highlights
 
-- Optional [window switcher](website/src/content/docs/features/window-switcher.md) with previews and separate Command-Tab / Option-Tab workspace scopes
-- Ghostty-powered drop-down terminal that starts on first use
-- Native macOS window-tab support
-- Local IPC and `pomnictl` automation
-- Scratchpads and sticky windows for any app
-- Overview
-- Unified command palette for windows, app menus, clipboard history, Pomni commands, applications, and files
-- Menu Anywhere
-- Niri-style tabbed containers and Dwindle tile groups
-- Niri-style scrolling and Hyprland-style Dwindle BSP layouts
+- Niri-style horizontal scrolling layout with tabbed containers and native macOS window-tab support
+- Overview with live wallpapers, window thumbnails and active-workspace shape indicators
+- Interactive workspace and app-icon bar with [two example PomniShell profiles](examples/pomnishell.yaml)
+- Native macOS menu-bar status item (`NSMenu`)
 - [Hidden Bar](website/src/content/docs/features/hidden-bar.md) for concealing menu-bar icons on macOS 27+ with Full Disk Access
 - Keep Awake (similar to Caffeine)
-- Interactive workspace and app-icon bar with [two example PomniShell profiles](examples/pomnishell.yaml)
+- Local IPC and `pomnictl` automation
+
+## Local verification
+
+GitHub CI runs fast checks on `ubuntu-latest` (pinned downloads, generated IPC wire sources, native config checks and `make test-dev-tools`). Full Swift builds and tests require macOS 27 + Swift snapshot toolchains locally:
+
+```sh
+export PATH="$HOME/.swiftly/bin:$PATH"
+make verify
+swift test --arch arm64
+POMNI_LIVE_CHECKS=1 swift build --build-tests --arch arm64
+```
+
+## Removed subsystems
+
+To keep Pomni lightweight and focused, this fork removes Dwindle BSP layout, vertical/portrait Niri orientation, edge peeks, custom window borders, inactive-window dimming, Quake Terminal (`GhosttyKit`), the self-updater, focus-follows-mouse, launcher, clipboard history, window switcher, scratchpads, Command Palette, Menu Anywhere, the custom status-bar panel (replaced by a native `NSMenu` status item), `Welcome`/`MonitorSetup` wizards, `IPCJSONWriter`, `Diagnostics` traces and non-core `WorkspaceBar` chrome. See [footprint review](docs/footprint.md) for exact line counts and details.
 
 ## Requirements
 

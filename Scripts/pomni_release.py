@@ -17,7 +17,7 @@ from pathlib import Path
 
 DEFAULT_MAIN_REPO = Path(__file__).resolve().parents[1]
 DEFAULT_GITHUB_REPO = "dappermint/pomni"
-SIGNING_IDENTITY = "Developer ID Application: Oliver Nikolic (VF8LDJRGFM)"
+SIGNING_IDENTITY = "Apollo Local Signing"
 NOTARIZE_PROFILE = "Pomni-Notarize"
 MANIFEST_SCHEMA = 4
 PUBLIC_STAGES = ("tag", "release", "main")

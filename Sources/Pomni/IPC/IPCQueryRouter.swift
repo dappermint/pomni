@@ -63,7 +63,6 @@ final class IPCQueryRouter {
                 showLabels: resolved.showLabels,
                 backgroundOpacity: resolved.backgroundOpacity,
                 barHeight: Double(geometry.barHeight),
-                scratchpads: projection.scratchpads.map(workspaceBarScratchpad(from:)),
                 workspaces: projection.items.map(workspaceBarWorkspace(from:))
             )
         }
@@ -123,18 +122,7 @@ final class IPCQueryRouter {
         )
     }
 
-    func metricsResult() -> IPCMetricsQueryResult {
-        IPCMetricsQueryResult(
-            axWrites: AXWriteMetrics.shared.snapshot(),
-            displayTicks: controller.layoutRefreshController.displayTickMetricsSnapshot(),
-            layoutBuilds: controller.layoutRefreshController.layoutBuildMetricsCounts(),
-            process: ProcessResourceSnapshot.capture(),
-            traceCaptureActive: FrameEffectTraceContext.isActive
-        )
-    }
-
-    func focusedWindowResult(trace: FocusPipelineTrace.Projection? = nil) -> IPCFocusedWindowQueryResult {
-        let started = trace == nil ? 0 : DispatchTime.now().uptimeNanoseconds
+    func focusedWindowResult() -> IPCFocusedWindowQueryResult {
         guard let focusedToken = controller.workspaceManager.nativeManagedFocusToken,
               let entry = controller.workspaceManager.entry(for: focusedToken)
         else {
@@ -162,13 +150,7 @@ final class IPCQueryRouter {
             isFullscreen: controller.workspaceManager.layoutTopology(for: entry.workspaceId).isFullscreen(focusedToken)
         )
 
-        let result = IPCFocusedWindowQueryResult(window: snapshot)
-        if let trace {
-            FocusPipelineTrace.record(.projection(
-                trace, token: focusedToken, startNs: started, endNs: DispatchTime.now().uptimeNanoseconds
-            ))
-        }
-        return result
+        return IPCFocusedWindowQueryResult(window: snapshot)
     }
 
     func windowsResult(_ request: IPCQueryRequest) -> IPCWindowsQueryResult {
@@ -203,109 +185,6 @@ final class IPCQueryRouter {
 
         return IPCDisplaysQueryResult(displays: displays)
     }
-
-    func rulesResult() -> IPCRulesQueryResult {
-        IPCRuleProjection.result(
-            settings: controller.settings,
-            windowRuleEngine: controller.windowRuleEngine
-        )
-    }
-
-    func ruleActionsResult() -> IPCRuleActionsQueryResult {
-        IPCRuleActionsQueryResult(ruleActions: IPCAutomationManifest.ruleActionDescriptors)
-    }
-
-    func queriesResult() -> IPCQueriesQueryResult {
-        IPCQueriesQueryResult(queries: IPCAutomationManifest.queryDescriptors)
-    }
-
-    func commandsResult() -> IPCCommandsQueryResult {
-        IPCCommandsQueryResult(
-            commands: IPCAutomationManifest.commandDescriptors,
-            workspaceActions: IPCAutomationManifest.workspaceActionDescriptors,
-            windowActions: IPCAutomationManifest.windowActionDescriptors,
-            windowMarkActions: IPCAutomationManifest.windowMarkActionDescriptors,
-            windowGatherActions: IPCAutomationManifest.windowGatherActionDescriptors,
-            dwindleActions: IPCAutomationManifest.dwindleActionDescriptors
-        )
-    }
-
-    func subscriptionsResult() -> IPCSubscriptionsQueryResult {
-        IPCSubscriptionsQueryResult(subscriptions: IPCAutomationManifest.subscriptionDescriptors)
-    }
-
-    func capabilitiesResult() -> IPCCapabilitiesQueryResult {
-        IPCCapabilitiesQueryResult(
-            protocolVersion: PomniIPCProtocol.version,
-            appVersion: appVersion,
-            authorizationRequired: true,
-            windowIdScope: "session",
-            queries: IPCAutomationManifest.queryDescriptors,
-            commands: IPCAutomationManifest.commandDescriptors,
-            captureActions: IPCAutomationManifest.captureActionDescriptors,
-            ruleActions: IPCAutomationManifest.ruleActionDescriptors,
-            workspaceActions: IPCAutomationManifest.workspaceActionDescriptors,
-            windowActions: IPCAutomationManifest.windowActionDescriptors,
-            windowMarkActions: IPCAutomationManifest.windowMarkActionDescriptors,
-            windowGatherActions: IPCAutomationManifest.windowGatherActionDescriptors,
-            dwindleActions: IPCAutomationManifest.dwindleActionDescriptors,
-            subscriptions: IPCAutomationManifest.subscriptionDescriptors
-        )
-    }
-}
-
-extension IPCQueryRouter {
-    func inactiveDimmingResult() -> IPCInactiveDimmingQueryResult {
-        let dimming = controller.settings.borders.inactiveWindowDimming
-        return IPCInactiveDimmingQueryResult(
-            enabled: dimming.enabled, direction: dimming.direction, strength: dimming.strength
-        )
-    }
-
-    func dwindleTreeResult() -> IPCDwindleTreeQueryResult {
-        guard let workspace = controller.interactionWorkspaceProjection().workspace else {
-            return IPCDwindleTreeQueryResult(workspace: nil, tree: nil, tooLarge: false)
-        }
-        let reference = IPCWorkspaceRef(descriptor: workspace, settings: controller.settings)
-        let manager = controller.workspaceManager
-        let engine: DwindleLayoutEngine
-        switch manager.dwindleTreeAccess(for: workspace.id) {
-        case .unavailable:
-            return IPCDwindleTreeQueryResult(workspace: reference, tree: nil, tooLarge: false)
-        case .tooLarge:
-            return IPCDwindleTreeQueryResult(workspace: reference, tree: nil, tooLarge: true)
-        case let .ready(ready):
-            engine = ready
-        }
-        let windows = manager.windowQueries
-        var nodes: [IPCDwindleNode] = []
-        var hasher = Hasher()
-        hasher.combine(sessionToken)
-        let read = engine.readTree(
-            in: workspace.id, hasher: hasher,
-            admission: { windows.tiledAdmission(of: $0, in: workspace.id) },
-            split: { orientation, ratio in
-                let axis: IPCResizeAxis = orientation == .vertical ? .vertical : .horizontal
-                nodes.append(IPCDwindleNode(orientation: axis, ratio: ratio))
-                return true
-            },
-            leaf: { tile, active in
-                let ids = tile.map { IPCWindowOpaqueID.encode(token: $0.token, sessionToken: sessionToken) }
-                nodes.append(IPCDwindleNode(members: ids, active: active + 1))
-                return true
-            }
-        )
-        guard case let .read(preselection, revision) = read else {
-            return IPCDwindleTreeQueryResult(workspace: reference, tree: nil, tooLarge: false)
-        }
-        let tree = IPCDwindleTree(
-            workspaceId: workspace.id.uuidString,
-            revision: String(format: "%016llX", revision),
-            preselect: preselection.map(IPCDirection.init(direction:)),
-            nodes: nodes
-        )
-        return IPCDwindleTreeQueryResult(workspace: reference, tree: tree, tooLarge: false)
-    }
 }
 
 extension IPCQueryRouter {
@@ -334,15 +213,6 @@ extension IPCQueryRouter {
                     isFocused: window.isFocused
                 )
             }
-        )
-    }
-
-    private func workspaceBarScratchpad(from item: WorkspaceBarScratchpadItem) -> IPCWorkspaceBarScratchpad {
-        IPCWorkspaceBarScratchpad(
-            index: item.index,
-            label: item.label,
-            windows: item.windows.map(workspaceBarApp(from:)),
-            isVisible: item.isVisible
         )
     }
 

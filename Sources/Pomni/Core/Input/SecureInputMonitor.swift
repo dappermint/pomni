@@ -79,7 +79,6 @@ final class SecureInputMonitor {
         let state = secureInputState()
         guard state != isSecureInputActive else { return }
         isSecureInputActive = state
-        DiagnosticsEventRecorder.shared.recordLifecycle(name: "secureInput.changed active=\(state)")
         onStateChange(state)
     }
 
@@ -120,9 +119,7 @@ final class SecureInputMonitor {
         isSubscribed = registered.count == Self.notificationEvents.count
         if !isSubscribed {
             unregister(registered, session: session)
-            FallbackFiringRecorder.shared.note(.input, "secureInputSubscriptionFailed")
         }
-        DiagnosticsEventRecorder.shared.recordLifecycle(name: "secureInput.subscribed=\(isSubscribed)")
     }
 
     private func unsubscribe(session: UInt32) {
@@ -133,7 +130,6 @@ final class SecureInputMonitor {
 
     private func unregister(_ events: [CGSEventType], session: UInt32) {
         for event in events where !unregisterNotification(event, session) {
-            FallbackFiringRecorder.shared.note(.input, "secureInputUnsubscribeFailed")
         }
     }
 

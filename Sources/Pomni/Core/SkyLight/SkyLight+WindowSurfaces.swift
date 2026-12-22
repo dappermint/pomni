@@ -48,7 +48,6 @@ extension SkyLight {
 
         var wid: UInt32 = 0
         if surfaces.newWindow(cid, 2, -9999, -9999, region, &wid) != .success {
-            FallbackFiringRecorder.shared.note(.skylight, "newWindowFailed")
         }
         return wid
     }
@@ -59,11 +58,9 @@ extension SkyLight {
               let setWindowLayerContext = surfaces.setWindowLayerContext,
               let context = pomni_layer_context_create(connection, rootLayer)
         else {
-            FallbackFiringRecorder.shared.note(.skylight, "layerContextUnavailable")
             return nil
         }
         guard setWindowLayerContext(cid, wid, context) == .success else {
-            FallbackFiringRecorder.shared.note(.skylight, "layerContextAttachFailed")
             pomni_layer_context_invalidate(context)
             return nil
         }
@@ -74,7 +71,6 @@ extension SkyLight {
         let cid = getMainConnectionID()
         guard cid != 0 else { return }
         if surfaces.releaseWindow(cid, wid) != .success {
-            FallbackFiringRecorder.shared.note(.skylight, "releaseWindowFailed")
         }
     }
 
@@ -89,7 +85,6 @@ extension SkyLight {
         guard let region else { return false }
 
         let ok = surfaces.setWindowShape(cid, wid, -9999, -9999, region) == .success
-        if !ok { FallbackFiringRecorder.shared.note(.skylight, "setWindowShapeFailed") }
         return ok
     }
 
@@ -99,7 +94,6 @@ extension SkyLight {
         guard cid != 0 else { return (false, false) }
         let resolutionOk = surfaces.setWindowResolution(cid, wid, resolution) == .success
         let opacityOk = surfaces.setWindowOpacity(cid, wid, opaque ? 1 : 0) == .success
-        if !opacityOk { FallbackFiringRecorder.shared.note(.skylight, "setWindowOpacityFailed") }
         return (resolutionOk, opacityOk)
     }
 
@@ -108,7 +102,6 @@ extension SkyLight {
         let cid = getMainConnectionID()
         guard cid != 0, let setWindowBackgroundBlurRadius = surfaces.setWindowBackgroundBlurRadius else { return false }
         let ok = setWindowBackgroundBlurRadius(cid, wid, Int32(radius)) == .success
-        if !ok { FallbackFiringRecorder.shared.note(.skylight, "setWindowBackgroundBlurRadiusFailed") }
         return ok
     }
 
@@ -118,7 +111,6 @@ extension SkyLight {
         guard cid != 0 else { return false }
         var tagsValue = tags
         let ok = surfaces.setWindowTags(cid, wid, &tagsValue, 64) == .success
-        if !ok { FallbackFiringRecorder.shared.note(.skylight, "setWindowTagsFailed") }
         return ok
     }
 
@@ -126,11 +118,9 @@ extension SkyLight {
     func excludeFromScreencaptureWindowSelection(_ wid: UInt32) -> Bool {
         let cid = getMainConnectionID()
         guard cid != 0, let setWindowProperty = surfaces.setWindowProperty else {
-            FallbackFiringRecorder.shared.note(.skylight, "screencaptureSelectionExclusionUnavailable")
             return false
         }
         let ok = setWindowProperty(cid, wid, screencaptureSelectionExclusionKey, kCFBooleanTrue) == .success
-        if !ok { FallbackFiringRecorder.shared.note(.skylight, "screencaptureSelectionExclusionFailed") }
         return ok
     }
 
@@ -149,7 +139,6 @@ extension SkyLight {
         let cid = getMainConnectionID()
         guard cid != 0 else { return false }
         let ok = surfaces.flushWindowContentRegion(cid, wid, nil) == .success
-        if !ok { FallbackFiringRecorder.shared.note(.skylight, "flushWindowFailed") }
         return ok
     }
 }

@@ -21,20 +21,6 @@ enum WindowRuleLayoutAction: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-enum BorderPlacement: String, Codable, CaseIterable, Identifiable, Sendable {
-    case above
-    case below
-
-    var id: String {
-        rawValue
-    }
-}
-
-enum AppRuleScratchpadConflict: Equatable, Sendable {
-    case assignToWorkspace
-    case tileLayout
-}
-
 struct AppRule: Codable, Identifiable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case id
@@ -50,9 +36,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         case initialContainerPrimarySpan
         case minWidth
         case minHeight
-        case borderPlacement
-        case exemptFromInactiveDimming
-        case scratchpad
         case passThrough
     }
 
@@ -69,9 +52,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
     var initialContainerPrimarySpan: Double?
     var minWidth: Double?
     var minHeight: Double?
-    var borderPlacement: BorderPlacement?
-    var exemptFromInactiveDimming: Bool?
-    var scratchpad: Int?
     var passThrough: AppRuleShortcutPassThrough
 
     init(
@@ -88,9 +68,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         initialContainerPrimarySpan: Double? = nil,
         minWidth: Double? = nil,
         minHeight: Double? = nil,
-        borderPlacement: BorderPlacement? = nil,
-        exemptFromInactiveDimming: Bool? = nil,
-        scratchpad: Int? = nil,
         passThrough: AppRuleShortcutPassThrough = .unspecified
     ) {
         self.id = id
@@ -106,9 +83,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         self.initialContainerPrimarySpan = initialContainerPrimarySpan
         self.minWidth = minWidth
         self.minHeight = minHeight
-        self.borderPlacement = borderPlacement
-        self.exemptFromInactiveDimming = exemptFromInactiveDimming
-        self.scratchpad = scratchpad
         self.passThrough = passThrough
         normalizeSingleTitle()
     }
@@ -136,18 +110,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         return trimmed
     }
 
-    var scratchpadConflict: AppRuleScratchpadConflict? {
-        guard scratchpad != nil else { return nil }
-        if assignedWorkspaceName != nil { return .assignToWorkspace }
-        if effectiveLayoutAction == .tile { return .tileLayout }
-        return nil
-    }
-
-    var validScratchpad: ScratchpadIndex? {
-        guard let scratchpad, scratchpadConflict == nil else { return nil }
-        return ScratchpadIndex(scratchpad)
-    }
-
     var hasEffect: Bool {
         hasWindowManagementEffect || !passThrough.isEmpty
     }
@@ -156,10 +118,7 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         effectiveLayoutAction != .auto ||
             assignedWorkspaceName != nil ||
             validInitialContainerPrimarySpan != nil ||
-            validScratchpad != nil ||
-            minWidth != nil || minHeight != nil ||
-            borderPlacement != nil ||
-            exemptFromInactiveDimming == true
+            minWidth != nil || minHeight != nil
     }
 
     var hasAdvancedMatchers: Bool {
@@ -205,9 +164,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
             assignToWorkspace != nil ||
             initialContainerPrimarySpan != nil ||
             minWidth != nil || minHeight != nil ||
-            borderPlacement != nil ||
-            exemptFromInactiveDimming != nil ||
-            scratchpad != nil ||
             !passThrough.isEmpty ||
             hasAdvancedMatchers
     }
@@ -230,9 +186,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         initialContainerPrimarySpan = try container.decodeIfPresent(Double.self, forKey: .initialContainerPrimarySpan)
         minWidth = try container.decodeIfPresent(Double.self, forKey: .minWidth)
         minHeight = try container.decodeIfPresent(Double.self, forKey: .minHeight)
-        borderPlacement = try container.decodeIfPresent(BorderPlacement.self, forKey: .borderPlacement)
-        exemptFromInactiveDimming = try container.decodeIfPresent(Bool.self, forKey: .exemptFromInactiveDimming)
-        scratchpad = try container.decodeIfPresent(Int.self, forKey: .scratchpad)
         passThrough = try container
             .decodeIfPresent(AppRuleShortcutPassThrough.self, forKey: .passThrough) ?? .unspecified
         normalizeSingleTitle()
@@ -253,9 +206,6 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         try container.encodeIfPresent(initialContainerPrimarySpan, forKey: .initialContainerPrimarySpan)
         try container.encodeIfPresent(minWidth, forKey: .minWidth)
         try container.encodeIfPresent(minHeight, forKey: .minHeight)
-        try container.encodeIfPresent(borderPlacement, forKey: .borderPlacement)
-        try container.encodeIfPresent(exemptFromInactiveDimming, forKey: .exemptFromInactiveDimming)
-        try container.encodeIfPresent(scratchpad, forKey: .scratchpad)
         if passThrough.isSpecified { try container.encode(passThrough, forKey: .passThrough) }
     }
 
@@ -263,5 +213,137 @@ struct AppRule: Codable, Identifiable, Equatable, Sendable {
         if titleRegex?.isEmpty == false, titleSubstring?.isEmpty == false {
             titleSubstring = nil
         }
+    }
+}
+
+enum AppRuleValidation {
+    static func bundleIdError(for bundleId: String) -> String? {
+        let trimmed = bundleId.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        guard trimmed.wholeMatch(of: /[a-zA-Z0-9]+(?:[.-][a-zA-Z0-9]+)*/) != nil else {
+            return "Invalid bundle ID format"
+        }
+        return nil
+    }
+
+    static func initialContainerPrimarySpanError(for value: Double?) -> String? {
+        guard let value else { return nil }
+        guard value.isFinite, (0.05 ... 1.0).contains(value) else {
+            return "Initial container primary span must be a finite proportion from 0.05 through 1.0 (5% through 100%)"
+        }
+        return nil
+    }
+
+    static func invalidRegexMessage(for pattern: String?) -> String? {
+        guard let pattern = pattern?.trimmingCharacters(in: .whitespacesAndNewlines), !pattern.isEmpty else {
+            return nil
+        }
+        do {
+            _ = try NSRegularExpression(pattern: pattern)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+}
+
+struct EffectiveAppRules {
+    private(set) var effective: [AppRule]
+    private(set) var revision: UInt64 = 0
+
+    init(configured: [AppRule]) {
+        effective = configured
+    }
+
+    mutating func setConfiguredRules(_ configured: [AppRule]) {
+        guard configured != effective else { return }
+        effective = configured
+        revision &+= 1
+    }
+}
+
+struct AppRuleShortcutPassThrough: Codable, Equatable, Sendable {
+    static let maximumCount = 64
+    static let maximumChordBytes = 256
+
+    enum ValidationError: Error, CustomStringConvertible {
+        case tooMany
+        case tooLong
+        case invalidChord(String)
+
+        var description: String {
+            switch self {
+            case .tooMany: "Too many keyboard chords in rule passThrough."
+            case .tooLong: "A keyboard chord in rule passThrough is too long."
+            case let .invalidChord(chord): "Invalid keyboard chord '\(chord)' in rule passThrough."
+            }
+        }
+    }
+
+    private enum Storage: Equatable, Sendable {
+        case empty(explicitlySet: Bool)
+        case chords([String])
+    }
+
+    private let storage: Storage
+    static let unspecified = AppRuleShortcutPassThrough(storage: .empty(explicitlySet: false))
+
+    var chords: [String] {
+        guard case let .chords(chords) = storage else { return [] }
+        return chords
+    }
+
+    var isEmpty: Bool {
+        if case .empty = storage { return true }
+        return false
+    }
+
+    var isSpecified: Bool {
+        if case let .empty(explicitlySet) = storage { return explicitlySet }
+        return true
+    }
+
+    private init(storage: Storage) {
+        self.storage = storage
+    }
+
+    init(_ chords: [String]) throws(ValidationError) {
+        guard chords.count <= Self.maximumCount else { throw .tooMany }
+        for chord in chords {
+            guard chord.utf8.count <= Self.maximumChordBytes else { throw .tooLong }
+            guard let binding = KeySymbolMapper.fromHumanReadable(
+                      chord,
+                      hyperMask: HyperKeyModifiers.default.carbonMask
+                  ),
+                  !binding.isUnassigned
+            else { throw .invalidChord(chord) }
+        }
+        storage = chords.isEmpty ? .empty(explicitlySet: true) : .chords(chords)
+    }
+
+    func removingChord(at index: Int) -> Self {
+        var remaining = chords
+        guard remaining.indices.contains(index) else { return self }
+        remaining.remove(at: index)
+        return remaining.isEmpty ? .unspecified : Self(storage: .chords(remaining))
+    }
+
+    func resolve(hyperMask: UInt32) -> [KeyBinding] {
+        chords.compactMap { KeySymbolMapper.fromHumanReadable($0, hyperMask: hyperMask) }
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let chords = try container.decode([String].self)
+        do throws(ValidationError) {
+            try self.init(chords)
+        } catch {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: error.description)
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(chords)
     }
 }

@@ -20,7 +20,6 @@ enum WorkspaceAction: Equatable, Hashable {
     case moveWorkspaceToMonitor(Direction)
     case swapWithMonitor(Direction)
     case backAndForth
-    case toggleLayout
     case setLayout(LayoutType)
 }
 
@@ -42,15 +41,11 @@ extension WorkspaceAction {
         case let .swapWithMonitor(direction): Self.swapWithMonitorTitle(direction)
         case .backAndForth: "Switch to Last Active Workspace"
         case let .setLayout(layout): Self.layoutTitle(layout)
-        case .toggleLayout: Self.layoutTitle(nil)
         }
     }
 
-    private static func layoutTitle(_ layout: LayoutType?) -> String {
-        if let layout {
-            return "Set Workspace Layout to \(layout.displayName)"
-        }
-        return "Toggle Workspace Layout"
+    private static func layoutTitle(_ layout: LayoutType) -> String {
+        "Set Workspace Layout to \(layout.displayName)"
     }
 
     private static func moveToMonitorTitle(
@@ -123,8 +118,6 @@ extension WorkspaceAction {
             .swapWorkspaceWithMonitor
         case .setLayout:
             .workspaceLayout(.set)
-        case .toggleLayout:
-            .workspaceLayout(.toggle)
         }
     }
 

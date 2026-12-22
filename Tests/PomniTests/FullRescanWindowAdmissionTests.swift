@@ -39,7 +39,7 @@ final class FullRescanWindowAdmissionTests: XCTestCase {
         let controller = WindowAdmissionTestSupport.controller()
         let workspaceName = "42"
         let ruleWorkspace = try XCTUnwrap(
-            WindowAdmissionTestSupport.workspace(named: workspaceName, layoutType: .niri, controller: controller)
+            WindowAdmissionTestSupport.workspace(named: workspaceName, controller: controller)
         )
         let focusedWorkspace = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         let token = WindowToken(pid: 467_350, windowId: 467_351)
@@ -72,7 +72,7 @@ final class FullRescanWindowAdmissionTests: XCTestCase {
         defer { controller.layoutRefreshController.resetState() }
         let manager = controller.workspaceManager
         let ruleWorkspace = try XCTUnwrap(
-            WindowAdmissionTestSupport.workspace(named: "32", layoutType: .niri, controller: controller)
+            WindowAdmissionTestSupport.workspace(named: "32", controller: controller)
         )
         let focusedWorkspace = try XCTUnwrap(manager.workspaceId(for: "1", createIfMissing: true))
         let focusedMonitor = try XCTUnwrap(manager.monitor(for: focusedWorkspace))
@@ -211,7 +211,7 @@ final class FullRescanWindowAdmissionTests: XCTestCase {
         let manager = controller.workspaceManager
         let focusedWorkspace = try XCTUnwrap(manager.workspaceId(for: "1", createIfMissing: true))
         let originalWorkspace = try XCTUnwrap(
-            WindowAdmissionTestSupport.workspace(named: "42", layoutType: .niri, controller: controller)
+            WindowAdmissionTestSupport.workspace(named: "42", controller: controller)
         )
         let oldToken = WindowToken(pid: 467_352, windowId: 467_353)
         let newToken = WindowToken(pid: oldToken.pid, windowId: 467_354)
@@ -263,7 +263,7 @@ final class FullRescanWindowAdmissionTests: XCTestCase {
         let focusedWorkspace = try XCTUnwrap(manager.workspaceId(for: "1", createIfMissing: true))
         let workspaceName = "42"
         let originalWorkspace = try XCTUnwrap(
-            WindowAdmissionTestSupport.workspace(named: workspaceName, layoutType: .niri, controller: controller)
+            WindowAdmissionTestSupport.workspace(named: workspaceName, controller: controller)
         )
         let oldToken = WindowToken(pid: 467_357, windowId: 467_358)
         let newToken = WindowToken(pid: oldToken.pid, windowId: 467_359)
@@ -491,7 +491,6 @@ final class FullRescanWindowAdmissionTests: XCTestCase {
         controller.eventIntake.drainNow()
 
         XCTAssertEqual(manager.nativeFocusOwner, .external(pid: token.pid, windowId: nil))
-        XCTAssertNil(manager.borderFocusToken)
         XCTAssertNil(manager.entry(for: token))
         XCTAssertEqual(resolvedPIDs, [token.pid])
 
@@ -505,7 +504,6 @@ final class FullRescanWindowAdmissionTests: XCTestCase {
         XCTAssertEqual(manager.entry(for: token)?.lifetimeAuthority, .axTopLevelInventory)
         XCTAssertEqual(manager.nativeManagedFocusToken, token)
         XCTAssertEqual(manager.selectedManagedToken, token)
-        XCTAssertEqual(manager.borderFocusToken, token)
         XCTAssertNil(manager.pendingFocusedToken)
         XCTAssertNil(controller.intentLedger.activeManagedRequest)
         XCTAssertEqual(resolvedPIDs, [token.pid, token.pid])
@@ -552,7 +550,6 @@ final class FullRescanWindowAdmissionTests: XCTestCase {
         XCTAssertEqual(entry.mode, .tiling)
         XCTAssertTrue(entry.observedState.isMinimized)
         XCTAssertNil(manager.nativeManagedFocusToken)
-        XCTAssertNil(manager.borderFocusToken)
         XCTAssertTrue(progress.seenKeys.contains(token))
     }
 
@@ -578,8 +575,7 @@ final class FullRescanWindowAdmissionTests: XCTestCase {
             let rule = RuleReevaluationWindow(
                 token: token, axRef: axRef, existingEntry: entry, evaluation: evaluation,
                 ruleEffects: .none, admissionHints: .none, admission: WindowAdmission(mode: .floating),
-                placementOrigin: .discovery, scratchpadRelease: nil, createPlacementContext: nil,
-                scratchpadAdmission: nil
+                placementOrigin: .discovery, createPlacementContext: nil
             )
             XCTAssertEqual(rule.admissionMetadata(workspaceId: workspaceId).isModal, expected)
             XCTAssertEqual(rule.updatedMetadata(for: entry).isModal, expected)

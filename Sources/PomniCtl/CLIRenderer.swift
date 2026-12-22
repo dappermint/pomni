@@ -10,10 +10,8 @@ enum CLIOutputDestination: Equatable {
 
     var handle: FileHandle {
         switch self {
-        case .standardOutput:
-            FileHandle.standardOutput
-        case .standardError:
-            FileHandle.standardError
+        case .standardOutput: FileHandle.standardOutput
+        case .standardError: FileHandle.standardError
         }
     }
 }
@@ -50,62 +48,18 @@ struct CLILocalFailureEnvelope: Codable, Equatable, Sendable {
 enum CLIRenderer {
     static func exitCode(for response: IPCResponse) -> CLIExitCode {
         guard !response.ok else { return .success }
-
-        switch response.code {
-        case .internalError:
-            return .internalError
-        case .disabled,
-             .overviewOpen,
-             .layoutMismatch,
-             .protocolMismatch,
-             .unauthorized,
-             .staleWindowId,
-             .notFound,
-             .noChange,
-             .windowActionFailed,
-             .attachedWindow,
-             .workspaceAssignmentConflict,
-             .workspaceStateConflict,
-             .captureStateConflict,
-             .staleMark,
-             .unknownMark,
-             .noFocusedWindow,
-             .selfSummon,
-             .hiddenWindow,
-             .unsupportedLayout,
-             .duplicateMark,
-             .invalidMark,
-             .ineligibleWindow,
-             .doesNotFit,
-             .staleRevision,
-             .wrongWorkspace,
-             .membershipMismatch,
-             .focusConflict,
-             .busy,
-             .invalidArguments,
-             .invalidRequest,
-             .none:
-            return .rejected
-        }
+        return response.code == .internalError ? .internalError : .rejected
     }
 
     static func responseOutput(_ response: IPCResponse, format: CLIOutputFormat) throws -> CLIRenderedOutput {
         if format.prefersJSON {
             return CLIRenderedOutput(
-                data: try IPCWire.encodeResponseLine(response, prettyPrinted: format.prettyPrintsJSON),
+                data: try IPCWire.encodeResponseLine(response, prettyPrinted: true),
                 destination: .standardOutput
             )
         }
-
         return CLIRenderedOutput(
-            data: Data((formattedResponseText(response, format: format) + "\n").utf8),
-            destination: .standardOutput
-        )
-    }
-
-    static func eventOutput(_ event: IPCEventEnvelope, format: CLIOutputFormat) throws -> CLIRenderedOutput {
-        CLIRenderedOutput(
-            data: try IPCWire.encodeEventLine(event, prettyPrinted: format.prettyPrintsJSON),
+            data: Data((formattedResponseText(response) + "\n").utf8),
             destination: .standardOutput
         )
     }
@@ -113,12 +67,7 @@ enum CLIRenderer {
     static func parseErrorOutput(_ error: CLIParseError, format: CLIOutputFormat) throws -> CLIRenderedOutput {
         switch error {
         case let .usage(text):
-            return try localFailureOutput(
-                code: .invalidArguments,
-                message: text,
-                exitCode: .invalidArguments,
-                format: format
-            )
+            try localFailureOutput(code: .invalidArguments, message: text, exitCode: .invalidArguments, format: format)
         }
     }
 
@@ -152,33 +101,22 @@ enum CLIRenderer {
     ) throws -> CLIRenderedOutput {
         if format.prefersJSON {
             let envelope = CLILocalFailureEnvelope(code: code, message: message, exitCode: exitCode)
-            return CLIRenderedOutput(
-                data: try encodeLocalEnvelope(envelope, prettyPrinted: format.prettyPrintsJSON),
-                destination: .standardOutput
-            )
+            var data = try IPCWire.makeEncoder(prettyPrinted: true).encode(envelope)
+            data.append(0x0A)
+            return CLIRenderedOutput(data: data, destination: .standardOutput)
         }
-
         let text = message.hasSuffix("\n") ? message : message + "\n"
         return CLIRenderedOutput(data: Data(text.utf8), destination: .standardError)
     }
 
-    private static func formattedResponseText(_ response: IPCResponse, format: CLIOutputFormat) -> String {
-        guard response.ok else {
-            let status = humanReadableStatus(for: response)
-            switch response.result?.payload {
-            case let .capture(capture)?:
-                return "\(status)\n\(CLIDiagnosticsRenderer.formattedCapture(capture, format: format))"
-            case let .windowGather(gather)?:
-                return "\(status)\n\(formattedWindowGather(gather, format: format))"
-            default:
-                return status
-            }
+    private static func formattedResponseText(_ response: IPCResponse) -> String {
+        guard response.ok, let result = response.result else {
+            return humanReadableStatus(for: response)
         }
-        guard let result = response.result else { return humanReadableStatus(for: response) }
-        return formattedPayload(result.payload, format: format)
+        return formattedPayload(result.payload)
     }
 
-    private static func formattedPayload(_ payload: IPCResult.Payload, format: CLIOutputFormat) -> String {
+    private static func formattedPayload(_ payload: IPCResult.Payload) -> String {
         switch payload {
         case let .pong(pong):
             return pong.message
@@ -187,45 +125,47 @@ enum CLIRenderer {
         case let .workspaceBar(payload):
             return "workspace-bar monitors: \(payload.monitors.count)"
         case let .activeWorkspace(payload):
-            return CLIStateRenderer.formattedActiveWorkspace(payload, format: format)
+            return "display: \(payload.display?.name ?? "-") workspace: \(payload.workspace?.displayName ?? "-")"
         case let .focusedMonitor(payload):
-            return CLIStateRenderer.formattedFocusedMonitor(payload, format: format)
+            return "display: \(payload.display?.name ?? "-") active-workspace: \(payload.activeWorkspace?.displayName ?? "-")"
         case let .apps(payload):
-            return CLIStateRenderer.formatAppSummary(payload.apps, format: format)
+            if payload.apps.isEmpty { return "none" }
+            return payload.apps.map { "\($0.appName)\t\($0.bundleId)" }.joined(separator: "\n")
         case let .focusedWindow(payload):
-            return CLIStateRenderer.formattedFocusedWindow(payload, format: format)
+            guard let window = payload.window else { return "none" }
+            return "\(window.id)\t\(window.app?.name ?? "-")\t\(window.title ?? "-")"
         case let .windows(payload):
-            return CLIStateRenderer.formattedWindows(payload, format: format)
+            if payload.windows.isEmpty { return "none" }
+            return payload.windows.map { window in
+                let parts = [
+                    window.id ?? "-",
+                    window.workspace?.displayName ?? "-",
+                    window.app?.name ?? "-",
+                    window.title ?? "-"
+                ]
+                return parts.joined(separator: "\t")
+            }.joined(separator: "\n")
         case let .workspaces(payload):
-            return CLIStateRenderer.formattedWorkspaces(payload, format: format)
+            if payload.workspaces.isEmpty { return "none" }
+            return payload.workspaces.map { ws in
+                let parts = [
+                    ws.displayName ?? ws.rawName ?? ws.id ?? "-",
+                    ws.display?.name ?? "-",
+                    ws.layout?.rawValue ?? "-",
+                    ws.counts.map { String($0.total) } ?? "-"
+                ]
+                return parts.joined(separator: "\t")
+            }.joined(separator: "\n")
         case let .displays(payload):
-            return CLIStateRenderer.formattedDisplays(payload, format: format)
-        case let .rules(payload):
-            return CLIStateRenderer.formattedRules(payload, format: format)
-        case let .ruleActions(payload):
-            return formattedRuleActions(payload, format: format)
-        case let .queries(payload):
-            return formattedQueries(payload, format: format)
-        case let .commands(payload):
-            return formattedCommands(payload, format: format)
-        case let .subscriptions(payload):
-            return formattedSubscriptions(payload, format: format)
-        case let .capabilities(payload):
-            return formattedCapabilities(payload, format: format)
-        case let .capture(payload):
-            return CLIDiagnosticsRenderer.formattedCapture(payload, format: format)
-        case let .subscribed(payload):
-            return "subscribed: \(payload.channels.map(\.rawValue).joined(separator: ", "))"
-        case let .metrics(payload):
-            return CLIDiagnosticsRenderer.formattedMetrics(payload, format: format)
-        case let .windowMarks(payload):
-            return formattedWindowMarks(payload, format: format)
-        case let .windowGather(payload):
-            return formattedWindowGather(payload, format: format)
-        case let .dwindleTree(payload):
-            return formattedDwindleTree(payload, format: format)
-        case let .inactiveDimming(payload):
-            return CLIStateRenderer.formattedInactiveDimming(payload, format: format)
+            if payload.displays.isEmpty { return "none" }
+            return payload.displays.map { display in
+                let parts = [
+                    display.name ?? display.id ?? "-",
+                    display.id ?? "-",
+                    display.activeWorkspace?.displayName ?? "-"
+                ]
+                return parts.joined(separator: "\t")
+            }.joined(separator: "\n")
         }
     }
 
@@ -233,18 +173,15 @@ enum CLIRenderer {
         if response.ok {
             return response.status.rawValue
         }
-
         if response.code == .protocolMismatch,
            let result = response.result,
            case let .version(version) = result.payload
         {
             return "error: protocol_mismatch (server protocol \(version.protocolVersion), app \(version.appVersion ?? "unknown"))"
         }
-
         if let code = response.code {
             return "\(response.status.rawValue): \(code.rawValue)"
         }
-
         return response.status.rawValue
     }
 
@@ -259,174 +196,5 @@ enum CLIRenderer {
             return "\(appVersion) (\(detail))"
         }
         return detail
-    }
-}
-
-extension CLIRenderer {
-    private static func formattedQueries(_ payload: IPCQueriesQueryResult, format: CLIOutputFormat) -> String {
-        let rows = payload.queries.map { query in
-            [
-                query.name.rawValue,
-                query.summary,
-                dashIfEmpty(query.selectors.map(\.name.flag).joined(separator: ", ")),
-                dashIfEmpty(query.fields.joined(separator: ", "))
-            ]
-        }
-
-        return CLITableRenderer.formatRows(
-            headers: ["NAME", "SUMMARY", "SELECTORS", "FIELDS"],
-            rows: rows,
-            format: format
-        )
-    }
-
-    private static func formattedRuleActions(
-        _ payload: IPCRuleActionsQueryResult,
-        format: CLIOutputFormat
-    ) -> String {
-        let rows = payload.ruleActions.map { descriptor in
-            [
-                descriptor.path,
-                descriptor.summary,
-                dashIfEmpty(descriptor.arguments.joined(separator: ", ")),
-                dashIfEmpty(
-                    descriptor.options.map { option in
-                        if let valuePlaceholder = option.valuePlaceholder {
-                            return "\(option.flag) \(valuePlaceholder)"
-                        }
-                        return option.flag
-                    }
-                    .joined(separator: ", ")
-                )
-            ]
-        }
-
-        return CLITableRenderer.formatRows(
-            headers: ["PATH", "SUMMARY", "ARGUMENTS", "OPTIONS"],
-            rows: rows,
-            format: format
-        )
-    }
-
-    private static func formattedCommands(_ payload: IPCCommandsQueryResult, format: CLIOutputFormat) -> String {
-        let commandRows = payload.commands.map {
-            [$0.path, $0.summary, $0.layoutCompatibility.rawValue]
-        }
-        let workspaceRows = payload.workspaceActions.map { [$0.path, $0.summary, "workspace"] }
-        let windowRows = payload.windowActions.map { [$0.path, $0.summary, "window"] }
-        let windowMarkRows = payload.windowMarkActions.map { [$0.path, $0.summary, "window-mark"] }
-        let windowGatherRows = payload.windowGatherActions.map { [$0.path, $0.summary, "window-gather"] }
-        let dwindleRows = payload.dwindleActions.map { [$0.path, $0.summary, "dwindle"] }
-
-        return CLITableRenderer.formatRows(
-            headers: ["PATH", "SUMMARY", "SURFACE"],
-            rows: commandRows + workspaceRows + windowRows + windowMarkRows + windowGatherRows + dwindleRows,
-            format: format
-        )
-    }
-
-    private static func formattedSubscriptions(
-        _ payload: IPCSubscriptionsQueryResult,
-        format: CLIOutputFormat
-    ) -> String {
-        let rows = payload.subscriptions.map { subscription in
-            [subscription.channel.rawValue, subscription.resultKind.rawValue, subscription.summary]
-        }
-        return CLITableRenderer.formatRows(headers: ["CHANNEL", "RESULT", "SUMMARY"], rows: rows, format: format)
-    }
-
-    private static func formattedCapabilities(
-        _ payload: IPCCapabilitiesQueryResult,
-        format: CLIOutputFormat
-    ) -> String {
-        let rows = [
-            ["protocol-version", String(payload.protocolVersion)],
-            ["app-version", payload.appVersion ?? "-"],
-            ["authorization-required", payload.authorizationRequired ? "true" : "false"],
-            ["window-id-scope", payload.windowIdScope],
-            ["queries", String(payload.queries.count)],
-            ["commands", String(payload.commands.count)],
-            ["rule-actions", String(payload.ruleActions.count)],
-            ["capture-actions", String(payload.captureActions.count)],
-            ["workspace-actions", String(payload.workspaceActions.count)],
-            ["window-actions", String(payload.windowActions.count)],
-            ["window-mark-actions", String(payload.windowMarkActions.count)],
-            ["window-gather-actions", String(payload.windowGatherActions.count)],
-            ["dwindle-actions", String(payload.dwindleActions.count)],
-            ["subscriptions", String(payload.subscriptions.count)]
-        ]
-
-        return CLITableRenderer.formatRows(headers: ["CAPABILITY", "VALUE"], rows: rows, format: format)
-    }
-
-    private static func formattedWindowMarks(
-        _ payload: IPCWindowMarksResult,
-        format: CLIOutputFormat
-    ) -> String {
-        let rows = payload.marks.map { mark in
-            [
-                mark.name,
-                dashIfEmpty(mark.id),
-                mark.workspace.displayName,
-                mark.app.name,
-                dashIfEmpty(mark.title ?? "")
-            ]
-        }
-        return CLITableRenderer.formatRows(
-            headers: ["MARK", "ID", "WORKSPACE", "APP", "TITLE"],
-            rows: rows,
-            format: format
-        )
-    }
-
-    private static func formattedWindowGather(
-        _ payload: IPCWindowGatherResult,
-        format: CLIOutputFormat
-    ) -> String {
-        let table = CLITableRenderer.formatRows(
-            headers: ["ID", "STATUS", "REASON"],
-            rows: payload.windows.map { [$0.windowId, $0.status.rawValue, $0.reason?.rawValue ?? "-"] },
-            format: format
-        )
-        guard format == .table || format == .text else { return table }
-        let destination = payload.workspace.map { " on \($0.displayName)" } ?? ""
-        let reason = payload.reason.map { ": \($0.rawValue)" } ?? ""
-        return "\(payload.outcome.rawValue)\(destination)\(reason)\n\(table)"
-    }
-
-    private static func formattedDwindleTree(
-        _ payload: IPCDwindleTreeQueryResult,
-        format: CLIOutputFormat
-    ) -> String {
-        guard let tree = payload.tree else {
-            return payload.tooLarge ? "dwindle tree too large" : "no dwindle tree"
-        }
-        let table = CLITableRenderer.formatRows(
-            headers: ["KIND", "ORIENTATION", "RATIO", "ACTIVE", "MEMBERS"],
-            rows: tree.nodes.map { node in
-                [
-                    node.kind.rawValue,
-                    node.orientation?.rawValue ?? "-",
-                    node.ratio.map { String(format: "%.2f", $0) } ?? "-",
-                    node.active.map(String.init) ?? "-",
-                    dashIfEmpty(node.members?.joined(separator: ", ") ?? "")
-                ]
-            },
-            format: format
-        )
-        guard format == .table || format == .text else { return table }
-        let preselect = tree.preselect.map { ", preselect \($0.rawValue)" } ?? ""
-        let workspace = payload.workspace?.displayName ?? tree.workspaceId
-        return "\(workspace): revision \(tree.revision)\(preselect)\n\(table)"
-    }
-
-    private static func dashIfEmpty(_ value: String) -> String {
-        value.isEmpty ? "-" : value
-    }
-
-    private static func encodeLocalEnvelope(_ envelope: CLILocalFailureEnvelope, prettyPrinted: Bool) throws -> Data {
-        var data = try IPCWire.makeEncoder(prettyPrinted: prettyPrinted).encode(envelope)
-        data.append(0x0A)
-        return data
     }
 }

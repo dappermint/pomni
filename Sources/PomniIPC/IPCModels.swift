@@ -15,30 +15,18 @@ public enum IPCRequestKind: String, Codable, Equatable, Sendable {
     case ping
     case version
     case command
-    case capture
     case query
-    case rule
     case workspace
     case window
-    case windowMark = "window-mark"
-    case windowGather = "window-gather"
-    case dwindle
-    case subscribe
 }
 
 public enum IPCResponseKind: String, Codable, Equatable, Sendable {
     case ping
     case version
     case command
-    case capture
     case query
-    case rule
     case workspace
     case window
-    case windowMark = "window-mark"
-    case windowGather = "window-gather"
-    case dwindle
-    case subscribe
     case error
 
     public init(requestKind: IPCRequestKind) {
@@ -49,24 +37,12 @@ public enum IPCResponseKind: String, Codable, Equatable, Sendable {
             self = .version
         case .command:
             self = .command
-        case .capture:
-            self = .capture
         case .query:
             self = .query
-        case .rule:
-            self = .rule
         case .workspace:
             self = .workspace
         case .window:
             self = .window
-        case .windowMark:
-            self = .windowMark
-        case .windowGather:
-            self = .windowGather
-        case .dwindle:
-            self = .dwindle
-        case .subscribe:
-            self = .subscribe
         }
     }
 }
@@ -76,7 +52,6 @@ public enum IPCResponseStatus: String, Codable, Equatable, Sendable {
     case executed
     case ignored
     case error
-    case subscribed
 }
 
 public enum IPCErrorCode: String, Codable, Equatable, Sendable, Error {
@@ -94,21 +69,6 @@ public enum IPCErrorCode: String, Codable, Equatable, Sendable, Error {
     case windowActionFailed = "window_action_failed"
     case workspaceAssignmentConflict = "workspace_assignment_conflict"
     case workspaceStateConflict = "workspace_state_conflict"
-    case captureStateConflict = "capture_state_conflict"
-    case staleMark = "stale_mark"
-    case unknownMark = "unknown_mark"
-    case noFocusedWindow = "no_focused_window"
-    case selfSummon = "self_summon"
-    case hiddenWindow = "hidden_window"
-    case unsupportedLayout = "unsupported_layout"
-    case duplicateMark = "duplicate_mark"
-    case invalidMark = "invalid_mark"
-    case ineligibleWindow = "ineligible_window"
-    case doesNotFit = "does_not_fit"
-    case staleRevision = "stale_revision"
-    case wrongWorkspace = "wrong_workspace"
-    case membershipMismatch = "membership_mismatch"
-    case focusConflict = "focus_conflict"
     case busy
     case internalError = "internal_error"
 }
@@ -122,7 +82,6 @@ public enum IPCHiddenReason: String, Codable, Equatable, Sendable {
     case workspaceInactive = "workspace-inactive"
     case tabInactive = "tab-inactive"
     case layoutTransient = "layout-transient"
-    case scratchpad
 }
 
 public enum IPCColumnViewport: String, Codable, CaseIterable, Equatable, Sendable {
@@ -149,17 +108,6 @@ public enum IPCManualWindowOverride: String, Codable, Equatable, Sendable {
 public enum IPCDisplayOrientation: String, Codable, Equatable, Sendable {
     case horizontal
     case vertical
-}
-
-public enum IPCRuleLayout: String, Codable, CaseIterable, Equatable, Sendable {
-    case auto
-    case tile
-    case float
-}
-
-public enum IPCRuleBorderPlacement: String, Codable, CaseIterable, Equatable, Sendable {
-    case above
-    case below
 }
 
 public struct IPCWorkspaceRef: Codable, Equatable, Sendable {
@@ -202,13 +150,11 @@ public struct IPCWorkspaceWindowCounts: Codable, Equatable, Sendable {
     public let total: Int
     public let tiled: Int
     public let floating: Int
-    public let scratchpad: Int
 
-    public init(total: Int, tiled: Int, floating: Int, scratchpad: Int) {
+    public init(total: Int, tiled: Int, floating: Int) {
         self.total = total
         self.tiled = tiled
         self.floating = floating
-        self.scratchpad = scratchpad
     }
 }
 

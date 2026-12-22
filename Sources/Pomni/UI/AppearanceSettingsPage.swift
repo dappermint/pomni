@@ -7,23 +7,12 @@ import SwiftUI
 struct AppearanceSettingsPage: View {
     @Bindable var settings: SettingsStore
     @Bindable var controller: WMController
-    @Bindable var windowCornerPreferences: GlobalWindowCornerPreferences
     @Environment(SettingsNavigationModel.self) private var navigation
 
-    private var selection: Binding<String> {
-        Binding(get: { navigation.route.tab ?? "app" }, set: { navigation.selectTab($0) })
-    }
-
     var body: some View {
-        SettingsTabs(selection: selection, tabs: [("App & Motion", "app"), ("Window Borders", "borders")]) { tab in
-            if tab == "borders" {
-                BorderSettingsTab(settings: settings, controller: controller)
-            } else {
-                appAppearance
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 16)
+        appAppearance
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
     }
 
     private var appAppearance: some View {
@@ -43,7 +32,7 @@ struct AppearanceSettingsPage: View {
                 }
                 .id("Tab Rails")
                 SettingsCaption(
-                    "Over Windows and Hidden give grouped windows the rail’s width. Applies to Niri and Dwindle."
+                    "Over Windows and Hidden give grouped windows the rail’s width."
                 )
 
                 Toggle("Show app icons in tab rails", isOn: Binding(
@@ -52,7 +41,7 @@ struct AppearanceSettingsPage: View {
                 ))
                 .id("Show app icons in tab rails")
                 .disabled(settings.tabRailMode == .hidden)
-                SettingsCaption("Replaces compact markers with app icons. Applies to Niri and Dwindle.")
+                SettingsCaption("Replaces compact markers with app icons.")
 
                 Toggle("Enable Animations", isOn: animationsEnabled)
                     .id("Enable Animations")
@@ -95,8 +84,6 @@ struct AppearanceSettingsPage: View {
                 SettingsCaption(
                     "1× is the default. Higher values make window and workspace transitions faster."
                 )
-
-                AppWindowCornerSettings(preferences: windowCornerPreferences)
             }
             .id("Appearance")
         }

@@ -1,6 +1,4 @@
 {
-  general.updateChecksEnabled = false;
-  niri.firstPairRatio = 2.0 / 3.0;
   workspaceBar = {
     enabled = true;
     position = "overlappingMenuBar";

@@ -41,46 +41,6 @@ final class NiriLayoutBuildMetricsRegressionTests: XCTestCase {
         let token: WindowToken
     }
 
-    func testScrollBuildMetricRecordsWhileDetailedTraceIsInactive() throws {
-        ScrollTickTrace.shared.endCapture()
-        let fixture = try makeFixture()
-
-        XCTAssertFalse(ScrollTickTrace.shared.isActive)
-        XCTAssertTrue(
-            fixture.controller.layoutRefreshController.niriHandler.applyFramesOnDemand(
-                wsId: fixture.workspaceId,
-                state: fixture.controller.workspaceManager.niriViewportState(for: fixture.workspaceId),
-                engine: fixture.engine,
-                monitor: fixture.monitor,
-                animationTime: CACurrentMediaTime()
-            )
-        )
-
-        let dump = fixture.controller.layoutRefreshController.layoutBuildMetricsDump()
-        XCTAssertTrue(dump.contains("builds=1"))
-        XCTAssertTrue(dump.contains("route=scrollTick ws=1 win=1-2 n=1"))
-    }
-
-    func testSettleBuildMetricRecordsWithoutDetailedTraceEntry() throws {
-        let fixture = try makeFixture()
-        ScrollTickTrace.shared.beginCapture()
-        defer { ScrollTickTrace.shared.endCapture() }
-
-        XCTAssertTrue(
-            fixture.controller.layoutRefreshController.niriHandler.applyFramesOnDemand(
-                wsId: fixture.workspaceId,
-                state: fixture.controller.workspaceManager.niriViewportState(for: fixture.workspaceId),
-                engine: fixture.engine,
-                monitor: fixture.monitor
-            )
-        )
-
-        let dump = fixture.controller.layoutRefreshController.layoutBuildMetricsDump()
-        XCTAssertTrue(dump.contains("builds=1"))
-        XCTAssertTrue(dump.contains("route=scrollTick ws=1 win=1-2 n=1"))
-        XCTAssertEqual(ScrollTickTrace.shared.dump(), "none")
-    }
-
     func testAnimationBuildUsesPositionOnlyAXForTrustedSameSizeFrame() throws {
         let fixture = try makeFixture()
         let target = try addWindowAndTargetFrame(to: fixture)
@@ -105,107 +65,42 @@ final class NiriLayoutBuildMetricsRegressionTests: XCTestCase {
         )
     }
 
-    func testTerminalScrollTickBuildsOneFullFrameSettlementPlan() throws {
+    func testNavigationRelayoutOnlyReusesTrustedMatchingSizes() throws {
         let fixture = try makeFixture()
         let target = try addWindowAndTargetFrame(to: fixture)
-        fixture.controller.axManager.confirmFrameWrite(
-            for: fixture.token.windowId,
-            frame: target.offsetBy(dx: -30, dy: 0)
-        )
-        ScrollTickTrace.shared.beginCapture()
-        FrameApplyTrace.shared.beginCapture()
-        defer {
-            ScrollTickTrace.shared.endCapture()
-            FrameApplyTrace.shared.endCapture()
-        }
-
-        XCTAssertTrue(
-            fixture.controller.layoutRefreshController.niriHandler.registerScrollAnimation(
-                fixture.workspaceId,
-                on: fixture.monitor.displayId
+        let refresh = fixture.controller.layoutRefreshController
+        let input = try XCTUnwrap(refresh.buildRefreshInput(
+            workspaceId: fixture.workspaceId, monitor: fixture.monitor,
+            resolveConstraints: false, isActiveWorkspace: true
+        ))
+        func change(_ navigation: SpringAnimation.Navigation) throws -> LayoutFrameChange {
+            let context = NiriLayoutDiffContext(
+                engine: fixture.engine, workspaceId: fixture.workspaceId,
+                canRestoreHiddenWorkspaceWindows: true, reassertHidden: true, navigation: navigation
             )
-        )
-        fixture.controller.layoutRefreshController.niriHandler.tickScrollAnimation(
-            targetTime: CACurrentMediaTime(),
-            displayId: fixture.monitor.displayId
-        )
-
-        XCTAssertNil(
-            fixture.controller.layoutRefreshController.niriHandler
-                .scrollAnimationByDisplay[fixture.monitor.displayId]
-        )
-        let dump = fixture.controller.layoutRefreshController.layoutBuildMetricsDump()
-        XCTAssertTrue(dump.contains("builds=1"))
-        XCTAssertTrue(dump.contains("route=scrollTick ws=1 win=1-2 n=1"))
-        XCTAssertTrue(ScrollTickTrace.shared.dump().contains("anim=false"))
-        let applications = FrameApplyTrace.shared.dump().split(separator: "\n").filter {
-            $0.contains("win=\(fixture.token.windowId) ")
-                && $0.contains("event=outcome=skip/contextUnavailable")
-        }
-        XCTAssertEqual(applications.count, 1)
-        XCTAssertEqual(
-            applications.filter { $0.contains("target=\(TraceFormat.rect(target))") }.count,
-            1
-        )
-        XCTAssertEqual(
-            fixture.controller.axManager.recentFrameWriteFailureComponents(for: fixture.token.windowId),
-            .all
-        )
-    }
-
-    func testOngoingScrollTickSubmitsOnePositionOnlyAnimationPlan() throws {
-        let fixture = try makeFixture()
-        let target = try addWindowAndTargetFrame(to: fixture)
-        fixture.controller.axManager.confirmFrameWrite(
-            for: fixture.token.windowId,
-            frame: target.offsetBy(dx: -30, dy: 0)
-        )
-        let targetTime = CACurrentMediaTime()
-        let animationDriver = fixture.controller.workspaceManager.animationDriver
-        animationDriver.gestureLivenessNow = { targetTime }
-        XCTAssertNotNil(
-            animationDriver.beginGesture(
-                in: fixture.workspaceId,
-                isTrackpad: false,
-                timestamp: targetTime
-            )
-        )
-        XCTAssertTrue(
-            animationDriver.hasMotion(in: fixture.workspaceId)
-        )
-        ScrollTickTrace.shared.beginCapture()
-        FrameApplyTrace.shared.beginCapture()
-        defer {
-            ScrollTickTrace.shared.endCapture()
-            FrameApplyTrace.shared.endCapture()
+            return try XCTUnwrap(refresh.niriHandler.layoutDiff(
+                windows: input.windows, frames: [fixture.token: target], hiddenHandles: [:], context: context
+            ).frameChanges.first)
         }
 
-        XCTAssertTrue(
-            fixture.controller.layoutRefreshController.niriHandler.registerScrollAnimation(
-                fixture.workspaceId,
-                on: fixture.monitor.displayId
-            )
-        )
-        fixture.controller.layoutRefreshController.niriHandler.tickScrollAnimation(
-            targetTime: targetTime,
-            displayId: fixture.monitor.displayId
-        )
+        XCTAssertEqual(try change(.forward).components, .all)
+        let previous = target.offsetBy(dx: -target.width, dy: 0)
+        fixture.controller.axManager.confirmFrameWrite(for: fixture.token.windowId, frame: previous)
+        let move = try change(.forward)
+        XCTAssertEqual(move.components, .position)
+        XCTAssertTrue(move.isForwardNavigationSample)
+        XCTAssertFalse(move.writing(target, components: .position).isForwardNavigationSample)
+        let reversal = try change(.reversal)
+        XCTAssertEqual(reversal.components, .position)
+        XCTAssertFalse(reversal.isForwardNavigationSample)
+        XCTAssertEqual(try change(.none).components, .all)
 
-        XCTAssertEqual(
-            fixture.controller.layoutRefreshController.niriHandler
-                .scrollAnimationByDisplay[fixture.monitor.displayId],
-            fixture.workspaceId
-        )
-        XCTAssertTrue(ScrollTickTrace.shared.dump().contains("anim=true"))
-        let applications = FrameApplyTrace.shared.dump().split(separator: "\n").filter {
-            $0.contains("win=\(fixture.token.windowId) ")
-                && $0.contains("event=outcome=skip/contextUnavailable")
-        }
-        XCTAssertEqual(applications.count, 1)
-        XCTAssertEqual(
-            fixture.controller.axManager.recentFrameWriteFailureComponents(for: fixture.token.windowId),
-            .position
-        )
+        var resized = previous
+        resized.size.width /= 2
+        fixture.controller.axManager.confirmFrameWrite(for: fixture.token.windowId, frame: resized)
+        let resize = try change(.forward)
+        XCTAssertEqual(resize.components, .all)
+        XCTAssertFalse(resize.isForwardNavigationSample)
     }
 
     private func addWindowAndTargetFrame(to fixture: Fixture) throws -> CGRect {

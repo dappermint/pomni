@@ -2,6 +2,7 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import AppKit
+import Carbon
 import Foundation
 
 @MainActor
@@ -347,26 +348,7 @@ extension OverviewView {
     }
 
     override func updateLayer() {
-        let traceActive = OverviewFrameTrace.shared.isActive
-        let start = traceActive ? CACurrentMediaTime() : 0
         layerRenderer.updatePresentation(layout, state: renderState)
-        if traceActive {
-            let end = CACurrentMediaTime()
-            OverviewFrameTrace.shared.record(OverviewFrameTrace.Record(
-                event: .layerApply,
-                mediaTime: end,
-                displayId: displayId,
-                generation: layerRenderer.activeTransition?.generation ?? 0,
-                sequence: 0,
-                progress: presentationProgress,
-                durationMs: (end - start) * 1000,
-                waitMs: 0,
-                targetLeadMs: 0,
-                pendingInvalidations: 0,
-                endpointScheduled: false,
-                sessionCompleted: false
-            ))
-        }
     }
 }
 
@@ -462,5 +444,535 @@ extension OverviewView {
             palette: palette,
             selection: selection
         )
+    }
+}
+
+final class OverviewAccessibilityElement: NSAccessibilityElement {
+    private weak var view: OverviewView?
+    let target: OverviewSelection
+
+    private let readLabel: () -> String?
+    private let readSelection: () -> Bool
+    private let readFrame: () -> NSRect
+    private let press: () -> Bool
+
+    @MainActor
+    init(view: OverviewView, target: OverviewSelection) {
+        self.view = view
+        self.target = target
+        readLabel = { [weak view] in
+            guard let view, view.isInteractive else { return nil }
+            return view.label(for: target)
+        }
+        readSelection = { [weak view] in view?.selection == target }
+        readFrame = { [weak view] in view?.screenFrame(for: target) ?? .zero }
+        press = { [weak view] in
+            guard let view, view.isInteractive, view.label(for: target) != nil else { return false }
+            switch target {
+            case let .window(handle): view.onWindowSelected?(handle)
+            case let .workspace(id): view.onWorkspaceSelected?(id)
+            case .newWorkspace: view.onNewWorkspace?()
+            }
+            return true
+        }
+        super.init()
+    }
+
+    override func isAccessibilityElement() -> Bool {
+        true
+    }
+
+    override func accessibilityRole() -> NSAccessibility.Role? {
+        .button
+    }
+
+    override func accessibilityParent() -> Any? {
+        view
+    }
+
+    override func accessibilityLabel() -> String? {
+        readLabel()
+    }
+
+    override func isAccessibilitySelected() -> Bool {
+        readSelection()
+    }
+
+    override func isAccessibilityEnabled() -> Bool {
+        readLabel() != nil
+    }
+
+    override func accessibilityFrame() -> NSRect {
+        readFrame()
+    }
+
+    override func accessibilityPerformPress() -> Bool {
+        press()
+    }
+}
+
+extension OverviewView {
+    fileprivate func screenFrame(for target: OverviewSelection) -> NSRect {
+        guard let window else { return .zero }
+        let renderer = layerRenderer
+        let frame: CGRect
+        if let handle = target.windowHandle, let card = renderer.windowLayers[handle] {
+            frame = card.root.convert(card.root.bounds, to: renderer.root)
+        } else if case let .workspace(id) = target,
+                  let section = layout.workspaceSections.first(where: { $0.workspaceId == id })
+        {
+            frame = renderer.content.convert(
+                section.isEmpty ? section.visibleFrame : section.labelFrame,
+                to: renderer.root
+            )
+        } else if let rect = target.frame(in: layout) {
+            frame = renderer.content.convert(rect, to: renderer.root)
+        } else {
+            return .zero
+        }
+        return window.convertToScreen(convert(frame, to: nil))
+    }
+
+    fileprivate func label(for target: OverviewSelection) -> String? {
+        switch target {
+        case let .window(handle):
+            guard let item = layout.window(for: handle), item.isDisplayed, item.matchesSearch,
+                  let section = layout.workspaceSections.first(where: { $0.workspaceId == item.workspaceId }),
+                  let index = section.windows.firstIndex(where: { $0.handle === handle }) else { return nil }
+            let title = item.title.isEmpty ? "Untitled" : item.title
+            return "\(item.appName), \(title), workspace \(section.name), window \(index + 1) of \(section.windows.count)"
+        case let .workspace(id):
+            guard let section = layout.workspaceSections.first(where: { $0.workspaceId == id }) else { return nil }
+            return section.isActive ? "Workspace \(section.name), current" : "Workspace \(section.name)"
+        case let .newWorkspace(id):
+            return layout.newWorkspaceTarget?.monitorId == id ? "New workspace" : nil
+        }
+    }
+
+    func accessibilityCard(for target: OverviewSelection) -> OverviewAccessibilityElement {
+        if let card = accessibilityCards[target] { return card }
+        let card = OverviewAccessibilityElement(view: self, target: target)
+        accessibilityCards[target] = card
+        return card
+    }
+
+    func updateAccessibility(previousSelection: OverviewSelection?) {
+        guard isInteractive else {
+            accessibilityCards.removeAll()
+            return
+        }
+        if !accessibilityCards.isEmpty {
+            accessibilityCards = accessibilityCards.filter { target, _ in
+                if let handle = target.windowHandle { return layout.window(for: handle) != nil }
+                return label(for: target) != nil
+            }
+        }
+        guard previousSelection != selection, window?.isVisible == true else { return }
+        NSAccessibility.post(element: self, notification: .selectedChildrenChanged)
+        guard let selection, let name = label(for: selection) else { return }
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested, userInfo: [
+            .announcement: name, .priority: NSAccessibilityPriorityLevel.medium.rawValue
+        ])
+    }
+
+    override func accessibilityChildren() -> [Any]? {
+        guard isInteractive else { return [] }
+        var children: [Any] = []
+        if !searchField.isHidden { children.append(searchField) }
+        if !clearButton.isHidden { children.append(clearButton) }
+        for section in layout.workspaceSections {
+            children.append(accessibilityCard(for: .workspace(section.workspaceId)))
+            for item in section.windows where item.isDisplayed && item.matchesSearch {
+                children.append(accessibilityCard(for: .window(item.handle)))
+            }
+        }
+        if let target = layout.newWorkspaceTarget {
+            children.append(accessibilityCard(for: .newWorkspace(target.monitorId)))
+        }
+        return children
+    }
+
+    override func accessibilitySelectedChildren() -> [Any]? {
+        guard isInteractive, let selection, label(for: selection) != nil else { return [] }
+        return [accessibilityCard(for: selection)]
+    }
+}
+
+extension OverviewView: NSTextFieldDelegate {
+    func configureSearchField() {
+        searchField.isBordered = false
+        searchField.drawsBackground = false
+        searchField.focusRingType = .none
+        searchField.usesSingleLineMode = true
+        searchField.lineBreakMode = .byClipping
+        searchField.appearance = NSAppearance(named: .darkAqua)
+        searchField.textColor = .white
+        searchField.placeholderString = OverviewLayerRenderer.searchPlaceholder
+        searchField.setAccessibilityLabel("Search windows")
+        searchField.setAccessibilitySubrole(.searchField)
+        searchField.delegate = self
+        searchField.isHidden = true
+        addSubview(searchField)
+        clearButton.isBordered = false
+        clearButton.title = ""
+        clearButton.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Clear search")
+        clearButton.imagePosition = .imageOnly
+        clearButton.contentTintColor = .white
+        clearButton.target = self
+        clearButton.action = #selector(clearSearch)
+        clearButton.isHidden = true
+        addSubview(clearButton)
+    }
+
+    func updateSearchField() {
+        // The layer carries the text during the opening and closing transitions.
+        let text = layerRenderer.searchText
+        let visible = isInteractive && text.frame.width > 0
+        OverviewRenderer.withoutAnimation {
+            text.isHidden = visible
+            layerRenderer.searchClear.opacity = visible ? 0 : 1
+        }
+        searchField.isHidden = !visible
+        clearButton.isHidden = !visible || layerRenderer.searchClear.isHidden
+        clearButton.frame = layout.searchClearFrame
+        guard visible else { return }
+        if searchField.font?.pointSize != text.fontSize {
+            searchField.font = .systemFont(ofSize: text.fontSize)
+        }
+        let height = searchField.intrinsicContentSize.height
+        let frame = CGRect(
+            x: layout.searchBarFrame.minX + text.frame.minX - 2,
+            y: layout.searchBarFrame.midY - height / 2,
+            width: text.frame.width + 4, height: height
+        )
+        if searchField.frame != frame { searchField.frame = frame }
+        if editor?.hasMarkedText() != true, searchField.stringValue != searchQuery {
+            searchField.stringValue = searchQuery
+        }
+        searchField.setAccessibilityHelp(layout.searchFeedback(query: searchQuery))
+    }
+
+    func focusSearch(at point: CGPoint) -> Bool {
+        guard layout.searchBarFrame.contains(point) else { return false }
+        if !clearButton.isHidden, clearButton.frame.contains(point) { clearSearch() }
+        window?.makeFirstResponder(searchField)
+        return true
+    }
+
+    @objc func clearSearch() {
+        editor?.unmarkText()
+        searchField.stringValue = ""
+        onSearchChanged?("")
+    }
+
+    func controlTextDidChange(_ notification: Notification) {
+        guard isInteractive, editor?.hasMarkedText() != true, searchQuery != searchField.stringValue else { return }
+        onSearchChanged?(searchField.stringValue)
+    }
+
+    private var editor: NSTextView? {
+        searchField.currentEditor() as? NSTextView
+    }
+
+    func handleSearchKey(_ event: NSEvent, action: OverviewInputHandler.KeyAction) -> Bool {
+        guard !searchField.isHidden else { return false }
+        if let editor, editor.hasMarkedText() {
+            // The input method owns Return, Escape and arrows until composition ends.
+            editor.keyDown(with: event)
+            return true
+        }
+        switch action {
+        case .editSearch:
+            break
+        case .consume:
+            if event.isARepeat, [kVK_Escape, kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(event.keyCode)) {
+                return true
+            }
+        case .navigate(.left),
+             .navigate(.right):
+            guard editor != nil else { return false }
+        default:
+            return false
+        }
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        let paste = modifiers == .command && key == "v"
+        if editor == nil {
+            guard action == .editSearch || paste, window?.makeFirstResponder(searchField) == true else { return false }
+            editor?.moveToEndOfLine(nil)
+        }
+        guard let editor else { return false }
+        if modifiers.contains(.command) {
+            switch key {
+            case "a": editor.selectAll(nil)
+            case "c": editor.copy(nil)
+            case "v": editor.pasteAsPlainText(nil)
+            case "x": editor.cut(nil)
+            case "z":
+                if modifiers.contains(.shift) { editor.undoManager?.redo() }
+                else { editor.undoManager?.undo() }
+            default:
+                guard [kVK_LeftArrow, kVK_RightArrow, kVK_Delete].contains(Int(event.keyCode)) else { return false }
+                editor.keyDown(with: event)
+            }
+        } else {
+            editor.keyDown(with: event)
+        }
+        return true
+    }
+}
+
+struct OverviewRibbonAxis {
+    let orientation: Monitor.Orientation
+
+    init(_ orientation: Monitor.Orientation) {
+        self.orientation = orientation
+    }
+
+    func minimum(_ frame: CGRect) -> CGFloat {
+        orientation == .horizontal ? frame.minX : frame.minY
+    }
+
+    func maximum(_ frame: CGRect) -> CGFloat {
+        orientation == .horizontal ? frame.maxX : frame.maxY
+    }
+
+    func span(_ frame: CGRect) -> CGFloat {
+        orientation == .horizontal ? frame.width : frame.height
+    }
+
+    func offset(_ frame: CGRect, by delta: CGFloat) -> CGRect {
+        frame.offsetBy(dx: orientation == .horizontal ? delta : 0, dy: orientation == .vertical ? delta : 0)
+    }
+
+    func frame(start: CGFloat, span: CGFloat, across bounds: CGRect) -> CGRect {
+        orientation == .horizontal
+            ? CGRect(x: start, y: bounds.minY, width: span, height: bounds.height)
+            : CGRect(x: bounds.minX, y: start, width: bounds.width, height: span)
+    }
+}
+
+struct OverviewTabControl {
+    enum Style: Equatable {
+        case segmented
+        case pickerOnly
+    }
+
+    enum Segment: CaseIterable {
+        case previous
+        case picker
+        case next
+    }
+
+    let handle: WindowHandle
+    let previousHandle: WindowHandle?
+    let nextHandle: WindowHandle?
+    let frame: CGRect
+    let positionLabel: String
+    var style: Style = .segmented
+
+    func frame(for segment: Segment) -> CGRect {
+        if style == .pickerOnly {
+            return segment == .picker ? frame : .null
+        }
+        let buttonWidth: CGFloat = 24
+        switch segment {
+        case .previous:
+            return CGRect(x: frame.minX, y: frame.minY, width: buttonWidth, height: frame.height)
+        case .picker:
+            return frame.insetBy(dx: buttonWidth, dy: 0)
+        case .next:
+            return CGRect(x: frame.maxX - buttonWidth, y: frame.minY, width: buttonWidth, height: frame.height)
+        }
+    }
+
+    func label(for segment: Segment) -> String {
+        switch segment {
+        case .previous: "‹"
+        case .picker: positionLabel
+        case .next: "›"
+        }
+    }
+
+    func steppedHandle(at point: CGPoint) -> WindowHandle? {
+        if frame(for: .previous).contains(point) { return previousHandle }
+        if frame(for: .next).contains(point) { return nextHandle }
+        return nil
+    }
+
+    func isEnabled(_ segment: Segment) -> Bool {
+        if style == .pickerOnly { return segment == .picker }
+        return switch segment {
+        case .previous: previousHandle != nil
+        case .picker: true
+        case .next: nextHandle != nil
+        }
+    }
+}
+
+extension OverviewLayout {
+    func backgroundFrame(for section: OverviewWorkspaceSection) -> CGRect {
+        guard !section.visibleFrame.isEmpty, !section.ribbonFrame.isEmpty else { return section.visibleFrame }
+        var bounds = section.visibleFrame
+        for column in niriColumnsByWorkspace[section.workspaceId] ?? [] {
+            bounds = bounds.union(column.frame)
+        }
+        for window in section.windows where window.isTiled {
+            bounds = bounds.union(window.overviewFrame)
+        }
+        return CGRect(
+            x: bounds.minX,
+            y: section.visibleFrame.minY,
+            width: bounds.width,
+            height: section.visibleFrame.height
+        )
+    }
+
+    func overflowPills(for section: OverviewWorkspaceSection) -> [OverviewOverflowPill] {
+        guard !section.ribbonFrame.isEmpty else { return [] }
+        let height = OverviewLayoutMetrics.overflowPillHeight * OverviewLayoutCalculator.clampedScale(scale)
+        let width = OverviewLayoutMetrics.overflowPillWidth * OverviewLayoutCalculator.clampedScale(scale)
+        return [
+            (OverviewOverflowPill.Edge.leading, section.hiddenColumnsBefore),
+            (.trailing, section.hiddenColumnsAfter)
+        ]
+        .compactMap { edge, count in
+            guard count > 0 else { return nil }
+            let frame: CGRect
+            if section.orientation == .horizontal {
+                frame = CGRect(
+                    x: edge == .leading ? section.ribbonFrame.minX : section.ribbonFrame.maxX - width,
+                    y: section.ribbonFrame.midY - height / 2,
+                    width: width,
+                    height: height
+                )
+            } else {
+                frame = CGRect(
+                    x: section.ribbonFrame.midX - width / 2,
+                    y: edge == .leading ? section.ribbonFrame.minY : section.ribbonFrame.maxY - height,
+                    width: width,
+                    height: height
+                )
+            }
+            return OverviewOverflowPill(
+                workspaceId: section.workspaceId,
+                edge: edge,
+                count: count,
+                frame: frame,
+                orientation: section.orientation
+            )
+        }
+    }
+
+    func overflowPill(at point: CGPoint) -> OverviewOverflowPill? {
+        let adjustedPoint = CGPoint(x: point.x, y: point.y + scrollOffset)
+        return workspaceSections.lazy.flatMap { overflowPills(for: $0) }
+            .first { $0.frame.contains(adjustedPoint) }
+    }
+
+    func tabControls(for section: OverviewWorkspaceSection) -> [OverviewTabControl] {
+        return tabbedWindowGroups(in: section.workspaceId).compactMap { group in
+            let members = group.filter { window(for: $0)?.matchesSearch == true }
+            guard members.count > 1,
+                  let activeIndex = members.firstIndex(where: { window(for: $0)?.isDisplayed == true }),
+                  let active = window(for: members[activeIndex])
+            else { return nil }
+            let bounds = active.overviewFrame.intersection(section.ribbonFrame)
+            guard bounds.width >= 100, bounds.height >= 60 else { return nil }
+            let frame = CGRect(
+                x: bounds.minX + 8, y: bounds.minY + 36,
+                width: min(112, bounds.width - 16), height: 22
+            )
+            let label = "\(activeIndex + 1) / \(members.count)"
+            let style: OverviewTabControl.Style = .segmented
+            return OverviewTabControl(
+                handle: active.handle,
+                previousHandle: activeIndex > 0 ? members[activeIndex - 1] : nil,
+                nextHandle: activeIndex + 1 < members.count ? members[activeIndex + 1] : nil,
+                frame: frame, positionLabel: label, style: style
+            )
+        }
+    }
+
+    func tabControl(at point: CGPoint) -> OverviewTabControl? {
+        let adjusted = CGPoint(x: point.x, y: point.y + scrollOffset)
+        return workspaceSections.lazy.flatMap { tabControls(for: $0) }.first { $0.frame.contains(adjusted) }
+    }
+
+    func tabMembers(for handle: WindowHandle) -> [OverviewWindowItem] {
+        guard let window = window(for: handle),
+              let group = tabGroup(containing: handle, in: window.workspaceId) else { return [] }
+        return group.compactMap { self.window(for: $0) }.filter(\.matchesSearch)
+    }
+
+    var searchResultCount: Int {
+        workspaceSections.reduce(0) { count, section in
+            count + section.windows.lazy.filter(\.matchesSearch).count
+        }
+    }
+
+    var searchClearFrame: CGRect {
+        let width = min(36, searchBarFrame.width)
+        return CGRect(
+            x: searchBarFrame.maxX - width,
+            y: searchBarFrame.minY,
+            width: width,
+            height: searchBarFrame.height
+        )
+    }
+
+    func searchFeedback(query: String) -> String {
+        let count = searchResultCount
+        if query.isEmpty {
+            return count == 1 ? "1 window" : "\(count) windows"
+        }
+        if count == 0 { return "No matching windows" }
+        return count == 1 ? "1 result" : "\(count) results"
+    }
+}
+
+struct OverviewSearchFilter {
+    static func firstMatchingWindow(in layout: OverviewLayout) -> OverviewWindowItem? {
+        for section in layout.workspaceSections {
+            for window in section.windows where window.matchesSearch && window.isDisplayed {
+                return window
+            }
+        }
+        return nil
+    }
+}
+
+@MainActor
+final class OverviewTabPicker: NSObject {
+    let handle: WindowHandle
+    let menu = NSMenu()
+    private let select: (WindowHandle) -> Void
+
+    init(handle: WindowHandle, members: [OverviewWindowItem], select: @escaping (WindowHandle) -> Void) {
+        self.handle = handle
+        self.select = select
+        super.init()
+        menu.autoenablesItems = false
+        for member in members {
+            let item = NSMenuItem(
+                title: member.title.isEmpty ? member.appName : member.title,
+                action: #selector(selectItem(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = member.handle
+            item.state = member.handle == handle ? .on : .off
+            if let icon = member.appIcon { item.image = NSImage(cgImage: icon, size: NSSize(width: 16, height: 16)) }
+            menu.addItem(item)
+        }
+    }
+
+    @objc private func selectItem(_ sender: NSMenuItem) {
+        guard let handle = sender.representedObject as? WindowHandle else { return }
+        select(handle)
+    }
+
+    func cancel() {
+        menu.cancelTracking()
     }
 }

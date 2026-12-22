@@ -198,20 +198,17 @@ struct GestureAssignmentProposal {
 
 private struct GestureAssignmentContext: Equatable {
     let gestures: SettingsExport.Gestures
-    let orientationOverrides: [MonitorOrientationSettings]
     let monitors: [Monitor]
 
     @MainActor
     init(settings: SettingsStore, monitors: [Monitor]) {
         gestures = settings.gestures.export()
-        orientationOverrides = settings.monitors.orientationOverrides
         self.monitors = monitors
     }
 
     func conflict(in candidate: SettingsExport.Gestures) -> TrackpadGestureConflict? {
         GestureSettingsValidation.conflict(
             gestures: candidate,
-            orientationOverrides: orientationOverrides,
             monitors: monitors
         )
     }

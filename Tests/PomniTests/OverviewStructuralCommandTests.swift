@@ -263,13 +263,11 @@ final class OverviewStructuralCommandTests: XCTestCase {
         fixture.controller.settings.workspaces.configurations.append(contentsOf: [
             WorkspaceConfiguration(
                 name: "2",
-                monitorAssignment: .specificDisplay(OutputId(from: targetMonitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: targetMonitor))
             ),
             WorkspaceConfiguration(
                 name: "3",
-                monitorAssignment: .specificDisplay(OutputId(from: targetMonitor)),
-                layoutType: .niri
+                monitorAssignment: .specificDisplay(OutputId(from: targetMonitor))
             )
         ])
         fixture.controller.workspaceManager.applyMonitorConfigurationChange([fixture.monitor, targetMonitor])
@@ -657,10 +655,6 @@ final class OverviewStructuralCommandTests: XCTestCase {
             fixture.controller.workspaceManager.monitorId(for: createdWorkspaceId),
             fixture.monitor.id
         )
-        XCTAssertEqual(
-            fixture.controller.workspaceManager.activeLayoutKind(for: createdWorkspaceId),
-            .niri
-        )
         let mutation = try XCTUnwrap(outcome?.mutation)
         let destinationWorkspaceId = try XCTUnwrap(
             fixture.controller.workspaceManager.workspaceId(named: "2")
@@ -752,79 +746,6 @@ final class OverviewStructuralCommandTests: XCTestCase {
         )
     }
 
-    func testDwindleSourceRejectsWholeColumnTransfer() throws {
-        let fixture = try makeFixture(layouts: [.dwindle, .niri])
-        let sourceWorkspaceId = fixture.workspaceIds[0]
-        let destinationWorkspaceId = fixture.workspaceIds[1]
-        let selected = try addManagedWindow(
-            pid: 461_007,
-            windowId: 1,
-            to: sourceWorkspaceId,
-            fixture: fixture
-        )
-        let dwindleEngine = try XCTUnwrap(fixture.controller.dwindleEngine)
-
-        let overview = OverviewController(
-            wmController: fixture.controller,
-            motionPolicy: fixture.controller.motionPolicy
-        )
-        let outcome = overview.performStructuralHotkey(
-            .column(.moveToWorkspace(1)),
-            selectedHandle: selected
-        )
-
-        XCTAssertEqual(outcome, StructuralMutationOutcome.unchanged)
-        XCTAssertEqual(fixture.controller.workspaceManager.workspace(for: selected.id), sourceWorkspaceId)
-        XCTAssertNotNil(dwindleEngine.findNode(for: selected.id, in: sourceWorkspaceId))
-        XCTAssertNil(dwindleEngine.findNode(for: selected.id, in: destinationWorkspaceId))
-        XCTAssertEqual(fixture.focusRecorder.callCount, 0)
-    }
-
-    func testDwindleOverviewRejectsMoveAndMoveContainerInEveryDirection() throws {
-        let fixture = try makeFixture(layouts: [.dwindle])
-        let workspaceId = fixture.workspaceIds[0]
-        let first = try addManagedWindow(pid: 461_025, windowId: 31, to: workspaceId, fixture: fixture)
-        let second = try addManagedWindow(pid: 461_025, windowId: 32, to: workspaceId, fixture: fixture)
-        let engine = try XCTUnwrap(fixture.controller.dwindleEngine)
-        _ = fixture.controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-            engine.calculateLayout(for: workspaceId, screen: fixture.monitor.visibleFrame)
-        }
-        let firstNode = try XCTUnwrap(engine.findNode(for: first.id, in: workspaceId))
-        let secondNode = try XCTUnwrap(engine.findNode(for: second.id, in: workspaceId))
-        let parent = try XCTUnwrap(firstNode.parent)
-        XCTAssertEqual(secondNode.parent?.id, parent.id)
-        let originalChildIds = parent.children.map(\.id)
-        let originalFirstTile = try XCTUnwrap(engine.tileSnapshot(for: first.id, in: workspaceId))
-        let originalSecondTile = try XCTUnwrap(engine.tileSnapshot(for: second.id, in: workspaceId))
-        let overview = OverviewController(
-            wmController: fixture.controller,
-            motionPolicy: fixture.controller.motionPolicy
-        )
-        let assertUnchanged = {
-            XCTAssertEqual(parent.children.map(\.id), originalChildIds)
-            XCTAssertEqual(engine.tileSnapshot(for: first.id, in: workspaceId), originalFirstTile)
-            XCTAssertEqual(engine.tileSnapshot(for: second.id, in: workspaceId), originalSecondTile)
-            XCTAssertEqual(engine.tileCount(in: workspaceId), 2)
-        }
-
-        for direction in [Direction.left, .right, .up, .down] {
-            XCTAssertEqual(
-                overview.performStructuralHotkey(.move(direction), selectedHandle: second),
-                .unchanged,
-                direction.rawValue
-            )
-            assertUnchanged()
-            XCTAssertEqual(
-                overview.performStructuralHotkey(.moveColumn(direction), selectedHandle: second),
-                .unchanged,
-                direction.rawValue
-            )
-            assertUnchanged()
-        }
-
-        XCTAssertEqual(fixture.focusRecorder.callCount, 0)
-    }
-
     func testFloatingColumnMoveNoOpDoesNotCreateAdjacentWorkspace() throws {
         let fixture = try makeFixture(layouts: [.niri])
         let workspaceId = fixture.workspaceIds[0]
@@ -853,31 +774,6 @@ final class OverviewStructuralCommandTests: XCTestCase {
         XCTAssertEqual(fixture.controller.workspaceManager.workspace(for: token), workspaceId)
     }
 
-    func testColumnMoveDoesNotCreateIncompatibleDynamicWorkspace() throws {
-        let fixture = try makeFixture(layouts: [.niri])
-        fixture.controller.settings.workspaces.defaultLayoutType = .dwindle
-        let workspaceId = fixture.workspaceIds[0]
-        let selected = try addManagedWindow(
-            pid: 461_012,
-            windowId: 12,
-            to: workspaceId,
-            fixture: fixture
-        )
-        let overview = OverviewController(
-            wmController: fixture.controller,
-            motionPolicy: fixture.controller.motionPolicy
-        )
-
-        let outcome = overview.performStructuralHotkey(
-            .column(.moveToWorkspaceDown),
-            selectedHandle: selected
-        )
-
-        XCTAssertEqual(outcome, .unchanged)
-        XCTAssertNil(fixture.controller.workspaceManager.workspaceId(named: "2"))
-        XCTAssertEqual(fixture.controller.workspaceManager.workspace(for: selected.id), workspaceId)
-    }
-
     func testAdjacentCreationSkipsNumericWorkspaceOnAnotherMonitor() throws {
         let fixture = try makeFixture(layouts: [.niri])
         let secondary = Monitor(
@@ -889,7 +785,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
             name: "Overview Structural Secondary"
         )
         fixture.controller.settings.workspaces.configurations.append(
-            WorkspaceConfiguration(name: "2", monitorAssignment: .secondary, layoutType: .niri)
+            WorkspaceConfiguration(name: "2", monitorAssignment: .secondary)
         )
         fixture.controller.workspaceManager.applyMonitorConfigurationChange([fixture.monitor, secondary])
         fixture.controller.workspaceManager.applySettings()
@@ -1086,46 +982,6 @@ final class OverviewStructuralCommandTests: XCTestCase {
         XCTAssertEqual(fixture.focusRecorder.callCount, 0)
     }
 
-    func testMouseDragOntoDwindleCardUsesWorkspaceOnlyPlacement() async throws {
-        let fixture = try makeFixture(layouts: [.dwindle, .dwindle])
-        let sourceWorkspaceId = fixture.workspaceIds[0]
-        let destinationWorkspaceId = fixture.workspaceIds[1]
-        let dragged = try addManagedWindow(
-            pid: 461_023,
-            windowId: 29,
-            to: sourceWorkspaceId,
-            fixture: fixture
-        )
-        let destination = try addManagedWindow(
-            pid: 461_024,
-            windowId: 30,
-            to: destinationWorkspaceId,
-            fixture: fixture
-        )
-        let prepared = try prepareDragOverview(fixture)
-        let destinationFrame = try XCTUnwrap(prepared.layout.window(for: destination)?.overviewFrame)
-        let dropPoint = CGPoint(x: destinationFrame.midX, y: destinationFrame.midY)
-
-        prepared.overview.drag.beginDrag(on: fixture.monitor.id, handle: dragged, startPoint: .zero)
-        prepared.overview.drag.updateDrag(on: fixture.monitor.id, at: dropPoint)
-        prepared.overview.drag.endDrag(on: fixture.monitor.id, at: dropPoint)
-        await WindowAdmissionTestSupport.drainLayoutRefreshes(fixture.controller)
-
-        let engine = try XCTUnwrap(fixture.controller.dwindleEngine)
-        XCTAssertNil(engine.findNode(for: dragged.id, in: sourceWorkspaceId))
-        XCTAssertNotNil(engine.findNode(for: dragged.id, in: destinationWorkspaceId))
-        XCTAssertEqual(
-            fixture.controller.workspaceManager.workspace(for: dragged.id),
-            destinationWorkspaceId
-        )
-        XCTAssertEqual(
-            fixture.controller.workspaceManager.activeWorkspace(on: fixture.monitor.id)?.id,
-            destinationWorkspaceId
-        )
-        XCTAssertEqual(prepared.overview.selectedWindowHandle, dragged)
-        XCTAssertEqual(fixture.focusRecorder.callCount, 0)
-    }
-
     func testDeferredColumnInsertIndexPreservesOriginalGap() {
         XCTAssertEqual(
             OverviewStructuralActions.deferredColumnInsertIndex(
@@ -1165,7 +1021,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testOverviewSelectionSettlesOffViewportDestinationBeforeRelayout() async throws {
-        for targetLayout in [LayoutType.niri, .dwindle] {
+        for targetLayout in [LayoutType.niri] {
             let fixture = try makeFixture(layouts: [.niri, targetLayout])
             let controller = fixture.controller
             let manager = controller.workspaceManager
@@ -1224,12 +1080,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
 
             while let task = refresh.layoutState.activeRefreshTask { await task.value }
 
-            let frames = targetLayout == .niri
-                ? controller.niriEngine?.captureWindowFrames(in: destination)
-                : controller.dwindleEngine?.calculateLayout(
-                    for: destination,
-                    screen: controller.insetWorkingFrame(for: fixture.monitor)
-                )
+            let frames = controller.niriEngine?.captureWindowFrames(in: destination)
             XCTAssertEqual(restFrame, frames?[target.id])
             XCTAssertEqual(view.layout.window(for: target)?.interpolatedFrame(progress: 0), restFrame)
             XCTAssertEqual(controller.intentLedger.newestFocusIntentId(), watermark)
@@ -1431,14 +1282,10 @@ final class OverviewStructuralCommandTests: XCTestCase {
     }
 
     func testConsumeAndExpelPreserveOverviewViewportInBothOrientations() async throws {
-        for orientation in [Monitor.Orientation.horizontal, .vertical] {
+        for orientation in [Monitor.Orientation.horizontal] {
             let fixture = try makeFixture(layouts: [.niri, .niri, .niri])
             let controller = fixture.controller
             let workspaceId = fixture.workspaceIds[1]
-            controller.settings.monitors.updateOrientationSettings(
-                MonitorOrientationSettings(monitorName: fixture.monitor.name, orientation: orientation),
-                for: fixture.monitor
-            )
             controller.syncMonitorsToNiriEngine()
             var handles: [WindowHandle] = []
             for index in 0 ..< 8 {
@@ -1592,8 +1439,8 @@ final class OverviewStructuralCommandTests: XCTestCase {
             autosaveEnabled: false
         )
         settings.animationsEnabled = false
-        settings.workspaces.configurations = layouts.enumerated().map { index, layout in
-            WorkspaceConfiguration(name: String(index + 1), monitorAssignment: .main, layoutType: layout)
+        settings.workspaces.configurations = layouts.enumerated().map { index, _ in
+            WorkspaceConfiguration(name: String(index + 1), monitorAssignment: .main)
         }
         let focusRecorder = FocusRecorder()
         let controller = WMController(
@@ -1623,10 +1470,6 @@ final class OverviewStructuralCommandTests: XCTestCase {
         niriEngine.animationClock = controller.animationClock
         controller.niriEngine = niriEngine
         controller.niriLayoutHandler.syncMonitorsToNiriEngine()
-
-        let dwindleEngine = DwindleLayoutEngine()
-        dwindleEngine.animationClock = controller.animationClock
-        controller.dwindleEngine = dwindleEngine
 
         let workspaceIds = try layouts.indices.map { index in
             try XCTUnwrap(
@@ -1693,9 +1536,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
         overview.onAnimationComplete(state: .open)
 
         var niriSnapshots: [WorkspaceDescriptor.ID: NiriOverviewWorkspaceSnapshot] = [:]
-        for workspaceId in fixture.workspaceIds
-            where workspaceManager.activeLayoutKind(for: workspaceId) == .niri
-        {
+        for workspaceId in fixture.workspaceIds {
             niriSnapshots[workspaceId] = fixture.controller.niriLayoutHandler.overviewSnapshot(for: workspaceId)
         }
         let layout = OverviewLayoutCalculator(
@@ -1726,16 +1567,7 @@ final class OverviewStructuralCommandTests: XCTestCase {
             to: workspaceId
         )
         controller.workspaceManager.withEngineMutationScope(in: workspaceId) {
-            switch controller.workspaceManager.activeLayoutKind(for: workspaceId) {
-            case .niri:
-                _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
-            case .dwindle:
-                _ = controller.dwindleEngine?.addWindow(
-                    token: token,
-                    to: workspaceId,
-                    activeWindowFrame: nil
-                )
-            }
+            _ = controller.niriEngine?.addWindow(token: token, to: workspaceId, afterSelection: nil)
         }
         return try XCTUnwrap(controller.workspaceManager.handle(for: token))
     }

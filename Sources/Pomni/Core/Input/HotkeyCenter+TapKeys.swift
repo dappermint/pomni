@@ -13,7 +13,7 @@ extension HotkeyCenter {
         case .ignore:
             return false
         case let .repeatInvocation(invocation):
-            routeHotkeyInvocation(invocation)
+            onCommand?(invocation)
             return true
         case .resolve:
             break
@@ -24,22 +24,18 @@ extension HotkeyCenter {
             return true
         }
         let rawFlags = rawFlags()
-        if keyboardModeInput.capturesKeys, handleKeyboardModeKeyDown(keyCode: keyCode, rawFlags: rawFlags) {
-            return true
-        }
         if let entry = CommandHotkeyTapMatcher.firstMatch(
             keyCode: keyCode,
             rawFlags: rawFlags,
             entries: sideSpecificDispatch
         ) {
             if entry.onRelease || entry.repeatWhileHeld {
-                heldTapKeys.record(entry.binding, command: entry.command, source: .sided, onRelease: entry.onRelease)
+                heldTapKeys.record(entry.binding, command: entry.command, onRelease: entry.onRelease)
             } else {
                 heldTapKeys.suppressed.insert(keyCode)
             }
             guard !entry.onRelease else { return true }
-            InputTrace.record("hotkey.sided cmd=\(entry.command.displayName)")
-            routeHotkeyInvocation(
+            onCommand?(
                 HotkeyInvocation(
                     command: entry.command,
                     trigger: PhysicalHotkeyTrigger(
@@ -51,24 +47,6 @@ extension HotkeyCenter {
             )
             return true
         }
-        recordSidedMiss(keyCode: keyCode, rawFlags: rawFlags)
         return false
-    }
-
-    private func recordSidedMiss(keyCode: UInt32, rawFlags: UInt64) {
-        guard InputTrace.shared.isActive, !sideSpecificDispatch.isEmpty else { return }
-        let down = KeySymbolMapper.sidedModifierLabel(rawFlags)
-        guard !down.isEmpty else { return }
-        let nearMiss = CommandHotkeyTapMatcher.nearMiss(
-            keyCode: keyCode,
-            rawFlags: rawFlags,
-            entries: sideSpecificDispatch
-        )
-        InputTrace.record(
-            "hotkey.sided.miss key=\(KeySymbolMapper.keySymbol(keyCode)) down=\(down) "
-                + "closest=\(nearMiss?.entry.command.displayName ?? "none") "
-                + "needs=\(nearMiss?.entry.binding.displayString ?? "-") "
-                + "reason=\(nearMiss?.reason ?? "-")"
-        )
     }
 }

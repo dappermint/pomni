@@ -22,13 +22,6 @@ extension WorkspaceBarManager {
         }
     }
 
-    func coversNativeMenuBarItems(on monitor: Monitor, resolved: ResolvedBarSettings) -> Bool {
-        guard resolved.notchMode == .fillLeftOfNotch, let overflow = menuBarOverflow?.overflow else { return false }
-        let frame = WorkspaceBarGeometry.resolve(monitor: monitor, resolved: resolved, isVisible: true)
-            .frame(fittingLength: 0, monitor: monitor, resolved: resolved)
-        return overflow.covers(ScreenCoordinateSpace.toWindowServer(rect: frame))
-    }
-
     static func isDark(_ appearance: NSAppearance) -> Bool {
         appearance.bestMatch(from: [.aqua, .darkAqua, .vibrantLight, .vibrantDark]).map {
             $0 == .darkAqua || $0 == .vibrantDark

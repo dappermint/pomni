@@ -9,21 +9,13 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
     case column(IPCColumnCommandName)
     case sizing(IPCSizingCommandName)
     case swapWorkspaceWithMonitor
-    case dwindle(IPCDwindleCommandName)
-    case openCommandPalette
-    case openCommandPaletteMode
-    case windowSwitcher
     case raiseAllFloatingWindows
     case toggleFloatingFocus
     case rescueOffscreenWindows
     case workspaceLayout(IPCWorkspaceLayoutCommandName)
-    case inactiveDimming(IPCInactiveDimmingCommandName)
     case fullscreen(IPCFullscreenCommand)
     case presentation(IPCPresentationCommand)
-    case keyboardMode(IPCKeyboardModeCommand)
     case windowState(IPCWindowStateCommand)
-    case scratchpad(IPCScratchpadCommandName)
-    case openMenuAnywhere
     case openSettings
 
     public var rawValue: String {
@@ -42,14 +34,6 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             name.rawValue
         case .swapWorkspaceWithMonitor:
             "swap-workspace-with-monitor"
-        case let .dwindle(name):
-            name.rawValue
-        case .openCommandPalette:
-            "open-command-palette"
-        case .openCommandPaletteMode:
-            "open-command-palette-mode"
-        case .windowSwitcher:
-            "window-switcher"
         case .raiseAllFloatingWindows:
             "raise-all-floating-windows"
         case .toggleFloatingFocus:
@@ -58,20 +42,12 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             "rescue-offscreen-windows"
         case let .workspaceLayout(name):
             name.rawValue
-        case let .inactiveDimming(name):
-            name.rawValue
         case let .fullscreen(name):
             name.rawValue
         case let .presentation(name):
             name.rawValue
-        case let .keyboardMode(name):
-            name.rawValue
         case let .windowState(name):
             name.rawValue
-        case let .scratchpad(name):
-            name.rawValue
-        case .openMenuAnywhere:
-            "open-menu-anywhere"
         case .openSettings:
             "open-settings"
         }
@@ -81,20 +57,12 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
         switch rawValue {
         case "swap-workspace-with-monitor":
             self = .swapWorkspaceWithMonitor
-        case "open-command-palette":
-            self = .openCommandPalette
-        case "open-command-palette-mode":
-            self = .openCommandPaletteMode
-        case "window-switcher":
-            self = .windowSwitcher
         case "raise-all-floating-windows":
             self = .raiseAllFloatingWindows
         case "toggle-floating-focus":
             self = .toggleFloatingFocus
         case "rescue-offscreen-windows":
             self = .rescueOffscreenWindows
-        case "open-menu-anywhere":
-            self = .openMenuAnywhere
         case "open-settings":
             self = .openSettings
         default:
@@ -104,14 +72,10 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
             name = name ?? IPCMonitorFocusCommand(rawValue: rawValue).map(Self.monitorFocus)
             name = name ?? IPCColumnCommandName(rawValue: rawValue).map(Self.column)
             name = name ?? IPCSizingCommandName(rawValue: rawValue).map(Self.sizing)
-            name = name ?? IPCDwindleCommandName(rawValue: rawValue).map(Self.dwindle)
             name = name ?? IPCWorkspaceLayoutCommandName(rawValue: rawValue).map(Self.workspaceLayout)
-            name = name ?? IPCInactiveDimmingCommandName(rawValue: rawValue).map(Self.inactiveDimming)
             name = name ?? IPCFullscreenCommand(rawValue: rawValue).map(Self.fullscreen)
             name = name ?? IPCPresentationCommand(rawValue: rawValue).map(Self.presentation)
-            name = name ?? IPCKeyboardModeCommand(rawValue: rawValue).map(Self.keyboardMode)
             name = name ?? IPCWindowStateCommand(rawValue: rawValue).map(Self.windowState)
-            name = name ?? IPCScratchpadCommandName(rawValue: rawValue).map(Self.scratchpad)
             guard let name else { return nil }
             self = name
         }
@@ -126,21 +90,13 @@ public enum IPCCommandName: RawRepresentable, CaseIterable, Hashable, Sendable {
         names.append(contentsOf: IPCColumnCommandName.allCases.map(Self.column))
         names.append(contentsOf: IPCSizingCommandName.allCases.map(Self.sizing))
         names.append(.swapWorkspaceWithMonitor)
-        names.append(contentsOf: IPCDwindleCommandName.allCases.map(Self.dwindle))
-        names.append(.openCommandPalette)
-        names.append(.openCommandPaletteMode)
-        names.append(.windowSwitcher)
         names.append(.raiseAllFloatingWindows)
         names.append(.toggleFloatingFocus)
         names.append(.rescueOffscreenWindows)
         names.append(contentsOf: IPCWorkspaceLayoutCommandName.allCases.map(Self.workspaceLayout))
-        names.append(contentsOf: IPCInactiveDimmingCommandName.allCases.map(Self.inactiveDimming))
         names.append(contentsOf: IPCFullscreenCommand.allCases.map(Self.fullscreen))
         names.append(contentsOf: IPCPresentationCommand.allCases.map(Self.presentation))
-        names.append(contentsOf: IPCKeyboardModeCommand.allCases.map(Self.keyboardMode))
         names.append(contentsOf: IPCWindowStateCommand.allCases.map(Self.windowState))
-        names.append(contentsOf: IPCScratchpadCommandName.allCases.map(Self.scratchpad))
-        names.append(.openMenuAnywhere)
         names.append(.openSettings)
         return names
     }

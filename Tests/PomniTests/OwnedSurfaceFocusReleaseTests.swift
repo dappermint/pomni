@@ -30,22 +30,14 @@ final class OwnedSurfaceFocusReleaseTests: XCTestCase {
         XCTAssertEqual(fixture.controller.workspaceManager.nativeFocusOwner, .ownedSurface)
     }
 
-    func testHoveringEitherWindowAfterLastOwnedWindowClosesFocusesIt() throws {
-        for hoverFirst in [true, false] {
-            var focusedTokens: [WindowToken] = []
-            let fixture = try Fixture { focusedTokens.append($0) }
-            let window = fixture.ownedWindow()
-            XCTAssertTrue(fixture.controller.workspaceManager.recordOwnedSurfaceFocus())
-            fixture.registry.windowWillClose(window)
+    func testClosingLastOwnedWindowClearsOwnedFocusAndKeepsSelection() throws {
+        let fixture = try Fixture()
+        let window = fixture.ownedWindow()
+        XCTAssertTrue(fixture.controller.workspaceManager.recordOwnedSurfaceFocus())
+        fixture.registry.windowWillClose(window)
 
-            XCTAssertEqual(fixture.controller.workspaceManager.nativeFocusOwner, NativeFocusOwner.none)
-            XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.first)
-            let target = hoverFirst ? fixture.first : fixture.second
-            let frame = hoverFirst ? fixture.firstFrame : fixture.secondFrame
-            fixture.controller.mouseEventHandler.dispatchMouseMoved(at: frame.center)
-
-            XCTAssertEqual(focusedTokens, [target])
-        }
+        XCTAssertEqual(fixture.controller.workspaceManager.nativeFocusOwner, NativeFocusOwner.none)
+        XCTAssertEqual(fixture.controller.workspaceManager.selectedManagedToken, fixture.first)
     }
 
     func testHoveringTheFocusedWindowDoesNotRequestFocusAgain() throws {
@@ -81,7 +73,6 @@ private struct Fixture {
         )
         let workspaceId = try XCTUnwrap(controller.workspaceManager.workspaceId(for: "1", createIfMissing: true))
         _ = controller.workspaceManager.focusWorkspace(named: "1")
-        controller.setFocusFollowsMouse(true)
         controller.niriLayoutHandler.enableNiriLayout()
         let visibleFrame = try XCTUnwrap(controller.workspaceManager.monitor(for: workspaceId)).visibleFrame
         firstFrame = CGRect(x: visibleFrame.minX + 40, y: visibleFrame.minY + 40, width: 220, height: 150)

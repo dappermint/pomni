@@ -2,31 +2,35 @@
 // Copyright (C) 2026 OmniNull — https://github.com/OmniNull/OmniWM
 
 import AppKit
-import QuartzCore
 
 @MainActor
-final class StatusBarController: NSObject {
+final class StatusBarController: NSObject, NSMenuDelegate {
+    static let statusIconPointSize: CGFloat = 18
+    static let maxStatusBarAppNameLength = 15
+
+    enum StatusItemClickRoute: Equatable {
+        case hiddenIconsBar
+        case menu
+    }
+
+    let menu = NSMenu()
+    let cliManager: AppCLIManager?
     private var statusItem: NSStatusItem?
-    private var menuHost: StatusMenuHost?
     private var menuBarAppearanceObservation: NSKeyValueObservation?
-    private var menuBarColorsObservation: NSObjectProtocol?
     private var displayedWorkspace: WMController.StatusBarWorkspaceSummary?
-    private var workspacePillImageCache: (key: WorkspacePillImageKey, image: NSImage)?
 
     private let hiddenBarController: HiddenBarController
     private let settings: SettingsStore
-    private let cliManager: AppCLIManager?
-    private let updateCoordinator: (any AppUpdateCoordinating)?
     private let statusItemDefaults: UserDefaults
-    private let recordingPulseKey = "pomni.recordingPulse"
     private weak var controller: WMController?
-
-    var settingsMenuModel: StatusMenuModel? {
-        menuHost?.model
-    }
+    private var isSetUp = false
 
     var statusButton: NSStatusBarButton? {
         statusItem?.button
+    }
+
+    var ipcMenuEnabled: Bool {
+        cliManager != nil
     }
 
     init(
@@ -34,55 +38,16 @@ final class StatusBarController: NSObject {
         controller: WMController,
         hiddenBarController: HiddenBarController,
         cliManager: AppCLIManager? = nil,
-        updateCoordinator: (any AppUpdateCoordinating)? = nil,
         statusItemDefaults: UserDefaults = .standard
     ) {
         self.hiddenBarController = hiddenBarController
         self.settings = settings
         self.cliManager = cliManager
-        self.updateCoordinator = updateCoordinator
         self.statusItemDefaults = statusItemDefaults
         self.controller = controller
         super.init()
-    }
-
-    func setup() {
-        guard menuHost == nil else { return }
-        installOwnedStatusItems()
-    }
-
-    static let maxStatusBarAppNameLength = 15
-
-    private func installOwnedStatusItems() {
-        guard menuHost == nil, let controller else { return }
-
-        StatusItemPersistence.repairOwnedRestoreState(
-            defaults: statusItemDefaults,
-            screenFrames: NSScreen.screens.map(\.frame)
-        )
-
-        let model = StatusMenuModel(settings: settings, controller: controller)
-        model.ipcMenuEnabled = cliManager != nil
-        model.cliManager = cliManager
-        model.updateCoordinator = updateCoordinator
-        model.checkForUpdatesAction = { [weak self] in
-            self?.updateCoordinator?.checkForUpdatesManually()
-        }
-        let host = StatusMenuHost(model: model, controller: controller)
-        host.isExemptWindow = { [weak hiddenBarController] in
-            hiddenBarController?.statusItems.ownsStatusItemWindow($0) == true
-                || WorkspaceBarMenuButton.contains(NSApp.currentEvent, in: $0)
-        }
-        menuHost = host
-
-        hiddenBarController.setup()
-        if settings.statusBar.enabled { installStatusItem() }
-        updateMenuBarAppearance()
-    }
-
-    enum StatusItemClickRoute {
-        case hiddenIconsBar
-        case menu
+        menu.delegate = self
+        menu.autoenablesItems = false
     }
 
     nonisolated static func clickRoute(isRightClick: Bool, optionHeld: Bool) -> StatusItemClickRoute {
@@ -97,8 +62,93 @@ final class StatusBarController: NSObject {
         showIcon || hasStateIcon || showLayout ? .imageLeft : .noImage
     }
 
-    @objc private func handleClick(_ button: NSStatusBarButton) {
-        routeClick(event: NSApp.currentEvent, anchor: button)
+    static func truncatedStatusBarAppName(_ appName: String) -> String {
+        guard appName.count > maxStatusBarAppNameLength else { return appName }
+        return String(appName.prefix(maxStatusBarAppNameLength)) + "\u{2026}"
+    }
+
+    func setup() {
+        guard !isSetUp else { return }
+        isSetUp = true
+        hiddenBarController.setup()
+        if settings.statusBar.enabled {
+            installStatusItem()
+        }
+        updateMenuBarAppearance()
+    }
+
+    func cleanup() {
+        dismissPanel()
+        isSetUp = false
+        hiddenBarController.cleanup()
+        removeStatusItem()
+    }
+
+    func dismissPanel() {
+        menu.cancelTracking()
+    }
+
+    func applyStatusItemVisibility() {
+        guard isSetUp, settings.statusBar.enabled != (statusItem != nil) else { return }
+        if settings.statusBar.enabled {
+            installStatusItem()
+        } else {
+            removeStatusItem()
+        }
+        updateMenuBarAppearance()
+    }
+
+    func updateMenuBarAppearance() {
+        guard let manager = controller?.workspaceBarManager else { return }
+        manager.menuBarIsDark = statusButton.map { WorkspaceBarManager.isDark($0.effectiveAppearance) }
+            ?? WMController.effectiveAppearanceUsesDarkAqua
+        manager.refreshMenuBarAppearance()
+    }
+
+    func refreshWorkspaces(onlyIfWorkspaceChanged: Bool = false) {
+        guard let button = statusButton else { return }
+        let summary = settings.statusBar.showWorkspaceName || settings.statusBar.showLayout
+            ? controller?.activeStatusBarWorkspaceSummary()
+            : nil
+        if onlyIfWorkspaceChanged, displayedWorkspace == summary {
+            return
+        }
+        displayedWorkspace = summary
+
+        let hasStateIcon = controller?.isSecureInputIndicated == true
+            || controller?.inputTapIssue != nil
+        button.image = PomniBrandMark.statusItemImage(pointSize: Self.statusIconPointSize)
+        button.toolTip = statusToolTip()
+        button.setAccessibilityLabel("Pomni")
+        button.setAccessibilityValue(
+            Self.statusButtonAccessibilityValue(
+                workspaceLabel: settings.statusBar.showWorkspaceName ? summary.map(workspaceLabel(for:)) : nil,
+                focusedAppName: summary?.focusedAppName,
+                isSecureInputActive: controller?.isSecureInputIndicated == true,
+                inputUnavailable: controller?.inputTapIssue != nil
+            )
+        )
+        button.setAccessibilityHelp("Press to open Pomni menu.")
+
+        guard let summary else {
+            button.title = ""
+            button.imagePosition = .imageOnly
+            return
+        }
+
+        let label = settings.statusBar.showWorkspaceName ? workspaceLabel(for: summary) : nil
+        var title = label.map { " \($0)" } ?? ""
+        if let appName = summary.focusedAppName, !appName.isEmpty {
+            title += " \u{2013} \(Self.truncatedStatusBarAppName(appName))"
+        }
+        button.title = title
+        button.imagePosition = title.isEmpty
+            ? .imageOnly
+            : Self.labeledImagePosition(
+                showIcon: settings.statusBar.showIcon,
+                hasStateIcon: hasStateIcon,
+                showLayout: settings.statusBar.showLayout
+            )
     }
 
     func routeClick(
@@ -108,25 +158,11 @@ final class StatusBarController: NSObject {
         monitorId: Monitor.ID? = nil
     ) {
         guard let window = anchor.window else { return }
-        routeClick(
-            route: Self.clickRoute(
-                isRightClick: event?.type == .rightMouseUp,
-                optionHeld: event?.modifierFlags.contains(.option) == true
-            ),
-            anchorFrame: window.convertToScreen(anchor.convert(anchor.bounds, to: nil)),
-            screen: window.screen,
-            edge: edge,
-            monitorId: monitorId
+        let route = Self.clickRoute(
+            isRightClick: event?.type == .rightMouseUp,
+            optionHeld: event?.modifierFlags.contains(.option) == true
         )
-    }
-
-    func routeClick(
-        route: StatusItemClickRoute,
-        anchorFrame: CGRect,
-        screen: NSScreen?,
-        edge: PopupAttachment.Edge,
-        monitorId: Monitor.ID?
-    ) {
+        let anchorFrame = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         switch route {
         case .hiddenIconsBar:
             controller?.toggleHiddenBarPanel(
@@ -135,193 +171,125 @@ final class StatusBarController: NSObject {
             )
         case .menu:
             hiddenBarController.dismissPanel()
-            menuHost?.toggle(anchorFrame: anchorFrame, screen: screen, edge: edge)
+            menuNeedsUpdate(menu)
+            menu.popUp(positioning: nil, at: NSPoint(x: 0, y: anchor.bounds.height), in: anchor)
         }
     }
 
-    func dismissPanel() {
-        menuHost?.dismiss()
-    }
-
-    func openSettings(section: SettingsSection, anchor: String? = nil) {
+    func openSettings(section: SettingsSection? = nil, anchor: String? = nil) {
         guard let controller else { return }
         SettingsWindowController.shared.show(
             settings: settings,
             controller: controller,
-            updateCoordinator: updateCoordinator,
             section: section,
             anchor: anchor
         )
     }
 
-    func handleTraceCaptureStateChange() {
-        refreshWorkspaces()
-    }
+    // MARK: - NSMenuDelegate
 
-    private func updateButtonAppearance(
-        _ button: NSStatusBarButton,
-        controller: WMController?,
-        summary: WMController.StatusBarWorkspaceSummary?,
-        hasStateIcon: Bool,
-        pills: [StatusBarWorkspacePill]
-    ) {
-        button.wantsLayer = true
-        button.contentTintColor = nil
-        let layout = settings.statusBar.showLayout ? summary?.layout : nil
-        let hasLayoutBadge = layout == .dwindle && pills.contains { $0.isFocused && $0.badges.contains(.dwindle) }
-        let icon = StatusIconKey(
-            profile: controller?.traceCaptureStatus.profile,
-            secureInput: controller?.isSecureInputIndicated == true,
-            inputUnavailable: controller?.inputTapIssue != nil,
-            mode: controller?.keyboardModeKind ?? .normal,
-            modeName: controller?.keyboardModeName,
-            layout: hasLayoutBadge ? nil : layout,
-            showIcon: settings.statusBar.showIcon,
-            hasStateIcon: hasStateIcon
-        )
-        if icon.profile == .problem {
-            applyRecordingPulse(to: button, animationsEnabled: controller?.motionPolicy.animationsEnabled != false)
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        let headerTitle: String = if let summary = controller?.activeStatusBarWorkspaceSummary() {
+            "Workspace: \(workspaceLabel(for: summary))"
         } else {
-            button.layer?.removeAnimation(forKey: recordingPulseKey)
-            button.layer?.opacity = 1
+            "Pomni"
         }
-        let image = workspacePillImage(pills, icon: icon, appearance: button.effectiveAppearance)
-        if button.image !== image { button.image = image }
-        button.toolTip = Self.statusToolTip(icon)
-        updateButtonAccessibility(button, controller: controller, summary: summary, layout: icon.layout, pills: pills)
-    }
+        let header = NSMenuItem(title: headerTitle, action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+        menu.addItem(.separator())
 
-    private func applyRecordingPulse(to button: NSStatusBarButton, animationsEnabled: Bool) {
-        guard animationsEnabled else {
-            button.layer?.removeAnimation(forKey: recordingPulseKey)
-            button.layer?.opacity = 1
-            return
-        }
-        guard button.layer?.animation(forKey: recordingPulseKey) == nil else { return }
-        let pulse = CABasicAnimation(keyPath: "opacity")
-        pulse.fromValue = 1.0
-        pulse.toValue = 0.3
-        pulse.duration = 0.7
-        pulse.autoreverses = true
-        pulse.repeatCount = .infinity
-        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        button.layer?.add(pulse, forKey: recordingPulseKey)
-    }
+        menu.addItem(makeItem(title: "Open Settings…", action: #selector(openSettingsAction), keyEquivalent: ","))
+        menu.addItem(makeItem(title: "Toggle Overview", action: #selector(toggleOverviewAction)))
+        menu.addItem(makeItem(title: "Reload Config", action: #selector(reloadConfigAction)))
+        menu.addItem(.separator())
 
-    static func truncatedStatusBarAppName(_ appName: String) -> String {
-        guard appName.count > maxStatusBarAppNameLength else { return appName }
-        return String(appName.prefix(maxStatusBarAppNameLength)) + "\u{2026}"
-    }
+        let preventSleep = makeItem(title: "Prevent Sleep", action: #selector(togglePreventSleepAction))
+        preventSleep.state = SleepPreventionManager.shared.awake.on ? .on : .off
+        menu.addItem(preventSleep)
 
-    private func updateButtonAccessibility(
-        _ button: NSStatusBarButton,
-        controller: WMController?,
-        summary: WMController.StatusBarWorkspaceSummary?,
-        layout: ActiveLayoutKind?,
-        pills: [StatusBarWorkspacePill]
-    ) {
-        let workspaceLabel = settings.statusBar.showsWorkspace ? summary.map {
-            settings.statusBar.useWorkspaceId ? $0.workspaceRawName : $0.workspaceLabel
-        } : nil
-        button.setAccessibilityLabel("Pomni")
-        button.setAccessibilityValue(
-            Self.statusButtonAccessibilityValue(
-                workspaceLabel: workspaceLabel,
-                focusedAppName: summary?.focusedAppName,
-                recording: controller?.traceCaptureStatus.profile,
-                isSecureInputActive: controller?.isSecureInputIndicated == true,
-                inputUnavailable: controller?.inputTapIssue != nil,
-                modeTitle: Self.keyboardModeTitle(
-                    controller?.keyboardModeKind ?? .normal,
-                    name: controller?.keyboardModeName
-                ),
-                layout: layout,
-                pills: pills
-            )
-        )
-        button.setAccessibilityHelp("Press to open Pomni controls.")
-    }
-
-    func refreshWorkspaces(onlyIfWorkspaceChanged: Bool = false) {
-        guard let button = statusButton else { return }
-
-        let controller = controller
-        let summary = settings.statusBar.showsWorkspace || settings.statusBar.showLayout
-            ? controller?.activeStatusBarWorkspaceSummary()
-            : nil
-        let pills = settings.statusBar.pillStyle ? controller?.statusBarWorkspacePills() ?? [] : []
-        if onlyIfWorkspaceChanged, displayedWorkspace == summary, pills == (workspacePillImageCache?.key.pills ?? []) {
-            return
-        }
-        displayedWorkspace = summary
-        let modeTitle = Self.keyboardModeTitle(
-            controller?.keyboardModeKind ?? .normal,
-            name: controller?.keyboardModeName
-        )
-        let hasStateIcon = controller?.traceCaptureStatus.profile != nil || controller?.isSecureInputIndicated == true
-            || controller?.inputTapIssue != nil || modeTitle != nil
-        updateButtonAppearance(
-            button,
-            controller: controller,
-            summary: summary,
-            hasStateIcon: hasStateIcon,
-            pills: pills
-        )
-
-        if !pills.isEmpty {
-            let appName = summary?.focusedAppName.map(Self.truncatedStatusBarAppName)
-            let labels = [modeTitle, appName].compactMap { $0 }.joined(separator: " · ")
-            button.title = labels.isEmpty ? "" : " \(labels)"
-            button.imagePosition = labels.isEmpty ? .imageOnly : .imageLeft
-            return
+        if controller?.isHiddenBarHidingAvailable == true {
+            let hiddenBar = makeItem(title: "Hidden Bar", action: #selector(toggleHiddenBarAction))
+            hiddenBar.state = settings.hiddenBar.enabled ? .on : .off
+            menu.addItem(hiddenBar)
         }
 
-        guard let summary else {
-            button.title = modeTitle.map { " \($0)" } ?? ""
-            button.imagePosition = modeTitle == nil ? .imageOnly : .imageLeft
-            return
-        }
-
-        let workspaceLabel = settings.statusBar.showWorkspaceName
-            ? (settings.statusBar.useWorkspaceId ? summary.workspaceRawName : summary.workspaceLabel) : nil
-        let title = Self.statusButtonTitle(
-            workspaceLabel: workspaceLabel,
-            focusedAppName: summary.focusedAppName,
-            modeTitle: modeTitle
-        )
-        button.title = title
-        button.imagePosition = Self.labeledImagePosition(
-            showIcon: settings.statusBar.showIcon,
-            hasStateIcon: hasStateIcon,
-            showLayout: settings.statusBar.showLayout
-        )
+        menu.addItem(.separator())
+        menu.addItem(makeItem(title: "Quit Pomni", action: #selector(quitAction), keyEquivalent: "q"))
     }
 
-    func cleanup() {
-        cleanupOwnedStatusItems()
+    // MARK: - Menu Actions
+
+    @objc private func handleClick(_ button: NSStatusBarButton) {
+        routeClick(event: NSApp.currentEvent, anchor: button)
     }
 
-    private func cleanupOwnedStatusItems() {
-        dismissPanel()
-        menuHost = nil
-        hiddenBarController.cleanup()
-        removeStatusItem()
+    @objc private func openSettingsAction() {
+        openSettings()
     }
-}
 
-extension StatusBarController {
-    func applyStatusItemVisibility() {
-        guard menuHost != nil, settings.statusBar.enabled != (statusItem != nil) else { return }
-        if settings.statusBar.enabled { installStatusItem() } else { removeStatusItem() }
-        updateMenuBarAppearance()
+    @objc private func toggleOverviewAction() {
+        controller?.toggleOverview()
+    }
+
+    @objc private func reloadConfigAction() {
+        settings.reloadConfigFromDisk()
+    }
+
+    @objc private func togglePreventSleepAction() {
+        let next = !SleepPreventionManager.shared.awake.on
+        controller?.performKeepAwake(next ? .on : .off)
+    }
+
+    @objc private func toggleHiddenBarAction() {
+        settings.hiddenBar.enabled.toggle()
+    }
+
+    @objc private func quitAction() {
+        NSApplication.shared.terminate(nil)
+    }
+
+    // MARK: - Helpers
+
+    private func makeItem(title: String, action: Selector, keyEquivalent: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: keyEquivalent)
+        item.target = self
+        item.isEnabled = true
+        return item
+    }
+
+    private func workspaceLabel(for summary: WMController.StatusBarWorkspaceSummary) -> String {
+        settings.statusBar.useWorkspaceId ? summary.workspaceRawName : summary.workspaceLabel
+    }
+
+    private func statusToolTip() -> String? {
+        if controller?.inputTapIssue != nil { return "Some input features are unavailable." }
+        if controller?.isSecureInputIndicated == true { return "Secure Input is on: Option shortcuts are paused" }
+        return nil
+    }
+
+    nonisolated static func statusButtonAccessibilityValue(
+        workspaceLabel: String?,
+        focusedAppName: String?,
+        isSecureInputActive: Bool,
+        inputUnavailable: Bool = false
+    ) -> String {
+        var components: [String] = []
+        if inputUnavailable { components.append("Some input features are unavailable") }
+        if isSecureInputActive { components.append("Secure Input is on") }
+        if let workspaceLabel, !workspaceLabel.isEmpty { components.append("Workspace \(workspaceLabel)") }
+        if let focusedAppName, !focusedAppName.isEmpty { components.append("Focused app \(focusedAppName)") }
+        let filtered = components.filter { !$0.isEmpty }
+        return filtered.isEmpty ? "Window manager controls" : filtered.joined(separator: ", ")
     }
 
     private func installStatusItem() {
         guard statusItem == nil else { return }
-        let ownedStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        StatusItemPersistence.configureMandatoryItem(ownedStatusItem, as: .main)
-        statusItem = ownedStatusItem
-
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.autosaveName = "Pomni.StatusItem"
+        statusItem = item
         guard let button = statusButton else { return }
         button.image = PomniBrandMark.statusItemImage(pointSize: Self.statusIconPointSize)
         button.target = self
@@ -331,136 +299,15 @@ extension StatusBarController {
         menuBarAppearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
             Task { @MainActor in self?.updateMenuBarAppearance() }
         }
-        menuBarColorsObservation = NotificationCenter.default.addObserver(
-            forName: NSColor.systemColorsDidChangeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self, self.settings.statusBar.pillStyle else { return }
-                self.workspacePillImageCache = nil
-                self.refreshWorkspaces()
-            }
-        }
         hiddenBarController.statusItems.bind(omniButton: button)
         refreshWorkspaces()
     }
 
     private func removeStatusItem() {
         menuBarAppearanceObservation = nil
-        if let menuBarColorsObservation {
-            NotificationCenter.default.removeObserver(menuBarColorsObservation)
-            self.menuBarColorsObservation = nil
-        }
         displayedWorkspace = nil
-        workspacePillImageCache = nil
         guard let item = statusItem else { return }
         NSStatusBar.system.removeStatusItem(item)
         statusItem = nil
-    }
-
-    func updateMenuBarAppearance() {
-        guard let manager = controller?.workspaceBarManager else { return }
-        manager.menuBarIsDark = statusButton.map { WorkspaceBarManager.isDark($0.effectiveAppearance) }
-            ?? WMController.effectiveAppearanceUsesDarkAqua
-        manager.refreshMenuBarAppearance()
-        if let cached = workspacePillImageCache, let button = statusButton,
-           cached.key.appearance != button.effectiveAppearance.name
-        {
-            refreshWorkspaces()
-        }
-    }
-}
-
-extension StatusBarController {
-    private struct WorkspacePillImageKey: Equatable {
-        let pills: [StatusBarWorkspacePill]
-        let icon: StatusIconKey
-        let appearance: NSAppearance.Name
-    }
-
-    private func workspacePillImage(
-        _ pills: [StatusBarWorkspacePill], icon: StatusIconKey, appearance: NSAppearance
-    ) -> NSImage? {
-        guard !pills.isEmpty else {
-            workspacePillImageCache = nil
-            return statusIconImage(icon)
-        }
-        let key = WorkspacePillImageKey(
-            pills: pills, icon: icon, appearance: appearance.name
-        )
-        if let cached = workspacePillImageCache, cached.key == key { return cached.image }
-        let leadingImage = icon.hasStateIcon || icon.showIcon || icon.layout != nil ? statusIconImage(icon) : nil
-        let image = StatusBarWorkspacePill.image(pills: pills, leadingImage: leadingImage)
-        workspacePillImageCache = (key, image)
-        return image
-    }
-
-    private func statusIconImage(_ icon: StatusIconKey) -> NSImage? {
-        Self.statusImage(icon)
-    }
-
-    struct StatusIconKey: Equatable {
-        let profile: TraceCaptureProfile?
-        let secureInput: Bool
-        var inputUnavailable = false
-        let mode: KeyboardModeKind
-        let modeName: String?
-        let layout: ActiveLayoutKind?
-        let showIcon: Bool
-        let hasStateIcon: Bool
-    }
-
-    static func statusImage(_ icon: StatusIconKey) -> NSImage? {
-        let base = statusBaseImage(icon)
-        guard icon.hasStateIcon, let layout = icon.layout else { return base }
-        return statusButtonImage(icon: base, layout: layout)
-    }
-
-    static func statusToolTip(_ icon: StatusIconKey) -> String? {
-        switch icon.profile {
-        case .problem: return "Pomni — recording diagnostics (auto-stops in 10 min)"
-        case .performance: return "Pomni — measuring performance (auto-stops in 10 min)"
-        case nil: break
-        }
-        if icon.inputUnavailable { return "Some input features are unavailable. Open Diagnostics for details." }
-        if icon.secureInput { return "Secure Input is on: Option shortcuts are paused" }
-        if icon.mode != .normal { return keyboardModeToolTip(icon.mode, name: icon.modeName) }
-        return icon.layout.map(layoutDisplayName)
-    }
-
-    private static func statusBaseImage(_ icon: StatusIconKey) -> NSImage? {
-        switch icon.profile {
-        case .problem:
-            return stateSymbol(
-                "record.circle.fill", color: .systemRed,
-                description: "Pomni, recording diagnostics"
-            )
-        case .performance:
-            return stateSymbol(
-                "gauge.with.dots.needle.67percent", color: .systemBlue,
-                description: "Pomni, measuring performance"
-            )
-        case nil: break
-        }
-        if icon.inputUnavailable {
-            return stateSymbol(
-                "exclamationmark.triangle.fill", color: .systemOrange,
-                description: "Pomni, some input features are unavailable"
-            )
-        }
-        if icon.secureInput {
-            let image = PomniBrandMark.secureInputStatusImage(pointSize: statusIconPointSize, tint: .labelColor)
-            image.accessibilityDescription = "Pomni, Secure Input is on"
-            return image
-        }
-        if icon.mode != .normal { return keyboardModeStatusImage(icon.mode, name: icon.modeName) }
-        if let layout = icon.layout { return icon.showIcon ? brandedLayoutImage(layout) : layoutGlyph(layout) }
-        return PomniBrandMark.statusItemImage(pointSize: statusIconPointSize)
-    }
-
-    private static func stateSymbol(_ name: String, color: NSColor, description: String) -> NSImage? {
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: description)?
-            .withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [color]))
-        image?.isTemplate = false
-        return image
     }
 }

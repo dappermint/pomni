@@ -22,27 +22,6 @@ final class IPCProtocolEnvelopeTests: XCTestCase {
         """.utf8)
     }
 
-    func testScratchpadCommandDecodesLiteralScratchpadIndexField() throws {
-        let data = Data(#"{"name":"scratchpad-assign","arguments":{"scratchpadIndex":4}}"#.utf8)
-
-        XCTAssertEqual(
-            try JSONDecoder().decode(IPCCommandRequest.self, from: data),
-            .init(.scratchpad(.assign(index: 4)))
-        )
-    }
-
-    func testScratchpadCommandEncodesLiteralScratchpadIndexField() throws {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-
-        let data = try encoder.encode(IPCCommandRequest(.scratchpad(.toggle(index: 10))))
-
-        XCTAssertEqual(
-            String(decoding: data, as: UTF8.self),
-            #"{"arguments":{"scratchpadIndex":10},"name":"scratchpad-toggle"}"#
-        )
-    }
-
     func testV14WindowIdFieldIsAdditiveOnWire() throws {
         let legacy = IPCWindowQuerySnapshot(id: "ow_a", pid: 7)
         let legacyData = try IPCWire.makeEncoder().encode(legacy)
